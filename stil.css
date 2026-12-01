@@ -342,3 +342,46 @@ input.laser-cilj { outline: 2px solid #2b7bd1; }
 nav.koraci, .dno-omot, .donji-red { flex-shrink: 0; }
 .mera-forma .red { flex-wrap: nowrap; gap: 5px; }
 .mera-forma .red button { padding-left: 8px; padding-right: 8px; white-space: nowrap; min-width: 0; }
+
+/* ===== Širok prikaz: Windows prozor, SketchUp, laptop (≥ 1000 px) – nacrt levo preko cele visine, kontrole desno ===== */
+@media (min-width: 1000px) and (min-height: 520px) {
+    main { max-width: 1680px; margin: 0 auto; padding: 8px 18px 0; }
+    nav.koraci { max-width: 900px; margin: 0 auto 4px; width: 100%; }
+    .dno-omot { max-width: none; }
+    .ekran-telo[data-korak] {
+        display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 32%, 480px);
+        grid-template-rows: repeat(8, max-content) minmax(0, 1fr);
+        column-gap: 16px; row-gap: 8px; align-content: stretch; overflow: hidden;
+    }
+    .ekran-telo[data-korak] > * { grid-column: 2; min-width: 0; }
+    /* levo: nacrt (i dugmad pogleda iznad njega u koraku Mere) */
+    .ekran-telo[data-korak] > .rasiri { grid-column: 1; grid-row: 1 / -1; min-height: 0; }
+    .ekran-telo[data-korak] > .pogledi { grid-column: 1; grid-row: 1; }
+    .ekran-telo[data-korak]:has(> .pogledi) > .rasiri { grid-row: 2 / -1; }
+    .ekran-telo[data-korak] > .rasiri .crtez, .ekran-telo[data-korak] > .crtez.rasiri { min-height: 0; }
+    /* desno: kontrole jedna ispod druge; dugmad alata u dve kolone, veća */
+    .ekran-telo[data-korak] > .alati { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ekran-telo[data-korak] > .alati button { min-height: 52px; font-size: .9rem; }
+    .ekran-telo[data-korak] > :last-child:not(.rasiri) { align-self: start; }
+    /* Projekat: dve karte jedna pored druge */
+    .ekran-telo[data-korak="podaci"] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: max-content; overflow-y: auto; }
+    .ekran-telo[data-korak="podaci"] > * { grid-column: auto; }
+    /* Slike: slike levo, izbor zidova i AI analiza desno */
+    .ekran-telo[data-korak="slike"] > .red { grid-column: 1; grid-row: 1; }
+    .ekran-telo[data-korak="slike"] > .stranice-omot { grid-column: 1; grid-row: 2 / -1; align-self: start; }
+    .ekran-telo[data-korak="slike"] > .izbor-zidova { grid-column: 2; grid-row: 1; }
+    .ekran-telo[data-korak="slike"] > .rasiri { grid-column: 2; grid-row: 2 / -1; overflow-y: auto; }
+    /* Mere: forma desno sme da se skroluje ako je prozor nizak */
+    .ekran-telo[data-korak="mere"] > .mera-forma { grid-row: 2 / -1; overflow-y: auto; align-self: stretch; }
+    /* Dezeni: lista dezena desno preko cele visine (telo koraka ima svoj stil u kodu – ovde ga nadjačavamo) */
+    .ekran-telo[data-korak="dezeni"] { display: grid !important; }
+    .ekran-telo[data-korak="dezeni"] > .rasiri ~ div:not(.cipovi) { grid-column: 2; }
+    .ekran-telo[data-korak="dezeni"] > .rasiri + div { grid-row: 1 / -1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .ekran-telo[data-korak="dezeni"] .dezeni-skrol { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+    /* listovi (podešavanja, izbor) kao prozor na sredini, ne preko celog ekrana */
+    .list { inset: 4vh auto 4vh 50%; transform: translateX(-50%); width: min(720px, 92vw); border: 1px solid var(--ivica); border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.55); overflow: hidden; }
+    .list .dezeni-skrol { max-height: none; }
+    .ekran-telo:not([data-korak]) { max-width: 980px; width: 100%; margin: 0 auto; }
+    /* lista projekata: kartice u više kolona */
+    .lista-projekata { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}

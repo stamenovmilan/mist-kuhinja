@@ -10,10 +10,12 @@ import { podesavanja, sacuvajPodesavanja, osveziKurs } from "./podesavanja.js";
 import { poveziLaser, laserPodrzan, laserPovezan, naMeru } from "./laser.js";
 let laserCilj = null;
 
-const VERZIJA = "1.2.0";
+const VERZIJA = "1.2.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
+// širok prozor (Windows, SketchUp, laptop): isti uslov kao @media u stil.css
+const SIROKO = matchMedia("(min-width: 1000px) and (min-height: 520px)");
 $("#verzija").textContent = "v" + VERZIJA;
 
 const h = (tag, attrs = {}, ...deca) => {
@@ -219,6 +221,7 @@ async function prikazi() {
     } catch (e) { console.error(e); ekran.replaceChildren(h("div", { class: "karta" }, "Greška: " + e.message)); }
 }
 window.addEventListener("hashchange", prikazi);
+SIROKO.addEventListener("change", () => { if (!document.querySelector(".list")) prikazi(); });   // prozor promenjen iz uskog u širok (ili obrnuto)
 
 // ---------- Lista projekata ----------
 async function ekranProjekti() {
@@ -243,7 +246,7 @@ async function ekranProjekti() {
             h("button", { class: "glavno rasiri", onclick: noviProjekat }, "＋ Nova kuhinja"),
             h("label", { class: "dugme" }, "📂 Otvori fajl", fajl)),
         podesavanja().githubToken ? h("button", { onclick: e => sinhronizujGithub(e.currentTarget) }, "☁ Sinhronizuj sa GitHub-om (telefon · SketchUp · web)") : null,
-        lista.length ? stranice(kartice, 6, k => k, "lista-projekata")
+        lista.length ? stranice(kartice, SIROKO.matches ? 12 : 6, k => k, "lista-projekata")
             : h("div", { class: "karta prazno" }, h("p", {}, "Još nemate projekat."),
                 h("p", { class: "opis" }, "Slikajte prostor za kuhinju (prazan ili sa starom kuhinjom), unesite visinu prostora i izaberite dezene. Sve ostaje samo u ovom telefonu.")),
         lista.length ? h("button", { class: "opasno", onclick: async () => {
@@ -358,6 +361,7 @@ async function ekranProjekat(id, korak) {
         : korak === "dezeni" ? await korakDezeni(p) : korak === "raspored" ? await korakPredlog(p, sl, "raspored")
         : korak === "ponuda" ? await korakPredlog(p, sl, "ponuda") : korakPodaci(p);
     telo.classList.add("ekran-telo");
+    telo.dataset.korak = korak;                                         // za širok prikaz (Windows / SketchUp): raspored po koraku u stil.css
     ekran.replaceChildren(okvir.nav, telo, okvir.dalje);
 }// posle izbora zidova: ponovo nacrtaj korake i donji red (Dalje) bez gubitka ekrana
 function prikaziDalje(p, brSlika) { prikazi(); }
@@ -444,7 +448,7 @@ function korakSlike(p, lista) {
             h("label", { class: "dugme glavno rasiri" }, "📷 Slikaj", kamera),
             h("label", { class: "dugme" }, "🖼 Galerija", galerija),
             h("button", { onclick: saveti, "aria-label": "Šta slikati" }, "ℹ")),
-        lista.length ? stranice(lista, 4, slika, "slike-traka") : h("p", { class: "opis" }, "Slikajte prostor u kome se radi kuhinja: prazan prostor ili staru kuhinju. ℹ – šta slikati."),
+        lista.length ? stranice(lista, SIROKO.matches ? 8 : 4, slika, "slike-traka") : h("p", { class: "opis" }, "Slikajte prostor u kome se radi kuhinja: prazan prostor ili staru kuhinju. ℹ – šta slikati."),
         lista.length ? izborZidova(p, () => prikaziDalje(p, lista.length)) : null,
         lista.length ? karticaAnalize(p, lista) : null);
 }
@@ -808,7 +812,7 @@ async function korakDezeni(p) {
             tip === "dvobojna" ? redIzbora("gornji", "Frontovi – gornji") : null,
             redIzbora("radna", "Radna ploča"),
             redDeko()));
-        pregled.style.display = polje ? "none" : "";          // dok se bira dezen: mesto za listu
+        pregled.style.display = polje && !SIROKO.matches ? "none" : "";          // dok se bira dezen: mesto za listu (na širokom ekranu nacrt ostaje levo)
         mreza.style.cssText = polje ? "flex:1 1 auto;min-height:0;display:flex;flex-direction:column" : "flex:0 0 auto";
         if (!polje) { cipovi.replaceChildren(); mreza.replaceChildren(h("p", { class: "opis" }, "👆 Dodirnite Frontovi ili Radna ploča da vidite dezene.")); return; }
         const radna = polje === "radna";
