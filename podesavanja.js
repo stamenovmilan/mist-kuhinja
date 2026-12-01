@@ -1,0 +1,32 @@
+// Podešavanja aplikacije (zupčanik na početnom ekranu): čuvaju se samo u ovom telefonu.
+// Važe za nove projekte (podrazumevane vrednosti) i za obračun (uvećanje cene, kant, prevoz, kurs evra).
+const KLJUC = "mist-podesavanja";
+export const PODRAZUMEVANO = {
+    geminiKljuc: "",                 // korisnikov besplatni ključ sa njegovog Google naloga (Google AI Studio)
+    uvecanje: 0, uvecanjeNa: "ukupno",   // % uvećanja cene (0, 5–100), na ukupnu cenu ili samo na materijal
+    procenat: 50,                    // izrada i montaža, % od materijala (podrazumevano za nove projekte)
+    prevozDinKm: 60, spratCena: 0,   // prevoz po km (×2), cena po spratu bez lifta
+    kantPVC: 100, kantABS: 200, kantABS242: 400,   // din po metru
+    radnaVisina: 85, razmak: 60, gornjiVisina: "plafon", policeGornji: "auto",   // ergonomija za nove projekte (cm)
+    kursEur: null, kursDatum: null, kursRucno: false,   // prodajni kurs evra (NBS) ili ručno upisan
+    githubRepo: "", githubToken: ""   // sinhronizacija projekata: korisnikov privatni repozitorijum i token (upisuje korisnik)
+};
+export function podesavanja() {
+    try { return { ...PODRAZUMEVANO, ...JSON.parse(localStorage.getItem(KLJUC) || "{}") }; }
+    catch (e) { return { ...PODRAZUMEVANO }; }
+}
+export function sacuvajPodesavanja(p) { localStorage.setItem(KLJUC, JSON.stringify(p)); }
+
+// Prodajni (devizni) kurs evra po kursnoj listi NBS, jednom dnevno; servis kurs.resenje.org prenosi kursnu listu NBS
+export async function osveziKurs(sila = false) {
+    const p = podesavanja(), danas = new Date().toISOString().slice(0, 10);
+    if (p.kursRucno && p.kursEur) return p.kursEur;
+    if (!sila && p.kursEur && p.kursDatum === danas) return p.kursEur;
+    try {
+        const r = await fetch("https://kurs.resenje.org/api/v1/currencies/eur/rates/today", { cache: "no-store" });
+        const j = await r.json();
+        const k = Number(j.exchange_sell);
+        if (k > 0) { p.kursEur = Math.round(k * 10000) / 10000; p.kursDatum = j.date || danas; sacuvajPodesavanja(p); }
+    } catch (e) { /* bez interneta: ostaje poslednji poznati kurs */ }
+    return p.kursEur;
+}

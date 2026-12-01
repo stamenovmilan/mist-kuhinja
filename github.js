@@ -1,0 +1,34 @@
+// Sinhronizacija projekata preko korisnikovog PRIVATNOG GitHub repozitorijuma (fascikla projekti/, fajlovi <id>.mist).
+// Isti repozitorijum čitaju aplikacija na telefonu, GitHub (web) aplikacija i SketchUp dodatak.
+// Token (fine-grained, samo taj repozitorijum, Contents: Read and write) upisuje korisnik u ⚙ Podešavanja – čuva se samo u ovom uređaju.
+import { podesavanja } from "./podesavanja.js";
+const API = "https://api.github.com";
+const FASCIKLA = "projekti";
+
+function veza() {
+    const s = podesavanja(), repo = String(s.githubRepo || "").trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/+$/, "");
+    if (!s.githubToken || !/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error("upišite GitHub token i repozitorijum (vlasnik/ime) u ⚙ Podešavanja");
+    return { repo, zaglavlje: { Authorization: `Bearer ${s.githubToken}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" } };
+}
+const b64 = tekst => { const b = new TextEncoder().encode(tekst); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
+async function zahtev(put, o = {}) {
+    const { repo, zaglavlje } = veza();
+    const r = await fetch(`${API}/repos/${repo}${put}`, { ...o, headers: { ...zaglavlje, ...(o.headers || {}) } });
+    if (r.status === 404 && o.prazno404) return null;
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(r.status === 401 ? "token nije ispravan" : r.status === 404 ? "repozitorijum nije pronađen (ili token nema pristup)" : (j.message || "GitHub " + r.status)); }
+    return o.sirovo ? r.text() : r.json();
+}
+export async function proveriGithub() { const { repo } = veza(); const j = await zahtev(""); return `${repo}${j.private ? " (privatni)" : " – PAŽNJA: repozitorijum je javni!"}`; }
+// spisak projekata na GitHub-u: [{ id, ime, sha, velicina }]
+export async function listaNaGithubu() {
+    const l = await zahtev(`/contents/${FASCIKLA}`, { prazno404: true }) || [];
+    return l.filter(f => f.type === "file" && f.name.endsWith(".mist")).map(f => ({ id: f.name.replace(/\.mist$/, ""), ime: f.name, sha: f.sha, velicina: f.size }));
+}
+export async function preuzmiSaGithuba(id) {
+    return JSON.parse(await zahtev(`/contents/${FASCIKLA}/${encodeURIComponent(id)}.mist`, { sirovo: true, headers: { Accept: "application/vnd.github.raw+json" } }));
+}
+export async function posaljiNaGithub(paket) {
+    const id = paket.projekat.id, put = `/contents/${FASCIKLA}/${encodeURIComponent(id)}.mist`;
+    const staro = await zahtev(put, { prazno404: true });
+    return zahtev(put, { method: "PUT", body: JSON.stringify({ message: `MiSt: ${paket.projekat.naziv || id} (${new Date().toLocaleString("sr-RS")})`, content: b64(JSON.stringify(paket)), ...(staro && staro.sha ? { sha: staro.sha } : {}) }) });
+}
