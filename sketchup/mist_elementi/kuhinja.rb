@@ -10,6 +10,7 @@ require 'base64'
 require 'tmpdir'
 require 'time'
 require 'fileutils'
+require 'securerandom'
 
 module MiSt
   module Kuhinja
@@ -154,6 +155,67 @@ Nova verzija je učitana (restart nije potreban).")
       false
     end
 
+    # ---------- izvoz podešavanja OpenCutList-a iz otvorenog modela (uzor za dezene i kantove MiSt uvoza) ----------
+    # Na radnu površinu: MiSt-OpenCutList-<model>/materijali.json + slike tekstura. Čita se sve: materijali sa svim
+    # atributima (ladb_opencutlist i ostali) i primeri delova – koji materijal je na pločama, a koji na ivicama (kant).
+    def atributi(ent)
+      (ent.attribute_dictionaries || []).map { |d| [d.name, d.to_h.transform_values { |v| v.is_a?(Numeric) || v == true || v == false || v.nil? ? v : v.to_s }] }.to_h
+    rescue StandardError
+      {}
+    end
+
+    def izvezi_opencutlist
+      model = Sketchup.active_model
+      ime = File.basename(model.path.to_s, ".skp")
+      ime = "model" if ime.empty?
+      desktop = [File.join(ENV["USERPROFILE"].to_s, "Desktop"), File.join(ENV["USERPROFILE"].to_s, "OneDrive", "Desktop")].find { |d| File.directory?(d) } || Dir.tmpdir
+      fas = File.join(desktop, "MiSt-OpenCutList-#{ime.gsub(/[^\p{L}\p{N}_-]+/, '_')}")
+      FileUtils.mkdir_p(File.join(fas, "teksture"))
+      mm = ->(d) { (d.to_f * 25.4).round(1) }                     # SketchUp interno: inči
+      materijali = model.materials.map do |m|
+        t = m.texture
+        slika = nil
+        if t
+          slika = "teksture/#{m.name.gsub(/[^\p{L}\p{N}_-]+/, '_')[0, 60]}#{File.extname(t.filename.to_s).empty? ? '.png' : File.extname(t.filename.to_s)}"
+          begin t.write(File.join(fas, slika)) rescue slika = nil end
+        end
+        { "ime" => m.name, "prikaz" => m.display_name, "boja" => m.color.to_a, "alfa" => m.alpha,
+          "tekstura" => t ? { "fajl" => slika, "izvor" => File.basename(t.filename.to_s), "sirina_mm" => mm[t.width], "visina_mm" => mm[t.height] } : nil,
+          "atributi" => atributi(m) }
+      end
+      # primeri delova: ploče (grupe / komponente sa površinama), materijal na velikim stranama i na ivicama
+      delovi = []
+      obidji = lambda do |ents, put, tr|
+        ents.each do |e|
+          break if delovi.size >= 400
+          next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
+          defn = e.respond_to?(:definition) ? e.definition : e.entities.parent
+          lica = defn.entities.grep(Sketchup::Face)
+          ime_e = e.name.to_s.empty? ? defn.name.to_s : e.name.to_s
+          if lica.size >= 6
+            bb = defn.bounds
+            dim = [bb.width, bb.height, bb.depth].map { |v| mm[v] }.sort
+            deb = dim[0]
+            strane = lica.group_by { |f| (f.material || e.material)&.name.to_s }.map { |mat, fs| [mat, fs.size] }.to_h
+            velike = lica.sort_by { |f| -f.area }.first(2).map { |f| (f.material || e.material)&.name.to_s }.uniq
+            ivice = lica.sort_by { |f| -f.area }.drop(2).first(4).map { |f| f.material&.name.to_s }
+            delovi << { "put" => (put + [ime_e]).join(" / "), "definicija" => defn.name.to_s, "materijal_dela" => e.material&.name.to_s,
+                        "dimenzije_mm" => dim, "debljina_mm" => deb, "velike_strane" => velike, "ivice" => ivice, "materijali_lica" => strane,
+                        "atributi_dela" => atributi(e).merge(atributi(defn)) }
+          end
+          obidji.call(defn.entities, put + [ime_e], tr)
+        end
+      end
+      obidji.call(model.entities, [], nil)
+      podaci = { "format" => "mist-opencutlist-izvoz", "verzija" => 1, "model" => model.path.to_s, "izvezeno" => Time.now.iso8601,
+                 "jedinice" => "mm", "materijali" => materijali, "delovi" => delovi,
+                 "ocl_model" => atributi(model).select { |k, _| k.to_s =~ /ladb|opencut/i } }
+      File.write(File.join(fas, "materijali.json"), JSON.pretty_generate(podaci), encoding: "UTF-8")
+      UI.messagebox("Izvezeno: #{materijali.size} materijala, #{delovi.size} delova.\nFascikla na radnoj površini:\n#{fas}\n\nJavi u Claude-u da je izvezeno.")
+    rescue StandardError => e
+      UI.messagebox("Izvoz nije uspeo:\n#{e.message}")
+    end
+
     def uvezi_sa_githuba
       lista = (github("/contents/projekti") || []).select { |f| f["name"].to_s.end_with?(".mist") }
       return UI.messagebox("Na GitHub-u još nema projekata (fascikla projekti/).") if lista.empty?
@@ -236,17 +298,45 @@ Nova verzija je učitana (restart nije potreban).")
         mat.set_attribute("mist", "jedinica", d["jedinica"].to_s)
         out[kljuc] = mat
       end
-      (m["kantovi"] || {}).each_value do |ime|
-        mat = model.materials[ime] || model.materials.add(ime)
-        mat.color = ime =~ /PVC/ ? [235, 235, 230] : [120, 95, 70]
-        deb = ime =~ /0,8/ ? "0.8mm" : "2mm"
-        mat.set_attribute(OCL, "type", OCL_KANT)
-        mat.set_attribute(OCL, "thickness", deb)
-        mat.set_attribute(OCL, "std_thicknesses", deb)
-        mat.set_attribute(OCL, "std_widths", "22mm;42mm")
-        out[ime] = mat
+      # kantovi: novi format { ime => { vrsta, debljina, sirina, rolna, cena, slika } }, stari: { kljuc => ime }
+      (m["kantovi"] || {}).each do |kljuc, v|
+        ime, k = v.is_a?(Hash) ? [kljuc, v] : [v, { "vrsta" => v.to_s =~ /PVC/ ? "PVC" : "ABS", "debljina" => v.to_s =~ /PVC/ ? 0.5 : 2, "sirina" => v.to_s =~ /radna/ ? 42 : 22 }]
+        out[ime] = kant_materijal(model, ime, k)
       end
       out
+    end
+
+    # Kant traka kao OpenCutList materijal – isti zapis kao korisnikov uzor „ABS Drvo dezen“ (.skm):
+    # tip 4 (edge), debljina i širina „2 mm“ / „22 mm“, dužina rolne „75 m“, cena po metru, bez smera dezena i dodataka.
+    def broj_mm(v) f = v.to_f; f == f.round ? f.round.to_s : f.round(2).to_s end
+
+    def kant_materijal(model, ime, k)
+      mat = model.materials[ime] || model.materials.add(ime)
+      if k["slika"].to_s =~ %r{\Ahttps?://}
+        tekstura(mat, k["slika"]) unless mat.texture
+      else
+        mat.color = k["boja"].is_a?(Array) ? k["boja"] : (k["vrsta"] == "PVC" ? [240, 240, 236] : [120, 95, 70])
+      end
+      cena = k["cena"].to_f
+      {
+        "type" => OCL_KANT,
+        "thickness" => "#{broj_mm(k['debljina'] || 2)} mm",
+        "std_widths" => "#{broj_mm(k['sirina'] || 22)} mm",
+        "std_lengths" => "#{broj_mm(k['rolna'] || 75)} m",
+        "std_prices" => JSON.generate([{ "val" => cena > 0 ? "#{broj_mm(cena)} $_m" : "", "dim" => nil }]),
+        "std_thicknesses" => "", "std_sizes" => "", "std_sections" => "",
+        "std_cut_prices" => JSON.generate([{ "val" => "", "dim" => nil }]),
+        "std_volumic_masses" => JSON.generate([{ "val" => "", "dim" => nil }]),
+        "grained" => false, "edge_decremented" => false, "raw_estimated" => false,
+        "length_increase" => "0", "width_increase" => "0", "thickness_increase" => "0", "multiplier_coefficient" => 1.0,
+        "description" => "MiSt: #{k['vrsta']} kant #{broj_mm(k['debljina'] || 2)} × #{broj_mm(k['sirina'] || 22)} mm#{k['sifra'] ? ", dezen #{k['sifra']}" : ''}",
+        "url" => ""
+      }.each { |a, v| mat.set_attribute(OCL, a, v) }
+      mat.set_attribute(OCL, "uuid", SecureRandom.uuid) if mat.get_attribute(OCL, "uuid").to_s.empty?
+      mat.set_attribute("mist", "vrsta", "kant")
+      mat.set_attribute("mist", "cena", cena)
+      mat.set_attribute("mist", "jedinica", "m")
+      mat
     end
 
     def tekstura(mat, url)
@@ -354,6 +444,7 @@ Nova verzija je učitana (restart nije potreban).")
       meni.add_item("🔗 Poveži sa postojećim uređajem (kod)…") { MiSt::Kuhinja.povezi_kodom }
       meni.add_item("🔗 Kod za drugi uređaj…") { MiSt::Kuhinja.prikazi_kod }
       meni.add_separator
+      meni.add_item("Izvezi materijale (OpenCutList)…") { MiSt::Kuhinja.izvezi_opencutlist }
       meni.add_item("Proveri ažuriranje dodatka") { MiSt::Kuhinja.proveri_azuriranje(true) }
       UI.start_timer(10, false) { MiSt::Kuhinja.proveri_azuriranje(false) }   # pri pokretanju SketchUp-a: nova verzija sa GitHub-a se instalira sama
       file_loaded(__FILE__)

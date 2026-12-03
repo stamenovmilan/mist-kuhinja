@@ -3,7 +3,7 @@
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
 import { okovOsnovni, postaviRucice } from "./okov.js";
-import { STANDARD, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO } from "./plan.js";
+import { STANDARD, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO } from "./plan.js";
 
 export const KANT = { pvc: 100, abs: 200, abs242: 400 };       // din po metru (kant + kantovanje)
 export const PREVOZ_DIN_KM = 60;
@@ -84,7 +84,7 @@ export const RASPONKA_UGLA = 5;   // cm, dupla rasponka između slepog korpusa i
 export const SLEPI_ZAZOR = 5;      // cm: vidljiva vrata slepog korpusa uža (otvaranje), slepi front širi za isto
 function frontovi(e) {
     // bočna deko maska: u dezenu fronta, visina korpusa + cokla, širina bočne stranice + 3 mm lesonit + 20 mm vrata
-    if (e.deko) return [[e.dubina + 0.3 + 2, e.gornjiDeko ? e.visina : e.visina + COKLA, 1]];   // gornja: visina gornjeg + lajsna
+    if (e.deko) return [[e.gornjiDeko ? e.dubina + 0.3 + 2 : DEKO_MASKA_DUB, e.gornjiDeko ? e.visina : e.visina + COKLA, 1]];   // donja i visoka: 603 mm   // gornja: visina gornjeg + lajsna
     const slepo = e.slepoCm ? e.slepoCm + (e.tip === "DONJI" ? SLEPI_ZAZOR : 0) : 0;
     const W = e.sirina - slepo - FUGA, H = e.visina - FUGA;               // ugaoni: vrata samo na vidljivom delu
     if (slepo && e.tip === "DONJI") return [[slepo, H, 1], [W, H, 1], [RASPONKA_UGLA, e.visina, 1]];   // slepi front (fiksan) + vrata + prednja rasponka ugla (dezen fronta)
@@ -111,7 +111,8 @@ export function obracunaj(plan, mat, cene, o = {}) {
     postaviRucice(o.rucice !== false);
     const st = [];                                     // stavke: { grupa, naziv, kol, jed, cena, iznos }
     const dodaj = (grupa, naziv, kol, jed, cena) => { if (kol > 0) st.push({ grupa, naziv, kol: Math.round(kol * 100) / 100, jed, cena, iznos: kol * cena }); };
-    let korpusM2 = 0, ledjaM2 = 0, korpusKant = 0, frontDonjiM2 = 0, frontGornjiM2 = 0, frontKant = 0, dekoM2 = 0, dekoGornjiM2 = 0;   // deko donji / gornji: u dezenu izabranog fronta
+    let korpusM2 = 0, ledjaM2 = 0, korpusKant = 0, frontDonjiM2 = 0, frontGornjiM2 = 0, frontKant = 0, dekoKant = 0, dekoM2 = 0, dekoGornjiM2 = 0;   // frontKant: ABS u dezenu (frontovi); dekoKant: PVC 0,5 u dezenu (deko maske, lajsne, cokla)
+      // deko donji / gornji: u dezenu izabranog fronta
     const KN = { pvc: (o.kant && o.kant.pvc) || KANT.pvc, abs: (o.kant && o.kant.abs) || KANT.abs, abs242: (o.kant && o.kant.abs242) || KANT.abs242 };
     for (const e of razlozi(plan.elementi)) {                        // stub: svaki njegov korpus posebno
         const d = delovi(e), f = frontovi(e);
@@ -120,7 +121,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
         if (e.deko && e.gornjiDeko) dekoGornjiM2 += fm2;             // gornje bočne maske
         else if (e.deko) dekoM2 += fm2;                              // donje i visoke bočne maske
         else if (e.tip === "GORNJI" && mat.gornji && !e.uStubu) frontGornjiM2 += fm2; else frontDonjiM2 += fm2;   // stub je u dezenu donjih frontova
-        frontKant += obimFrontova(f) * e.kol;
+        if (e.deko) dekoKant += obimFrontova(f) * e.kol; else frontKant += obimFrontova(f) * e.kol;
     }
     // Cokla: visina 9,5 cm, celom dužinom donjeg reda svakog zida (ispod donjih korpusa i visokih ormara), u dezenu frontova + ABS kant
     // U uglu se cokle spajaju: cokla jednog zida staje na liniji cokle drugog (dubina korpusa od zida), a jedna prelazi preko druge za 18 mm.
@@ -129,7 +130,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     const pocetakUgla = (zidoviPlana[1] && zidoviPlana[1].pocetak) || 60;
     let coklaM = zidoviPlana.reduce((a, z) => a + z.donjiRed.filter(e => !e.prazno || e.maska).reduce((s, e) => s + e.sirina, 0), 0);
     coklaM = Math.max(0, coklaM - uglova * (DUB - (pocetakUgla - DUB) - D)) / 100;
-    if (coklaM > 0) { frontDonjiM2 += coklaM * COKLA / 100; frontKant += coklaM * 2; }
+    if (coklaM > 0) { frontDonjiM2 += coklaM * COKLA / 100; dekoKant += coklaM * 2; }
     // Deko lajsna: položena preko vrha svih gornjih korpusa, 100 mm, u dezenu (gornjih) frontova, do bočnih deko maski; komadi do 2700 mm
     let lajsnaM = 0, lajsnaKom = 0;
     for (const z of zidoviPlana) {
@@ -138,13 +139,13 @@ export function obracunaj(plan, mat, cene, o = {}) {
         seg.forEach(([a, b]) => { const d = b - a; lajsnaM += d; lajsnaKom += Math.ceil(d / DEKO_LAJSNA_KOMAD - 1e-9); });
     }
     let lajsnaFriz = 0;
-    plan.elementi.filter(e => e.tip === "PLAKAR" && e.vrataPoVisini).forEach(e => { lajsnaFriz += e.sirina; lajsnaKom += 1; });   // lajsna između maski ugradnog frižidera (deko donji)
-    if (lajsnaFriz > 0) { dekoM2 += lajsnaFriz * DEKO_LAJSNA_SIR / 10000; frontKant += lajsnaFriz / 100; }
+    plan.elementi.filter(e => e.tip === "PLAKAR" && (e.vrataPoVisini || e.kolona)).forEach(e => { lajsnaFriz += e.sirina; lajsnaKom += 1; });   // lajsna između maski ugradnog frižidera i na vrhu stuba (deko donji)
+    if (lajsnaFriz > 0) { dekoM2 += lajsnaFriz * DEKO_LAJSNA_SIR / 10000; dekoKant += lajsnaFriz / 100; }
     if (lajsnaM > 0) {
         const pocG = (zidoviPlana[1] && zidoviPlana[1].pocetakGornji) ?? 32;
         lajsnaM = Math.max(0, lajsnaM - uglova * (STANDARD.gornjiDubina - (pocG - STANDARD.gornjiDubina)));   // spoj u uglu, kao kod cokle
         dekoGornjiM2 += lajsnaM * DEKO_LAJSNA_SIR / 10000;             // deko lajsna na gornjima: deko gornji
-        frontKant += lajsnaM / 100;                                   // ABS na prednjoj ivici
+        dekoKant += lajsnaM / 100;                                    // PVC u dezenu na prednjoj ivici
     }
     // Samostojeći frižider: ram od W908 (dve stranice + gornja ploča iznad frižidera), spolja dve deko stranice i deko lajsna preko vrha
     const vrhK = STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak + STANDARD.gornjiVisina;
@@ -152,8 +153,8 @@ export function obracunaj(plan, mat, cene, o = {}) {
         const unutra = (p.frizSirina || 60) + 2, dub = 60;
         const ram = [["ram frižidera – stranica", vrhK, dub, 2], ["ram frižidera – ploča iznad frižidera", unutra, dub, 1]];
         korpusM2 += m2(ram); korpusKant += obimDelova(ram);
-        const dekoStr = [[dub + 0.3 + 2, vrhK + 1.8, 2]];
-        dekoM2 += m2f(dekoStr); frontKant += obimFrontova(dekoStr);
+        const dekoStr = [[DEKO_MASKA_DUB, vrhK + 1.8, 2]];
+        dekoM2 += m2f(dekoStr); dekoKant += obimFrontova(dekoStr);
     });
     const sOtpadom = x => x * (1 + OTPAD);
     dodaj("Ploče", `Korpus: ${mat.korpus.n}`, sOtpadom(korpusM2), "m²", mat.korpus.c);
@@ -164,7 +165,8 @@ export function obracunaj(plan, mat, cene, o = {}) {
     if (mat.gornji) dodaj("Ploče", `Frontovi – gornji: ${mat.gornji.n}`, sOtpadom(frontGornjiM2), "m²", mat.gornji.c);
     if (mat.hdf) dodaj("Ploče", `Leđa i dno fioka: ${mat.hdf.n}`, sOtpadom(ledjaM2), "m²", mat.hdf.c);
     dodaj("Kant", "PVC kant korpusa (sve ivice)", korpusKant, "m", KN.pvc);
-    dodaj("Kant", "ABS kant frontova i deko obloga (u dezenu)", frontKant, "m", KN.abs);
+    dodaj("Kant", "ABS kant frontova 2 mm (u dezenu)", frontKant, "m", KN.abs);
+    dodaj("Kant", "PVC kant deko obloga 0,5 mm (u dezenu: maske, lajsne, cokla)", dekoKant, "m", KN.pvc);
     if (o.abs242m) dodaj("Kant", "ABS 2/42 (po dizajnu)", o.abs242m, "m", KN.abs242);
 
     // Radna ploča: dužina donjeg reda (bez visokara), zaokruženo na 10 cm
@@ -202,7 +204,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     const uv = Math.min(100, Math.max(0, Number(o.uvecanje) || 0)) / 100, naMat = o.uvecanjeNa === "materijal";
     if (uv) st.forEach(s => { s.cena *= 1 + uv; s.iznos *= 1 + uv; });
     const materijal = st.reduce((a, s) => a + s.iznos, 0);
-    const procenat = Math.min(100, Math.max(25, Math.round((o.procenat ?? 50) / 5) * 5));
+    const procenat = Math.min(100, Math.max(25, Math.round((o.procenat ?? 30) / 5) * 5));
     const k2 = uv && !naMat ? 1 + uv : 1;                            // ukupno: uvećavaju se i izrada, prevoz i dodatno
     const izrada = materijal / (naMat ? 1 : 1) * procenat / 100 * (naMat ? 1 : 1);
     const km = o.km || 0;
@@ -244,7 +246,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     plan.elementi.filter(e => e.aspirator && e.tip === "GORNJI").forEach(e => napomeneIzrade.push(`Gornji za aspirator ${Math.round(e.sirina * 10)}mm: otvor Ø130mm za crevo aspiratora F120 kroz policu i gornju horizontalu (iznad motora aspiratora).`));
     return {
         stavke: st, nemaCene, uredjaji, napomeneIzrade,
-        cokla: coklaM, lajsna: { m: Math.round(lajsnaM) / 100, komada: lajsnaKom }, povrsine: { korpusM2, frontDonjiM2, frontGornjiM2, ledjaM2, korpusKant, frontKant, radnaM, ledM },
+        cokla: coklaM, lajsna: { m: Math.round(lajsnaM) / 100, komada: lajsnaKom }, povrsine: { korpusM2, frontDonjiM2, frontGornjiM2, ledjaM2, korpusKant, frontKant, dekoKant, radnaM, ledM },
         materijal, procenat, izrada, km, prevoz, dodatno, ukupno, kurs, ukupnoEur: kurs ? ukupno / kurs : null, uvecanje: uv * 100,
         raspon: [Math.round(ukupno * 0.95 / 1000) * 1000, Math.round(ukupno * 1.15 / 1000) * 1000]
     };

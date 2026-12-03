@@ -10,7 +10,7 @@ import { podesavanja, sacuvajPodesavanja, osveziKurs } from "./podesavanja.js";
 import { poveziLaser, laserPodrzan, laserPovezan, naMeru } from "./laser.js";
 let laserCilj = null;
 
-const VERZIJA = "1.4.0";
+const VERZIJA = "1.5.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -227,7 +227,8 @@ function javiSketchupu() {
 }
 window.mistGithubIzSketchupa = (repo, token) => {
     const s = podesavanja();
-    if (token && repo && !s.githubToken) { s.githubRepo = repo; s.githubToken = token; sacuvajPodesavanja(s); poruka("✓ Povezano sa GitHub-om (iz SketchUp-a)."); }
+    // u SketchUp-u važi veza iz dodatka (Extensions → MiSt Kuhinja → GitHub): ispravljen token u dodatku zamenjuje stari u aplikaciji
+    if (token && repo && (s.githubToken !== token || s.githubRepo !== repo)) { s.githubRepo = repo; s.githubToken = token; sacuvajPodesavanja(s); poruka("✓ Povezano sa GitHub-om (iz SketchUp-a)."); setTimeout(() => autoSinhronizacija({ tiho: false }), 500); }
 };
 setTimeout(javiSketchupu, 600);
 SIROKO.addEventListener("change", () => { if (!document.querySelector(".list")) prikazi(); });   // prozor promenjen iz uskog u širok (ili obrnuto)
@@ -851,7 +852,7 @@ async function korakDezeni(p) {
         poruka("Izabrano: " + d.s);
     }
     function redIzbora(kljuc, naslov) {
-        const d = nadji(p.dezeni[kljuc]);
+        const d = nadji(p.dezeni[kljuc]) || (kljuc === "korpus" ? svi.find(x => x.s === "W908 SM" && x.m === "F") : null);
         return h("div", { class: "izbor-rez", style: polje === kljuc ? "outline:2px solid var(--hrast)" : "", onclick: () => { polje = polje === kljuc ? null : kljuc; filter = kljuc === "radna" ? "radna" : "J"; strana.s = 0; crtaj(); } },
             d ? h("img", { src: d.img || "ikone/logo.png", alt: "" }) : h("div", { class: "bez-slike" }),
             h("div", { style: "min-width:0" }, h("b", { style: "font-size:.85rem" }, naslov), h("span", { class: "sitno", style: "white-space:nowrap;overflow:hidden;text-overflow:ellipsis" }, d ? `${d.s} – ${d.n}` : "nije izabrano")),
@@ -871,11 +872,13 @@ async function korakDezeni(p) {
             h("div", { class: "cipovi" },
                 h("button", { class: "cip" + (tip === "jednobojna" ? " aktivan" : ""), onclick: () => { p.dezeni.tip = "jednobojna"; p.dezeni.gornji = null; sacuvaj(); crtaj(); } }, "Jednobojna"),
                 h("button", { class: "cip" + (tip === "dvobojna" ? " aktivan" : ""), onclick: () => { p.dezeni.tip = "dvobojna"; polje = p.dezeni.gornji ? polje : "gornji"; sacuvaj(); crtaj(); } }, "Dvobojna"),
-                h("button", { class: "cip", onclick: () => otvoriList("ℹ Dezeni", h("p", { class: "opis" }, "Korpus je uvek W908 bela osnovna (18 mm) sa PVC kantom. Frontovi dobijaju ABS kant u istom dezenu. Deko maske i lajsne su u dezenu frontova: donje (bočne maske, ram frižidera) i gornje (maske, lajsna) posebno – kod dvobojne kuhinje birate koji front. Dodirnite red pa izaberite dezen.")) }, "ℹ")),
+                h("button", { class: "cip", onclick: () => otvoriList("ℹ Dezeni", h("p", { class: "opis" }, "Korpus je uvek W908 bela osnovna (18 mm); kant korpusa je PVC 0,5 mm – W908 ili u dezenu fronta (bira se ispod). Frontovi dobijaju ABS 2 mm kant u svom dezenu, deko maske, lajsne i cokla PVC 0,5 mm u svom dezenu. Deko maske i lajsne su u dezenu frontova: donje (bočne maske, ram frižidera) i gornje (maske, lajsna) posebno – kod dvobojne kuhinje birate koji front. Dodirnite red pa izaberite dezen.")) }, "ℹ")),
             redIzbora("front", tip === "dvobojna" ? "Frontovi – donji" : "Frontovi"),
             tip === "dvobojna" ? redIzbora("gornji", "Frontovi – gornji") : null,
             redIzbora("radna", "Radna ploča"),
-            redDeko()));
+            redDeko(),
+            h("div", { class: "deko-red" }, h("span", { class: "sitno" }, "Kant korpusa (PVC 0,5)"),
+                ...[["w908", "W908"], ["front", "u dezenu fronta"]].map(([v, t]) => h("button", { class: "cip" + ((p.dezeni.kantKorpusa || "w908") === v ? " aktivan" : ""), onclick: () => { p.dezeni.kantKorpusa = v; sacuvaj(); crtaj(); } }, t)))));
         pregled.style.display = polje && !SIROKO.matches ? "none" : "";          // dok se bira dezen: mesto za listu (na širokom ekranu nacrt ostaje levo)
         mreza.style.cssText = polje ? "flex:1 1 auto;min-height:0;display:flex;flex-direction:column" : "flex:0 0 auto";
         if (!polje) { cipovi.replaceChildren(); mreza.replaceChildren(h("p", { class: "opis" }, "👆 Dodirnite Frontovi ili Radna ploča da vidite dezene.")); return; }
@@ -896,7 +899,7 @@ async function korakDezeni(p) {
         const izabran = nadji(p.dezeni[polje]);
         // lista dezena na skrol: cela slika dezena, ispod šifra i naziv belim slovima na crnoj podlozi
         mreza.replaceChildren(lista.length ? h("div", { class: "dezeni-skrol" }, ...lista.map(d => kartica(d, izabran && izabran.s === d.s && izabran.m === d.m, null))) : h("p", { class: "opis" }, "Nema dezena za ovu pretragu."));
-        naslovMreze.textContent = radna ? "Izaberite radnu ploču" : polje === "gornji" ? "Izaberite dezen za gornje elemente" : "Izaberite dezen frontova";
+        naslovMreze.textContent = radna ? "Izaberite radnu ploču" : polje === "gornji" ? "Izaberite dezen za gornje elemente" : polje === "korpus" ? "Izaberite dezen korpusa" : "Izaberite dezen frontova";
     }
     // traženje po šifri ili nazivu u listu preko ekrana
     function otvoriTrazenje() {
@@ -925,7 +928,7 @@ const OPCIJE_PLANA = { aspirator: true, policeGornji: "auto", radnaVisina: 85, r
 // Napomena uz svaku ponudu (tekst korisnika)
 const NAPOMENA_PONUDE = "Ovo je samo predlog i približna ponuda. Stvarna ponuda se radi nakon uzimanja mera na licu mesta i razrade nacrta od strane inženjera – tek tada se dobija stvarna ponuda.";
 const napomenaPonude = () => h("div", { class: "napomena-ponude" }, "ℹ️ " + NAPOMENA_PONUDE);
-const OPCIJE_CENE = { procenat: 50, km: null, sprat: 0, spratCena: 0, dodatno: 0, ledDaljinski: false };
+const OPCIJE_CENE = { procenat: 30, km: null, sprat: 0, spratCena: 0, dodatno: 0, ledDaljinski: false };
 // Opcije cene projekta: procenat za izradu i montažu prati ⚙ Podešavanja, osim ako je u projektu ručno promenjen (🛠 Izrada, prevoz)
 function opcijeCene(p) {
     const co = { ...OPCIJE_CENE, ...(p.ceneOpcije || {}) };
@@ -950,17 +953,20 @@ const ZICA_SIRINE = [15, 20, 25, 30, 35, 40, 45];
 // Materijal za obračun: izabrani dezeni; ako nisu izabrani – privremeno bela W908 i najpovoljnija radna 38 mm (označeno)
 function materijal(p, baza) {
     const nadji = s => s && baza.dezeni.find(d => d.s === s.s && d.m === s.m);
-    const korpus = baza.dezeni.find(d => d.s === "W908 SM" && d.m === "F");
+    const w908 = baza.dezeni.find(d => d.s === "W908 SM" && d.m === "F");
+    const korpus = w908;                                                     // korpus je uvek W908
     const hdf = baza.dezeni.find(d => d.m === "H" && d.s === "101");
     let front = nadji(p.dezeni && p.dezeni.front), radna = nadji(p.dezeni && p.dezeni.radna);
     const gornji = p.dezeni && p.dezeni.tip === "dvobojna" ? nadji(p.dezeni.gornji) : null;
     // deko maske i lajsne: u dezenu frontova – donje i gornje posebno, biraju se od izabranih dezena frontova
     const odFronta = k => k === "gornji" && gornji ? gornji : front;
     const privremeno = !front || !radna;
-    if (!front) front = korpus;
+    if (!front) front = w908;
     if (!radna) radna = baza.dezeni.filter(d => d.m === "R" && d.d === 38).sort((a, b) => a.c - b.c)[0];
     const dz = p.dezeni || {};
-    return { korpus, hdf, front, gornji, radna, deko: odFronta(dz.dekoDonji || "front"), dekoGornji: odFronta(dz.dekoGornji || (gornji ? "gornji" : "front")), privremeno };
+    // kant korpusa (PVC 0,5): W908 ili u dezenu fronta
+    const kantKorpusa = dz.kantKorpusa === "front" ? front : w908;
+    return { korpus, hdf, front, gornji, radna, deko: odFronta(dz.dekoDonji || "front"), dekoGornji: odFronta(dz.dekoGornji || (gornji ? "gornji" : "front")), kantKorpusa, privremeno };
 }
 function planProjekta(p, o = p.planOpcije) {
     const m = p.mere || {};
@@ -1539,7 +1545,7 @@ async function paketProjekta(p, { saSlikama = true } = {}) {
     let model = null, krojna = [], ponuda = null;
     try {
         const baza = await dezeni(), m = materijal(p, baza), plan = planProjekta(p);
-        model = modelKuhinje(plan, m); krojna = krojnaLista(model);
+        model = modelKuhinje(plan, m, obracunIzPodesavanja().kant || {}); krojna = krojnaLista(model);
         const r = obracunaj(plan, m, await ceneOkova(), { ...opcijeCene(p), ...obracunIzPodesavanja(), rucice: (p.planOpcije || {}).rucice, ploca: (p.planOpcije || {}).ploca, plocaTip: (p.planOpcije || {}).plocaTip });
         ponuda = { stavke: r.stavke, izrada: r.izrada, prevoz: r.prevoz, ukupno: r.ukupno, kurs: r.kurs, ukupnoEur: r.ukupnoEur, napomeneIzrade: r.napomeneIzrade, kantovi: { pvc: obracunIzPodesavanja().kant?.pvc, abs: obracunIzPodesavanja().kant?.abs } };
     } catch (e) { /* projekat još nema raspored */ }

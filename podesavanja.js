@@ -4,7 +4,7 @@ const KLJUC = "mist-podesavanja";
 export const PODRAZUMEVANO = {
     geminiKljuc: "",                 // korisnikov besplatni ključ sa njegovog Google naloga (Google AI Studio)
     uvecanje: 0, uvecanjeNa: "ukupno",   // % uvećanja cene (0, 5–100), na ukupnu cenu ili samo na materijal
-    procenat: 50,                    // izrada i montaža, % od materijala (podrazumevano za nove projekte)
+    procenat: 30, procenat30: true,  // izrada i montaža, % od materijala (podrazumevano 30 %, važi za sve projekte osim ručno promenjenih)
     prevozDinKm: 60, spratCena: 0,   // prevoz po km (×2), cena po spratu bez lifta
     kantPVC: 100, kantABS: 200, kantABS242: 400,   // din po metru
     radnaVisina: 85, razmak: 60, gornjiVisina: "plafon", policeGornji: "auto",   // ergonomija za nove projekte (cm)
@@ -12,7 +12,11 @@ export const PODRAZUMEVANO = {
     githubRepo: "", githubToken: ""   // sinhronizacija projekata: korisnikov privatni repozitorijum i token (upisuje korisnik)
 };
 export function podesavanja() {
-    try { return { ...PODRAZUMEVANO, ...JSON.parse(localStorage.getItem(KLJUC) || "{}") }; }
+    try {
+        const sacuvano = JSON.parse(localStorage.getItem(KLJUC) || "{}"), s = { ...PODRAZUMEVANO, ...sacuvano };
+        if (sacuvano.procenat === 50 && !sacuvano.procenat30) { s.procenat = 30; sacuvajPodesavanja(s); }   // stari podrazumevani 50 % → novi 30 % (jednom; posle se poštuje izbor)
+        return s;
+    }
     catch (e) { return { ...PODRAZUMEVANO }; }
 }
 export function sacuvajPodesavanja(p) { localStorage.setItem(KLJUC, JSON.stringify(p)); }

@@ -179,6 +179,7 @@ function saStubovima(elementi, st, z) {
 // Bočna deko maska (18 mm, u dezenu fronta, ispod radne ploče): visina korpusa + cokla, širina bočne stranice + 3 mm lesonit + 20 mm vrata.
 // Ide na slobodne krajeve donjeg reda (kraj kuhinje koji nije ugao) i na stranu korpusa do niše za samostojeći frižider.
 export const DEKO = 1.8;
+export const DEKO_MASKA_DUB = 60.3;   // cm: dubina svake bočne deko maske (donje, visoke, ram frižidera) – pravilo korisnika 603 mm
 export const IZNAD_FRIZIDERA = 18.8;   // cm: maske ugradnog frižidera idu 188 mm iznad korpusa, između njih na vrhu deko lajsna
 export const DEKO_LAJSNA_DEB = 1.8, DEKO_LAJSNA_SIR = 10, DEKO_LAJSNA_KOMAD = 270;   // položena deko lajsna na gornjim korpusima: 18 × 100 mm, komadi do 2700 mm
 // ===== Stub: grupa korpusa od poda do plafona (pravilo korisnika, 03.12.) =====
@@ -212,12 +213,12 @@ export const PROZOR_RAZMAK = 2;
 const jeDonji = e => e && !e.prazno && e.tip === "DONJI";
 function dekoMaska(visoki) {
     return { deko: true, tip: "DEKO", naziv: visoki ? "Bočna deko maska (visoki)" : "Bočna deko maska", vrsta: "Bočna deko maska", sirina: DEKO,
-        visina: visoki ? visoki.visina + (visoki.vrataPoVisini ? IZNAD_FRIZIDERA : 0) : STANDARD.donjiVisina, dubina: visoki ? STANDARD.visokarDubina : STANDARD.donjiDubina, visoki: !!visoki,
-        frizMaska: !!(visoki && visoki.vrataPoVisini), sirinaVisokog: visoki ? visoki.sirina : 0,
+        visina: visoki ? visoki.visina + (visoki.vrataPoVisini ? IZNAD_FRIZIDERA : visoki.kolona ? DEKO_LAJSNA_DEB : 0) : STANDARD.donjiVisina, dubina: visoki ? STANDARD.visokarDubina : STANDARD.donjiDubina, visoki: !!visoki,   // stub: maske do vrha deko lajsne
+        frizMaska: !!(visoki && visoki.vrataPoVisini), kolonaMaska: !!(visoki && visoki.kolona), sirinaVisokog: visoki ? visoki.sirina : 0,
         frontCount: 0, drawerCount: 0, shelfCount: 0, kol: 1, x: 0 };
 }
-// visoki korpusi koji uvek imaju deko maske sa obe strane: ugradni frižider i ostava
-const visokiSaMaskama = e => e && e.tip === "PLAKAR" && (e.vrataPoVisini || (!e.rerna && !e.mikrotalasna));
+// visoki korpusi koji uvek imaju vertikalne deko maske sa obe strane: ugradni frižider, ostava i Stub (rerna / mikrotalasna)
+const visokiSaMaskama = e => e && e.tip === "PLAKAR" && (e.kolona || e.vrataPoVisini || (!e.rerna && !e.mikrotalasna));
 function saDekoMaskama(red, z) {
     const r = red.filter(e => !e.deko), out = [];
     r.forEach((e, i) => {
@@ -371,7 +372,7 @@ export function planIzRasporeda(raspored, o) {
     const zidovi = raspored.zidovi.map(z => ({ ...z, donjiRed: z.donjiRed.map(e => e.kolona || (e.tip === "PLAKAR" && (e.rerna || e.mikrotalasna)) ? stubElement(visinaVisokara(o), e.rerna, e.mikrotalasna, e.sirina) : ({ ...e, ...(e.tip === "DONJI" && !e.prazno ? { visina: STANDARD.donjiVisina } : e.tip === "PLAKAR" ? { visina: Math.round((visinaVisokara(o) - (e.vrataPoVisini ? IZNAD_FRIZIDERA : 0)) * 10) / 10 } : {}),
         ...(e.tip === "DONJI" && !e.rerna && !e.frontCount && e.drawerCount === 3 ? { drawerCount: 4 } : {}) })) }));     // fiokar sa 3 fioke više ne postoji
     bezFiokaraUzUgao(zidovi);
-    for (const z of zidovi) { const imao = z.donjiRed.some(e => e.deko); z.donjiRed = saDekoMaskama(z.donjiRed, z); z.donjiRed.forEach(e => { if (e.deko) e.visina = e.visoki ? visinaVisokara(o) : STANDARD.donjiVisina; });
+    for (const z of zidovi) { const imao = z.donjiRed.some(e => e.deko); z.donjiRed = saDekoMaskama(z.donjiRed, z); z.donjiRed.forEach(e => { if (e.deko) e.visina = e.visoki ? visinaVisokara(o) + (e.kolonaMaska ? DEKO_LAJSNA_DEB : 0) : STANDARD.donjiVisina; });
         if (!imao) uskladiZid(z.donjiRed, z.duzina - (z.pocetak || 0)); }      // stari ručni raspored bez maski: napravi mesto za njih
     return zavrsi(zidovi, o);
 }
