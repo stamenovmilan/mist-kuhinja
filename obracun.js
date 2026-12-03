@@ -3,7 +3,7 @@
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
 import { okovOsnovni, postaviRucice } from "./okov.js";
-import { STANDARD, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD } from "./plan.js";
+import { STANDARD, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO } from "./plan.js";
 
 export const KANT = { pvc: 100, abs: 200, abs242: 400 };       // din po metru (kant + kantovanje)
 export const PREVOZ_DIN_KM = 60;
@@ -42,6 +42,8 @@ function delovi(e) {
     const W = e.sirina, H = e.visina, Dub = e.dubina, unutra = W - 2 * D;
     if (e.masina || e.deko) return { korpus: [], ledja: [] };
     const k = [];
+    // Stub – korpus sa nišama: podnica cele širine, stranice na njoj, pregrada iznad svake niše (rerna 595 mm, mikrotalasna 380 mm); bez leđa (vazduh)
+    if (e.tip === "NISE") { k.push(["podnica", W, Dub, 1], ["stranica", H - D, Dub, 2], ["pregrada niše", unutra, Dub, (e.rerna ? 1 : 0) + (e.mikrotalasna ? 1 : 0)]); return { korpus: k, ledja: [] }; }
     let ledja = [["leđa", W - 0.4, H - 0.4, 1]];
     // spoj slepog korpusa sa korpusom na drugom zidu: dupla rasponka 50 mm od dna do vrha – zadnja u dezenu korpusa (šrafi se između korpusa)
     // gornji slepi: umesto rasponki – ploča veličine bočne stranice + 2 cm (širina vrata), šrafi se između gornjeg slepog i susednog korpusa
@@ -111,13 +113,13 @@ export function obracunaj(plan, mat, cene, o = {}) {
     const dodaj = (grupa, naziv, kol, jed, cena) => { if (kol > 0) st.push({ grupa, naziv, kol: Math.round(kol * 100) / 100, jed, cena, iznos: kol * cena }); };
     let korpusM2 = 0, ledjaM2 = 0, korpusKant = 0, frontDonjiM2 = 0, frontGornjiM2 = 0, frontKant = 0, dekoM2 = 0, dekoGornjiM2 = 0;   // deko donji / gornji: u dezenu izabranog fronta
     const KN = { pvc: (o.kant && o.kant.pvc) || KANT.pvc, abs: (o.kant && o.kant.abs) || KANT.abs, abs242: (o.kant && o.kant.abs242) || KANT.abs242 };
-    for (const e of plan.elementi) {
+    for (const e of razlozi(plan.elementi)) {                        // stub: svaki njegov korpus posebno
         const d = delovi(e), f = frontovi(e);
         korpusM2 += m2(d.korpus) * e.kol; ledjaM2 += m2(d.ledja) * e.kol; korpusKant += obimDelova(d.korpus) * e.kol;
         const fm2 = m2f(f) * e.kol;
         if (e.deko && e.gornjiDeko) dekoGornjiM2 += fm2;             // gornje bočne maske
         else if (e.deko) dekoM2 += fm2;                              // donje i visoke bočne maske
-        else if (e.tip === "GORNJI" && mat.gornji) frontGornjiM2 += fm2; else frontDonjiM2 += fm2;
+        else if (e.tip === "GORNJI" && mat.gornji && !e.uStubu) frontGornjiM2 += fm2; else frontDonjiM2 += fm2;   // stub je u dezenu donjih frontova
         frontKant += obimFrontova(f) * e.kol;
     }
     // Cokla: visina 9,5 cm, celom dužinom donjeg reda svakog zida (ispod donjih korpusa i visokih ormara), u dezenu frontova + ABS kant
@@ -176,7 +178,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
 
     // Okov po pravilima iz SketchUp dodatka i aplikacije
     const okov = new Map();
-    for (const e of plan.elementi.filter(x => !x.deko)) for (const s of okovOsnovni(e)) {
+    for (const e of razlozi(plan.elementi).filter(x => !x.deko)) for (const s of okovOsnovni(e)) {
         const kljuc = s.artikal;
         const r = okov.get(kljuc) || { naziv: s.naziv, kol: 0, jed: s.jedinica };
         r.kol += s.kol; okov.set(kljuc, r);
@@ -193,6 +195,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
         dodaj("Okov", "LED napajanje 12 V", 1, "kom", cene["LED napajanje 12V"] || 0);
         if (o.ledDaljinski) dodaj("Okov", "Daljinska kontrola LED", 1, "kom", cene["Daljinska kontrola LED"] || 0);
     }
+    if ((plan.opcije || {}).popupSuko) dodaj("Okov", "Pop-up šuko utičnica u radnoj ploči", 1, "kom", cene["Pop up šuko utičnica"] || 0);
     if (donjaDuz > 0) dodaj("Okov", "Al diht lajsna za radnu ploču 4 m", Math.ceil(donjaDuz / 400), "kom", cene["Ugaona lajsna za radnu ploču 4m"] || 0);
 
     // Uvećanje cene (podešavanja): na ukupnu cenu ili samo na materijal; kupac vidi samo konačne iznose
@@ -213,8 +216,10 @@ export function obracunaj(plan, mat, cene, o = {}) {
     const mas = plan.elementi.find(e => e.masina);
     if (mas) uredjaji.push(`Mašina za sudove ugradna ${mas.sirina * 10}mm`);
     if (ima(e => e.rerna)) uredjaji.push("Ugradna rerna standardne mere");
-    uredjaji.push("Ugradna ploča za kuvanje " + (o.plocaTip === "obicna" ? "obična (staklokeramička)" : "indukciona") + ", " + (o.ploca === "mala" ? "2 ringle, 300mm" : "4 ringle, 600mm") + (ima(e => e.rerna && e.tip !== "PLAKAR") ? " (iznad ugradne rerne)" : ""));
-    if (ima(e => e.mikrotalasna)) uredjaji.push("Ugradna mikrotalasna standardnih mera");
+    const sporet = (plan.praznine || []).find(p => p.sporet);
+    if (sporet) uredjaji.push(`Samostojeći šporet ${Math.round(sporet.sirina * 10)}mm (niša ${Math.round(sporet.sirina * 10)}mm, bez radne ploče iznad)`);
+    else uredjaji.push("Ugradna ploča za kuvanje " + (o.plocaTip === "obicna" ? "obična (staklokeramička)" : "indukciona") + ", " + (o.ploca === "mala" ? "2 ringle, 300mm" : "4 ringle, 600mm") + (ima(e => e.rerna && e.tip !== "PLAKAR") ? " (iznad ugradne rerne)" : ""));
+    if (ima(e => e.mikrotalasna)) uredjaji.push(`Ugradna mikrotalasna (niša ${NISA_MIKRO * 10}mm)` + (ima(e => e.kolona && e.mikrotalasna) ? " u stubu" : ""));
     const asp = plan.elementi.find(e => e.aspirator);
     if (asp) uredjaji.push(`Aspirator ${asp.sirina * 10}mm`);
     // Sudopera nije u napomeni: računa se u ceni (kao okov u GitHub aplikaciji).
@@ -231,6 +236,11 @@ export function obracunaj(plan, mat, cene, o = {}) {
     const po = plan.opcije || {}, strujaFaza = o.strujaFaza || po.strujaFaza, ledDovod = o.ledDovod || po.ledDovod;
     if (strujaFaza) napomeneIzrade.push(strujaFaza === "tro" ? "Struja za ploču: trofazni priključak 400 V (ploča pune snage)." : strujaFaza === "mono" ? "Struja za ploču: monofazni priključak 230 V – ploča do 7,4 kW (proveriti osigurač)." : "Struja za ploču: vrsta priključka nije poznata – proveriti na licu mesta.");
     if (ledDovod && ledDovod !== "nema") napomeneIzrade.push(ledDovod === "prekidac" ? "LED trake ispod gornjih: postoji dovod iznad pločica sa prekidačem – LED se vezuje na prekidač." : "LED trake ispod gornjih: dovod iznad pločica bez prekidača – LED sa senzorom ili daljinskim.");
+    plan.elementi.filter(e => e.kolona).forEach(e => napomeneIzrade.push(`${e.naziv}: stub od poda do plafona (vrh ${Math.round((STANDARD.nogice + e.visina) * 10)}mm) – tri korpusa: ` + e.delovi.map(d => `${d.naziv.replace(/^Stub – /, "")} ${Math.round(d.visina * 10)}mm`).join(", ") + `. Niše: ${[e.rerna && `rerna ${NISA_STUB * 10}mm`, e.mikrotalasna && `mikrotalasna ${NISA_MIKRO * 10}mm`].filter(Boolean).join(", ")}; korpus sa nišama bez leđa (vazduh).`));
+    if ((plan.opcije || {}).popupSuko) napomeneIzrade.push("Pop-up šuko: otvor u radnoj ploči po šablonu proizvođača, dovod struje ispod radne ploče.");
+    (plan.zidovi || []).forEach(z => { const g = z.gornjiRed.filter(x => x.iznadProzora); if (!g.length) return;
+        napomeneIzrade.push(`Prozor (${z.naziv}): gornji korpusi pored prozora staju 20mm od bočne strane prozora; iznad prozora ${g.length > 1 ? g.length + " korpusa" : "korpus"} ${g.map(x => `${Math.round(x.sirina * 10)}×${Math.round(x.visina * 10)}mm`).join(" + ")}, 20mm iznad prozora.`
+            + (g.some(x => x.bezAspiratora) ? " Ploča za kuvanje je ispod prozora – nema mesta za gornji aspirator (predlog: aspirator u ploči ili zidni pored prozora)." : "")); });
     plan.elementi.filter(e => e.aspirator && e.tip === "GORNJI").forEach(e => napomeneIzrade.push(`Gornji za aspirator ${Math.round(e.sirina * 10)}mm: otvor Ø130mm za crevo aspiratora F120 kroz policu i gornju horizontalu (iznad motora aspiratora).`));
     return {
         stavke: st, nemaCene, uredjaji, napomeneIzrade,

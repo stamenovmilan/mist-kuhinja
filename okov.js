@@ -72,7 +72,7 @@ function okovOsnovni(e) {
     // Element sa žicom, i donji element sa rernom, nema šarke.
     let sarki = 0; // ukupno šarki (ravne + slepi ugao) za 1 element
     if (!e.zica && !rernaSaFiokom(e)) {
-        const n = e.tip === "PLAKAR" ? 3 : 2, sl = Math.min(fr, Math.round(Number(e.slepiUgao) || 0));
+        const n = e.tip === "PLAKAR" || (e.uStubu && e.visina > 100) ? 3 : 2, sl = Math.min(fr, Math.round(Number(e.slepiUgao) || 0));
         dodaj("sarke", (fr - sl) * n * k);
         dodaj("slepi", sl * n * k);
         sarki = fr * n;
@@ -82,7 +82,7 @@ function okovOsnovni(e) {
     if (rucice) { dodaj("rucice", (fr + fioke) * k); dodaj("srucica", (fr + fioke) * 2 * k); }
     else dodaj("push", (fr + fioke) * k);
     if (e.tip === "DONJI" || e.tip === "KUHINJA") { const ng = 4 + (Number(e.slepiUgao) && Number(e.sirina) > 60 ? 2 : 0); dodaj("nogice", ng * k); dodaj("s418", ng * 4 * k); } // slepi korpus širi od 60 cm: + 2 srednje nogice // 4 nogice, po 4 šrafa 4×18
-    if (e.tip === "GORNJI" || e.aspirator) { dodaj("nosaci", 2 * k); dodaj("tipl1080", 2 * k); dodaj("s680", 2 * k); }
+    if ((e.tip === "GORNJI" && !e.uStubu) || e.aspirator) { dodaj("nosaci", 2 * k); dodaj("tipl1080", 2 * k); dodaj("s680", 2 * k); }
     if (e.aspirator) { dodaj("aspirator", k); dodaj("crevo", k); }
     if (e.zica) {
         dodaj("zica", k);

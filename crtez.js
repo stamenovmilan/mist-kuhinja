@@ -95,6 +95,11 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
         for (let c = 0; c < z.duzina; c += 20) s.el("line", { x1: X(c), x2: X(c), y1: y(GORNJI_DNO), y2: y(RADNA_VRH), stroke: B.fuga, "stroke-width": .6 });
         for (let v = RADNA_VRH; v < GORNJI_DNO; v += 10) s.el("line", { x1: X(0), x2: X(z.duzina), y1: y(v), y2: y(v), stroke: B.fuga, "stroke-width": .6 });
         s.el("line", { x1: X(0) - 10, x2: X(z.duzina) + 10, y1: y(0), y2: y(0), stroke: B.linija, "stroke-width": 1.5 });
+        for (const p of ((plan.opcije || {}).prozori || []).filter(p => p && p.zid === z.kljuc && p.sirina > 0)) {     // prozor (iza korpusa)
+            const p0 = Number(p.parapet) || 90, p1 = Math.min(H - 5, p0 + (Number(p.visina) || 140));
+            s.el("rect", { x: X(p.x), y: y(p1), width: p.sirina * S, height: (p1 - p0) * S, fill: "#dcecf7", stroke: "#5b8db3", "stroke-width": 1.5 });
+            s.el("line", { x1: X(p.x + p.sirina / 2), x2: X(p.x + p.sirina / 2), y1: y(p1), y2: y(p0), stroke: "#5b8db3" });
+        }
         for (const e of z.donjiRed) {
             const x = X(e.x), w = e.sirina * S;
             if (e.tip === "PLAKAR" && e.vrataPoVisini) s.el("rect", { x: X(e.x), y: y(STANDARD.nogice + e.visina + 18.8), width: e.sirina * S, height: 1.8 * S, fill: fK, stroke: B.linija, "stroke-width": .8 });   // lajsna iznad frižidera
@@ -108,6 +113,14 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
                 [[0, fK, vrhK + 1.8], [DEKO_CM, B.korpus, vrhK], [e.sirina - 2 * DEKO_CM, B.korpus, vrhK], [e.sirina - DEKO_CM, fK, vrhK + 1.8]].forEach(([a, boja, h]) =>
                     s.el("rect", { x: x + a * S, y: y(h), width: d, height: h * S, fill: boja, stroke: B.linija, "stroke-width": .8 }));
                 s.el("rect", { x: x + 2 * d, y: y(vrhK + 1.8), width: w - 4 * d, height: 1.8 * S, fill: fK, stroke: B.linija, "stroke-width": .8 });   // deko lajsna preko vrha
+            }
+            if (e.sporet) {                                            // samostojeći šporet: niša 600 mm, bez radne ploče
+                const sv = 85, sw = (e.sirina - 0.4) * S;
+                s.el("rect", { x: x + 0.2 * S, y: y(sv), width: sw, height: (sv - 1) * S, fill: "#e9e6e1", stroke: B.tanka, "stroke-dasharray": "6 5" });
+                s.el("rect", { x: x + 0.2 * S, y: y(sv), width: sw, height: 4 * S, fill: B.crno });
+                s.el("rect", { x: x + 6, y: y(sv - 12), width: sw - 12, height: 38 * S, fill: "none", stroke: B.tanka });
+                s.el("text", { x: x + w / 2, y: y(sv / 2) + 20, "text-anchor": "middle", "font-size": 11, fill: B.tanka }, "šporet");
+                continue;
             }
             if (e.prazno && !e.maska) {
                 const fv = e.frizVisina || 186, fs = (e.frizSirina || e.sirina - 2) * S;   // frižider na sredini niše
@@ -126,8 +139,23 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             s.el("rect", { x, y: y(STANDARD.nogice), width: w, height: STANDARD.nogice * S, fill: fD, stroke: B.linija, "stroke-width": .5 });   // cokla u dezenu donjeg fronta
             if (e.tip !== "PLAKAR") s.el("rect", { x: x - 1, y: y(RADNA_VRH), width: w + 2, height: STANDARD.radnaDebljina * S, fill: fR, stroke: B.linija, "stroke-width": .8 });
             if (e.maska) continue;
-            if (!e.rerna && !e.vrataPoVisini) visinePolica(e).forEach(cm => { const yy = fy + fh - cm * S; s.el("line", { x1: fx + 3, x2: fx + fw - 3, y1: yy, y2: yy, stroke: B.linija, "stroke-width": 1, "stroke-dasharray": "5 4", opacity: .75, "pointer-events": "none" }); });   // police (isprekidano)
-            if (e.drawerCount && !e.frontCount) {                       // fiokar: frontovi 100 / 150 / (150) / duboka
+            if (!e.rerna && !e.vrataPoVisini && !e.kolona) visinePolica(e).forEach(cm => { const yy = fy + fh - cm * S; s.el("line", { x1: fx + 3, x2: fx + fw - 3, y1: yy, y2: yy, stroke: B.linija, "stroke-width": 1, "stroke-dasharray": "5 4", opacity: .75, "pointer-events": "none" }); });   // police (isprekidano)
+            if (e.kolona) {                                             // Stub: tri korpusa – dole fiokar, u sredini niše (rerna, mikrotalasna), gore dvoja vrata
+                const zz = cm => y(STANDARD.nogice + cm), [d1, d2, d3] = e.delovi;
+                [d2.z0, d3.z0].forEach(c => s.el("line", { x1: fx, x2: fx + fw, y1: zz(c), y2: zz(c), stroke: B.linija, "stroke-width": 2 }));
+                const y1 = zz(d1.visina), { g, vrh } = graniceFioka({ ...e, ...d1 });
+                g.forEach(cm => s.el("line", { x1: fx, x2: fx + fw, y1: y1 + cm * S, y2: y1 + cm * S, stroke: B.linija, "stroke-width": 1.2 }));
+                vrh.forEach(cm => rucica(fx + fw / 2, y1 + (cm + 4) * S, Math.min(60, fw * .45), 0, true));
+                let zc = d2.z0 + 1.8;
+                for (const [ima, vis, t] of [[d2.rerna, 59.5, "rerna"], [d2.mikrotalasna, 38, "mikrotalasna"]]) if (ima) {
+                    s.el("rect", { x: fx + 3, y: zz(zc + vis), width: fw - 6, height: vis * S, fill: B.korpus, stroke: B.tanka, "stroke-dasharray": "4 4" });
+                    s.el("text", { x: fx + fw / 2, y: zz(zc + vis / 2) + 4, "text-anchor": "middle", "font-size": 10, fill: B.tanka }, t);
+                    zc += vis + 1.8;
+                }
+                const yt = zz(d3.z0 + d3.visina), yb = zz(d3.z0);
+                s.el("line", { x1: fx + fw / 2, x2: fx + fw / 2, y1: yt, y2: yb, stroke: B.linija, "stroke-width": 1.2 });
+                rucica(fx + fw / 2 - 8, yb - 22, 0, 26, false); rucica(fx + fw / 2 + 8, yb - 22, 0, 26, false);
+            } else if (e.drawerCount && !e.frontCount) {                       // fiokar: frontovi 100 / 150 / (150) / duboka
                 const { g, vrh } = graniceFioka(e);
                 g.forEach(cm => s.el("line", { x1: fx, x2: fx + fw, y1: fy + cm * S, y2: fy + cm * S, stroke: B.linija, "stroke-width": 1.2 }));
                 vrh.forEach(cm => rucica(fx + fw / 2, fy + (cm + 4) * S, Math.min(60, fw * .45), 0, true));
@@ -458,6 +486,23 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
             ruc(b, .3, b.z0 + fH - 5, .7, b.z0 + fH - 5);
             return;
         }
+        if (e.kolona) {                                                             // Stub: granice tri korpusa, fioke dole, niše, dvoja vrata gore
+            const [d1, d2, d3] = e.delovi, zN = cm => b.z0 + cm;
+            linija(naFrontu(b, 0, zN(d2.z0)), naFrontu(b, 1, zN(d2.z0))); linija(naFrontu(b, 0, zN(d3.z0)), naFrontu(b, 1, zN(d3.z0)));
+            const { g, vrh } = graniceFioka({ ...e, ...d1 });
+            g.forEach(cm => linija(naFrontu(b, 0, zN(d1.visina - cm)), naFrontu(b, 1, zN(d1.visina - cm))));
+            vrh.forEach(cm => { const zz = zN(d1.visina - cm - 4); ruc(b, .3, zz, .7, zz); });
+            let zc = d2.z0 + 1.8;
+            for (const [ima, vis, mikro] of [[d2.rerna, 59.5, false], [d2.mikrotalasna, 38, true]]) if (ima) {
+                const a = zN(zc), c = zN(zc + vis);
+                if (render) { panel(b, rel(1), 1 - rel(1), a, c, B.staklo); if (mikro) panel(b, .72, 1 - rel(2), a + 3, c - 3, B.celik); else { panel(b, rel(1), 1 - rel(1), c - 9, c, B.celik); ruc(b, rel(10), c - 12, 1 - rel(10), c - 12); } }
+                else panel(b, rel(1), 1 - rel(1), a, c, "none", { "stroke-dasharray": "4 4", stroke: B.tanka });
+                zc += vis + 1.8;
+            }
+            linija(naFrontu(b, .5, zN(d3.z0)), naFrontu(b, .5, b.z1));
+            ruc(b, .5 - rel(6), zN(d3.z0) + 6, .5 - rel(6), zN(d3.z0) + 26); ruc(b, .5 + rel(6), zN(d3.z0) + 6, .5 + rel(6), zN(d3.z0) + 26);
+            return;
+        }
         if (e.tip === "PLAKAR" && e.rerna) {                                        // visokar: rerna + mikrotalasna
             const zO = STANDARD.nogice + 80, zM = zO + 62;
             if (render) {
@@ -725,13 +770,14 @@ export function crtajProstor(m, aktivna = null, potvrdjene = new Set()) {
         const naZidu = zk => (vise ? (zk || "A") : "A") === z.k;
         // prozor
         if (m.prozorSirina > 0 && naZidu(m.prozorZid)) {
-            const p0 = m.prozorParapet || 90, p1 = Math.min(H - 25, p0 + 120);
+            const p0 = m.prozorParapet || 90, p1 = Math.min(H - 25, p0 + (m.prozorVisina || 140));
             s.el("rect", { x: X(m.prozorOd || 0), y: y(p1), width: m.prozorSirina * S, height: (p1 - p0) * S, fill: "#dcecf7", stroke: "#5b8db3", "stroke-width": 1.5 });
             s.el("line", { x1: X((m.prozorOd || 0) + m.prozorSirina / 2), x2: X((m.prozorOd || 0) + m.prozorSirina / 2), y1: y(p1), y2: y(p0), stroke: "#5b8db3" });
             s.el("text", { x: X((m.prozorOd || 0) + m.prozorSirina / 2), y: y(p1) - 4, "text-anchor": "middle", "font-size": 11, fill: "#5b8db3" }, "prozor");
             kotaH(X(0), X(m.prozorOd || 0), y((p0 + p1) / 2), "prozorOd", m.prozorOd || 0);
             kotaH(X(m.prozorOd || 0), X((m.prozorOd || 0) + m.prozorSirina), y(p0) + 18, "prozorSirina", m.prozorSirina);
             kotaV(X((m.prozorOd || 0) + m.prozorSirina) + 16, 0, p0, "prozorParapet", p0);
+            kotaV(X((m.prozorOd || 0) + m.prozorSirina) + 16, p0, p1, "prozorVisina", p1 - p0);
         }
         // voda i odvod
         if (m.voda != null && naZidu(m.vodaZid)) {
@@ -829,7 +875,7 @@ export function crtajProstor3D(m, aktivna = null, potvrdjene = new Set()) {
     const naZidu = zk => zidovi.find(z => z.k === (vise ? (zk || "A") : "A"));
     // prozor
     if (m.prozorSirina > 0) {
-        const z = naZidu(m.prozorZid), o = m.prozorOd || 0, p0 = m.prozorParapet || 90, p1 = Math.min(H - 25, p0 + 120);
+        const z = naZidu(m.prozorZid), o = m.prozorOd || 0, p0 = m.prozorParapet || 90, p1 = Math.min(H - 25, p0 + (m.prozorVisina || 140));
         s.el("polygon", { points: tp([z.t(o, p0), z.t(o + m.prozorSirina, p0), z.t(o + m.prozorSirina, p1), z.t(o, p1)]), fill: "#dcecf7", stroke: "#5b8db3", "stroke-width": 1.5 });
         kota(z.t(0, (p0 + p1) / 2), z.t(o, (p0 + p1) / 2), "prozorOd", o);
         kota(z.t(o, p0 - 10), z.t(o + m.prozorSirina, p0 - 10), "prozorSirina", m.prozorSirina, 16);
