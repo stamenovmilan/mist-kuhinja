@@ -248,6 +248,7 @@ Nova verzija je učitana (restart nije potreban).")
       koren.name = "MiSt kuhinja – #{naziv}"
       zidovi = (m["zidovi"] || []).map { |z| [z["kljuc"], z] }.to_h
       broj = 0
+      definicije = {}                                # isti delovi = ista komponenta (kopije)
       stubovi = {}                                   # Stub: jedna grupa „Stub …“, u njoj tri korpusa (svaki svoja grupa sa frontovima)
       m["elementi"].each do |el|
         z = zidovi[el["zid"]] || { "pocetak" => [0, 0], "pravac" => [1, 0], "normala" => [0, 1] }
@@ -265,7 +266,7 @@ Nova verzija je učitana (restart nije potreban).")
         g = roditelj.entities.add_group
         g.name = el["naziv"].to_s
         g.set_attribute("mist", "vrsta", el["deoStuba"] ? "stub_#{el['deoStuba']}" : "korpus")
-        el["delovi"].each { |d| ploca(g.entities, d, el["x"].to_f, z, mats); broj += 1 }
+        el["delovi"].each { |d| ploca(g.entities, d, el["x"].to_f, z, mats, definicije); broj += 1 }
       end
       bez_slika = paket.reject { |k, _| k == "slike" }
       koren.set_attribute("mist", "paket", JSON.generate(bez_slika))
@@ -286,7 +287,7 @@ Nova verzija je učitana (restart nije potreban).")
         next unless d
         ime = "#{d['sifra']} #{d['naziv']}".strip[0, 80]
         mat = model.materials[ime] || model.materials.add(ime)
-        mat.color = { "korpus" => [240, 240, 236], "hdf" => [205, 185, 150], "radna" => [150, 145, 140] }[kljuc] || [201, 180, 143]
+        mat.color = { "korpus" => [240, 240, 236], "hdf" => [246, 246, 243], "radna" => [150, 145, 140] }[kljuc] || [201, 180, 143]   # lesonit: beli HDF 101
         tekstura(mat, d["slika"]) if d["slika"] && !mat.texture
         deb = (d["debljina"].to_f * 10).round(1)
         mat.set_attribute(OCL, "type", OCL_PLOCA)
@@ -354,20 +355,31 @@ Nova verzija je učitana (restart nije potreban).")
     end
 
     # jedna ploča: kvadar u koordinatama zida → grupa sa materijalom; bočne strane sa kantom dobijaju materijal kanta
-    def ploca(ents, d, ex, z, mats)
+    # jedna ploča = KOMPONENTA (OpenCutList prepoznaje delove za krojnu listu po komponentama).
+    # Isti delovi (isti naziv, mere, materijal i kant) su ista komponenta – kopije, pa OpenCutList broji količinu.
+    # Komponenta je nacrtana u svojim osama (x duž zida, y od zida, z gore), a kopija se postavlja na mesto u zidu.
+    def ploca(ents, d, ex, z, mats, definicije = {})
       x0, x1, y0, y1, z0, z1 = d["box"].map(&:to_f)
       po, pr, no = z["pocetak"].map(&:to_f), z["pravac"].map(&:to_f), z["normala"].map(&:to_f)
-      tacka = lambda { |x, y, h| Geom::Point3d.new((po[0] + pr[0] * (ex + x) + no[0] * y).cm, (po[1] + pr[1] * (ex + x) + no[1] * y).cm, h.cm) }
-      g = ents.add_group
-      g.name = d["naziv"].to_s
-      lice = g.entities.add_face(tacka.call(x0, y0, z0), tacka.call(x1, y0, z0), tacka.call(x1, y1, z0), tacka.call(x0, y1, z0))
-      lice.reverse! if lice.normal.z > 0
-      lice.pushpull(-(z1 - z0).cm)
-      mat = mats[d["mat"]]
-      g.material = mat if mat
-      g.entities.grep(Sketchup::Face).each { |f| f.material = mat } if mat
-      kant(g, d, [x1 - x0, y1 - y0, z1 - z0], pr, no, mats)
-      g
+      dim = [x1 - x0, y1 - y0, z1 - z0].map { |v| v.round(2) }
+      naziv = d["naziv"].to_s.strip
+      naziv = "ploča" if naziv.empty?
+      kljuc = [naziv, dim, d["mat"], (d["kant"] || {}).values_at("d1", "d2", "s1", "s2")].to_s
+      defn = definicije[kljuc] ||= begin
+        model = Sketchup.active_model
+        df = model.definitions.add(naziv)
+        lice = df.entities.add_face([0, 0, 0], [dim[0].cm, 0, 0], [dim[0].cm, dim[1].cm, 0], [0, dim[1].cm, 0])
+        lice.reverse! if lice.normal.z > 0
+        lice.pushpull(-dim[2].cm)
+        mat = mats[d["mat"]]
+        df.entities.grep(Sketchup::Face).each { |f| f.material = mat } if mat
+        kant(df, d, dim, [1, 0], [0, 1], mats)                 # kant u osama komponente
+        df.set_attribute("mist", "mat", d["mat"].to_s)
+        df
+      end
+      pocetak = Geom::Point3d.new((po[0] + pr[0] * (ex + x0) + no[0] * y0).cm, (po[1] + pr[1] * (ex + x0) + no[1] * y0).cm, z0.cm)
+      tr = Geom::Transformation.axes(pocetak, Geom::Vector3d.new(pr[0], pr[1], 0), Geom::Vector3d.new(no[0], no[1], 0), Z_AXIS)
+      ents.add_instance(defn, tr)
     end
 
     # kant: d1/d2 = ivice duž dužine ploče, s1/s2 = ivice duž širine (isto pravilo kao krojna lista u aplikaciji)
