@@ -266,7 +266,20 @@ Nova verzija je učitana (restart nije potreban).")
         g = roditelj.entities.add_group
         g.name = el["naziv"].to_s
         g.set_attribute("mist", "vrsta", el["deoStuba"] ? "stub_#{el['deoStuba']}" : "korpus")
-        el["delovi"].each { |d| ploca(g.entities, d, el["x"].to_f, z, mats, definicije); broj += 1 }
+        fioke = {}                                   # svaka fioka je grupa u korpusu: kutija (prednja, zadnja, bočne, dno) + front fioke
+        el["delovi"].each do |d|
+          cilj = g
+          if d["fioka"]
+            cilj = fioke[d["fioka"]] ||= begin
+              fg = g.entities.add_group
+              fg.name = d["fioka"] == "ispod rerne" ? "Fioka ispod rerne" : "Fioka #{d['fioka']}"
+              fg.set_attribute("mist", "vrsta", "fioka")
+              fg
+            end
+          end
+          ploca(cilj.entities, d, el["x"].to_f, z, mats, definicije)
+          broj += 1
+        end
       end
       bez_slika = paket.reject { |k, _| k == "slike" }
       koren.set_attribute("mist", "paket", JSON.generate(bez_slika))
@@ -287,8 +300,13 @@ Nova verzija je učitana (restart nije potreban).")
         next unless d
         ime = "#{d['sifra']} #{d['naziv']}".strip[0, 80]
         mat = model.materials[ime] || model.materials.add(ime)
-        mat.color = { "korpus" => [240, 240, 236], "hdf" => [246, 246, 243], "radna" => [150, 145, 140] }[kljuc] || [201, 180, 143]   # lesonit: beli HDF 101
+        # dezen sa slikom: samo slika (boja preko slike bi je obojila – „isti naziv, druga boja“); bez slike: osnovna boja
         tekstura(mat, d["slika"]) if d["slika"] && !mat.texture
+        if mat.texture
+          mat.color = nil                                  # vraća pravi dezen ako je ranije pogrešno obojen
+        else
+          mat.color = { "korpus" => [240, 240, 236], "hdf" => [246, 246, 243], "radna" => [150, 145, 140] }[kljuc] || [201, 180, 143]   # lesonit: beli HDF 101
+        end
         deb = (d["debljina"].to_f * 10).round(1)
         mat.set_attribute(OCL, "type", OCL_PLOCA)
         mat.set_attribute(OCL, "thickness", "#{deb}mm")
@@ -313,8 +331,9 @@ Nova verzija je učitana (restart nije potreban).")
 
     def kant_materijal(model, ime, k)
       mat = model.materials[ime] || model.materials.add(ime)
-      if k["slika"].to_s =~ %r{\Ahttps?://}
-        tekstura(mat, k["slika"]) unless mat.texture
+      tekstura(mat, k["slika"]) if k["slika"].to_s =~ %r{\Ahttps?://} && !mat.texture
+      if mat.texture
+        mat.color = nil                                    # kant u dezenu: prava slika dezena, bez bojenja
       else
         mat.color = k["boja"].is_a?(Array) ? k["boja"] : (k["vrsta"] == "PVC" ? [240, 240, 236] : [120, 95, 70])
       end
@@ -344,8 +363,14 @@ Nova verzija je učitana (restart nije potreban).")
       return unless url =~ %r{\Ahttps?://}
       put = File.join(Dir.tmpdir, "mist_#{url.hash.abs}#{File.extname(URI(url).path)[0, 5]}")
       unless File.exist?(put)
-        odg = Net::HTTP.get_response(URI(url))
-        return unless odg.code == "200"
+        adresa = url
+        odg = nil
+        4.times do                                       # prati preusmerenja (301/302) do slike
+          odg = Net::HTTP.get_response(URI(adresa))
+          break unless odg.is_a?(Net::HTTPRedirection) && odg["location"]
+          adresa = URI.join(adresa, odg["location"]).to_s
+        end
+        return unless odg && odg.code == "200"
         File.binwrite(put, odg.body)
       end
       mat.texture = put

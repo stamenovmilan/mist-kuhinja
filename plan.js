@@ -48,6 +48,10 @@ function popuni(duzina) {
 
 // Ugaoni (slepi) elementi: deo uz ugao je fiksan i pokriven elementima drugog zida – ne broji se kao front.
 export const UGAO = { donjiSirina: 100, donjiSlepo: 60, gornjiSirina: 65, gornjiSlepo: 32 };
+// Spoj slepog ugla i drugog zida: 50 mm razmaka između slepog fronta i prvog korpusa drugog zida; u razmaku dve maske 50 mm
+// (napred u dezenu fronta sa ABS, iza u boji korpusa). Donji red drugog zida počinje od ugla: lesonit + dubina korpusa + front + 50 mm.
+export const RAZMAK_UGLA = 5;
+export const pocetakUgla = () => Math.round((0.3 + STANDARD.donjiDubina + 1.8 + RAZMAK_UGLA) * 10) / 10;
 
 /**
  * o: { oblik: "ravna"|"L", duzina, duzina2 (L: čeoni zid), visinaProstora,
@@ -65,8 +69,8 @@ export function napraviPlan(o) {
     // visoki ormar: vrh u liniji sa gornjim elementima (ukupno 2000–2370 mm), ne viši od prostora
     const vVis = visinaVisokara(o);
     const zidA = { kljuc: "A", naziv: L ? "Levi zid" : "Zid", duzina: Math.max(120, Math.round(o.duzina || 300)), levo: [], desno: [], obavezni: [] };
-    const zidB = L ? { kljuc: "B", naziv: "Čeoni zid", duzina: Math.max(U ? 180 : 90, Math.round(o.duzina2 || 240)), levo: [], desno: [], obavezni: [], pocetak: UGAO.donjiSlepo, pocetakGornji: UGAO.gornjiSlepo } : null;
-    const zidC = U ? { kljuc: "C", naziv: "Desni zid", duzina: Math.max(90, Math.round(o.duzina3 || 240)), levo: [], desno: [], obavezni: [], pocetak: UGAO.donjiSlepo, pocetakGornji: UGAO.gornjiSlepo } : null;
+    const zidB = L ? { kljuc: "B", naziv: "Čeoni zid", duzina: Math.max(U ? 180 : 90, Math.round(o.duzina2 || 240)), levo: [], desno: [], obavezni: [], pocetak: pocetakUgla(), pocetakGornji: UGAO.gornjiSlepo } : null;
+    const zidC = U ? { kljuc: "C", naziv: "Desni zid", duzina: Math.max(90, Math.round(o.duzina3 || 240)), levo: [], desno: [], obavezni: [], pocetak: pocetakUgla(), pocetakGornji: UGAO.gornjiSlepo } : null;
     const zidovi = [zidA, zidB, zidC].filter(Boolean);
     (o.naziviZidova || []).forEach((n, i) => { if (zidovi[i] && n) zidovi[i].naziv = n; });      // izabrani zidovi (npr. čeoni + desni)
 
@@ -369,8 +373,8 @@ export function raspodeliOstatak(red, ostatak) { return uskladiZid(red, red.redu
 // Ručni raspored: { zidovi: [{ kljuc, naziv, duzina, pocetak, pocetakGornji, donjiRed: [...] }] } – širine menja korisnik.
 export function planIzRasporeda(raspored, o) {
     postaviMere(o);
-    const zidovi = raspored.zidovi.map(z => ({ ...z, donjiRed: z.donjiRed.map(e => e.kolona || (e.tip === "PLAKAR" && (e.rerna || e.mikrotalasna)) ? stubElement(visinaVisokara(o), e.rerna, e.mikrotalasna, e.sirina) : ({ ...e, ...(e.tip === "DONJI" && !e.prazno ? { visina: STANDARD.donjiVisina } : e.tip === "PLAKAR" ? { visina: Math.round((visinaVisokara(o) - (e.vrataPoVisini ? IZNAD_FRIZIDERA : 0)) * 10) / 10 } : {}),
-        ...(e.tip === "DONJI" && !e.rerna && !e.frontCount && e.drawerCount === 3 ? { drawerCount: 4 } : {}) })) }));     // fiokar sa 3 fioke više ne postoji
+    const zidovi = raspored.zidovi.map(z => ({ ...z, ...(z.pocetak > 0 ? { pocetak: pocetakUgla() } : {}), donjiRed: z.donjiRed.map(e => e.kolona || (e.tip === "PLAKAR" && (e.rerna || e.mikrotalasna)) ? stubElement(visinaVisokara(o), e.rerna, e.mikrotalasna, e.sirina) : ({ ...e, ...(e.tip === "DONJI" && !e.prazno ? { visina: STANDARD.donjiVisina } : e.tip === "PLAKAR" ? { visina: Math.round((visinaVisokara(o) - (e.vrataPoVisini ? IZNAD_FRIZIDERA : 0)) * 10) / 10 } : {}),
+        })) }));
     bezFiokaraUzUgao(zidovi);
     for (const z of zidovi) { const imao = z.donjiRed.some(e => e.deko); z.donjiRed = saDekoMaskama(z.donjiRed, z); z.donjiRed.forEach(e => { if (e.deko) e.visina = e.visoki ? visinaVisokara(o) + (e.kolonaMaska ? DEKO_LAJSNA_DEB : 0) : STANDARD.donjiVisina; });
         if (!imao) uskladiZid(z.donjiRed, z.duzina - (z.pocetak || 0)); }      // stari ručni raspored bez maski: napravi mesto za njih
@@ -429,8 +433,8 @@ export function promeniVrstu(zidovi, e, vrsta, n) {
         Object.assign(e, { hasSink: false, rerna: false, drawerCount: 0, frontCount: 1, zica: true, shelfCount: 0, rucnoVrata: true });
         e.vrsta = "Element za žicu"; e.naziv = `Element za žicu ${e.sirina}`;
     }
-    else if (vrsta === "fiokar") {                                    // uvek 4 fioke; n = "A" (150+150+duboka) ili "B" (dve jednake duboke)
-        Object.assign(e, { hasSink: false, rerna: false, frontCount: 0, drawerCount: 4, dveDuboke: n === "B", shelfCount: 0 });
+    else if (vrsta === "fiokar") {                                    // n = "A" 150+150+150+duboka, "B" 150+150+duboka (3 fioke), "C" 150+150+dve duboke
+        Object.assign(e, { hasSink: false, rerna: false, frontCount: 0, drawerCount: n === "B" ? 3 : 4, dveDuboke: n === "C", shelfCount: 0 });
         e.vrsta = "Fiokar"; e.naziv = `Fiokar ${e.sirina}`;
     } else if (vrsta === "sudopera") {
         svi.filter(x => x !== e && x.hasSink).forEach(x => uVrata(x));

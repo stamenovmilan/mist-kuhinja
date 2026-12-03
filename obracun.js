@@ -28,13 +28,14 @@ const KLIZAC_ZAZOR = 2.6;        // kutija fioke je uža od unutrašnjosti korpu
 export function visineFrontovaFioka(e) {                        // cm, odozgo nadole
     const n = Math.round(e.drawerCount || 0), H = e.visina;
     if (!n) return [];
-    // fiokar ima uvek 4 fioke: A = 100 + 150 + 150 + duboka; B (dveDuboke) = 100 + 150 + dve jednake duboke
+    // fiokar (pravilo korisnika 03.12.): prva i druga fioka uvek 150 mm
+    // A = 150 + 150 + 150 + duboka (4 fioke); B = 150 + 150 + duboka (3 fioke); C (dveDuboke) = 150 + 150 + dve jednake duboke (4 fioke)
     if (n >= 4 && e.dveDuboke) {
-        const ostatak = H - FUGA - 25 - FUGA * 3;
+        const ostatak = H - FUGA - 30 - FUGA * 3;
         const d = Math.round(ostatak / 2 * 10) / 10;
-        return [10, 15, d, Math.round((ostatak - d) * 10) / 10];
+        return [15, 15, d, Math.round((ostatak - d) * 10) / 10];
     }
-    const fiksne = n >= 4 ? [10, 15, 15] : n === 3 ? [10, 15] : n === 2 ? [15] : [];
+    const fiksne = n >= 4 ? [15, 15, 15] : n === 3 ? [15, 15] : n === 2 ? [15] : [];
     const duboka = H - FUGA - fiksne.reduce((a, x) => a + x, 0) - FUGA * fiksne.length;
     return [...fiksne, Math.round(duboka * 10) / 10];
 }

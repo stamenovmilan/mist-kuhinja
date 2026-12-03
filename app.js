@@ -10,7 +10,7 @@ import { podesavanja, sacuvajPodesavanja, osveziKurs } from "./podesavanja.js";
 import { poveziLaser, laserPodrzan, laserPovezan, naMeru } from "./laser.js";
 let laserCilj = null;
 
-const VERZIJA = "1.5.0";
+const VERZIJA = "1.5.3";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -1141,8 +1141,9 @@ async function korakPredlog(p, sl, deo = "raspored") {
                 cip("1 vrata", vr === "vrata" && e.frontCount === 1, () => promeniVrstuKorpusa(plan, zi, ei, "vrata", 1), "v1"),
                 cip("2 vrata", vr === "vrata" && e.frontCount === 2, () => promeniVrstuKorpusa(plan, zi, ei, "vrata", 2), "v2"),
                 ...(uzSlepiUgao(z, ei) ? [] : [                                                     // fiokar nikada uz slepi ugao
-                cip("Fiokar 150+150", vr === "fiokar" && !e.dveDuboke, () => promeniVrstuKorpusa(plan, zi, ei, "fiokar", "A"), "fA"),
-                cip("Fiokar 2 duboke", vr === "fiokar" && !!e.dveDuboke, () => promeniVrstuKorpusa(plan, zi, ei, "fiokar", "B"), "fB")]),
+                cip("Fiokar 150+150+150", vr === "fiokar" && !e.dveDuboke && e.drawerCount >= 4, () => promeniVrstuKorpusa(plan, zi, ei, "fiokar", "A"), "fA"),
+                cip("Fiokar 150+150 + duboka", vr === "fiokar" && e.drawerCount === 3, () => promeniVrstuKorpusa(plan, zi, ei, "fiokar", "B"), "fB"),
+                cip("Fiokar 150+150 + 2 duboke", vr === "fiokar" && !!e.dveDuboke, () => promeniVrstuKorpusa(plan, zi, ei, "fiokar", "C"), "fC")]),
                 cip("Žica", vr === "zica", () => promeniVrstuKorpusa(plan, zi, ei, "zica"), "zica"),
                 cip("Sudopera", vr === "sudopera", () => promeniVrstuKorpusa(plan, zi, ei, "sudopera"), "sud"),
                 cip("Rerna", vr === "rerna", () => promeniVrstuKorpusa(plan, zi, ei, "rerna"), "rerna")) : null,
@@ -1649,8 +1650,9 @@ function ikonaKorpusa(v) {
     r(6, 56, 48, 5, "#c9b48f");                                             // cokla
     if (v === "v1") { r(7, 11, 46, 44); el("rect", { x: 46, y: 15, width: 2.2, height: 10, fill: "#2a2018", rx: 1 }); }
     else if (v === "v2") { r(7, 11, 22.5, 44); r(30.5, 11, 22.5, 44); el("rect", { x: 25, y: 15, width: 2.2, height: 10, fill: "#2a2018" }); el("rect", { x: 32.8, y: 15, width: 2.2, height: 10, fill: "#2a2018" }); }
-    else if (v === "fA") { [[11, 8], [20, 11], [32, 11], [44, 11]].forEach(([y, hh]) => { r(7, y, 46, hh - 1); ruc(25, y + 2); }); }
-    else if (v === "fB") { [[11, 8], [20, 11], [32, 23]].slice(0, 1).forEach(([y, hh]) => { r(7, y, 46, hh - 1); ruc(25, y + 2); }); r(7, 20, 46, 11); ruc(25, 22); r(7, 32, 46, 23); ruc(25, 34); }
+    else if (v === "fA") { [[11, 9], [20, 9], [29, 9], [38, 17]].forEach(([y, hh]) => { r(7, y, 46, hh - 1); ruc(25, y + 2); }); }       // 150 + 150 + 150 + duboka
+    else if (v === "fB") { [[11, 9], [20, 9], [29, 26]].forEach(([y, hh]) => { r(7, y, 46, hh - 1); ruc(25, y + 2); }); }                // 150 + 150 + duboka
+    else if (v === "fC") { [[11, 9], [20, 9], [29, 13], [42, 13]].forEach(([y, hh]) => { r(7, y, 46, hh - 1); ruc(25, y + 2); }); }     // 150 + 150 + dve duboke
     else if (v === "zica") { r(7, 11, 46, 44); ruc(25, 32); [20, 30, 40].forEach(y => el("line", { x1: 12, y1: y, x2: 48, y2: y, stroke: "#6b5b4a", "stroke-width": 1, "stroke-dasharray": "2 2" })); }
     else if (v === "sud") { r(7, 11, 22.5, 44); r(30.5, 11, 22.5, 44); el("ellipse", { cx: 30, cy: 7, rx: 11, ry: 2.2, fill: "#d8dde2", stroke: "#2a2018" }); el("path", { d: "M30 5 v-4 h5", stroke: "#2a2018", fill: "none", "stroke-width": 1.4 }); }
     else if (v === "rerna") { r(7, 11, 46, 31, "#1f1f22"); el("rect", { x: 11, y: 16, width: 38, height: 22, fill: "#3b3d44", stroke: "#888" }); ruc(18, 13, 24); r(7, 43, 46, 12); ruc(25, 46); }

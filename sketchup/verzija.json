@@ -1,6 +1,6 @@
 {
-    "verzija":  "1.13.0",
-    "objavljeno":  "2026-12-03T21:58:45",
+    "verzija":  "1.14.0",
+    "objavljeno":  "2026-12-03T22:22:04",
     "fajlovi":  [
                     "mist_elementi.rb",
                     "mist_elementi/analiza.rb",
