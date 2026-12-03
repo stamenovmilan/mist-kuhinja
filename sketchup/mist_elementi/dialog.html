@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="UTF-8">
+<title>MiSt – Elementi za kalkulaciju</title>
+<style>
+    :root { --bg:#1f1a16; --card:#2a231d; --tx:#f3ebe0; --mu:#b9ab98; --bd:rgba(255,236,210,.14); --oak:#d2a964; --warn:#e9a23b; --ok:#8fd0b0; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:14px 16px; background:var(--bg); color:var(--tx); font:13px/1.4 "Segoe UI", system-ui, sans-serif; }
+    h1 { font-size:16px; margin:0 0 2px; }
+    .sub { color:var(--mu); margin:0 0 10px; }
+    .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
+    button { font:inherit; padding:7px 12px; border-radius:6px; border:1px solid var(--bd); background:rgba(255,255,255,.05); color:var(--tx); cursor:pointer; }
+    button:hover { border-color:var(--oak); }
+    button.glavno { background:var(--oak); color:#1f1a16; font-weight:600; border-color:var(--oak); }
+    button.malo { padding:1px 6px; font-size:11px; }
+    .wrap { overflow:auto; border:1px solid var(--bd); border-radius:8px; background:var(--card); max-height:max(240px, calc(100vh - 360px)); }
+    table { border-collapse:collapse; width:100%; }
+    th, td { padding:5px 6px; border-bottom:1px solid var(--bd); text-align:center; white-space:nowrap; vertical-align:middle; }
+    th { position:sticky; top:0; background:#352c24; font-weight:600; font-size:12px; color:var(--mu); z-index:1; }
+    td.l, th.l { text-align:left; }
+    input[type=number] { width:4.2em; }
+    input[type=text] { width:15em; }
+    input, select { font:inherit; background:#1b1612; color:var(--tx); border:1px solid var(--bd); border-radius:4px; padding:3px 4px; }
+    input[type=checkbox] { width:15px; height:15px; accent-color:var(--oak); }
+    .rucno { border-color:var(--oak) !important; box-shadow:0 0 0 1px var(--oak); }
+    input[type=checkbox].rucno { outline:2px solid var(--oak); outline-offset:1px; box-shadow:none; }
+    tr.iskljucen td:not(:first-child):not(.izgled-td) { opacity:.35; }
+    #telo tr { cursor:pointer; }
+    #telo tr:hover { background:rgba(255,255,255,.03); }
+    #telo tr.aktivan { background:rgba(210,169,100,.16); box-shadow:inset 4px 0 0 var(--oak); }
+    tr.iskljucen .izgled { opacity:.45; }
+    .mere { color:var(--mu); font-variant-numeric:tabular-nums; }
+    .nap { color:var(--warn); font-size:12px; white-space:normal; margin-top:3px; max-width:22em; }
+    .kopije { color:var(--mu); font-size:11px; margin-top:2px; }
+    .zap { color:var(--ok); font-size:11px; margin-top:3px; white-space:normal; max-width:24em; }
+    #status { color:var(--mu); margin-top:8px; min-height:1.4em; word-break:break-all; }
+    .prazno { padding:24px; color:var(--mu); text-align:center; white-space:normal; }
+    details { margin-top:8px; color:var(--mu); }
+    .ukupno { margin-left:auto; color:var(--mu); }
+    .izgled-td { padding:3px 6px; }
+    .izgled { display:inline-flex; align-items:center; gap:6px; cursor:pointer; padding:2px; border-radius:6px; border:1px solid transparent; }
+    .izgled:hover { border-color:var(--oak); }
+    .slika3d { display:block; background:#f3eee6; border-radius:5px; }
+    .vrsta { color:var(--tx); font-size:12px; margin-top:3px; cursor:pointer; }
+    .vrsta:hover b { color:var(--oak); }
+    #uvecanje { display:none; position:fixed; z-index:10; background:#f3eee6; border:2px solid var(--oak); border-radius:8px; padding:4px; pointer-events:none; box-shadow:0 8px 24px rgba(0,0,0,.5); }
+    #uvecanje svg { display:block; }
+    .zbir { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:10px; margin-top:10px; }
+    .zbir-karta { background:var(--card); border:1px solid var(--bd); border-radius:8px; padding:8px 12px; }
+    .zbir-karta h3 { margin:2px 0 6px; font-size:13px; }
+    .zbir-red { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:3px 0; border-bottom:1px dashed var(--bd); }
+    .zbir-red span { color:var(--mu); }
+    .ukupno-red span { color:var(--tx); font-weight:600; }
+    .naziv-red { display:flex; gap:6px; align-items:center; }
+    #dijagProzor { display:none; flex-direction:column; position:fixed; z-index:30; inset:24px; background:#2a231d; border:1px solid var(--oak);
+        border-radius:10px; padding:12px 14px; box-shadow:0 12px 40px rgba(0,0,0,.6); }
+    #dijagTekst { flex:1; width:100%; resize:none; background:#1b1612; color:var(--tx); border:1px solid var(--bd); border-radius:6px; font:12px/1.45 Consolas, "Courier New", monospace; white-space:pre; overflow:auto; padding:8px; }
+    .verzija { font-size:12px; font-weight:400; color:var(--mu); }
+    .okov-dugme { padding:3px 8px; white-space:nowrap; border-color:var(--oak); }
+    .rucice-izbor { display:inline-flex; align-items:center; gap:6px; color:var(--tx); cursor:pointer; margin-left:6px; }
+    #okovProzor { display:none; position:fixed; z-index:20; right:16px; top:60px; width:min(620px, calc(100vw - 32px)); max-height:calc(100vh - 80px); overflow:auto;
+        background:#2a231d; border:1px solid var(--oak); border-radius:10px; padding:12px 14px; box-shadow:0 12px 40px rgba(0,0,0,.6); }
+    .okov-glava { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:4px; font-size:14px; }
+    .okov-opis { color:var(--mu); font-size:12px; margin:4px 0 8px; }
+    .okov-tab { width:100%; border-collapse:collapse; }
+    .okov-tab th, .okov-tab td { padding:5px 6px; border-bottom:1px solid var(--bd); white-space:normal; }
+    .okov-tab tr.iskljuceno td:not(:first-child) { opacity:.4; text-decoration:line-through; }
+    .okov-tab td:nth-child(n+3) { white-space:nowrap; text-align:right; }
+    .zbir-okov { grid-column:1 / -1; }
+    .zbir-okov .okov-tab td:last-child { text-align:right; white-space:nowrap; }
+    .zbir-okov .okov-tab td.kol-mala { color:var(--mu); font-size:12px; }
+</style>
+</head>
+<body>
+<h1>Elementi za kalkulaciju <span id="verzija" class="verzija"></span></h1>
+<p class="sub" id="info">Prepoznajem…</p>
+
+<div class="bar">
+    <button class="glavno" id="sacuvajBtn" disabled>💾 Sačuvaj fajl za aplikaciju</button>
+    <button id="ponovoBtn">↻ Ponovo prepoznaj</button>
+    <button id="aktivniBtn" title="Obeleži u modelu sve grupe koje ulaze u obračun (zeleni okvir), da ništa ne preskočiš">👁 Aktivni elementi</button>
+    <button id="dijagBtn" title="Sačuva stablo modela kao tekst; pošalji ga ako prepoznavanje ne radi dobro">🩺 Dijagnostika</button>
+    <label class="rucice-izbor" title="Sa ručicama: ručica + 2 šrafa po frontu i fioci. Bez ručica: push sistem po frontu i fioci. Pamti se u modelu i ide u fajl."><input type="checkbox" id="ruciceCb" checked> Frontovi imaju ručice</label>
+    <span class="ukupno" id="ukupno"></span>
+</div>
+
+<div class="wrap">
+    <table>
+        <thead>
+            <tr>
+                <th title="Uključi u fajl (pamti se u modelu)">✓</th>
+                <th title="Grupa iz modela, nacrtana iz pročitanih tabli. Pređi mišem za uvećanje, klik pokazuje grupu u modelu.">Grupa</th>
+                <th class="l">Naziv</th>
+                <th>Tip</th>
+                <th>Kol.</th>
+                <th title="Širina × visina × dubina korpusa">Š × V × D (cm)</th>
+                <th>Frontova</th>
+                <th title="Koliko vrata ide na šarke za slepi ugao (okačena na fiksni deo). Fiksni deo se ne broji u „Frontova“. Ostala vrata idu na ravnu klap šarku.">Slepi ugao</th>
+                <th>Fioka</th>
+                <th>Polica</th>
+                <th>Klizač</th>
+                <th>Sudopera</th>
+                <th title="Ugradna kanta za otpatke – po izboru">Kanta</th><th title="Mašina za sudove: samo front 45/60 bez elementa">Mašina</th>
+                <th>Rerna</th><th title="Ugradna mikrotalasna (niša u visokaru)">Mikrotal.</th>
+                <th>Aspirator</th>
+                <th>Žica</th>
+                <th>LED (m)</th>
+                <th>Amortizer</th>
+            </tr>
+        </thead>
+        <tbody id="telo"><tr><td colspan="20" class="prazno">Prepoznajem elemente u modelu…</td></tr></tbody>
+    </table>
+</div>
+<div id="zbir" class="zbir"></div>
+<div id="status" aria-live="polite"></div>
+<div id="uvecanje"></div>
+<div id="okovProzor"></div>
+<div id="dijagProzor">
+    <div class="okov-glava"><b>🩺 Dijagnostika modela</b>
+        <span><button id="dijagSacuvaj" class="glavno">💾 Sačuvaj…</button> <button id="dijagZatvori" class="malo">✕ Zatvori</button></span></div>
+    <p class="okov-opis">[K] = prepoznat element, [T] = tabla; mere u mm (lokalno X × Y × Z), „svet Z“ = visina od poda. Tekst možeš da menjaš i dopišeš napomene (npr. „ovo je fioka“, „ovo je slepi ugao“) pre čuvanja.</p>
+    <textarea id="dijagTekst" spellcheck="false"></textarea>
+</div>
+<details>
+    <summary>Kako prepoznaje i šta pamti?</summary>
+    <p>Element je grupa ili komponenta čija su deca table (stranice, dno, vrh, police, frontovi). Ako je nešto izabrano u modelu, čita se samo izbor; inače ceo model.
+    Tip se uzima iz imena grupe („gornji“, „visokar“, „plakar“, „donji“), a ako ga nema, po visini od poda i visini korpusa. Fioke su niski široki frontovi ili delovi koji se zovu „fioka“.
+    Sudopera, rerna, aspirator, žica, LED i amortizer se prepoznaju po imenu grupe/komponente, tagu ili tekstu u modelu.</p>
+    <p><b>Pamćenje:</b> svaka izmena u tabeli (osim količine) odmah se upisuje u tu grupu u modelu (zlatni okvir = zapamćeno). Sledeći put ima prednost nad prepoznavanjem; ostala polja se i dalje prepoznaju iz modela.
+    „↺ automatski“ briše zapamćeno za taj element. Pri čuvanju fajla u grupe se upisuje i šta je prepoznato, a grupe bez imena dobijaju naziv. Sačuvaj model (.skp) da bi zapamćeno ostalo.</p>
+</details>
+
+<script>
+const TIPOVI = [["KUHINJA", "Kuhinjski donji"], ["DONJI", "Donji (nogice)"], ["GORNJI", "Gornji viseći"], ["PLAKAR", "Plakar / visoki"]];
+const KLIZACI = [300, 350, 400, 450, 500];
+const CHECKS = ["hasSink", "kanta", "masina", "rerna", "mikrotalasna", "aspirator", "zica"];
+const NAZIVI_POLJA = { naziv: "naziv", tip: "tip", frontCount: "frontovi", slepiUgao: "slepi ugao", drawerCount: "fioke", shelfCount: "police", klizac: "klizač",
+    hasSink: "sudopera", kanta: "kanta", masina: "mašina za sudove", mikrotalasna: "mikrotalasna", okovIzmene: "okov", rerna: "rerna", aspirator: "aspirator", zica: "žica", led: "LED", ledM: "LED m", amortizer: "amortizer", ukljucen: "uključen", element: "element (dodat klikom)" };
+let podaci = null;
+
+const $ = id => document.getElementById(id);
+const el = (tag, attrs, ...deca) => {
+    const e = document.createElement(tag);
+    Object.entries(attrs || {}).forEach(([k, v]) => { if (k === "class") e.className = v; else if (k in e) e[k] = v; else e.setAttribute(k, v); });
+    deca.forEach(d => e.append(d));
+    return e;
+};
+const poziv = (ime, arg) => { if (window.sketchup && sketchup[ime]) sketchup[ime](arg); };
+
+function ukupno() {
+    const uk = podaci.elementi.filter(e => e.ukljucen);
+    const kom = uk.reduce((a, e) => a + (Number(e.kol) || 0), 0);
+    $("ukupno").textContent = uk.length + " elemenata, " + kom + " kom";
+    $("sacuvajBtn").disabled = !uk.length;
+    prikaziZbir();
+}
+
+// Ručna oznaka: upiši u red i odmah zapamti u grupi u modelu.
+function oznaci(e, k, v, kontrola) {
+    e[k] = v;
+    e.rucno = e.rucno || {};
+    e.rucno[k] = v;
+    if (kontrola) kontrola.classList.add("rucno");
+    poziv("zapamti", JSON.stringify({ ids: e.ids || [], rucno: e.rucno, imenuj: k === "naziv" }));
+    if (e._osvezi) e._osvezi();
+    if (POLJA_VRSTE.includes(k) && e._osveziVrstu) e._osveziVrstu();
+    prikaziZbir();
+}
+
+// ===== Okov po elementu — ista pravila i isti artikli kao „Obračun po elementima“ u aplikaciji (index.html: obracunElemenata) =====
+// [ključ artikla u cenovniku aplikacije, naziv koji aplikacija prikazuje, jedinica]
+const ARTIKLI = {
+    sarke: ["Klap šarka ravna", "GTV Klap šarka RAVNA sa usporivačem (soft close)", "kom"],
+    slepi: ["Klap šarka slepi ugao", "GTV Klap šarka SLEPI UGAO sa usporivačem (soft close)", "kom"],
+    pinovi: ["Pinovi za police", "Fah nosač police F5 (metal/plastika)", "kom"],
+    rucice: ["Ručica", "Nameštajska ručica za kuhinjski element, proveriti model i razmak rupa", "kom"],
+    srucica: ["Šraf za ručicu", "Spojni šraf za nameštaj i ručicu, proveriti dužinu", "kom"],
+    push: ["Push sistem za vrata", "Push-to-open mehanizam za nameštajska vrata sa magnetom", "kom"],
+    nogice: ["Nogica PVC 100mm", "PVC podesiva nogica za kuhinjski element 100 mm", "kom"],
+    nosaci: ["Nosač viseći", "Metalni zidni nosač za viseći kuhinjski element", "kom"],
+    tipl1080: ["DuoPower tipla 10×80", "TIPL DuoPower tipla 10×80 mm", "kom"],
+    s680: ["Šraf 6x80", "Šraf 6×80 mm za tiplu, pocinkovan", "kom"], // za DuoPower tiple – 6×80 (ne 5×80)
+    s164: ["Šraf 3,5x16", "Šraf za ivericu 3,5×16 mm, pocinkovan", "kom"], // 4×16 ne postoji – koristi se 3,5×16
+    s418: ["Šraf 4x18", "Šraf za ivericu 4×18 mm, pocinkovan", "kom"],
+    s430: ["Šraf 4x30", "Šraf za ivericu 4×30 mm, pocinkovan", "kom"],
+    s450: ["Šraf 4x50", "Šraf za ivericu 4×50 mm, pocinkovan", "kom"],
+    silikon: ["Silikon sanitarni", "Sanitarni silikon protiv buđi, patrona 280–300 ml", "patrona"],
+    sudopera: ["Sudopera", "Kuhinjska sudopera, proveriti dimenzije, materijal i broj korita", "kom"],
+    kanta: ["Kanta za đubre", "Ugradna kanta za otpatke za kuhinjski element, proveriti zapreminu", "kom"],
+    zica: ["Žičana korpa za korpus", "Žičana izvlačna korpa za kuhinjski element", "kom"], // + širina elementa (npr. „15 cm“)
+    amortizer60: ["Amortizer 60N", "Gasni amortizer za podizna vrata 60 N", "kom"],
+    amortizer80: ["Amortizer 80N", "Gasni amortizer za podizna vrata 80 N", "kom"],
+    aspirator: ["Aspirator PIO 650 2MIX", "Aspirator PIO 650 2MIX", "kom"],
+    crevo: ["Crevo za aspirator", "Crevo za aspirator F120, 1,5 m", "kom"],
+    ledM: ["LED traka (po m)", "LED traka 12 V, cena po metru (navesti boju i snagu W/m)", "m"],
+    ledProfil: ["LED profil (po m)", "Aluminijumski LED profil za nameštaj, cena po metru", "m"],
+    ledNapajanje: ["LED napajanje 12V", "LED napajanje 12 V, proveriti snagu u W", "kom"],
+    ledDaljinski: ["Daljinska kontrola LED", "LED dimer DC12–24 V", "kom"]
+};
+let rucice = true; // „Frontovi imaju ručice“ (pamti se u modelu, ide u fajl, aplikacija ga preuzima)
+
+// Donji element sa rernom: rerna + fioka ispod nje (klizač 500), bez šarki. U visokaru rerna nema fioku, a vrata imaju šarke.
+const donjiTip = e => e.tip === "DONJI" || e.tip === "KUHINJA";
+const rernaSaFiokom = e => !!e.rerna && donjiTip(e);
+// Fioke za obračun: fioka ispod rerne se ne broji posebno – aplikacija je dodaje uz „Ugradna rerna“ (klizač 500).
+const fiokeZaObracun = e => Math.max(0, Math.round(Number(e.drawerCount) || 0) - (rernaSaFiokom(e) && Number(e.drawerCount) > 0 ? 1 : 0));
+
+// Jačina amortizera po širini fronta klapne: do 60 cm = 60 N, šire = 80 N (ista granica i u aplikaciji).
+const AMORTIZER_GRANICA_CM = 60;
+const amortizerSnaga = e => ((Number(e.sirina) || 0) / Math.max(1, Math.round(Number(e.frontCount) || 0))) > AMORTIZER_GRANICA_CM ? 80 : 60;
+
+// Spisak okova za element sa ručnim izmenama iz prozora „Okov“ (okovIzmene: { artikal: količina za 1 kom, 0 = isključeno }).
+function okovElementa(e) {
+    const k = Math.max(1, Math.round(Number(e.kol) || 1));
+    const iz = e.okovIzmene || (e.rucno && e.rucno.okovIzmene) || {};
+    return okovOsnovni(e).map(o => (o.artikal in iz) ? { ...o, kol: Math.round(Number(iz[o.artikal]) * k * 100) / 100, izmenjeno: true } : o)
+        .filter(o => o.kol > 0);
+}
+
+// Spisak okova po pravilima (ukupno za količinu kol): [{ artikal, naziv, kol, jedinica }]
+function okovOsnovni(e) {
+    const k = Math.max(1, Math.round(Number(e.kol) || 1));
+    const fr = Math.round(Number(e.frontCount) || 0), fi = fiokeZaObracun(e), po = Math.round(Number(e.shelfCount) || 0);
+    const fioke = fi + (rernaSaFiokom(e) ? 1 : 0);
+    const L = [];
+    const dodaj = (kljuc, n, zaokruzi = true) => {
+        if (!(n > 0)) return;
+        const [artikal, naziv, jedinica] = ARTIKLI[kljuc];
+        L.push({ artikal, naziv, kol: zaokruzi ? Math.ceil(n - 1e-9) : Math.round(n * 100) / 100, jedinica });
+    };
+    // Mašina za sudove: samo front (bez elementa) – ručica sa 2 šrafa, ako kuhinja ima ručice.
+    if (e.masina) {
+        if (rucice) { dodaj("rucice", fr * k); dodaj("srucica", fr * 2 * k); }
+        return L;
+    }
+    const kliz = {};
+    if (fi > 0) kliz[Number(e.klizac) || 500] = fi * k;
+    if (rernaSaFiokom(e)) kliz[500] = (kliz[500] || 0) + k;
+
+    // Šarke: 2 po frontu (plakar 3); frontovi na slepom uglu dobijaju šarke za slepi ugao, ostali ravne.
+    // Element sa žicom, i donji element sa rernom, nema šarke.
+    let sarki = 0; // ukupno šarki (ravne + slepi ugao) za 1 element
+    if (!e.zica && !rernaSaFiokom(e)) {
+        const n = e.tip === "PLAKAR" ? 3 : 2, sl = Math.min(fr, Math.round(Number(e.slepiUgao) || 0));
+        dodaj("sarke", (fr - sl) * n * k);
+        dodaj("slepi", sl * n * k);
+        sarki = fr * n;
+    }
+    Object.keys(kliz).sort((a, b) => a - b).forEach(d => L.push({ artikal: "Klizač " + d + " mm (po paru)", naziv: "GTV klizač za fioku sa usporivačem " + d + " mm, par", kol: kliz[d], jedinica: "par" }));
+    dodaj("pinovi", po * 4 * k);
+    if (rucice) { dodaj("rucice", (fr + fioke) * k); dodaj("srucica", (fr + fioke) * 2 * k); }
+    else dodaj("push", (fr + fioke) * k);
+    if (e.tip === "DONJI" || e.tip === "KUHINJA") { const ng = 4 + (Number(e.slepiUgao) && Number(e.sirina) > 60 ? 2 : 0); dodaj("nogice", ng * k); dodaj("s418", ng * 4 * k); } // slepi korpus širi od 60 cm: + 2 srednje nogice // 4 nogice, po 4 šrafa 4×18
+    if (e.tip === "GORNJI" || e.aspirator) { dodaj("nosaci", 2 * k); dodaj("tipl1080", 2 * k); dodaj("s680", 2 * k); }
+    if (e.aspirator) { dodaj("aspirator", k); dodaj("crevo", k); }
+    if (e.zica) {
+        dodaj("zica", k);
+        L[L.length - 1].naziv += " " + Math.round(Number(e.sirina) || 0) + " cm"; // širina žičanog elementa
+    }
+    if (e.hasSink) { dodaj("sudopera", k); dodaj("silikon", k); }
+    if (e.kanta) dodaj("kanta", k); // ugradna kanta je izbor, ne ide automatski uz sudoperu
+    // Gasni amortizeri: uvek u paru – 2 po klapni; front do 60 cm = 60 N, širi = 80 N.
+    if (e.amortizer) {
+        const klapni = Math.max(1, fr);
+        dodaj(amortizerSnaga(e) === 80 ? "amortizer80" : "amortizer60", 2 * klapni * k);
+    }
+    if (e.led) {
+        const m = (Number(e.ledM) || 0) * k;
+        dodaj("ledM", m, false); dodaj("ledProfil", m, false); // napajanje i daljinski: jednom za celu kuhinju (zbir ispod tabele)
+    }
+    // Šrafovi: 4×50 – 14 po elementu (spajanje stranica); 4×30 – 4 po elementu (spajanje elemenata)
+    // + po fioci 8 + 3 za vezivanje fronta; 3,5×16 – 4 po šarki + 6 po paru klizača (3 po klizaču).
+    dodaj("s450", 14 * k);
+    dodaj("s430", (4 + fioke * (8 + 3)) * k);
+    dodaj("s164", (sarki * 4 + fioke * 6) * k);
+    return L;
+}
+
+// ===== LED traka i diht lajsna – za celu kuhinju, odvojeno =====
+const SNAGE = [30, 60, 100, 150, 200, 300]; // W, kao u aplikaciji
+const W_PO_METRU = 9.6;                     // LED traka 12 V, procena snage po metru
+let projekat = { ledSnaga: null, ledDaljinski: true, dihtLajsna: true, uredjaji: {} }; // ledSnaga null = predlog po dužini
+const r2 = x => Math.round(x * 100) / 100;
+const fmtM = x => String(r2(x)).replace(".", ",") + " m";
+
+function zbirLedDiht() {
+    const uk = podaci ? podaci.elementi.filter(e => e.ukljucen) : [];
+    const kom = e => Math.max(1, Math.round(Number(e.kol) || 1));
+    const led = uk.filter(e => e.led && Number(e.ledM) > 0).map(e => ({ e, m: (Number(e.ledM) || 0) * kom(e) }));
+    const ledM = r2(led.reduce((a, x) => a + x.m, 0));
+    const predlog = SNAGE.find(s => s >= ledM * W_PO_METRU * 1.2) || SNAGE[SNAGE.length - 1];
+    const snaga = projekat.ledSnaga || predlog;
+    const donji = uk.filter(e => e.tip === "KUHINJA" || e.tip === "DONJI").map(e => ({ e, m: (Number(e.sirina) || 0) * kom(e) / 100 }));
+    const dihtM = r2(donji.reduce((a, x) => a + x.m, 0));
+    return { led, ledM, predlog, snaga, donji, dihtM, dihtKom: Math.ceil(dihtM / 4 - 1e-9) };
+}
+function sacuvajProjekat() { poziv("projekat", JSON.stringify(projekat)); }
+
+function prikaziZbir() {
+    const box = $("zbir");
+    if (!box || !podaci) return;
+    const z = zbirLedDiht();
+    box.innerHTML = "";
+    // LED (samo ukupno, bez stavki po elementima)
+    const led = el("div", { class: "zbir-karta" }, el("h3", { textContent: "💡 LED traka ispod visećih elemenata" }));
+    if (!z.led.length) led.append(el("p", { class: "okov-opis", textContent: "Nijedan element nema LED. Štikliraj LED u redu elementa." }));
+    led.append(el("div", { class: "zbir-red ukupno-red" }, el("span", { textContent: "Ukupno LED trake (i LED profila)" }), el("b", { textContent: fmtM(z.ledM) })));
+    if (z.ledM > 0) {
+        const sel = el("select");
+        SNAGE.forEach(s => sel.append(el("option", { value: s, textContent: s + " W" + (s === z.predlog ? " (predlog)" : ""), selected: s === z.snaga })));
+        sel.addEventListener("change", () => { projekat.ledSnaga = Number(sel.value); sacuvajProjekat(); prikaziZbir(); });
+        led.append(el("div", { class: "zbir-red" }, el("span", { textContent: "LED napajanje 12 V (1 kom)" }), sel));
+        const dalj = el("input", { type: "checkbox", checked: projekat.ledDaljinski });
+        dalj.addEventListener("change", () => { projekat.ledDaljinski = dalj.checked; sacuvajProjekat(); prikaziZbir(); });
+        led.append(el("label", { class: "zbir-red" }, el("span", { textContent: "Daljinska kontrola LED (1 kom)" }), dalj));
+        led.append(el("p", { class: "okov-opis", textContent: "Predlog: " + z.ledM.toString().replace(".", ",") + " m × " + W_PO_METRU + " W/m + 20 % rezerve." }));
+    }
+
+    // Diht lajsna
+    const diht = el("div", { class: "zbir-karta" }, el("h3", { textContent: "📏 Diht lajsna (radna ploča)" }));
+    const uklj = el("input", { type: "checkbox", checked: projekat.dihtLajsna });
+    uklj.addEventListener("change", () => { projekat.dihtLajsna = uklj.checked; sacuvajProjekat(); prikaziZbir(); });
+    diht.append(el("label", { class: "zbir-red" }, el("span", { textContent: "Računaj diht lajsnu iz širine donjih elemenata" }), uklj));
+    if (projekat.dihtLajsna) {
+        diht.append(el("div", { class: "zbir-red ukupno-red" }, el("span", { textContent: "Ukupna dužina" }), el("b", { textContent: fmtM(z.dihtM) })));
+        diht.append(el("div", { class: "zbir-red ukupno-red" }, el("span", { textContent: "Al diht lajsna 4 m" }), el("b", { textContent: z.dihtKom + " kom" })));
+    }
+
+    // Ukupan okov za celu kuhinju: zbir okova svih uključenih elemenata (sa ručnim izmenama) + LED napajanje, daljinski, diht lajsna.
+    const okov = el("div", { class: "zbir-karta zbir-okov" }, el("h3", { textContent: "🔩 Ukupan okov za kuhinju (samo za uvid)" }));
+    const ukupnoOkov = ukupanOkov(z);
+    if (!ukupnoOkov.length) okov.append(el("p", { class: "okov-opis", textContent: "Nema uključenih elemenata." }));
+    else {
+        const t = el("table", { class: "okov-tab" });
+        t.append(el("tr", {}, el("th", { class: "l", textContent: "Artikal (kao u aplikaciji)" }), el("th", { textContent: "Ukupno" })));
+        ukupnoOkov.forEach(r => t.append(el("tr", {}, el("td", { class: "l", title: "Artikal u cenovniku: " + r.artikal, textContent: r.naziv }),
+            el("td", {}, el("b", { textContent: String(r2(r.kol)).replace(".", ",") + " " + r.jedinica })))));
+        okov.append(t);
+        okov.append(el("p", { class: "okov-opis", textContent: "Zbir dugmadi „🔩 Okov“ svih uključenih elemenata (sa tvojim izmenama), plus LED napajanje, daljinski i diht lajsna. Menja se u redu elementa." }));
+    }
+    box.append(led, diht, karticaUredjaja(), okov);
+}
+
+// ===== Kuhinjski uređaji – predlog iz modela, za napomenu (izbor i mere se menjaju i pamte u modelu) =====
+const NISE_FRIZIDERA = [88, 102, 122, 140, 158, 178, 194]; // standardne visine niše ugradnog frižidera (cm)
+const cm = x => Math.round(Number(x) || 0) + " cm";
+function predlogUredjaja() {
+    const uk = podaci ? podaci.elementi.filter(e => e.ukljucen) : [];
+    const kom = e => Math.max(1, Math.round(Number(e.kol) || 1));
+    const L = [];
+    const masine = {};
+    uk.filter(e => e.masina).forEach(e => { const s = Math.abs(Number(e.sirina) - 45) <= 3 ? 45 : 60; masine[s] = (masine[s] || 0) + kom(e); });
+    Object.keys(masine).forEach(s => L.push({ kljuc: "masina" + s, naziv: "Mašina za sudove ugradna", mera: s + " cm", kol: masine[s] }));
+    if (uk.some(e => e.rerna)) L.push({ kljuc: "rerna", naziv: "Ugradna rerna", mera: "standardne mere" });
+    if (uk.some(e => donjiTip(e) && !e.masina))
+        L.push({ kljuc: "ploca", naziv: "Ugradna ploča za kuvanje", opcije: ["velika (4 ringle)", "mala (2 ringle)"],
+                 meraPo: { "velika (4 ringle)": "60 cm", "mala (2 ringle)": "30 cm" } });
+    if (uk.some(e => e.mikrotalasna)) L.push({ kljuc: "mikrotalasna", naziv: "Ugradna mikrotalasna", mera: "standardnih mera" });
+    const asp = uk.find(e => e.aspirator);
+    if (asp) L.push({ kljuc: "aspirator", naziv: "Aspirator", mera: cm(asp.sirina) });
+    const sud = uk.find(e => e.hasSink);
+    if (sud) L.push({ kljuc: "sudopera", naziv: "Sudopera za element", mera: cm(sud.sirina) });
+    // Frižider: visokar označen kao frižider, ili visokar sa vratima bez polica, rerne i mikrotalasne → predlog ugradni.
+    const fr = uk.find(e => (e.vrsta_info && e.vrsta_info.frizider) || /fri[zž]id/i.test(e.vrsta || "")) ||
+               uk.find(e => e.tip === "PLAKAR" && !e.rerna && !e.mikrotalasna && Number(e.frontCount) >= 1 && !(Number(e.shelfCount) > 0));
+    const nisa = fr ? (NISE_FRIZIDERA.filter(h => h <= (Number(fr.visina) || 0) - 20).pop() || NISE_FRIZIDERA[0]) : 178;
+    L.push({ kljuc: "frizider", naziv: "Frižider", opcije: ["ugradni", "samostojeći"], podrazumevano: fr ? "ugradni" : "samostojeći",
+             meraPo: { "ugradni": "niša " + nisa + " cm", "samostojeći": "60 cm širine" }, ukljucen: !!fr });
+    const kanta = uk.find(e => e.kanta);
+    if (kanta) L.push({ kljuc: "kanta", naziv: "Ugradna kanta za element", mera: cm(kanta.sirina) });
+    // Pop up šuko utičnica u radnoj ploči: artikal iz cenovnika (ide u okov aplikacije, ne u napomenu), bira se ručno.
+    L.push({ kljuc: "popup", naziv: "Pop up šuko utičnica", uOkov: true, ukljucen: false });
+    return L;
+}
+// Predlog + izmene korisnika (projekat.uredjaji[kljuc] = { ukljucen, opcija, mera })
+function uredjaji() {
+    const iz = projekat.uredjaji || {};
+    return predlogUredjaja().map(u => {
+        const z = iz[u.kljuc] || {};
+        const opcija = u.opcije ? (u.opcije.includes(z.opcija) ? z.opcija : (u.podrazumevano || u.opcije[0])) : null;
+        const predlogMere = u.meraPo ? u.meraPo[opcija] : u.mera;
+        const mera = z.mera != null && z.mera !== "" ? String(z.mera) : predlogMere;
+        const ukljucen = "ukljucen" in z ? !!z.ukljucen : u.ukljucen !== false;
+        if (u.uOkov) { const kol = Math.max(1, Math.round(Number(z.kol) || 1)); return { ...u, kol, ukljucen, tekst: u.naziv + " × " + kol }; }
+        const tekst = u.naziv + (opcija ? " " + opcija : "") + (mera ? (opcija === "ugradni" ? ", " : " ") + mera : "") + (u.kol > 1 ? " × " + u.kol : "");
+        return { ...u, opcija, mera, predlogMere, ukljucen, tekst };
+    });
+}
+const popUpKol = () => { const p = uredjaji().find(u => u.kljuc === "popup"); return p && p.ukljucen ? p.kol : 0; };
+const napomenaUredjaja = () => { const t = uredjaji().filter(u => u.ukljucen && !u.uOkov).map(u => u.tekst); return t.length ? "Uređaji: " + t.join("; ") : ""; };
+
+function karticaUredjaja() {
+    const k = el("div", { class: "zbir-karta zbir-okov" }, el("h3", { textContent: "🍳 Uređaji za kuhinju (ide u napomenu)" }));
+    const izmeni = (kljuc, polje, v) => {
+        projekat.uredjaji = projekat.uredjaji || {};
+        projekat.uredjaji[kljuc] = { ...(projekat.uredjaji[kljuc] || {}), [polje]: v };
+        sacuvajProjekat(); prikaziZbir();
+    };
+    const t = el("table", { class: "okov-tab" });
+    t.append(el("tr", {}, el("th", { textContent: "✓" }), el("th", { class: "l", textContent: "Uređaj" }), el("th", { class: "l", textContent: "Izbor" }), el("th", { class: "l", textContent: "Mera" })));
+    uredjaji().forEach(u => {
+        const cb = el("input", { type: "checkbox", checked: u.ukljucen });
+        cb.addEventListener("change", () => izmeni(u.kljuc, "ukljucen", cb.checked));
+        let izbor = el("span", { class: "mere", textContent: "—" });
+        if (u.opcije) {
+            izbor = el("select");
+            u.opcije.forEach(o => izbor.append(el("option", { value: o, textContent: o, selected: o === u.opcija })));
+            // nova opcija vraća predloženu meru za nju
+            izbor.addEventListener("change", () => { projekat.uredjaji = projekat.uredjaji || {}; projekat.uredjaji[u.kljuc] = { ...(projekat.uredjaji[u.kljuc] || {}), mera: null }; izmeni(u.kljuc, "opcija", izbor.value); });
+        }
+        let mera;
+        if (u.uOkov) {
+            // Količina umesto mere; ide u okov aplikacije (artikal iz cenovnika), ne u napomenu.
+            const n = el("input", { type: "number", min: "1", step: "1", value: u.kol, title: "Broj komada", style: "width:60px" });
+            n.addEventListener("change", () => izmeni(u.kljuc, "kol", Math.max(1, Math.round(Number(n.value) || 1))));
+            mera = el("span", {}, n, " kom ", el("span", { class: "mere", textContent: "(ide u okov)" }));
+        } else {
+            mera = el("input", { type: "text", value: u.mera || "", placeholder: u.predlogMere || "", title: "Predlog: " + (u.predlogMere || "") + " – možeš izmeniti", style: "width:150px" });
+            mera.addEventListener("change", () => izmeni(u.kljuc, "mera", mera.value.trim() === u.predlogMere ? null : mera.value.trim()));
+        }
+        const tr = el("tr", { className: u.ukljucen ? "" : "iskljuceno" }, el("td", {}, cb), el("td", { class: "l", textContent: u.naziv + (u.kol > 1 && !u.uOkov ? " × " + u.kol : "") }),
+            el("td", { class: "l" }, izbor), el("td", { class: "l" }, mera));
+        t.append(tr);
+    });
+    k.append(t);
+    const nap = napomenaUredjaja();
+    k.append(el("p", { class: "okov-opis", textContent: nap ? "Napomena za aplikaciju: " + nap : "Nijedan uređaj nije uključen." }));
+    return k;
+}
+
+function ukupanOkov(z) {
+    const zbir = new Map();
+    const dodaj = o => {
+        const k = o.artikal + "|" + o.naziv;
+        if (zbir.has(k)) zbir.get(k).kol += o.kol; else zbir.set(k, { ...o });
+    };
+    podaci.elementi.filter(e => e.ukljucen).forEach(e => okovElementa(e).forEach(dodaj));
+    if (z.ledM > 0) {
+        const [a, n, j] = ARTIKLI.ledNapajanje;
+        dodaj({ artikal: a, naziv: n.replace(", proveriti snagu u W", "") + " " + z.snaga + " W", kol: 1, jedinica: j });
+        if (projekat.ledDaljinski) { const [a2, n2, j2] = ARTIKLI.ledDaljinski; dodaj({ artikal: a2, naziv: n2, kol: 1, jedinica: j2 }); }
+    }
+    if (popUpKol() > 0) dodaj({ artikal: "Pop up šuko utičnica", naziv: "AEPB Soft ugradna električna konzola, 2 utičnice + USB (crna/bela)", kol: popUpKol(), jedinica: "kom" });
+    if (projekat.dihtLajsna && z.dihtKom > 0) dodaj({ artikal: "Ugaona lajsna za radnu ploču 4m", naziv: "Al diht lajsna mala kocka crna, 4 m", kol: z.dihtKom, jedinica: "kom" });
+    return [...zbir.values()];
+}
+
+function prikaziOkov(e) {
+    const z = $("okovProzor"), k = Math.max(1, Math.round(Number(e.kol) || 1));
+    const L = okovElementa(e);
+    z.innerHTML = "";
+    const zatvori = el("button", { class: "malo", textContent: "✕ Zatvori" });
+    zatvori.addEventListener("click", () => z.style.display = "none");
+    z.append(el("div", { class: "okov-glava" }, el("b", { textContent: "🔩 Okov – " + (e.naziv || e.vrsta) + (k > 1 ? "  (" + k + " kom)" : "") }), zatvori));
+    const fr = Math.round(Number(e.frontCount) || 0), fi = fiokeZaObracun(e);
+    z.append(el("div", { class: "okov-opis", textContent:
+        "Vrata na šarkama: " + fr + (Math.round(Number(e.slepiUgao) || 0) > 0 ? " (od toga " + Math.min(fr, Math.round(Number(e.slepiUgao))) + " na šarkama za slepi ugao, okačen na fiksni deo; fiksni deo nema šarke ni ručicu)" : "") + " · fioke: " + fi + (rernaSaFiokom(e) ? " + 1 ispod rerne" : "") + (e.masina ? " · mašina za sudove (samo front)" : "") + " · police: " + (Math.round(Number(e.shelfCount) || 0)) +
+        " · " + (rucice ? "sa ručicama" : "bez ručica (push)") }));
+    // Štikliranje i količine: izmene se pamte u grupi u modelu (okovIzmene: količina za 1 kom, 0 = isključeno).
+    const iz = { ...(e.okovIzmene || (e.rucno && e.rucno.okovIzmene) || {}) };
+    const sacuvaj = () => {
+        oznaci(e, "okovIzmene", Object.keys(iz).length ? { ...iz } : {});
+        if (!Object.keys(iz).length) { delete e.rucno.okovIzmene; delete e.okovIzmene; poziv("zapamti", JSON.stringify({ ids: e.ids || [], rucno: e.rucno })); }
+        if (e._osvezi) e._osvezi();
+        prikaziZbir();
+    };
+    const t = el("table", { class: "okov-tab" });
+    t.append(el("tr", {}, el("th", { textContent: "✓" }), el("th", { class: "l", textContent: "Artikal (kao u aplikaciji)" }),
+        el("th", { textContent: "Za 1 kom" }), el("th", { textContent: k > 1 ? "Ukupno (" + k + " kom)" : "Ukupno" })));
+    okovOsnovni(e).forEach(r => {
+        const osnovno = Math.round(r.kol / k * 100) / 100;
+        const vrednost = () => (r.artikal in iz) ? Number(iz[r.artikal]) : osnovno;
+        const uk = el("b");
+        const tr = el("tr");
+        const osvezi = () => {
+            const v = vrednost();
+            uk.textContent = String(Math.round(v * k * 100) / 100).replace(".", ",") + " " + r.jedinica;
+            tr.className = (v > 0 ? "" : "iskljuceno") + ((r.artikal in iz) ? " izmenjeno" : "");
+        };
+        const cb = el("input", { type: "checkbox", checked: vrednost() > 0, title: "Uključi / isključi ovu stavku za element" });
+        const kol = el("input", { type: "number", min: "0", step: r.jedinica === "m" ? "0.1" : "1", value: vrednost(), title: "Količina za 1 element (osnovno: " + osnovno + ")" });
+        cb.addEventListener("change", () => {
+            if (cb.checked) { if (Number(iz[r.artikal]) === 0) delete iz[r.artikal]; kol.value = vrednost() || osnovno; if (!(vrednost() > 0)) iz[r.artikal] = osnovno; }
+            else iz[r.artikal] = 0;
+            if ((r.artikal in iz) && Number(iz[r.artikal]) === osnovno) delete iz[r.artikal];
+            kol.value = vrednost(); osvezi(); sacuvaj();
+        });
+        kol.addEventListener("change", () => {
+            const v = Math.max(0, parseFloat(String(kol.value).replace(",", ".")) || 0);
+            if (v === osnovno) delete iz[r.artikal]; else iz[r.artikal] = v;
+            cb.checked = vrednost() > 0; osvezi(); sacuvaj();
+        });
+        tr.append(el("td", {}, cb), el("td", { class: "l", title: "Artikal u cenovniku: " + r.artikal, textContent: r.naziv }),
+            el("td", {}, kol, " ", el("span", { class: "mere", textContent: r.jedinica })), el("td", {}, uk));
+        osvezi();
+        t.append(tr);
+    });
+    z.append(t);
+    const vrati = el("button", { class: "malo", textContent: "↺ Vrati okov po pravilima" });
+    vrati.addEventListener("click", () => { Object.keys(iz).forEach(a => delete iz[a]); sacuvaj(); prikaziOkov(e); });
+    z.append(el("p", { class: "okov-opis" }, "Isključi stavku ili promeni količinu za 1 element – pamti se u grupi u modelu i ide u fajl za aplikaciju. ", vrati));
+    z.style.display = "block";
+}
+
+// Vrsta elementa kuhinje — ista pravila kao u dodatku (analiza.rb: vrsta_elementa).
+const POLJA_VRSTE = ["tip", "frontCount", "slepiUgao", "drawerCount", "hasSink", "masina", "mikrotalasna", "rerna", "aspirator", "zica", "amortizer"];
+function krila(n) { return n === 1 ? " jednokrilni" : n === 2 ? " dvokrilni" : n > 2 ? " " + n + "-krilni" : ""; }
+function vrstaElementa(e) {
+    const info = e.vrsta_info || {}, fr = Math.round(Number(e.frontCount) || 0), fi = Math.round(Number(e.drawerCount) || 0);
+    let v;
+    if (e.masina) return "Mašina za sudove " + Math.round(Number(e.sirina) || 0);
+    if (e.tip === "GORNJI") {
+        v = e.aspirator ? "Gornji za aspirator" : e.amortizer ? (fr >= 2 ? "Gornji sa " + fr + " klapne" : "Gornji sa klapnom")
+          : fr === 0 ? "Gornji otvoren" : "Gornji viseći" + krila(fr);
+    } else if (e.tip === "PLAKAR") {
+        v = e.rerna && e.mikrotalasna ? "Visokar za rernu i mikrotalasnu" : e.mikrotalasna ? "Visokar za mikrotalasnu"
+          : e.rerna ? "Visokar za rernu" : info.frizider ? "Visokar za frižider" : (info.kuhinja ? "Visokar" : "Plakar") + krila(fr);
+    } else {
+        v = e.hasSink ? "Element sudopere" + krila(fr) : e.rerna ? "Element za rernu" : e.zica ? "Element sa žicom"
+          : fi >= 2 && fr === 0 ? "Fiokar" : fi >= 1 && fr >= 1 ? "Element sa fiokom i vratima" : fi === 1 ? "Element sa fiokom"
+          : fr === 0 ? "Otvoren element (niša)" : (info.kuhinja || e.tip === "KUHINJA" ? "Donji kuhinjski" : "Donji element") + krila(fr);
+    }
+    if (Math.round(Number(e.slepiUgao) || 0) > 0) v += " sa slepim uglom";
+    return v + " " + Math.round(Number(e.sirina) || 0);
+}
+
+function broj(e, k, korak) {
+    const i = el("input", { type: "number", min: "0", step: korak || "1", value: e[k] });
+    if (e.rucno && k in e.rucno) i.classList.add("rucno");
+    i.addEventListener("input", () => { e[k] = parseFloat(i.value) || 0; if (k === "kol") ukupno(); });
+    if (k !== "kol") i.addEventListener("change", () => oznaci(e, k, parseFloat(i.value) || 0, i));
+    return i;
+}
+function stiklir(e, k, posle) {
+    const c = el("input", { type: "checkbox", checked: !!e[k] });
+    if (e.rucno && k in e.rucno) c.classList.add("rucno");
+    c.addEventListener("change", () => { oznaci(e, k, c.checked, c); if (posle) posle(); });
+    return c;
+}
+
+// 3D prikaz grupe iz pročitanih delova: [u0,u1, v0,v1, z0,z1, boja] (u = desno, v = dubina od fronta, z = gore).
+// Pogled spreda, malo odozgo i zdesna, u bojama materijala iz modela.
+const SVGNS = "http://www.w3.org/2000/svg";
+function nijansa(hex, f) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+    const n = m ? parseInt(m[1], 16) : 0xd8cfc2;
+    const c = [n >> 16, (n >> 8) & 255, n & 255].map(x => Math.max(0, Math.min(255, Math.round(f > 0 ? x + (255 - x) * f : x * (1 + f)))));
+    return "rgb(" + c.join(",") + ")";
+}
+function slika3d(m, W, H) {
+    if (!m || !m.length) return null;
+    const KX = 0.5, KY = 0.32;
+    const P = (u, v, z) => [u + v * KX, -z - v * KY];
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    m.forEach(([u0, u1, v0, v1, z0, z1]) => [[u0, v0, z0], [u1, v1, z1], [u0, v1, z1], [u1, v0, z0]].forEach(([u, v, z]) => {
+        const [x, y] = P(u, v, z); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }));
+    const pad = 4, sc = Math.min((W - 2 * pad) / Math.max(1, x1 - x0), (H - 2 * pad) / Math.max(1, y1 - y0));
+    const ox = (W - (x1 - x0) * sc) / 2, oy = (H - (y1 - y0) * sc) / 2;
+    const T = (u, v, z) => { const [x, y] = P(u, v, z); return ((x - x0) * sc + ox).toFixed(1) + "," + ((y - y0) * sc + oy).toFixed(1); };
+    const svg = document.createElementNS(SVGNS, "svg");
+    svg.setAttribute("width", W); svg.setAttribute("height", H); svg.setAttribute("class", "slika3d");
+    const poli = (tacke, boja) => {
+        const p = document.createElementNS(SVGNS, "polygon");
+        p.setAttribute("points", tacke.map(t => T(...t)).join(" "));
+        p.setAttribute("fill", boja); p.setAttribute("stroke", "rgba(0,0,0,.45)"); p.setAttribute("stroke-width", ".5"); p.setAttribute("stroke-linejoin", "round");
+        svg.appendChild(p);
+    };
+    // slikarski redosled: pozadi → napred, levo → desno, dole → gore
+    [...m].sort((a, b) => ((b[2] + b[3]) - (a[2] + a[3])) || ((a[0] + a[1]) - (b[0] + b[1])) || ((a[4] + a[5]) - (b[4] + b[5])))
+        .forEach(([u0, u1, v0, v1, z0, z1, boja]) => {
+            poli([[u1, v0, z0], [u1, v1, z0], [u1, v1, z1], [u1, v0, z1]], nijansa(boja, -0.25)); // desna strana
+            poli([[u0, v0, z1], [u1, v0, z1], [u1, v1, z1], [u0, v1, z1]], nijansa(boja, 0.18));  // gornja strana
+            poli([[u0, v0, z0], [u1, v0, z0], [u1, v0, z1], [u0, v0, z1]], nijansa(boja, 0));     // prednja strana
+        });
+    return svg;
+}
+function uvecaj(m, ev) {
+    const z = $("uvecanje");
+    z.innerHTML = "";
+    const s = slika3d(m, 300, 260);
+    if (s) z.append(s);
+    z.style.display = "block";
+    pomeriUvecanje(ev);
+}
+function pomeriUvecanje(ev) {
+    const z = $("uvecanje"), w = z.offsetWidth || 270, h = z.offsetHeight || 270;
+    z.style.left = Math.min(window.innerWidth - w - 4, ev.clientX + 18) + "px";
+    z.style.top = Math.max(4, Math.min(window.innerHeight - h - 4, ev.clientY - h / 2)) + "px";
+}
+function sakrijUvecanje() { $("uvecanje").style.display = "none"; }
+
+function prikaziTabelu() {
+    const telo = $("telo");
+    telo.innerHTML = "";
+    if (!podaci.elementi.length) {
+        telo.append(el("tr", {}, el("td", { colspan: "20", class: "prazno",
+            innerHTML: "Nije pronađen nijedan element.<br>Element treba da bude grupa ili komponenta čija su deca table (stranice, dno, police, frontovi).<br>Klikni „🩺 Dijagnostika“ i pošalji fajl da proverimo kako je model složen." })));
+        ukupno();
+        return;
+    }
+    podaci.elementi.forEach(e => {
+        e.rucno = e.rucno || {};
+        const tr = el("tr", { class: e.ukljucen ? "" : "iskljucen", title: "Klik na red: izaberi grupu u modelu" });
+        tr.dataset.ids = "," + (e.ids || []).join(",") + ",";
+        // klik na red (ne na polja) → izaberi tu grupu u modelu
+        tr.addEventListener("click", ev => {
+            if (ev.target.closest("input,select,button,.izgled,.vrsta")) return;
+            istakniRed(tr);
+            poziv("izaberi", JSON.stringify(e.ids || []));
+        });
+        const uk = stiklir(e, "ukljucen", () => { tr.className = e.ukljucen ? "" : "iskljucen"; ukupno(); });
+
+        // Izgled: sličica grupe + šema prepoznatog; klik pokazuje element u modelu
+        const izgled = el("div", { class: "izgled", title: "Klik: pokaži grupu u modelu" });
+        const svg = slika3d(e.model3d, 112, 92);
+        if (svg) {
+            izgled.append(svg);
+            izgled.addEventListener("mouseenter", ev => uvecaj(e.model3d, ev));
+            izgled.addEventListener("mousemove", ev => pomeriUvecanje(ev));
+            izgled.addEventListener("mouseleave", sakrijUvecanje);
+        } else izgled.append("📍");
+        izgled.addEventListener("click", () => poziv("pokazi", JSON.stringify(e.ids || [])));
+
+        const naziv = el("input", { type: "text", value: e.naziv || "", title: "Naziv se upisuje i kao ime grupe u modelu" });
+        if ("naziv" in e.rucno) naziv.classList.add("rucno");
+        naziv.addEventListener("input", () => e.naziv = naziv.value);
+        naziv.addEventListener("change", () => oznaci(e, "naziv", naziv.value.trim(), naziv));
+
+        // Dugme „Okov“ odmah pored naziva (na početku reda, uvek vidljivo)
+        const okovBtn = el("button", { class: "okov-dugme", textContent: "🔩 Okov", title: "Šta je sve potrebno za ovaj element (nazivi kao u aplikaciji)" });
+        okovBtn.addEventListener("click", () => prikaziOkov(e));
+        const nazivTd = el("td", { class: "l" }, el("div", { class: "naziv-red" }, naziv, okovBtn));
+        if (e.vrsta) {
+            const vrB = el("b", { textContent: e.vrsta });
+            const vr = el("div", { class: "vrsta", title: "Šta je dodatak prepoznao. Klik: upiši kao naziv" }, "🔎 ", vrB);
+            vr.addEventListener("click", () => { naziv.value = e.vrsta; oznaci(e, "naziv", e.vrsta, naziv); });
+            nazivTd.append(vr);
+            // Štiklirana žica/rerna/sudopera, promenjen tip ili broj frontova → nova vrsta;
+            // naziv je prati ako je bio automatski (jednak staroj vrsti) i nije ručno menjan.
+            e._osveziVrstu = () => {
+                const stara = e.vrsta, nova = vrstaElementa(e);
+                if (nova === stara) return;
+                e.vrsta = nova;
+                vrB.textContent = nova;
+                if (naziv.value.trim() === stara && !("naziv" in (e.rucno || {}))) {
+                    naziv.value = nova;
+                    e.naziv = nova;
+                    poziv("preimenuj", JSON.stringify({ ids: e.ids || [], staro: stara, novo: nova }));
+                }
+            };
+        }
+        if (e.napomena) nazivTd.append(el("div", { class: "nap", textContent: "⚠ " + e.napomena }));
+        if ((e.ids || []).length > 1) nazivTd.append(el("div", { class: "kopije", textContent: "isti u modelu: " + e.ids.length + "×" }));
+        const zap = el("div", { class: "zap" });
+        nazivTd.append(zap);
+        e._osvezi = () => {
+            const kljucevi = Object.keys(e.rucno || {});
+            zap.innerHTML = "";
+            if (!kljucevi.length) return;
+            zap.append("📌 zapamćeno: " + kljucevi.map(k => NAZIVI_POLJA[k] || k).join(", ") + " ");
+            const vrati = el("button", { class: "malo", textContent: "↺ automatski", title: "Obriši zapamćeno za ovaj element i prepoznaj ponovo" });
+            vrati.addEventListener("click", () => { $("info").textContent = "Prepoznajem…"; poziv("zaboravi", JSON.stringify(e.ids || [])); });
+            zap.append(vrati);
+        };
+        e._osvezi();
+
+        const tip = el("select");
+        TIPOVI.forEach(([v, t]) => tip.append(el("option", { value: v, textContent: t, selected: e.tip === v })));
+        if ("tip" in e.rucno) tip.classList.add("rucno");
+        tip.addEventListener("change", () => oznaci(e, "tip", tip.value, tip));
+
+        const kl = el("select");
+        KLIZACI.forEach(d => kl.append(el("option", { value: d, textContent: d + " mm", selected: Number(e.klizac) === d })));
+        if ("klizac" in e.rucno) kl.classList.add("rucno");
+        kl.addEventListener("change", () => oznaci(e, "klizac", Number(kl.value), kl));
+
+        const ledM = broj(e, "ledM", "0.1");
+        ledM.disabled = !e.led;
+        const led = stiklir(e, "led", () => {
+            ledM.disabled = !e.led;
+            if (e.led && !(e.ledM > 0)) { ledM.value = Math.round(e.sirina) / 100; oznaci(e, "ledM", Number(ledM.value), ledM); }
+        });
+
+       const td = (...x) => el("td", {}, ...x);
+        tr.append(
+            td(uk), el("td", { class: "izgled-td" }, izgled), nazivTd, td(tip), td(broj(e, "kol")),
+            el("td", { class: "mere", textContent: [e.sirina, e.visina, e.dubina].map(v => Math.round(v)).join(" × ") }),
+            td(broj(e, "frontCount")), td(broj(e, "slepiUgao")), td(broj(e, "drawerCount")), td(broj(e, "shelfCount")), td(kl),
+            ...CHECKS.map(k => td(stiklir(e, k))),
+            el("td", {}, led, " ", ledM),
+            td(stiklir(e, "amortizer"))
+        );
+        telo.append(tr);
+    });
+    ukupno();
+}
+
+// Poziva Ruby: rezultat prepoznavanja
+window.prikazi = function (d) {
+    podaci = d;
+    podaci.elementi.forEach(e => e.ukljucen = e.ukljucen !== false);
+    rucice = d.rucice !== false;
+    $("ruciceCb").checked = rucice;
+    $("verzija").textContent = d.verzija ? "· dodatak " + d.verzija : "";
+    const p = d.projekat || {};
+    projekat = { ledSnaga: SNAGE.includes(Number(p.ledSnaga)) ? Number(p.ledSnaga) : null, ledDaljinski: p.ledDaljinski !== false, dihtLajsna: p.dihtLajsna !== false,
+                 uredjaji: p.uredjaji && typeof p.uredjaji === "object" && !Array.isArray(p.uredjaji) ? p.uredjaji : {} };
+    $("okovProzor").style.display = "none";
+    const zap = podaci.elementi.filter(e => e.rucno && Object.keys(e.rucno).length).length;
+    $("info").textContent = "Model: " + d.model + "  ·  čitano: " + d.izvor + "  ·  pronađeno korpusa: " + d.korpusa +
+        (d.markera && d.markera.length ? "  ·  oznake: " + d.markera.length : "") + (zap ? "  ·  sa zapamćenim oznakama: " + zap : "");
+    $("status").textContent = d.markera && d.markera.length ? "Oznake u modelu: " + d.markera.join(", ") : "";
+    prikaziTabelu();
+};
+function istakniRed(tr) {
+    document.querySelectorAll("#telo tr.aktivan").forEach(r => r.classList.remove("aktivan"));
+    if (tr) { tr.classList.add("aktivan"); tr.scrollIntoView({ block: "nearest" }); }
+}
+// Poziva Ruby: grupa izabrana u modelu je ovaj element
+window.istakni = function (id) {
+    istakniRed(document.querySelector('#telo tr[data-ids*=",' + Number(id) + ',"]'));
+};
+// Poziva Ruby: grupa izabrana u modelu nije bila u listi – prepoznata je i dodata na vrh
+window.dodaj_red = function (e) {
+    e.ukljucen = e.ukljucen !== false;
+    podaci.elementi.unshift(e);
+    prikaziTabelu();
+    window.istakni((e.ids || [])[0]);
+    $("status").textContent = "Dodata grupa iz modela: " + (e.naziv || e.vrsta) + " (zapamćeno da je element).";
+};
+window.greska = function (t) { $("status").textContent = t; $("info").textContent = "Greška"; };
+window.poruka = function (t) { $("status").textContent = t; };
+
+$("sacuvajBtn").addEventListener("click", () => {
+    const elementi = podaci.elementi.filter(e => e.ukljucen).map(e => {
+        const { slika, sema, model3d, _osvezi, _osveziVrstu, ...ostalo } = e;
+        const x = { ...ostalo, kol: Math.max(1, Math.round(Number(e.kol) || 1)) };
+        x.okov = okovElementa(x); // spisak okova po artiklima iz cenovnika aplikacije (za proveru)
+        return x;
+    });
+    $("status").textContent = "Čuvam…";
+    const z = zbirLedDiht();
+    poziv("sacuvaj", JSON.stringify({ elementi, elemRucice: rucice, projekat: {
+        ledM: z.ledM, ledNapajanjeSnaga: z.ledM > 0 ? z.snaga + "W" : null, ledDaljinski: projekat.ledDaljinski,
+        dihtLajsna: projekat.dihtLajsna, dihtLajsnaM: projekat.dihtLajsna ? z.dihtM : 0, dihtLajsnaKom: projekat.dihtLajsna ? z.dihtKom : 0,
+        popUpSuko: popUpKol(),
+        uredjaji: uredjaji().filter(u => u.ukljucen && !u.uOkov).map(u => ({ kljuc: u.kljuc, naziv: u.naziv, opcija: u.opcija, mera: u.mera, kol: u.kol || 1, tekst: u.tekst })),
+        napomenaUredjaji: napomenaUredjaja() } }));
+});
+$("ruciceCb").addEventListener("change", ev => {
+    rucice = ev.target.checked;
+    $("okovProzor").style.display = "none";
+    poziv("rucice", JSON.stringify(rucice));
+    prikaziZbir();
+    $("status").textContent = rucice ? "Frontovi sa ručicama (ručica + 2 šrafa po frontu i fioci)." : "Frontovi bez ručica: push sistem po frontu i fioci.";
+});
+$("ponovoBtn").addEventListener("click", () => { $("info").textContent = "Prepoznajem…"; poziv("ponovo"); });
+// „Aktivni elementi“: obeleži (izbor + zeleni okviri) sve grupe koje ulaze u obračun; drugi klik sklanja oznake.
+let aktivniPrikazani = false;
+$("aktivniBtn").addEventListener("click", () => {
+    if (!podaci) return;
+    aktivniPrikazani = !aktivniPrikazani;
+    const ids = podaci.elementi.filter(e => e.ukljucen).flatMap(e => e.ids || []);
+    poziv("aktivni", JSON.stringify({ ids, ukljuci: aktivniPrikazani }));
+    $("aktivniBtn").textContent = aktivniPrikazani ? "🙈 Skloni oznake" : "👁 Aktivni elementi";
+    $("aktivniBtn").classList.toggle("glavno", aktivniPrikazani);
+});
+$("dijagBtn").addEventListener("click", () => { $("status").textContent = "Pravim dijagnostiku…"; poziv("dijagnostika"); });
+// Poziva Ruby: tekst dijagnostike → prikaz za pregled i izmenu, čuvanje tek na dugme
+window.prikazi_dijagnostiku = function (tekst) {
+    $("dijagTekst").value = tekst;
+    $("dijagProzor").style.display = "flex";
+    $("status").textContent = "";
+};
+$("dijagSacuvaj").addEventListener("click", () => poziv("sacuvaj_dijagnostiku", $("dijagTekst").value));
+$("dijagZatvori").addEventListener("click", () => $("dijagProzor").style.display = "none");
+
+window.addEventListener("DOMContentLoaded", () => poziv("spreman"));
+</script>
+</body>
+</html>

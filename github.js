@@ -27,8 +27,29 @@ export async function listaNaGithubu() {
 export async function preuzmiSaGithuba(id) {
     return JSON.parse(await zahtev(`/contents/${FASCIKLA}/${encodeURIComponent(id)}.mist`, { sirovo: true, headers: { Accept: "application/vnd.github.raw+json" } }));
 }
+export async function obrisiSaGithuba(id) {
+    const put = `/contents/${FASCIKLA}/${encodeURIComponent(id)}.mist`, staro = await zahtev(put, { prazno404: true });
+    if (staro && staro.sha) await zahtev(put, { method: "DELETE", body: JSON.stringify({ message: `MiSt: obrisan projekat ${id}`, sha: staro.sha }) });
+}
 export async function posaljiNaGithub(paket) {
     const id = paket.projekat.id, put = `/contents/${FASCIKLA}/${encodeURIComponent(id)}.mist`;
     const staro = await zahtev(put, { prazno404: true });
     return zahtev(put, { method: "PUT", body: JSON.stringify({ message: `MiSt: ${paket.projekat.naziv || id} (${new Date().toLocaleString("sr-RS")})`, content: b64(JSON.stringify(paket)), ...(staro && staro.sha ? { sha: staro.sha } : {}) }) });
+}
+
+// ===== Povezivanje drugog uređaja jednim kodom (bez PIN-a, za početak) =====
+// Kod nosi repozitorijum i token: MIST-<base64url JSON>. Vredi kao lozinka – šalje se samo sebi (Viber, mejl sebi…).
+export const PREFIKS_KODA = "MIST-";
+export function kodPovezivanja() {
+    const s = podesavanja();
+    if (!s.githubToken || !s.githubRepo) throw new Error("ovaj uređaj još nije povezan sa GitHub-om");
+    return PREFIKS_KODA + b64(JSON.stringify({ r: String(s.githubRepo).trim(), t: String(s.githubToken).trim() })).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+export function procitajKod(kod) {
+    const k = String(kod || "").replace(/\s+/g, "");
+    if (!k.toUpperCase().startsWith(PREFIKS_KODA)) throw new Error("to nije kod za povezivanje (počinje sa MIST-)");
+    let b = k.slice(PREFIKS_KODA.length).replace(/-/g, "+").replace(/_/g, "/"); while (b.length % 4) b += "=";
+    let j; try { const s = atob(b); j = JSON.parse(new TextDecoder().decode(Uint8Array.from(s, c => c.charCodeAt(0)))); } catch (e) { throw new Error("kod nije ceo – kopirajte ga ponovo"); }
+    if (!j || !j.t || !/^[\w.-]+\/[\w.-]+$/.test(j.r || "")) throw new Error("kod nije ispravan");
+    return { repo: j.r, token: j.t };
 }

@@ -10,7 +10,7 @@ import { podesavanja, sacuvajPodesavanja, osveziKurs } from "./podesavanja.js";
 import { poveziLaser, laserPodrzan, laserPovezan, naMeru } from "./laser.js";
 let laserCilj = null;
 
-const VERZIJA = "1.3.0";
+const VERZIJA = "1.4.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -221,6 +221,15 @@ async function prikazi() {
     } catch (e) { console.error(e); ekran.replaceChildren(h("div", { class: "karta" }, "Greška: " + e.message)); }
 }
 window.addEventListener("hashchange", prikazi);
+// SketchUp: aplikacija u prozoru SketchUp-a i dodatak dele GitHub vezu – ko je ima, daje je drugom (upisuje se samo jednom)
+function javiSketchupu() {
+    try { if (window.sketchup && window.sketchup.github_veza) { const s = podesavanja(); window.sketchup.github_veza(s.githubToken && s.githubRepo ? JSON.stringify({ repo: s.githubRepo, token: s.githubToken }) : ""); } } catch (e) { }
+}
+window.mistGithubIzSketchupa = (repo, token) => {
+    const s = podesavanja();
+    if (token && repo && !s.githubToken) { s.githubRepo = repo; s.githubToken = token; sacuvajPodesavanja(s); poruka("✓ Povezano sa GitHub-om (iz SketchUp-a)."); }
+};
+setTimeout(javiSketchupu, 600);
 SIROKO.addEventListener("change", () => { if (!document.querySelector(".list")) prikazi(); });   // prozor promenjen iz uskog u širok (ili obrnuto)
 
 // ---------- Lista projekata ----------
@@ -236,7 +245,7 @@ async function ekranProjekti() {
                 h("span", { class: "sitno" }, (p.visina ? "visina " + Math.round(p.visina * 10) + "mm · " : "") + "izmenjen " + datum(p.izmenjen))),
             h("button", { class: "obrisi-projekat", "aria-label": "Obriši projekat", onclick: async e => {
                 e.preventDefault(); e.stopPropagation();
-                if (!confirm(`Obrisati projekat „${p.naziv || "Bez naziva"}“ i sve njegove slike? Ovo ne može da se vrati.`)) return;
+                if (!confirm(`Obrisati projekat „${p.naziv || "Bez naziva"}“ i sve njegove slike? Ovo ne može da se vrati.` + (podesavanja().githubToken ? " Briše se i sa GitHub-a – nestaje sa svih povezanih uređaja." : ""))) return;
                 await obrisiProjekat(p.id); prikazi();
             } }, "🗑"));
     }));
@@ -250,7 +259,7 @@ async function ekranProjekti() {
             : h("div", { class: "karta prazno" }, h("p", {}, "Još nemate projekat."),
                 h("p", { class: "opis" }, "Slikajte prostor za kuhinju (prazan ili sa starom kuhinjom), unesite visinu prostora i izaberite dezene. Sve ostaje samo u ovom telefonu.")),
         lista.length ? h("button", { class: "opasno", onclick: async () => {
-            if (!confirm(`Obrisati SVE projekte (${lista.length}) i sve njihove slike iz telefona?`)) return;
+            if (!confirm(`Obrisati SVE projekte (${lista.length}) i sve njihove slike iz telefona?` + (podesavanja().githubToken ? " Brišu se i sa GitHub-a – nestaju sa svih povezanih uređaja." : ""))) return;
             if (!confirm("Sigurno? Obrisani projekti ne mogu da se vrate.")) return;
             for (const p of lista) await obrisiProjekat(p.id);
             poruka("Svi projekti su obrisani."); prikazi();
@@ -282,6 +291,35 @@ function otvoriPodesavanja() {
         h("label", { class: "polje" }, "Repozitorijum (vlasnik/ime)", h("input", { type: "text", value: s.githubRepo || "", placeholder: "npr. stamenovmilan/mist-projekti", autocomplete: "off", onchange: e => { s.githubRepo = e.target.value.trim(); sacuvaj(); } })),
         h("label", { class: "polje" }, "GitHub token", h("input", { type: "password", value: s.githubToken || "", placeholder: "github_pat_…", autocomplete: "off", onchange: e => { s.githubToken = e.target.value.trim(); sacuvaj(); } })),
         (() => { const st = h("p", { class: "opis" }); return [h("button", { onclick: async e => { e.target.disabled = true; st.textContent = "Proveravam…"; try { const g = await import("./github.js"); st.textContent = "✓ Povezano: " + await g.proveriGithub(); } catch (er) { st.textContent = "Ne radi: " + er.message; } e.target.disabled = false; } }, "Proveri vezu"), st]; })(),
+        h("h2", {}, "🔗 Poveži uređaje"),
+        h("p", { class: "opis" }, "Telefon, laptop, Windows aplikacija i SketchUp na isti GitHub – bez kucanja tokena. Na povezanom uređaju prikažite kod, na novom ga nalepite."),
+        ...(() => {
+            const mesto = h("div");
+            const daj = h("button", { onclick: async () => {
+                try {
+                    const g = await import("./github.js"), kod = g.kodPovezivanja();
+                    const polje = h("textarea", { readonly: true, rows: 3, style: "width:100%;font-family:monospace;font-size:.75rem" }); polje.value = kod;
+                    const kopiraj = async () => { try { await navigator.clipboard.writeText(kod); } catch (e) { polje.select(); document.execCommand("copy"); } poruka("📋 Kod je kopiran."); };
+                    mesto.replaceChildren(h("p", { class: "opis" }, "Prenesite ovaj kod na drugi uređaj (pošaljite ga sebi) i tamo ga nalepite u „🔗 Poveži sa postojećim uređajem“. ⚠ Kod vredi kao lozinka – šaljite ga samo sebi."),
+                        polje, h("div", { class: "red" }, h("button", { onclick: kopiraj }, "📋 Kopiraj"),
+                            navigator.share ? h("button", { onclick: () => navigator.share({ title: "MiSt – kod za povezivanje", text: kod }).catch(() => { }) }, "📤 Pošalji sebi") : null));
+                } catch (er) { mesto.replaceChildren(h("p", { class: "opis" }, "Ne može: " + er.message + ". Prvo upišite repozitorijum i token iznad (ili nalepite kod sa drugog uređaja).")); }
+            } }, "🔗 Poveži drugi uređaj (prikaži kod)");
+            const primi = h("button", { onclick: () => {
+                const polje = h("textarea", { rows: 3, placeholder: "MIST-…", style: "width:100%;font-family:monospace;font-size:.75rem" }), st = h("p", { class: "opis" });
+                mesto.replaceChildren(h("p", { class: "opis" }, "Nalepite kod sa uređaja koji je već povezan (⚙ → 🔗 Poveži drugi uređaj)."), polje,
+                    h("button", { class: "glavno", onclick: async () => {
+                        try {
+                            const g = await import("./github.js"), { repo, token } = g.procitajKod(polje.value);
+                            s.githubRepo = repo; s.githubToken = token; sacuvaj(); javiSketchupu();
+                            st.textContent = "Proveravam…"; const r = await g.proveriGithub();
+                            poruka("✓ Uređaj je povezan: " + r); otvoriPodesavanja();
+                        } catch (er) { st.textContent = "Ne radi: " + er.message; }
+                    } }, "✓ Poveži"), st);
+                polje.focus();
+            } }, "🔗 Poveži sa postojećim uređajem (nalepi kod)");
+            return [daj, primi, mesto];
+        })(),
         h("h2", {}, "💰 Cena"),
         h("div", { class: "dve" },
             izbor("Uvećanje cene", "uvecanje", [[0, "bez uvećanja"], ...Array.from({ length: 20 }, (_, i) => [(i + 1) * 5, `+${(i + 1) * 5}%`])]),
@@ -307,9 +345,11 @@ function otvoriPodesavanja() {
         h("p", { class: "opis" }, "Podešavanja se čuvaju samo u ovom telefonu. Mere važe za nove projekte; u projektu se menjaju u ⚙ Raspored."));
 }
 // Brisanje projekta zajedno sa njegovim slikama i renderima
-async function obrisiProjekat(id) {
+async function obrisiProjekat(id, { lokalno = false } = {}) {
     for (const k of [id, id + "#render"]) for (const s of await slike.zaProjekat(k)) await slike.obrisi(s.id);
     await projekti.obrisi(id);
+    // povezan uređaj: projekat se briše i sa GitHub-a, pa nestaje i sa ostalih uređaja
+    if (!lokalno && podesavanja().githubToken) { try { const g = await import("./github.js"); await g.obrisiSaGithuba(id); } catch (e) { /* bez interneta: ostaje na GitHub-u */ } }
 }
 async function noviProjekat() {
     const s = podesavanja();                             // podrazumevane vrednosti iz podešavanja (zupčanik)
@@ -1240,7 +1280,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
                 h("button", { onclick: () => izveziKrojnu(p) }, "📐 Krojna lista sa kantovima (CSV)"),
                 window.sketchup ? h("button", { class: "glavno", onclick: async () => { const pk = await paketProjekta(p, { saSlikama: false }); if (!pk.model) { poruka("Prvo izaberite raspored i dezene."); return; } window.sketchup.uvezi(JSON.stringify(pk)); } }, "⬇ Uvezi u SketchUp (OpenCutList)") : null,
                 h("button", { onclick: async e => { e.target.disabled = true; try { await naGithub(p); } catch (er) { poruka("GitHub: " + er.message); } e.target.disabled = false; } }, "☁ Pošalji na GitHub (SketchUp i drugi uređaji)"),
-                h("button", { class: "opasno", onclick: async () => { if (confirm("Obrisati projekat „" + (p.naziv || "Bez naziva") + "“ i sve njegove slike iz telefona?")) { await obrisiProjekat(p.id); location.hash = "#/"; } } }, "🗑 Obriši projekat")))));
+                h("button", { class: "opasno", onclick: async () => { if (confirm("Obrisati projekat „" + (p.naziv || "Bez naziva") + "“ i sve njegove slike iz telefona?" + (podesavanja().githubToken ? " Briše se i sa GitHub-a – nestaje sa svih povezanih uređaja." : ""))) { await obrisiProjekat(p.id); location.hash = "#/"; } } }, "🗑 Obriši projekat")))));
 }
 // Uređaji za ugradnju: korisnik upiše šifre (modele), AI nađe mere; frižider, ploča i mašina menjaju raspored
 function karticaUredjaja(p, po, posle) {
@@ -1525,8 +1565,8 @@ async function uveziPaket(d, zadrziId = false) {
     if (d.format !== "mist-app-projekat" || !d.projekat) throw new Error("ovo nije fajl MiSt kuhinje (.mist)");
     const p = { ...d.projekat, id: zadrziId && d.projekat.id ? d.projekat.id : noviId() };
     if (zadrziId) for (const s of await slike.zaProjekat(p.id)) await slike.obrisi(s.id);
-    await projekti.sacuvaj(p);
-    if (zadrziId && d.projekat.izmenjen) { p.izmenjen = d.projekat.izmenjen; await projekti.sacuvaj(p); }
+    if (zadrziId && d.projekat.izmenjen) await projekti.sacuvajTiho(p);           // projekat sa drugog uređaja zadržava svoje vreme izmene
+    else await projekti.sacuvaj(p);
     for (const s of d.slike || []) await slike.dodaj(p.id, await (await fetch(s.podatak)).blob());
     return p;
 }
@@ -1544,29 +1584,53 @@ async function naGithub(p) {
     poruka("☁ Projekat je na GitHub-u – vidi se u SketchUp-u i na drugim uređajima.");
 }
 async function sinhronizujGithub(dugme) {
-    const g = await import("./github.js");
-    dugme.disabled = true; const t0 = dugme.textContent;
+    dugme.disabled = true; const t0 = dugme.textContent; dugme.textContent = "☁ sinhronizujem…";
+    const r = await autoSinhronizacija({ tiho: false, javi: t => dugme.textContent = t });
+    if (r) { poruka(`☁ Sinhronizovano: preuzeto ${r.preuzeto}, poslato ${r.poslato}.`); prikazi(); }
+    dugme.disabled = false; dugme.textContent = t0;
+}
+// ===== Automatska sinhronizacija svih projekata (svaki povezani uređaj: telefon, laptop, Windows, SketchUp) =====
+// Pamti se SHA fajla na GitHub-u i vreme izmene pri poslednjoj sinhronizaciji: prenosi se samo ono što se promenilo, noviji pobeđuje.
+let sinhUToku = false;
+const lokalnoMenjan = l => !!l.izmenjen && l.izmenjen !== l.githubIzm;
+async function autoSinhronizacija({ tiho = true, javi = () => { } } = {}) {
+    const s = podesavanja();
+    if (!s.githubToken || !s.githubRepo || sinhUToku || navigator.onLine === false) return null;
+    sinhUToku = true;
+    let preuzeto = 0, poslato = 0;
     try {
-        dugme.textContent = "☁ čitam…";
+        const g = await import("./github.js");
         const dalje = await g.listaNaGithubu(), lokalni = await projekti.sve();
-        let preuzeto = 0, poslato = 0;
+        const oznaci = async (p, sha) => { p.githubSha = sha; p.githubIzm = p.izmenjen; p.github = new Date().toISOString(); await projekti.sacuvajTiho(p); };
+        const posalji = async l => { javi(`☁ šaljem ${++poslato}…`); const r = await g.posaljiNaGithub(await paketProjekta(l)); await oznaci(l, r && r.content && r.content.sha); };
         for (const f of dalje) {
             const l = lokalni.find(x => x.id === f.id);
+            if (l && l.githubSha === f.sha) { if (lokalnoMenjan(l)) await posalji(l); continue; }     // na GitHub-u nije menjan od poslednjeg puta
             const d = await g.preuzmiSaGithuba(f.id);
-            const novije = !l || new Date(d.projekat.izmenjen || d.sacuvano || 0) > new Date(l.izmenjen || 0);
-            if (novije) { dugme.textContent = `☁ preuzimam ${++preuzeto}…`; await uveziPaket(d, true); }
-            else if (l && new Date(l.izmenjen || 0) > new Date(d.projekat.izmenjen || d.sacuvano || 0)) { dugme.textContent = `☁ šaljem ${++poslato}…`; await g.posaljiNaGithub(await paketProjekta(l)); }
+            const vD = new Date(d.projekat.izmenjen || d.sacuvano || 0), vL = new Date((l && l.izmenjen) || 0);
+            if (!l || !lokalnoMenjan(l) || vD > vL) { javi(`☁ preuzimam ${++preuzeto}…`); const p = await uveziPaket(d, true); await oznaci(p, f.sha); }
+            else await posalji(l);
         }
-        for (const l of lokalni.filter(x => !dalje.some(f => f.id === x.id))) { dugme.textContent = `☁ šaljem ${++poslato}…`; await g.posaljiNaGithub(await paketProjekta(l)); }
-        poruka(`☁ Sinhronizovano: preuzeto ${preuzeto}, poslato ${poslato}.`); prikazi();
-    } catch (e) { poruka("GitHub: " + e.message); }
-    dugme.disabled = false; dugme.textContent = t0;
+        for (const l of lokalni.filter(x => !dalje.some(f => f.id === x.id))) {
+            if (l.githubSha && !lokalnoMenjan(l)) { await obrisiProjekat(l.id, { lokalno: true }); continue; }   // obrisan na drugom uređaju
+            await posalji(l);
+        }
+        if (preuzeto && (!location.hash || location.hash === "#/")) prikazi();
+        else if (preuzeto && tiho) poruka(`☁ Stigli su projekti sa drugih uređaja (${preuzeto}).`);
+        return { preuzeto, poslato };
+    } catch (e) { if (!tiho) poruka("GitHub: " + e.message); return null; }
+    finally { sinhUToku = false; }
 }
 
 // ---------- Pokretanje ----------
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
 osveziKurs().catch(() => {});                       // prodajni kurs evra (NBS) jednom dnevno
 prikazi();
+// automatska sinhronizacija: pri pokretanju, svakog minuta dok je aplikacija otvorena i kad se napušta (prelazak na drugu aplikaciju)
+setTimeout(() => autoSinhronizacija(), 1500);
+setInterval(() => { if (document.visibilityState === "visible") autoSinhronizacija(); }, 60000);
+document.addEventListener("visibilitychange", () => autoSinhronizacija());
+window.addEventListener("online", () => autoSinhronizacija());
 
 // Ilustracija vrste donjeg korpusa (za izbor korpusa): obris korpusa, frontovi, ručice
 function ikonaKorpusa(v) {

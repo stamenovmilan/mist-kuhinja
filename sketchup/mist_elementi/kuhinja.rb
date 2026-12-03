@@ -1,0 +1,362 @@
+# encoding: UTF-8
+# MiSt Kuhinja u SketchUp-u: uvoz kuhinje iz aplikacije (fajl .mist ili GitHub) – svaka ploča kao posebna grupa
+# sa materijalom (dezen) i kantom po ivicama, tako da OpenCutList prepozna ploče, debljine, dezene i kantove.
+# Aplikacija MiSt Kuhinja može da se otvori i u prozoru SketchUp-a (sve opcije kao na telefonu) i da projekat pošalje pravo u model.
+require 'sketchup.rb'
+require 'json'
+require 'net/http'
+require 'uri'
+require 'base64'
+require 'tmpdir'
+require 'time'
+require 'fileutils'
+
+module MiSt
+  module Kuhinja
+    OCL = "ladb_opencutlist".freeze      # OpenCutList: atributi materijala
+    OCL_PLOCA = 2                         # tip materijala: ploča (sheet good)
+    OCL_KANT = 4                          # tip materijala: kant (edge)
+    PODESAVANJA = "MiSt_Kuhinja".freeze
+    module_function
+
+    # ---------- podešavanja (GitHub repozitorijum i token upisuje korisnik; čuvaju se samo na ovom računaru) ----------
+    def citaj(k, pod = "") Sketchup.read_default(PODESAVANJA, k, pod).to_s end
+    REPO = "stamenovmilan/mist-projekti".freeze   # privatni repozitorijum MiSt projekata (isti kao u telefonu); token upisuje korisnik
+    def repo() r = citaj("repo"); r.empty? ? REPO : r end
+    def pisi(k, v) Sketchup.write_default(PODESAVANJA, k, v.to_s) end
+
+    def podesavanja_github
+      r = UI.inputbox(["Repozitorijum (vlasnik/ime)", "GitHub token", "Adresa aplikacije (MiSt Kuhinja)"],
+                      [repo, citaj("token").empty? ? "" : "••• (nepromenjen)", adresa_aplikacije(citaj("app_url"))], "MiSt Kuhinja – GitHub i aplikacija")
+      return unless r
+      pisi("repo", r[0].strip.sub(%r{\Ahttps?://github\.com/}, "").sub(/\.git\z/, ""))
+      pisi("token", r[1].strip) unless r[1].start_with?("•••")
+      pisi("app_url", adresa_aplikacije(r[2]))
+      UI.messagebox("Sačuvano. Token se čuva samo na ovom računaru.")
+    end
+
+    def github(put, metod = :get, telo = nil, sirovo = false)
+      repo, token = self.repo, citaj("token")
+      raise "Upišite GitHub repozitorijum i token (MiSt Kuhinja → GitHub podešavanja)." if repo.empty? || token.empty?
+      uri = URI("https://api.github.com/repos/#{repo}#{put}")
+      zahtev = metod == :put ? Net::HTTP::Put.new(uri) : Net::HTTP::Get.new(uri)
+      zahtev["Authorization"] = "Bearer #{token}"
+      zahtev["Accept"] = sirovo ? "application/vnd.github.raw+json" : "application/vnd.github+json"
+      zahtev["User-Agent"] = "MiSt-Kuhinja-SketchUp"
+      zahtev.body = JSON.generate(telo) if telo
+      odg = Net::HTTP.start(uri.host, uri.port, use_ssl: true, read_timeout: 120) { |h| h.request(zahtev) }
+      return nil if odg.code == "404"
+      raise "GitHub #{odg.code}: #{(JSON.parse(odg.body)['message'] rescue odg.body.to_s[0, 200])}" unless odg.code.start_with?("2")
+      sirovo ? odg.body.force_encoding("UTF-8") : JSON.parse(odg.body.force_encoding("UTF-8"))
+    end
+
+    # ---------- povezivanje uređaja jednim kodom (isti kod kao u aplikaciji: MIST-<base64url JSON {r, t}>) ----------
+    def kod_povezivanja
+      raise "Ovaj računar još nije povezan sa GitHub-om (nema tokena)." if citaj("token").empty?
+      "MIST-" + Base64.urlsafe_encode64(JSON.generate({ "r" => repo, "t" => citaj("token") })).delete("=")
+    end
+
+    def procitaj_kod(kod)
+      k = kod.to_s.gsub(/\s+/, "")
+      raise "To nije kod za povezivanje (počinje sa MIST-)." unless k.upcase.start_with?("MIST-")
+      b = k[5..-1].to_s
+      b += "=" * ((4 - b.length % 4) % 4)
+      j = begin
+        JSON.parse(Base64.urlsafe_decode64(b).force_encoding("UTF-8"))
+      rescue ArgumentError, JSON::ParserError
+        raise "Kod nije ceo – kopirajte ga ponovo."
+      end
+      raise "Kod nije ispravan." unless !j["t"].to_s.empty? && j["r"].to_s =~ %r{\A[\w.-]+/[\w.-]+\z}
+      [j["r"].to_s, j["t"].to_s]
+    end
+
+    def povezi_kodom
+      r = UI.inputbox(["Kod sa povezanog uređaja (MIST-…)"], [""], "MiSt – poveži sa postojećim uređajem")
+      return unless r
+      rp, tk = procitaj_kod(r[0])
+      pisi("repo", rp)
+      pisi("token", tk)
+      github("")                                     # provera veze
+      UI.messagebox("✓ Povezano sa GitHub-om (#{rp}).
+Projekti sa telefona i drugih uređaja: Extensions → MiSt Kuhinja → Uvezi kuhinju sa GitHub-a.
+Aplikacija MiSt Kuhinja u SketchUp-u dobija vezu sama.")
+    rescue StandardError => e
+      UI.messagebox("Povezivanje nije uspelo:
+#{e.message}")
+    end
+
+    def prikazi_kod
+      UI.inputbox(["Kod (označite i kopirajte: Ctrl+A, Ctrl+C)"], [kod_povezivanja], "MiSt – kod za drugi uređaj (vredi kao lozinka – šaljite ga samo sebi)")
+    rescue StandardError => e
+      UI.messagebox(e.message)
+    end
+
+    # aplikacija u prozoru SketchUp-a i dodatak dele vezu: ko je ima, daje je drugom
+    def github_veza_iz_aplikacije(json)
+      if !json.to_s.empty? && citaj("token").empty?
+        j = JSON.parse(json)
+        if j["token"].to_s != "" && j["repo"].to_s =~ %r{\A[\w.-]+/[\w.-]+\z}
+          pisi("repo", j["repo"])
+          pisi("token", j["token"])
+        end
+      elsif !citaj("token").empty? && @dlg
+        @dlg.execute_script("window.mistGithubIzSketchupa && window.mistGithubIzSketchupa(#{JSON.generate(repo)}, #{JSON.generate(citaj('token'))})")
+      end
+    rescue StandardError
+      nil
+    end
+
+    # ---------- samoažuriranje dodatka sa GitHub-a (objavljeno uz aplikaciju: …/mist-kuhinja/sketchup/verzija.json) ----------
+    AZURIRANJE = "https://stamenovmilan.github.io/mist-kuhinja/sketchup/verzija.json".freeze
+    def http_get(adresa)
+      uri = URI(adresa)
+      Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: 10, read_timeout: 60) do |h|
+        z = Net::HTTP::Get.new(uri)
+        z["User-Agent"] = "MiSt-Elementi-SketchUp"
+        z["Cache-Control"] = "no-cache"
+        h.request(z)
+      end
+    end
+
+    def novija?(a, b) (a.to_s.split(".").map(&:to_i) <=> b.to_s.split(".").map(&:to_i)) == 1 end
+
+    def proveri_azuriranje(javi = false)
+      sada = defined?(MiSt::Elementi::VERZIJA) ? MiSt::Elementi::VERZIJA : "0"
+      odg = http_get(AZURIRANJE + "?t=#{Time.now.to_i}")
+      raise "server je vratio #{odg.code}" unless odg.code == "200"
+      m = JSON.parse(odg.body.force_encoding("UTF-8"))
+      nova = m["verzija"].to_s
+      unless novija?(nova, sada)
+        UI.messagebox("MiSt Elementi #{sada} je najnovija verzija.") if javi
+        return false
+      end
+      baza = AZURIRANJE.sub(/verzija\.json\z/, "")
+      plugins = File.dirname(File.dirname(__FILE__))
+      fajlovi = (m["fajlovi"] || []).map do |p|
+        raise "neispravan put #{p}" if p.include?("..") || p.start_with?("/") || !(p == "mist_elementi.rb" || p.start_with?("mist_elementi/"))
+        r = http_get(baza + p)
+        raise "#{p}: #{r.code}" unless r.code == "200"
+        [p, r.body]
+      end
+      raise "spisak fajlova je prazan" if fajlovi.empty?
+      fajlovi.each do |p, telo|                       # tek kad je sve preuzeto, upisuje se preko stare verzije
+        cilj = File.join(plugins, p)
+        FileUtils.mkdir_p(File.dirname(cilj))
+        File.binwrite(cilj, telo)
+      end
+      MiSt::Elementi.ponovo_ucitaj(false) if MiSt::Elementi.respond_to?(:ponovo_ucitaj)
+      UI.messagebox("MiSt Elementi je ažuriran: #{sada} → #{nova}.
+Nova verzija je učitana (restart nije potreban).")
+      true
+    rescue StandardError => e
+      UI.messagebox("Ažuriranje dodatka nije uspelo:
+#{e.message}") if javi
+      false
+    end
+
+    def uvezi_sa_githuba
+      lista = (github("/contents/projekti") || []).select { |f| f["name"].to_s.end_with?(".mist") }
+      return UI.messagebox("Na GitHub-u još nema projekata (fascikla projekti/).") if lista.empty?
+      paketi = lista.first(40).map { |f| [f, JSON.parse(github("/contents/projekti/#{URI.encode_www_form_component(f['name'])}", :get, nil, true))] }
+      imena = paketi.map { |f, p| "#{(p['projekat'] || {})['naziv'] || f['name']} (#{(p['sacuvano'] || '')[0, 10]})".tr("|", "/") }
+      izbor = UI.inputbox(["Projekat"], [imena.first], [imena.join("|")], "Uvezi kuhinju sa GitHub-a")
+      return unless izbor
+      uvezi_paket(paketi[imena.index(izbor[0])][1])
+    rescue StandardError => e
+      UI.messagebox("Uvoz sa GitHub-a nije uspeo:\n#{e.message}")
+    end
+
+    def uvezi_iz_fajla
+      put = UI.openpanel("Izaberi projekat MiSt Kuhinja", nil, "MiSt projekat (*.mist;*.json)|*.mist;*.json||")
+      return unless put
+      uvezi_paket(JSON.parse(File.read(put, encoding: "UTF-8")))
+    rescue StandardError => e
+      UI.messagebox("Uvoz nije uspeo:\n#{e.message}")
+    end
+
+    # ---------- uvoz u model ----------
+    def uvezi_paket(paket)
+      m = paket["model"]
+      raise "Projekat još nema raspored (u aplikaciji izaberite raspored i dezene)." unless m && m["elementi"]
+      model = Sketchup.active_model
+      naziv = (paket["projekat"] || {})["naziv"] || "Kuhinja"
+      model.start_operation("MiSt: uvoz kuhinje", true)
+      mats = materijali(model, m)
+      koren = model.active_entities.add_group
+      koren.name = "MiSt kuhinja – #{naziv}"
+      zidovi = (m["zidovi"] || []).map { |z| [z["kljuc"], z] }.to_h
+      broj = 0
+      stubovi = {}                                   # Stub: jedna grupa „Stub …“, u njoj tri korpusa (svaki svoja grupa sa frontovima)
+      m["elementi"].each do |el|
+        z = zidovi[el["zid"]] || { "pocetak" => [0, 0], "pravac" => [1, 0], "normala" => [0, 1] }
+        roditelj = koren
+        if el["grupa"]
+          kljuc = [el["grupa"], el["zid"], el["x"]].join("|")
+          stubovi[kljuc] ||= begin
+            sg = koren.entities.add_group
+            sg.name = el["grupa"].to_s
+            sg.set_attribute("mist", "vrsta", "stub")
+            sg
+          end
+          roditelj = stubovi[kljuc]
+        end
+        g = roditelj.entities.add_group
+        g.name = el["naziv"].to_s
+        g.set_attribute("mist", "vrsta", el["deoStuba"] ? "stub_#{el['deoStuba']}" : "korpus")
+        el["delovi"].each { |d| ploca(g.entities, d, el["x"].to_f, z, mats); broj += 1 }
+      end
+      bez_slika = paket.reject { |k, _| k == "slike" }
+      koren.set_attribute("mist", "paket", JSON.generate(bez_slika))
+      model.set_attribute("mist", "ponuda", JSON.generate(paket["ponuda"])) if paket["ponuda"]
+      model.set_attribute("mist", "projekat_id", (paket["projekat"] || {})["id"].to_s)
+      model.commit_operation
+      model.active_view.zoom(koren)
+      UI.messagebox("Uvezena kuhinja „#{naziv}“: #{m['elementi'].size} elemenata, #{broj} ploča.\nOpenCutList: Extensions → OpenCutList → Lista (materijali i kantovi su podešeni).")
+    rescue StandardError => e
+      model.abort_operation if model
+      UI.messagebox("Uvoz nije uspeo:\n#{e.message}")
+    end
+
+    # materijali: ploče (dezeni, debljina) i kantovi – sa atributima za OpenCutList i cenama (atribut „mist“)
+    def materijali(model, m)
+      out = {}
+      (m["materijali"] || {}).each do |kljuc, d|
+        next unless d
+        ime = "#{d['sifra']} #{d['naziv']}".strip[0, 80]
+        mat = model.materials[ime] || model.materials.add(ime)
+        mat.color = { "korpus" => [240, 240, 236], "hdf" => [205, 185, 150], "radna" => [150, 145, 140] }[kljuc] || [201, 180, 143]
+        tekstura(mat, d["slika"]) if d["slika"] && !mat.texture
+        deb = (d["debljina"].to_f * 10).round(1)
+        mat.set_attribute(OCL, "type", OCL_PLOCA)
+        mat.set_attribute(OCL, "thickness", "#{deb}mm")
+        mat.set_attribute(OCL, "std_thicknesses", "#{deb}mm")
+        mat.set_attribute(OCL, "grained", !%w[korpus hdf].include?(kljuc))
+        mat.set_attribute("mist", "sifra", d["sifra"].to_s)
+        mat.set_attribute("mist", "cena", d["cena"].to_f)
+        mat.set_attribute("mist", "jedinica", d["jedinica"].to_s)
+        out[kljuc] = mat
+      end
+      (m["kantovi"] || {}).each_value do |ime|
+        mat = model.materials[ime] || model.materials.add(ime)
+        mat.color = ime =~ /PVC/ ? [235, 235, 230] : [120, 95, 70]
+        deb = ime =~ /0,8/ ? "0.8mm" : "2mm"
+        mat.set_attribute(OCL, "type", OCL_KANT)
+        mat.set_attribute(OCL, "thickness", deb)
+        mat.set_attribute(OCL, "std_thicknesses", deb)
+        mat.set_attribute(OCL, "std_widths", "22mm;42mm")
+        out[ime] = mat
+      end
+      out
+    end
+
+    def tekstura(mat, url)
+      return unless url =~ %r{\Ahttps?://}
+      put = File.join(Dir.tmpdir, "mist_#{url.hash.abs}#{File.extname(URI(url).path)[0, 5]}")
+      unless File.exist?(put)
+        odg = Net::HTTP.get_response(URI(url))
+        return unless odg.code == "200"
+        File.binwrite(put, odg.body)
+      end
+      mat.texture = put
+      mat.texture.size = 100.cm
+    rescue StandardError
+      nil
+    end
+
+    # jedna ploča: kvadar u koordinatama zida → grupa sa materijalom; bočne strane sa kantom dobijaju materijal kanta
+    def ploca(ents, d, ex, z, mats)
+      x0, x1, y0, y1, z0, z1 = d["box"].map(&:to_f)
+      po, pr, no = z["pocetak"].map(&:to_f), z["pravac"].map(&:to_f), z["normala"].map(&:to_f)
+      tacka = lambda { |x, y, h| Geom::Point3d.new((po[0] + pr[0] * (ex + x) + no[0] * y).cm, (po[1] + pr[1] * (ex + x) + no[1] * y).cm, h.cm) }
+      g = ents.add_group
+      g.name = d["naziv"].to_s
+      lice = g.entities.add_face(tacka.call(x0, y0, z0), tacka.call(x1, y0, z0), tacka.call(x1, y1, z0), tacka.call(x0, y1, z0))
+      lice.reverse! if lice.normal.z > 0
+      lice.pushpull(-(z1 - z0).cm)
+      mat = mats[d["mat"]]
+      g.material = mat if mat
+      g.entities.grep(Sketchup::Face).each { |f| f.material = mat } if mat
+      kant(g, d, [x1 - x0, y1 - y0, z1 - z0], pr, no, mats)
+      g
+    end
+
+    # kant: d1/d2 = ivice duž dužine ploče, s1/s2 = ivice duž širine (isto pravilo kao krojna lista u aplikaciji)
+    def kant(g, d, dim, pr, no, mats)
+      k = d["kant"] || {}
+      return if k.empty?
+      ose = [Geom::Vector3d.new(pr[0], pr[1], 0), Geom::Vector3d.new(no[0], no[1], 0), Z_AXIS]
+      deb = dim.each_with_index.min_by { |v, _| v }[1]
+      ostale = [0, 1, 2] - [deb]
+      vert = d["naziv"].to_s =~ /front|vrata|maska|deko/ && deb != 2
+      duz = vert ? 2 : ostale.max_by { |i| dim[i] }
+      sir = (ostale - [duz]).first || ostale.first
+      g.entities.grep(Sketchup::Face).each do |f|
+        n = f.normal
+        if n.parallel?(ose[sir])
+          ime = n.samedirection?(ose[sir]) ? k["d1"] : k["d2"]
+        elsif n.parallel?(ose[duz])
+          ime = n.samedirection?(ose[duz]) ? k["s1"] : k["s2"]
+        else
+          next
+        end
+        f.material = mats[ime] if ime && mats[ime]
+      end
+    end
+
+    # ---------- slanje na GitHub (projekat uvezen u ovaj model) ----------
+    def posalji_na_github
+      model = Sketchup.active_model
+      koren = model.entities.grep(Sketchup::Group).find { |g| g.get_attribute("mist", "paket") }
+      return UI.messagebox("U modelu nema kuhinje uvezene iz MiSt aplikacije.") unless koren
+      paket = JSON.parse(koren.get_attribute("mist", "paket"))
+      paket["sacuvano"] = Time.now.utc.iso8601
+      (paket["projekat"] ||= {})["sketchupModel"] = model.title.to_s
+      id = paket["projekat"]["id"].to_s
+      put = "/contents/projekti/#{URI.encode_www_form_component(id)}.mist"
+      staro = github(put)
+      github(put, :put, { message: "MiSt SketchUp: #{paket['projekat']['naziv']}", content: Base64.strict_encode64(JSON.generate(paket)), sha: staro && staro["sha"] }.compact)
+      UI.messagebox("Projekat je poslat na GitHub (projekti/#{id}.mist).")
+    rescue StandardError => e
+      UI.messagebox("Slanje nije uspelo:\n#{e.message}")
+    end
+
+    # ---------- aplikacija MiSt Kuhinja u prozoru SketchUp-a (sve opcije kao na telefonu) ----------
+    APP_URL = "https://stamenovmilan.github.io/mist-kuhinja/".freeze
+    # prava adresa: https://nesto.domen/… ; ako je upisano bez https:// dodaje se, a ako nije adresa (npr. samo ime) koristi se objavljena aplikacija
+    def adresa_aplikacije(u)
+      u = u.to_s.strip
+      u = "https://#{u}" unless u.empty? || u =~ %r{\Ahttps?://}i
+      u =~ %r{\Ahttps?://(localhost|127\.0\.0\.1|[^/\s]+\.[^/\s]+)(:\d+)?(/|\z)}i ? u : APP_URL
+    end
+
+    def otvori_aplikaciju
+      url = adresa_aplikacije(citaj("app_url"))
+      pisi("app_url", url)
+      if @dlg && @dlg.visible? then @dlg.bring_to_front; return end
+      # običan Windows prozor (umanji / uvećaj / promena veličine); aplikacija se sama raspoređuje u širini (nacrt levo, kontrole desno)
+      @dlg = UI::HtmlDialog.new(dialog_title: "MiSt Kuhinja", preferences_key: "MiSt_Kuhinja_prozor", width: 1360, height: 860,
+                                min_width: 400, min_height: 560, resizable: true, style: UI::HtmlDialog::STYLE_WINDOW)
+      @dlg.add_action_callback("uvezi") { |_c, json| uvezi_paket(JSON.parse(json)) }
+      @dlg.add_action_callback("github_veza") { |_c, json| github_veza_iz_aplikacije(json) }
+      @dlg.set_url(url)
+      @dlg.show
+    end
+
+    unless file_loaded?(__FILE__)
+      meni = UI.menu("Extensions").add_submenu("MiSt Kuhinja")
+      meni.add_item("Otvori aplikaciju MiSt Kuhinja…") { MiSt::Kuhinja.otvori_aplikaciju }
+      meni.add_separator
+      meni.add_item("Uvezi kuhinju iz fajla (.mist)…") { MiSt::Kuhinja.uvezi_iz_fajla }
+      meni.add_item("Uvezi kuhinju sa GitHub-a…") { MiSt::Kuhinja.uvezi_sa_githuba }
+      meni.add_item("Pošalji projekat iz modela na GitHub") { MiSt::Kuhinja.posalji_na_github }
+      meni.add_separator
+      meni.add_item("GitHub i adresa aplikacije…") { MiSt::Kuhinja.podesavanja_github }
+      meni.add_item("🔗 Poveži sa postojećim uređajem (kod)…") { MiSt::Kuhinja.povezi_kodom }
+      meni.add_item("🔗 Kod za drugi uređaj…") { MiSt::Kuhinja.prikazi_kod }
+      meni.add_separator
+      meni.add_item("Proveri ažuriranje dodatka") { MiSt::Kuhinja.proveri_azuriranje(true) }
+      UI.start_timer(10, false) { MiSt::Kuhinja.proveri_azuriranje(false) }   # pri pokretanju SketchUp-a: nova verzija sa GitHub-a se instalira sama
+      file_loaded(__FILE__)
+    end
+  end
+end

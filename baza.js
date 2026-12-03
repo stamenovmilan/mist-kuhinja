@@ -36,6 +36,8 @@ export const projekti = {
         .then(l => l.sort((a, b) => (b.izmenjen || "").localeCompare(a.izmenjen || ""))),
     uzmi: id => radnja(["projekti"], "readonly", t => zahtev(t.objectStore("projekti").get(id))),
     sacuvaj: p => { p.izmenjen = new Date().toISOString(); return radnja(["projekti"], "readwrite", t => zahtev(t.objectStore("projekti").put(p))); },
+    // bez promene vremena izmene (sinhronizacija: projekat sa drugog uređaja zadržava svoje vreme)
+    sacuvajTiho: p => radnja(["projekti"], "readwrite", t => zahtev(t.objectStore("projekti").put(p))),
     obrisi: id => radnja(["projekti", "slike"], "readwrite", async t => {
         t.objectStore("projekti").delete(id);
         const kljucevi = await zahtev(t.objectStore("slike").index("projekat").getAllKeys(id));
