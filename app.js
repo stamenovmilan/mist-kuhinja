@@ -10,7 +10,7 @@ import { podesavanja, sacuvajPodesavanja, osveziKurs } from "./podesavanja.js";
 import { poveziLaser, laserPodrzan, laserPovezan, naMeru } from "./laser.js";
 let laserCilj = null;
 
-const VERZIJA = "1.5.3";
+const VERZIJA = "1.5.4";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");

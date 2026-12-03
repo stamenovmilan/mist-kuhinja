@@ -3,7 +3,7 @@
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
 import { okovOsnovni, postaviRucice } from "./okov.js";
-import { STANDARD, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO } from "./plan.js";
+import { STANDARD, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO } from "./plan.js";
 
 export const KANT = { pvc: 100, abs: 200, abs242: 400 };       // din po metru (kant + kantovanje)
 export const PREVOZ_DIN_KM = 60;
@@ -49,7 +49,6 @@ function delovi(e) {
     // spoj slepog korpusa sa korpusom na drugom zidu: dupla rasponka 50 mm od dna do vrha – zadnja u dezenu korpusa (šrafi se između korpusa)
     // gornji slepi: umesto rasponki – ploča veličine bočne stranice + 2 cm (širina vrata), šrafi se između gornjeg slepog i susednog korpusa
     if ((e.ugao || e.slepiUgao) && e.tip === "DONJI") k.push(["rasponka ugla (zadnja, vertikalno, dezen korpusa)", RASPONKA_UGLA, H, 1]);
-    if ((e.ugao || e.slepiUgao) && e.tip === "GORNJI") k.push(["ploča ugla (između gornjeg slepog i susednog)", H, Dub + 2, 1]);
     if (e.tip === "GORNJI") {
         k.push(["stranica", H, Dub, 2], ["dno i vrh", unutra, Dub, 2]);
         if (e.shelfCount) k.push(["polica", unutra - POLICA_SIRE, Dub - POLICA_DUB, e.shelfCount]);
@@ -89,7 +88,7 @@ function frontovi(e) {
     const slepo = e.slepoCm ? e.slepoCm + (e.tip === "DONJI" ? SLEPI_ZAZOR : 0) : 0;
     const W = e.sirina - slepo - FUGA, H = e.visina - FUGA;               // ugaoni: vrata samo na vidljivom delu
     if (slepo && e.tip === "DONJI") return [[slepo, H, 1], [W, H, 1], [RASPONKA_UGLA, e.visina, 1]];   // slepi front (fiksan) + vrata + prednja rasponka ugla (dezen fronta)
-    if (slepo) return [[W, H, 1]];                                         // gornji slepi: samo vrata (u uglu je ploča, ne rasponka)
+    if (slepo) { const fiks = slepo + SLEPI_GORNJI_DODATAK; return [[fiks, H, 1], [e.sirina - fiks - FUGA, H, 1]]; }   // gornji slepi: fiksni front (slepi deo + 20 mm) + vrata (šarke za slepi ugao)
     if (e.aspirator && e.tip === "GORNJI") return [[W, H, 1]];
     const r = [];
     const fi = Math.round(e.drawerCount || 0), fr = Math.round(e.frontCount || 0);
@@ -122,6 +121,10 @@ export function obracunaj(plan, mat, cene, o = {}) {
         if (e.deko && e.gornjiDeko) dekoGornjiM2 += fm2;             // gornje bočne maske
         else if (e.deko) dekoM2 += fm2;                              // donje i visoke bočne maske
         else if (e.tip === "GORNJI" && mat.gornji && !e.uStubu) frontGornjiM2 += fm2; else frontDonjiM2 += fm2;   // stub je u dezenu donjih frontova
+        if (e.ugao && e.tip === "GORNJI") {                            // deko maska između gornjeg slepog i prvog gornjeg na drugom zidu: 18 mm, dubina + 20, visina + lajsna
+            const mD = (e.dubina || STANDARD.gornjiDubina) + 0.3 + 1.8, mH = e.visina + 1.8;
+            dekoGornjiM2 += mD * mH / 10000 * e.kol; dekoKant += 2 * (mD + mH) / 100 * e.kol;
+        }
         if (e.deko) dekoKant += obimFrontova(f) * e.kol; else frontKant += obimFrontova(f) * e.kol;
     }
     // Cokla: visina 9,5 cm, celom dužinom donjeg reda svakog zida (ispod donjih korpusa i visokih ormara), u dezenu frontova + ABS kant

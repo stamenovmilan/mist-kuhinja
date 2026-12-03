@@ -185,8 +185,9 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             s.el("rect", { x: X(e.x), y: y(top + 1.8), width: e.sirina * S, height: 1.8 * S, fill: fKG, stroke: B.linija, "stroke-width": .8 });   // deko lajsna (položena, u ravni fronta)
             const x = X(e.x), w = e.sirina * S, slepo = (e.slepoCm || 0) * S, ugaoDesno = e.slepoDesno ?? e.zid === "A";
             const fy = y((e.zOd ?? GORNJI_DNO) + e.visina), fh = e.visina * S;
-            if (slepo) s.el("rect", { x: ugaoDesno ? x + w - slepo : x, y: fy, width: slepo, height: fh, fill: B.korpus, stroke: B.linija, "stroke-width": 1 });
-            const fx = ugaoDesno ? x : x + slepo, fw = w - slepo;
+            const sf = slepo ? slepo + 2 * S : 0;                       // gornji slepi: fiksni front 20 mm širi od slepog dela (u dezenu gornjih)
+            if (sf) s.el("rect", { x: ugaoDesno ? x + w - sf : x, y: fy, width: sf, height: fh, fill: fG, stroke: B.linija, "stroke-width": 1.4 });
+            const fx = ugaoDesno ? x : x + sf, fw = w - sf;
             s.el("rect", { x: fx, y: fy, width: fw, height: fh, fill: fG, stroke: B.linija, "stroke-width": 1.4 });
             if (fw > 20) natpis(fx + fw / 2, fy + fh * .45, gornji || front);
             const n = e.aspirator ? 1 : Math.max(1, e.frontCount || 1);

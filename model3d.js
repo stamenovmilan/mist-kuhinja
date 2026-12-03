@@ -49,7 +49,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 else if (/^pregrada niše/.test(naziv) && e.tip === "NISE") { let zc = z0 + D; for (const [ima, vis] of [[e.rerna, NISA], [e.mikrotalasna, NISA_MIKRO]]) if (ima) { zc += vis; dodaj(naziv, "korpus", D, W - D, y0, y0 + b, zc, zc + D, kn); zc += D; } }
                 else if (/^pregrada niše/.test(naziv)) for (let i = 0; i < n; i++) { const zz = vrh - 60 * (i + 1) - D * i; dodaj(naziv, "korpus", D, W - D, y0, y0 + b, zz - D, zz, kn); }
                 else if (/^rasponka ugla/.test(naziv)) { /* crta se u spoju ugla na drugom zidu (razmak 50 mm) */ }
-                else if (/^ploča ugla/.test(naziv)) { const x = e.slepoDesno ? W : -D; dodaj(naziv, "korpus", x, x + D, y0, y0 + b, z0, z0 + a, kn); }
+                else if (/^ploča ugla/.test(naziv)) { /* zamenjena deko maskom gornjeg ugla (na drugom zidu) */ }
                 else if (/^fioka/.test(naziv)) {                                // kutije fioka: složene odozgo, prema visinama frontova
                     const i = Math.max(0, (Number((naziv.match(/fioka (\d+)/) || [])[1]) || 1) - 1);
                     const vis = visineFrontovaFioka(e), zf = e.rerna || i === vis.length - 1 ? z0 + D + DONJA_FIOKA + LES : vrh - vis.slice(0, i + 1).reduce((s, h) => s + h + FUGA, 0) + 2;   // donja fioka: dno 10 mm iznad podnice
@@ -75,6 +75,10 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 dodaj("slepi front", frontMat, xs, xs + sl[0], yf0, yf1, z0 + FUGA / 2, z0 + FUGA / 2 + sl[1], kf);
                 dodaj("vrata", frontMat, xv, xv + vr[0], yf0, yf1, z0 + FUGA / 2, z0 + FUGA / 2 + vr[1], kf);
                 /* prednja maska ugla (dezen fronta) se crta u spoju ugla na drugom zidu */
+            } else if (e.slepoCm && kaoGornji && f.length >= 2) {                     // gornji slepi: fiksni front (slepi deo + 20 mm) + vrata sa šarkama za slepi ugao
+                const [fx, vr] = f, xs = e.slepoDesno ? W - fx[0] : 0, xv = e.slepoDesno ? FUGA / 2 : fx[0] + FUGA / 2;
+                dodaj("slepi front (fiksni)", frontMat, xs, xs + fx[0], yf0, yf1, z0, z0 + fx[1], kf);
+                dodaj("vrata", frontMat, xv, xv + vr[0], yf0, yf1, z0 + FUGA / 2, z0 + FUGA / 2 + vr[1], kf);
             } else if (vrata) {                                                       // vrata jedna pored drugih
                 let x = FUGA / 2; for (const [a, b, n] of f) for (let i = 0; i < n; i++) { dodaj("vrata", frontMat, x, x + a, yf0, yf1, z0 + FUGA / 2, z0 + FUGA / 2 + b, kf); x += a; }
             } else {                                                                  // fioke / vrata po visini: odozgo nadole
@@ -109,6 +113,12 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         for (const [a, b, top] of seg) for (let x = a; x < b - 0.5; x += DEKO_LAJSNA_KOMAD) {
             const yf = STANDARD.gornjiDubina + LES + D;
             dod("deko lajsna", "dekoGornji", [x, Math.min(b, x + DEKO_LAJSNA_KOMAD), yf - DEKO_LAJSNA_SIR, yf, top, top + DEKO_LAJSNA_DEB], { d1: KANTOVI.abs });
+        }
+        // gornji ugao: deko maska 18 mm između gornjeg slepog (susedni zid) i prvog gornjeg ovog zida – dubina korpusa + 20, visina gornjeg + lajsna
+        if ((z.pocetakGornji || 0) > 0 && z.gornjiRed.some(g => !g.deko)) {
+            const xb = z.pocetakGornji, gh = STANDARD.gornjiVisina + DEKO_LAJSNA_DEB;
+            elementi.push({ naziv: `Deko maska gornjeg ugla (${z.naziv})`, zid: z.kljuc, x: 0, sirina: D, delovi: [
+                { naziv: "deko maska gornjeg ugla", mat: "dekoGornji", box: [xb - D, xb, 0, LES + STANDARD.gornjiDubina + D, GDNO, GDNO + gh].map(v => Math.round(v * 100) / 100), kant: svi4(KANTOVI.abs) }] });
         }
         // spoj sa slepim uglom (zid koji počinje od ugla): razmak 50 mm, napred maska u dezenu fronta (ABS), iza maska u boji korpusa (PVC)
         if ((z.pocetak || 0) > 0 && z.donjiRed.some(e => !e.prazno)) {
