@@ -12,7 +12,7 @@ import { deloviIzCsv, obracunSpoljni, OPIS_PRAVILA, PRAVILA_OSNOVNA } from "./sp
 import { cenovnik, ceneArtikala, sacuvajCenovnik, vratiPodrazumevani, sinhronizujCenovnik, naziviArtikala } from "./cenovnik.js";
 let laserCilj = null;
 
-const VERZIJA = "1.6.0";
+const VERZIJA = "1.6.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -533,8 +533,13 @@ function korakSlike(p, lista) {
             h("label", { class: "dugme glavno rasiri" }, "📷 Slikaj", kamera),
             h("label", { class: "dugme" }, "🖼 Galerija", galerija),
             h("button", { onclick: saveti, "aria-label": "Šta slikati" }, "ℹ")),
-        lista.length ? stranice(lista, SIROKO.matches ? 8 : 4, slika, "slike-traka") : h("p", { class: "opis" }, "Slikajte prostor u kome se radi kuhinja: prazan prostor ili staru kuhinju. ℹ – šta slikati."),
-        lista.length ? izborZidova(p, () => prikaziDalje(p, lista.length)) : null,
+        // u prozoru SketchUp-a: prostor (zidovi, prozori, natpisi instalacija) iz aktivnog modela umesto slika
+        window.sketchup && window.sketchup.analiziraj_prostor ? h("div", { class: "red" },
+            h("button", { class: p.prostor ? "" : "glavno", style: "flex:1", onclick: e => { e.currentTarget.disabled = true; poruka("📐 Analiziram prostor iz SketchUp modela…"); try { window.sketchup.analiziraj_prostor(p.id); } catch (er) { poruka("SketchUp: " + er.message); } } },
+                p.prostor ? "📐 Ponovo analiziraj prostor iz SketchUp modela" : "📐 Analiziraj prostor iz SketchUp modela")) : null,
+        p.prostor ? h("p", { class: "opis" }, `📐 Prostor iz SketchUp-a: ${Object.keys(p.prostor.zidovi || {}).length} zida, visina ${Math.round((p.prostor.visina || 0) * 10)}mm` + (Object.values(p.prostor.zidovi || {}).some(z => (z.otvori || []).length) ? ", sa otvorima" : "") + `, natpisa ${Object.values(p.prostor.zidovi || {}).reduce((a, z) => a + (z.oznake || []).length, 0)}. Dodirnite zidove za kuhinju.`) : null,
+        lista.length ? stranice(lista, SIROKO.matches ? 8 : 4, slika, "slike-traka") : p.prostor ? null : h("p", { class: "opis" }, "Slikajte prostor u kome se radi kuhinja: prazan prostor ili staru kuhinju. ℹ – šta slikati."),
+        lista.length || p.prostor ? izborZidova(p, () => prikaziDalje(p, lista.length)) : null,
         lista.length ? karticaAnalize(p, lista) : null);
 }
 
@@ -661,6 +666,18 @@ function korakMere(p, sl) {
 // Tek kad potvrdi sve mere, AI pravi predloge rasporeda (korak 4).
 const postoji = (a, re) => { const x = (a.postojece || []).find(y => re.test(y.sta || "")); return x && x.poz != null ? { poz: x.poz, vidi_se: true } : null; };
 // ===== Prostor iz SketchUp-a (Extensions → MiSt Kuhinja → Analiziraj prostor): zidovi, otvori i natpisi → mere =====
+// prostor iz aktivnog SketchUp modela za POSTOJEĆI projekat (korak 2): zidovi, visina, otvori, natpisi → mere se prave iz crteža
+window.mistProstorZaProjekat = async (json, pid) => {
+    try {
+        const prostor = JSON.parse(json), p = await projekti.uzmi(pid); if (!p) return;
+        p.prostor = prostor; if (prostor.visina) p.visina = prostor.visina; p.mere = null;
+        const izabrani = (prostor.izabrani || []).filter(k => prostor.zidovi[k]), o = oblikIzZidova(izabrani);
+        if (o && !o.greska) p.zidoviKuhinje = izabrani;
+        await projekti.sacuvaj(p);
+        poruka(`📐 Prostor učitan: ${Object.keys(prostor.zidovi).length} zida, visina ${Math.round((prostor.visina || 0) * 10)}mm`);
+        if (location.hash === `#/p/${pid}/slike`) prikazi(); else location.hash = `#/p/${pid}/slike`;
+    } catch (e) { poruka("Prostor nije učitan: " + e.message); }
+};
 window.mistUvoziProstor = async (json, ime) => {
     try {
         const prostor = JSON.parse(json), s = podesavanja();

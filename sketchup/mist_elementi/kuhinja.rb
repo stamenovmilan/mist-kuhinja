@@ -381,6 +381,15 @@ Nova verzija je učitana (restart nije potreban).")
       { "format" => "mist-prostor", "visina" => zidovi.map { |w| w["visina"] }.max, "zidovi" => uloge.transform_values(&cisti), "izabrani" => izabrani }
     end
 
+    # korak 2 u aplikaciji: prostor iz aktivnog modela za postojeći projekat
+    def prostor_za_projekat(pid)
+      prostor = analiza_prostora(Sketchup.active_model)
+      @dlg.execute_script("window.mistProstorZaProjekat && window.mistProstorZaProjekat(#{JSON.generate(JSON.generate(prostor))}, #{JSON.generate(pid.to_s)})") if @dlg
+    rescue StandardError => e
+      UI.messagebox("Analiza prostora nije uspela:
+#{e.message}")
+    end
+
     def analiziraj_prostor
       model = Sketchup.active_model
       prostor = analiza_prostora(model)
@@ -649,6 +658,7 @@ Nova verzija je učitana (restart nije potreban).")
       @dlg.add_action_callback("uvezi") { |_c, json| uvezi_paket(JSON.parse(json)) }
       @dlg.add_action_callback("github_veza") { |_c, json| github_veza_iz_aplikacije(json) }
       @dlg.add_action_callback("izaberi_korpus") { |_c, kljuc| izaberi_korpus(kljuc) }
+      @dlg.add_action_callback("analiziraj_prostor") { |_c, pid| prostor_za_projekat(pid) }
       @dlg.add_action_callback("spreman") { |_c, _| javi_projekte_u_modelu; posalji_na_cekanju }
       @dlg.set_on_closed { ukloni_posmatraca }
       @dlg.set_url(url)
