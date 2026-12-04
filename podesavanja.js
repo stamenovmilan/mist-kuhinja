@@ -9,6 +9,8 @@ export const PODRAZUMEVANO = {
     kantPVC: 100, kantABS: 200, kantABS242: 400,   // din po metru
     radnaVisina: 85, razmak: 60, gornjiVisina: "plafon", policeGornji: "auto",   // ergonomija za nove projekte (cm)
     kursEur: null, kursDatum: null, kursRucno: false,   // prodajni kurs evra (NBS) ili ručno upisan
+    kontaktPDF: "+381693546820",     // kontakt broj u ponudi i internom obračunu
+    napomenaPDF: "Cena obuhvata izradu nameštaja po meri od oplemenjene iverice, kompletan potreban okov, profesionalno kantovanje, kao i samu izradu.\nDodatni troškovi i uslovi:\n\n* Prevoz, unos i montaža: Prevoz se obračunava dodatno, u skladu sa lokacijom i obimom posla (po dogovoru).\n* Avans i početak rada: Pre početka izrade projekta uplaćuje se avans u iznosu od 100 € (u dinarskoj protivvrednosti po srednjem kursu NBS na dan uplate, ili prema dogovoru). Uplaćeni avans se u celosti odbija od konačne cene izrade.\n* Rok izrade: Rok izrade je 60 dana i računa se od konačne potvrde tehničkog nacrta/projekta i uplate avansa za materijal.",
     githubRepo: "", githubToken: ""   // sinhronizacija projekata: korisnikov privatni repozitorijum i token (upisuje korisnik)
 };
 export function podesavanja() {

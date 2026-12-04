@@ -148,7 +148,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
                 g.forEach(cm => s.el("line", { x1: fx, x2: fx + fw, y1: y1 + cm * S, y2: y1 + cm * S, stroke: B.linija, "stroke-width": 1.2 }));
                 vrh.forEach(cm => rucica(fx + fw / 2, y1 + (cm + 4) * S, Math.min(60, fw * .45), 0, true));
                 let zc = d2.z0 + 1.8;
-                for (const [ima, vis, t] of [[d2.rerna, 59.5, "rerna"], [d2.mikrotalasna, 38, "mikrotalasna"]]) if (ima) {
+                for (const [ima, vis, t] of [[d2.rerna, 59.5, "rerna"], [d2.mikrotalasna, d2.nisaMikro || 38, "mikrotalasna"]]) if (ima) {
                     s.el("rect", { x: fx + 3, y: zz(zc + vis), width: fw - 6, height: vis * S, fill: B.korpus, stroke: B.tanka, "stroke-dasharray": "4 4" });
                     s.el("text", { x: fx + fw / 2, y: zz(zc + vis / 2) + 4, "text-anchor": "middle", "font-size": 10, fill: B.tanka }, t);
                     zc += vis + 1.8;
@@ -495,7 +495,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
             g.forEach(cm => linija(naFrontu(b, 0, zN(d1.visina - cm)), naFrontu(b, 1, zN(d1.visina - cm))));
             vrh.forEach(cm => { const zz = zN(d1.visina - cm - 4); ruc(b, .3, zz, .7, zz); });
             let zc = d2.z0 + 1.8;
-            for (const [ima, vis, mikro] of [[d2.rerna, 59.5, false], [d2.mikrotalasna, 38, true]]) if (ima) {
+            for (const [ima, vis, mikro] of [[d2.rerna, 59.5, false], [d2.mikrotalasna, d2.nisaMikro || 38, true]]) if (ima) {
                 const a = zN(zc), c = zN(zc + vis);
                 if (render) { panel(b, rel(1), 1 - rel(1), a, c, B.staklo); if (mikro) panel(b, .72, 1 - rel(2), a + 3, c - 3, B.celik); else { panel(b, rel(1), 1 - rel(1), c - 9, c, B.celik); ruc(b, rel(10), c - 12, 1 - rel(10), c - 12); } }
                 else panel(b, rel(1), 1 - rel(1), a, c, "none", { "stroke-dasharray": "4 4", stroke: B.tanka });

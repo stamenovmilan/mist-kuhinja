@@ -20,8 +20,11 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
     const elementi = [];
     for (const z of plan.zidovi) {
         // svaki korpus sa svojim frontovima je jedan element (u SketchUp-u posebna grupa); korpusi stuba imaju zajedničku grupu „Stub“
-        const ploce = (e, lista) => elementi.push({ naziv: e.naziv || e.vrsta || "Element", zid: z.kljuc, x: e.x || 0, sirina: e.sirina, delovi: lista, ...(e.uStubu ? { grupa: e.stubNaziv || "Stub", deoStuba: e.stubDeo } : {}) });
-        for (const e of [...z.donjiRed, ...z.gornjiRed].flatMap(x => x.kolona ? deloviStuba(x) : [x])) {
+        const ploce = (e, lista) => elementi.push({ naziv: e.naziv || e.vrsta || "Element", zid: z.kljuc, x: e.x || 0, sirina: e.sirina, delovi: lista, kljuc: e.__kljuc || null, ...(e.uStubu ? { grupa: e.stubNaziv || "Stub", deoStuba: e.stubDeo } : {}) });
+        // oznaka korpusa (zid:red:indeks) – po njoj se korpus prepoznaje u SketchUp-u i bira u aplikaciji (d = donji red, g = gornji red)
+        const svi = [...z.donjiRed.map((x, i) => [x, `${z.kljuc}:d:${i}`]), ...z.gornjiRed.map((x, i) => [x, `${z.kljuc}:g:${i}`])]
+            .flatMap(([x, kl]) => (x.kolona ? deloviStuba(x) : [x]).map(y => { y.__kljuc = kl; return y; }));
+        for (const e of svi) {
             if (e.prazno && !e.maska) continue;
             const L = [], gornji = e.tip === "GORNJI" && !e.uStubu, dekoMat = gornji || e.gornjiDeko ? "dekoGornji" : "deko", frontMat = gornji && mat.gornji ? "frontGornji" : "front";
             // fioka: delovi jedne fioke (kutija + dno + front) nose oznaku fioke → u SketchUp-u jedna grupa „Fioka N“ u grupi korpusa
@@ -46,7 +49,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 else if (/^rasponka$/.test(naziv)) { dodaj("rasponka prednja", "korpus", D, W - D, yF - RASP, yF, vrh - D, vrh, kn); dodaj("rasponka zadnja", "korpus", D, W - D, y0, y0 + RASP, vrh - D, vrh, kn); }
                 else if (/^polica/.test(naziv)) for (let i = 0; i < n; i++) { const zz = z0 + D + (H - 2 * D) * (i + 1) / (n + 1); dodaj(naziv, "korpus", D + 0.05, W - D - 0.05, y0, y0 + b, zz, zz + D, kn); }
                 else if (/^gornja podnica/.test(naziv)) { const zz = vrh - NISA - D; dodaj(naziv, "korpus", D, W - D, y0, y0 + b, zz, zz + D, kn); }
-                else if (/^pregrada niše/.test(naziv) && e.tip === "NISE") { let zc = z0 + D; for (const [ima, vis] of [[e.rerna, NISA], [e.mikrotalasna, NISA_MIKRO]]) if (ima) { zc += vis; dodaj(naziv, "korpus", D, W - D, y0, y0 + b, zc, zc + D, kn); zc += D; } }
+                else if (/^pregrada niše/.test(naziv) && e.tip === "NISE") { let zc = z0 + D; for (const [ima, vis] of [[e.rerna, NISA], [e.mikrotalasna, e.nisaMikro || NISA_MIKRO]]) if (ima) { zc += vis; dodaj(naziv, "korpus", D, W - D, y0, y0 + b, zc, zc + D, kn); zc += D; } }
                 else if (/^pregrada niše/.test(naziv)) for (let i = 0; i < n; i++) { const zz = vrh - 60 * (i + 1) - D * i; dodaj(naziv, "korpus", D, W - D, y0, y0 + b, zz - D, zz, kn); }
                 else if (/^rasponka ugla/.test(naziv)) { /* crta se u spoju ugla na drugom zidu (razmak 50 mm) */ }
                 else if (/^ploča ugla/.test(naziv)) { /* zamenjena deko maskom gornjeg ugla (na drugom zidu) */ }
@@ -102,6 +105,9 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 if ((e.tip === "DONJI" && !e.prazno) || e.maska) { if (tek && Math.abs(tek[1] - e.x) < 0.5) tek[1] = e.x + e.sirina; else delCokle.push(tek = [e.x, e.x + e.sirina]); }
                 else { tek = null; if (e.tip === "PLAKAR") delCokle.push([e.x, e.x + e.sirina]); }     // visoki (stub, frižider, ostava): svoja cokla
             }
+            const yC = STANDARD.donjiDubina - 4, zi = plan.zidovi.indexOf(z), sledeci = plan.zidovi[zi + 1];
+            if (delCokle.length && (z.pocetak || 0) > 0 && delCokle[0][0] <= (z.pocetak || 0) + 0.5) delCokle[0][0] = yC;                  // počinje od ugla: do zadnje strane cokle prethodnog zida
+            if (delCokle.length && sledeci && delCokle[delCokle.length - 1][1] >= z.duzina - 0.5) delCokle[delCokle.length - 1][1] = z.duzina - (yC + D);   // ide do ugla: staje na liniji cokle sledećeg zida
             for (const [ca, cb] of delCokle) { for (let x = ca; x < cb - 0.5; x += DEKO_LAJSNA_KOMAD) dod("cokla", "front", [x, Math.min(cb, x + DEKO_LAJSNA_KOMAD), STANDARD.donjiDubina - 4, STANDARD.donjiDubina - 4 + D, NOG - COKLA, NOG], { d1: KANTOVI.abs, d2: KANTOVI.abs }); }
         }
         for (const e of z.donjiRed.filter(x => x.kolona)) {                     // stub: položena deko lajsna 100 mm na vrhu, u ravni fronta, između bočnih maski
@@ -142,7 +148,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
     const cK = { pvc: Number(ceneKanta.pvc) || 100, abs: Number(ceneKanta.abs) || 200, abs242: Number(ceneKanta.abs242) || 400 };
     const kantovi = {}, dodajKant = (ime, o) => { if (ime && !kantovi[ime]) kantovi[ime] = o; return ime; };
     const kk = mat.kantKorpusa || mat.korpus;                                // kant korpusa: W908, u dezenu korpusa ili u dezenu fronta
-    const pvc = dodajKant(imeKanta("PVC", kk) || "PVC W908", { vrsta: "PVC", debljina: 0.5, sirina: 22, rolna: 75, cena: cK.pvc, sifra: kk && kk.s, slika: kk && kk.s !== "W908 SM" ? kk.img || null : null, boja: [240, 240, 236] });
+    const pvc = dodajKant(imeKanta("PVC", kk) || "PVC W908", { vrsta: "PVC", debljina: 0.5, sirina: 22, rolna: 75, cena: cK.pvc, sifra: kk && kk.s, slika: kk && kk.img || null });   // i PVC W908 dobija sliku svog dezena
     const absZa = k => { const d = { front: mat.front, frontGornji: mat.gornji || mat.front, deko: mat.deko || mat.front, dekoGornji: mat.dekoGornji || mat.gornji || mat.front }[k] || mat.front;
         return dodajKant(imeKanta("ABS", d) || "ABS", { vrsta: "ABS", debljina: 2, sirina: 22, rolna: 75, cena: cK.abs, sifra: d && d.s, slika: d && d.img || null }); };
     const pvcZa = k => { const d = { front: mat.front, frontGornji: mat.gornji || mat.front, deko: mat.deko || mat.front, dekoGornji: mat.dekoGornji || mat.gornji || mat.front }[k] || mat.front;
@@ -173,8 +179,33 @@ export function krojnaLista(model) {
     return [...mapa.values()].sort((a, b) => a.materijal.localeCompare(b.materijal) || b.duzina - a.duzina);
 }
 // CSV (Excel, ;) u stilu OpenCutList izvoza: mere u mm, kant na ivicama dužine 1/2 i širine 1/2
+// Kant po meri dela: broj kantovanih ivica (0, 1, 2) i vrsta trake (ako su različite: „A / B“)
+export function kantMere(k = {}) {
+    const d = [k.d1, k.d2].filter(Boolean), s = [k.s1, k.s2].filter(Boolean);
+    return { dBr: d.length, dKant: [...new Set(d)].join(" / "), sBr: s.length, sKant: [...new Set(s)].join(" / ") };
+}
+// Krojna lista (CSV, ;): Rb. | naziv dela | materijal | dužina | kant dužine (kom) | kant dužine | širina | kant širine (kom) | kant širine | količina
 export function krojnaCsv(lista) {
     const z = v => `"${String(v ?? "").replace(/"/g, '""')}"`, mm = v => Math.round(v * 10);
-    const red = ["Br.", "Naziv", "Element", "Kom", "Dužina (mm)", "Širina (mm)", "Debljina (mm)", "Materijal", "Kant dužina 1", "Kant dužina 2", "Kant širina 1", "Kant širina 2"].map(z).join(";");
-    return "﻿" + [red, ...lista.map((r, i) => [i + 1, r.naziv, r.element, r.kom, mm(r.duzina), mm(r.sirina), mm(r.debljina), r.materijal, r.kant.d1 || "", r.kant.d2 || "", r.kant.s1 || "", r.kant.s2 || ""].map(z).join(";"))].join("\r\n");
+    const red = ["Rb.", "Naziv dela", "Materijal", "Dužina (mm)", "Kant dužina (kom)", "Kant dužina", "Širina (mm)", "Kant širina (kom)", "Kant širina", "Količina"].map(z).join(";");
+    return "\uFEFF" + [red, ...lista.map((r, i) => { const k = kantMere(r.kant); return [i + 1, r.naziv, r.materijal, mm(r.duzina), k.dBr, k.dKant, mm(r.sirina), k.sBr, k.sKant, r.kom].map(z).join(";"); })].join("\r\n");
+}
+// Krojna lista za CNC (Rover): format po izboru u ⚙ Podešavanjima. Bez primera fajla – uobičajene kolone; pri prvom uvozu u programu kolone se jednom upare.
+export const FORMATI_MASINE = [["bnest", "Biesse B_Nest / bSolid (CSV)"], ["optiplanning", "Biesse OptiPlanning (CSV)"], ["opsti", "Opšti CSV za CNC (mm)"]];
+export function krojnaZaMasinu(lista, format = "bnest") {
+    const mm = v => Math.round(v * 10), z = v => { const s = String(v ?? ""); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const smer = r => /front|vrata|maska|deko|lajsna|cokla/i.test(r.naziv) ? 1 : 0;      // dezen: frontovi i deko po dužini
+    const ivice = r => [r.kant.d1, r.kant.d2, r.kant.s1, r.kant.s2].map(k => k || "");
+    let zag, redovi;
+    if (format === "optiplanning") {
+        zag = ["PartNumber", "Description", "Material", "Length", "Width", "Thickness", "Quantity", "Grain", "EdgeLength1", "EdgeLength2", "EdgeWidth1", "EdgeWidth2", "Info"];
+        redovi = lista.map((r, i) => [i + 1, r.naziv, r.materijal, mm(r.duzina), mm(r.sirina), mm(r.debljina), r.kom, smer(r), ...ivice(r), r.element || ""]);
+    } else if (format === "opsti") {
+        zag = ["Rb", "Naziv", "Materijal", "Duzina", "Sirina", "Debljina", "Kolicina", "Smer", "KantD1", "KantD2", "KantS1", "KantS2"];
+        redovi = lista.map((r, i) => [i + 1, r.naziv, r.materijal, mm(r.duzina), mm(r.sirina), mm(r.debljina), r.kom, smer(r), ...ivice(r)]);
+    } else {
+        zag = ["Code", "Name", "Material", "Length", "Width", "Thickness", "Quantity", "Grain", "Edge1", "Edge2", "Edge3", "Edge4", "Note"];
+        redovi = lista.map((r, i) => [`P${String(i + 1).padStart(3, "0")}`, r.naziv, r.materijal, mm(r.duzina), mm(r.sirina), mm(r.debljina), r.kom, smer(r), ...ivice(r), r.element || ""]);
+    }
+    return [zag, ...redovi].map(x => x.map(z).join(";")).join("\r\n");
 }

@@ -189,12 +189,19 @@ export function obracunaj(plan, mat, cene, o = {}) {
         const r = okov.get(kljuc) || { naziv: s.naziv, kol: 0, jed: s.jedinica };
         r.kol += s.kol; okov.set(kljuc, r);
     }
+    // ručne izmene okova u projektu (🔩 Okov u koraku 6): ispravljena količina automatskog artikla (0 = bez njega) i dodatni artikli iz cenovnika
+    for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
+    for (const x of o.dodatniOkov || []) {
+        if (!x || !x.artikal || !(Number(x.kol) > 0)) continue;
+        const r = okov.get(x.artikal) || { naziv: x.artikal, kol: 0, jed: x.jed || "kom" };
+        r.kol += Number(x.kol); r.dodatno = true; okov.set(x.artikal, r);
+    }
     const nemaCene = [];
     for (const [art, r] of okov) {
         if (UREDJAJI.has(art)) continue;               // uređaji idu samo u napomenu, ne u cenu
         const c = cene[art] ?? cene[art.replace(/ \(po paru\)$/, " (po paru)")];
         if (c == null) { nemaCene.push(art); continue; }
-        dodaj("Okov", r.naziv, r.kol, r.jed, c);
+        if (r.kol > 0) st.push({ grupa: "Okov", naziv: (o.naziviArtikala || {})[art] || r.naziv, artikal: art, kol: Math.round(r.kol * 100) / 100, jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!(r.rucno || r.dodatno) });
     }
     const ledM = plan.elementi.reduce((a, e) => a + (e.led ? e.ledM * e.kol : 0), 0);
     if (ledM > 0) {
@@ -204,6 +211,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     if ((plan.opcije || {}).popupSuko) dodaj("Okov", "Pop-up šuko utičnica u radnoj ploči", 1, "kom", cene["Pop up šuko utičnica"] || 0);
     if (donjaDuz > 0) dodaj("Okov", "Al diht lajsna za radnu ploču 4 m", Math.ceil(donjaDuz / 400), "kom", cene["Ugaona lajsna za radnu ploču 4m"] || 0);
 
+    dodajFinansije(st, o);                                          // uvećanje okova i ostali materijali (staklo, metal, …) iz 🛠
     // Uvećanje cene (podešavanja): na ukupnu cenu ili samo na materijal; kupac vidi samo konačne iznose
     const uv = Math.min(100, Math.max(0, Number(o.uvecanje) || 0)) / 100, naMat = o.uvecanjeNa === "materijal";
     if (uv) st.forEach(s => { s.cena *= 1 + uv; s.iznos *= 1 + uv; });
@@ -214,7 +222,8 @@ export function obracunaj(plan, mat, cene, o = {}) {
     const km = o.km || 0;
     const prevoz = km * 2 * (Number(o.prevozDinKm) || PREVOZ_DIN_KM) * k2;
     const dodatno = ((o.sprat || 0) * (o.spratCena || 0) + (o.dodatno || 0)) * k2;
-    const ukupno = materijal + izrada + prevoz + dodatno;
+    const izradaProjekta = (Number(o.izradaProjekta) || 0) * k2;      // izrada projekta (fiksni iznos, bez zarade)
+    const ukupno = materijal + izrada + prevoz + dodatno + izradaProjekta;
     const kurs = Number(o.kurs) || 0;
     // Uređaji: samo napomena sa merama (ne ulaze u cenu)
     const ima = f => plan.elementi.some(f);
@@ -242,7 +251,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     const po = plan.opcije || {}, strujaFaza = o.strujaFaza || po.strujaFaza, ledDovod = o.ledDovod || po.ledDovod;
     if (strujaFaza) napomeneIzrade.push(strujaFaza === "tro" ? "Struja za ploču: trofazni priključak 400 V (ploča pune snage)." : strujaFaza === "mono" ? "Struja za ploču: monofazni priključak 230 V – ploča do 7,4 kW (proveriti osigurač)." : "Struja za ploču: vrsta priključka nije poznata – proveriti na licu mesta.");
     if (ledDovod && ledDovod !== "nema") napomeneIzrade.push(ledDovod === "prekidac" ? "LED trake ispod gornjih: postoji dovod iznad pločica sa prekidačem – LED se vezuje na prekidač." : "LED trake ispod gornjih: dovod iznad pločica bez prekidača – LED sa senzorom ili daljinskim.");
-    plan.elementi.filter(e => e.kolona).forEach(e => napomeneIzrade.push(`${e.naziv}: stub od poda do plafona (vrh ${Math.round((STANDARD.nogice + e.visina) * 10)}mm) – tri korpusa: ` + e.delovi.map(d => `${d.naziv.replace(/^Stub – /, "")} ${Math.round(d.visina * 10)}mm`).join(", ") + `. Niše: ${[e.rerna && `rerna ${NISA_STUB * 10}mm`, e.mikrotalasna && `mikrotalasna ${NISA_MIKRO * 10}mm`].filter(Boolean).join(", ")}; korpus sa nišama bez leđa (vazduh).`));
+    plan.elementi.filter(e => e.kolona).forEach(e => napomeneIzrade.push(`${e.naziv}: stub od poda do plafona (vrh ${Math.round((STANDARD.nogice + e.visina) * 10)}mm) – tri korpusa: ` + e.delovi.map(d => `${d.naziv.replace(/^Stub – /, "")} ${Math.round(d.visina * 10)}mm`).join(", ") + `. Niše: ${[e.rerna && `rerna ${NISA_STUB * 10}mm`, e.mikrotalasna && `mikrotalasna ${((e.delovi[1] || {}).nisaMikro || NISA_MIKRO) * 10}mm`].filter(Boolean).join(", ")}; korpus sa nišama bez leđa (vazduh).`));
     if ((plan.opcije || {}).popupSuko) napomeneIzrade.push("Pop-up šuko: otvor u radnoj ploči po šablonu proizvođača, dovod struje ispod radne ploče.");
     (plan.zidovi || []).forEach(z => { const g = z.gornjiRed.filter(x => x.iznadProzora); if (!g.length) return;
         napomeneIzrade.push(`Prozor (${z.naziv}): gornji korpusi pored prozora staju 20mm od bočne strane prozora; iznad prozora ${g.length > 1 ? g.length + " korpusa" : "korpus"} ${g.map(x => `${Math.round(x.sirina * 10)}×${Math.round(x.visina * 10)}mm`).join(" + ")}, 20mm iznad prozora.`
@@ -251,11 +260,19 @@ export function obracunaj(plan, mat, cene, o = {}) {
     return {
         stavke: st, nemaCene, uredjaji, napomeneIzrade,
         cokla: coklaM, lajsna: { m: Math.round(lajsnaM) / 100, komada: lajsnaKom }, povrsine: { korpusM2, frontDonjiM2, frontGornjiM2, ledjaM2, korpusKant, frontKant, dekoKant, radnaM, ledM },
-        materijal, procenat, izrada, km, prevoz, dodatno, ukupno, kurs, ukupnoEur: kurs ? ukupno / kurs : null, uvecanje: uv * 100,
+        materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, ukupnoEur: kurs ? ukupno / kurs : null, uvecanje: uv * 100,
         raspon: [Math.round(ukupno * 0.95 / 1000) * 1000, Math.round(ukupno * 1.15 / 1000) * 1000]
     };
 }
 
+// Iz obračuna naplate (🛠 u koraku 6): uvećanje okova u % i ostali materijali (paušalni iznosi) – ulaze u osnovicu za izradu (zaradu)
+export function dodajFinansije(st, o = {}) {
+    const okovProc = Number(o.okovProc) || 0;
+    if (okovProc > 0) { const zb = st.filter(s => s.grupa === "Okov").reduce((a, s) => a + s.iznos, 0); if (zb > 0) st.push({ grupa: "Okov", naziv: `Uvećanje okova (${okovProc} %)`, kol: 1, jed: "pauš.", cena: zb * okovProc / 100, iznos: zb * okovProc / 100 }); }
+    for (const [k, naziv] of [["staklo", "Staklo i ogledala"], ["metal", "Metalne konstrukcije"], ["plast", "Plastifikacija"], ["tapacirani", "Tapacirani elementi"]]) {
+        const v = Number(o[k]) || 0; if (v > 0) st.push({ grupa: "Ostali materijali", naziv, kol: 1, jed: "pauš.", cena: v, iznos: v });
+    }
+}
 // Dužina puta (km) od Kragujevca do lokacije – javni servis za rute (OSRM). Šalju se samo koordinate.
 export async function kmPutem(od, doLok) {
     const url = `https://router.project-osrm.org/route/v1/driving/${od.lon},${od.lat};${doLok.lon},${doLok.lat}?overview=false`;

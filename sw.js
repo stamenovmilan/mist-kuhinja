@@ -1,6 +1,6 @@
 // Radi i bez interneta: osnova aplikacije iz keša, slike dezena se keširaju kad se prvi put prikažu.
-const KES = "mist-kuhinja-1.5.4";
-const OSNOVA = ["./", "index.html", "stil.css", "app.js", "baza.js", "okov.js", "plan.js", "crtez.js", "obracun.js", "ai.js", "ai-direktno.js", "ai-upiti.js", "podesavanja.js", "ai-besplatno.js", "izvestaj.js", "model3d.js", "github.js", "laser.js", "podaci/cene-okova.json", "manifest.webmanifest", "podaci/dezeni.json", "ikone/logo.png", "ikone/ikona-192.png", "ikone/ikona-512.png"];
+const KES = "mist-kuhinja-1.6.0";
+const OSNOVA = ["./", "index.html", "stil.css", "app.js", "baza.js", "okov.js", "plan.js", "crtez.js", "obracun.js", "ai.js", "ai-direktno.js", "ai-upiti.js", "podesavanja.js", "ai-besplatno.js", "izvestaj.js", "model3d.js", "github.js", "laser.js", "cenovnik.js", "spoljni.js", "podaci/cene-okova.json", "manifest.webmanifest", "podaci/dezeni.json", "ikone/logo.png", "ikone/ikona-192.png", "ikone/ikona-512.png"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(KES).then(c => c.addAll(OSNOVA.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {

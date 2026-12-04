@@ -216,6 +216,182 @@ Nova verzija je učitana (restart nije potreban).")
       UI.messagebox("Izvoz nije uspeo:\n#{e.message}")
     end
 
+    # ---------- ručno nacrtana kuhinja → projekat „Iz SketchUp-a“ u aplikaciji (krojna lista, okov po pravilima, ponuda) ----------
+    # Svaka ploča (grupa/komponenta sa površinama) postaje deo: mere (najduža = dužina), materijal, kant po ivicama (materijal bočnih strana).
+    def delovi_modela(model)
+      cm = ->(v) { (v.to_f * 2.54).round(1) }
+      delovi = {}
+      obidji = lambda do |ents, roditelj, mat_roditelja|
+        ents.each do |e|
+          next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
+          next if e.respond_to?(:hidden?) && e.hidden?
+          defn = e.respond_to?(:definition) ? e.definition : e.entities.parent
+          lica = defn.entities.grep(Sketchup::Face)
+          ime = e.name.to_s.empty? ? defn.name.to_s : e.name.to_s
+          mat_e = e.material || mat_roditelja
+          if lica.size >= 6 && defn.entities.grep(Sketchup::Group).empty? && defn.entities.grep(Sketchup::ComponentInstance).empty?
+            bb = defn.bounds
+            ose = [[bb.width, X_AXIS], [bb.height, Y_AXIS], [bb.depth, Z_AXIS]].sort_by { |v, _| -v }
+            duz_osa, sir_osa = ose[0][1], ose[1][1]
+            velike = lica.sort_by { |x| -x.area }.first(2)
+            mat = (velike.map(&:material).compact.first || mat_e)
+            kant = {}
+            lica.each do |x|
+              next if velike.include?(x)
+              n = x.normal
+              km = x.material
+              next unless km && km != mat
+              if n.parallel?(sir_osa) then kant[kant.key?("d1") ? "d2" : "d1"] = km.display_name
+              elsif n.parallel?(duz_osa) then kant[kant.key?("s1") ? "s2" : "s1"] = km.display_name
+              end
+            end
+            d = { "naziv" => ime.sub(/#\d+\z/, ""), "element" => roditelj.to_s, "kol" => 1, "duzina" => cm.(ose[0][0]), "sirina" => cm.(ose[1][0]),
+                  "debljina" => cm.(ose[2][0]), "materijal" => mat ? mat.display_name : "", "kant" => kant }
+            kljuc = [d["naziv"], d["duzina"], d["sirina"], d["debljina"], d["materijal"], kant.sort].to_s
+            if delovi[kljuc] then delovi[kljuc]["kol"] += 1 else delovi[kljuc] = d end
+          else
+            obidji.call(defn.entities, ime, mat_e)
+          end
+        end
+      end
+      izbor = model.selection.to_a.select { |e| e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance) }
+      obidji.call(izbor.empty? ? model.active_entities : izbor, "", nil)
+      delovi.values
+    end
+
+    def prepoznaj_rucni_model
+      model = Sketchup.active_model
+      delovi = delovi_modela(model)
+      return UI.messagebox("U modelu (ili izboru) nema ploča – izaberite kuhinju ili ostavite prazan izbor za ceo model.") if delovi.empty?
+      ime = File.basename(model.path.to_s, ".skp")
+      ime = "Kuhinja iz SketchUp-a" if ime.empty?
+      @na_cekanju = [JSON.generate(delovi), ime]
+      if @dlg && @dlg.visible?
+        posalji_na_cekanju
+      else
+        otvori_aplikaciju                                # aplikacija javi „spreman“, pa se delovi pošalju
+      end
+    end
+
+    def posalji_na_cekanju
+      if @dlg && @na_cekanju_prostor
+        json, ime = @na_cekanju_prostor
+        @na_cekanju_prostor = nil
+        @dlg.execute_script("window.mistUvoziProstor && window.mistUvoziProstor(#{JSON.generate(json)}, #{JSON.generate(ime)})")
+      end
+      return unless @dlg && @na_cekanju
+      json, ime = @na_cekanju
+      @na_cekanju = nil
+      @dlg.execute_script("window.mistUvoziDelove && window.mistUvoziDelove(#{JSON.generate(json)}, #{JSON.generate(ime)})")
+    end
+
+    # ---------- analiza nacrtanog prostora → mere u aplikaciji → predlozi → kuhinja na zidovima ----------
+    # Zidovi: unutrašnja vertikalna lica (visina ≥ 150 cm, širina ≥ 50 cm); otvori (prozori, vrata) iz unutrašnjih petlji lica;
+    # natpisi (Text sa strelicom: „voda i odvod“, „tro“, „mono“, „220 aspirator“, „led 220 na prekidač“) – tačka na zidu.
+    # Pravac zida = normala × Z (isti smer kao u modelu kuhinje), položaj = od početka zida u tom smeru; sve u cm.
+    def analiza_prostora(model)
+      cm = ->(v) { (v.to_f * 2.54).round(1) }
+      lica = []; tekstovi = []
+      skupi = lambda do |ents, tr|
+        ents.each do |e|
+          if e.is_a?(Sketchup::Face) then lica << [e, tr]
+          elsif e.is_a?(Sketchup::Text) then tekstovi << [e, tr]
+          elsif e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
+            next if e.get_attribute("mist", "projekat_id")            # uvezena kuhinja nije deo prostora
+            next if e.respond_to?(:hidden?) && e.hidden?
+            d = e.respond_to?(:definition) ? e.definition : e.entities.parent
+            skupi.call(d.entities, tr * e.transformation)
+          end
+        end
+      end
+      skupi.call(model.entities, Geom::Transformation.new)
+      kand = []
+      lica.each do |fc, tr|
+        n = fc.normal.transform(tr); next unless n.valid?
+        n.normalize!
+        next unless n.z.abs < 0.02
+        pts = fc.outer_loop.vertices.map { |v| v.position.transform(tr) }
+        zmin, zmax = pts.map(&:z).minmax
+        next if cm.(zmax - zmin) < 150
+        kand << { f: fc, tr: tr, n: Geom::Vector3d.new(n.x, n.y, 0).normalize, pts: pts, zmin: zmin, zmax: zmax }
+      end
+      raise "U modelu nema zidova (vertikalnih površina višlih od 150 cm)." if kand.empty?
+      sve = kand.flat_map { |k| k[:pts] }
+      cx = sve.sum(&:x) / sve.size; cy = sve.sum(&:y) / sve.size
+      unutra = kand.select do |k|
+        c = Geom::Point3d.new(k[:pts].sum(&:x) / k[:pts].size, k[:pts].sum(&:y) / k[:pts].size, 0)
+        (Geom::Vector3d.new(cx - c.x, cy - c.y, 0) % k[:n]) > 0
+      end
+      # zidovi: lica iste ravni (ista normala i udaljenost) se spajaju
+      grupe = {}
+      unutra.each do |k|
+        d = (k[:pts][0].x * k[:n].x + k[:pts][0].y * k[:n].y)
+        kljuc = [k[:n].x.round(2), k[:n].y.round(2), cm.(d).round(0)]
+        (grupe[kljuc] ||= []) << k
+      end
+      pod = unutra.map { |k| k[:zmin] }.min
+      zidovi = grupe.values.map do |gl|
+        n = gl[0][:n]
+        p = n * Z_AXIS; p.normalize!                        # pravac zida (kao u modelu kuhinje)
+        tacke = gl.flat_map { |k| k[:pts] }
+        sx = tacke.map { |q| q.x * p.x + q.y * p.y }
+        a, b = sx.minmax
+        q0 = tacke.min_by { |q| q.x * p.x + q.y * p.y }
+        pocetak = Geom::Point3d.new(q0.x, q0.y, pod)
+        x_od = ->(q) { cm.((q.x - pocetak.x) * p.x + (q.y - pocetak.y) * p.y) }
+        otvori = gl.flat_map do |k|
+          (k[:f].loops - [k[:f].outer_loop]).map do |lp|
+            ps = lp.vertices.map { |v| v.position.transform(k[:tr]) }
+            xs = ps.map { |q| x_od.(q) }; zs = ps.map { |q| cm.(q.z - pod) }
+            { "x0" => xs.min, "x1" => xs.max, "z0" => zs.min, "z1" => zs.max }
+          end
+        end
+        { "duzina" => cm.(b - a), "visina" => cm.(gl.map { |k| k[:zmax] }.max - pod), "pocetak" => [cm.(pocetak.x), cm.(pocetak.y), cm.(pod)],
+          "pravac" => [p.x.round(4), p.y.round(4)], "normala" => [n.x.round(4), n.y.round(4)], "otvori" => otvori, "oznake" => [], "_d" => pocetak.x * n.x + pocetak.y * n.y, "_n" => n, "_p" => p, "_poc" => pocetak }
+      end.select { |z| z["duzina"] >= 50 }
+      # natpisi: tačka strelice na najbližem zidu (do 20 cm od ravni)
+      tekstovi.each do |tx, tr|
+        next unless tx.point
+        q = tx.point.transform(tr)
+        z = zidovi.min_by { |w| ((q.x * w["_n"].x + q.y * w["_n"].y) - w["_d"]).abs }
+        next unless z && cm.(((q.x * z["_n"].x + q.y * z["_n"].y) - z["_d"]).abs) <= 20
+        z["oznake"] << { "tekst" => tx.text.to_s, "x" => cm.((q.x - z["_poc"].x) * z["_p"].x + (q.y - z["_poc"].y) * z["_p"].y), "z" => cm.(q.z - pod) }
+      end
+      # uloge kao u aplikaciji: čeoni = zid prema kome gleda kamera; levi = zid na početku čeonog, desni = na kraju, prednji = naspram
+      v = model.active_view.camera.direction; v = Geom::Vector3d.new(v.x, v.y, 0)
+      v = Geom::Vector3d.new(0, 1, 0) unless v.valid? && v.length > 0.01
+      v.normalize!
+      ceoni = zidovi.max_by { |w| -(w["_n"] % v) * w["duzina"] }
+      uloge = { "ceoni" => ceoni }
+      ostali = zidovi - [ceoni]
+      kraj = ->(w, s) { s == :pocetak ? w["_poc"] : w["_poc"].offset(w["_p"], (w["duzina"] / 2.54)) }
+      blizu = ->(w, tacka) { [kraj.(w, :pocetak), kraj.(w, :kraj)].map { |q| q.distance(tacka) }.min }
+      paralelan = ->(w) { (w["_n"] % ceoni["_n"]).abs > 0.9 }
+      levi = ostali.reject(&paralelan).min_by { |w| blizu.(w, kraj.(ceoni, :pocetak)) }
+      desni = (ostali - [levi]).reject(&paralelan).min_by { |w| blizu.(w, kraj.(ceoni, :kraj)) }
+      prednji = ostali.select(&paralelan).max_by { |w| w["duzina"] }
+      uloge["levi"] = levi if levi; uloge["desni"] = desni if desni; uloge["prednji"] = prednji if prednji
+      # izabrani zidovi (izbor u SketchUp-u pre komande): lica ili grupe zidova
+      izabrani = []
+      model.selection.each do |e|
+        pt = e.bounds.center
+        uloge.each { |kl, w| izabrani << kl if ((pt.x * w["_n"].x + pt.y * w["_n"].y) - w["_d"]).abs < 40 / 2.54 && !izabrani.include?(kl) }
+      end
+      cisti = ->(w) { w.reject { |k, _| k.start_with?("_") } }
+      { "format" => "mist-prostor", "visina" => zidovi.map { |w| w["visina"] }.max, "zidovi" => uloge.transform_values(&cisti), "izabrani" => izabrani }
+    end
+
+    def analiziraj_prostor
+      model = Sketchup.active_model
+      prostor = analiza_prostora(model)
+      ime = File.basename(model.path.to_s, ".skp")
+      ime = "Kuhinja – prostor" if ime.empty?
+      @na_cekanju_prostor = [JSON.generate(prostor), ime]
+      if @dlg && @dlg.visible? then posalji_na_cekanju else otvori_aplikaciju end
+    rescue StandardError => e
+      UI.messagebox("Analiza prostora nije uspela:\n#{e.message}")
+    end
+
     def uvezi_sa_githuba
       lista = (github("/contents/projekti") || []).select { |f| f["name"].to_s.end_with?(".mist") }
       return UI.messagebox("Na GitHub-u još nema projekata (fascikla projekti/).") if lista.empty?
@@ -242,9 +418,16 @@ Nova verzija je učitana (restart nije potreban).")
       raise "Projekat još nema raspored (u aplikaciji izaberite raspored i dezene)." unless m && m["elementi"]
       model = Sketchup.active_model
       naziv = (paket["projekat"] || {})["naziv"] || "Kuhinja"
+      pid = (paket["projekat"] || {})["id"].to_s
       model.start_operation("MiSt: uvoz kuhinje", true)
+      begin model.active_path = nil rescue nil end      # uvoz uvek u model (ne u otvorenu grupu)
+      if paket["zameni"] && !pid.empty?                 # izmena iz aplikacije: stara kuhinja tog projekta se briše i crta nova
+        stare = model.entities.grep(Sketchup::Group).select { |g| g.get_attribute("mist", "projekat_id").to_s == pid }
+        model.entities.erase_entities(stare) unless stare.empty?
+      end
       mats = materijali(model, m)
-      koren = model.active_entities.add_group
+      koren = model.entities.add_group
+      koren.set_attribute("mist", "projekat_id", pid)
       koren.name = "MiSt kuhinja – #{naziv}"
       zidovi = (m["zidovi"] || []).map { |z| [z["kljuc"], z] }.to_h
       broj = 0
@@ -259,6 +442,7 @@ Nova verzija je učitana (restart nije potreban).")
             sg = koren.entities.add_group
             sg.name = el["grupa"].to_s
             sg.set_attribute("mist", "vrsta", "stub")
+            sg.set_attribute("mist", "kljuc", el["kljuc"].to_s) if el["kljuc"]
             sg
           end
           roditelj = stubovi[kljuc]
@@ -266,6 +450,7 @@ Nova verzija je učitana (restart nije potreban).")
         g = roditelj.entities.add_group
         g.name = el["naziv"].to_s
         g.set_attribute("mist", "vrsta", el["deoStuba"] ? "stub_#{el['deoStuba']}" : "korpus")
+        g.set_attribute("mist", "kljuc", el["kljuc"].to_s) if el["kljuc"] && !el["grupa"]     # korpus: zid:red:indeks (stub: na grupi stuba)
         fioke = {}                                   # svaka fioka je grupa u korpusu: kutija (prednja, zadnja, bočne, dno) + front fioke
         el["delovi"].each do |d|
           cilj = g
@@ -286,8 +471,14 @@ Nova verzija je učitana (restart nije potreban).")
       model.set_attribute("mist", "ponuda", JSON.generate(paket["ponuda"])) if paket["ponuda"]
       model.set_attribute("mist", "projekat_id", (paket["projekat"] || {})["id"].to_s)
       model.commit_operation
-      model.active_view.zoom(koren)
-      UI.messagebox("Uvezena kuhinja „#{naziv}“: #{m['elementi'].size} elemenata, #{broj} ploča.\nOpenCutList: Extensions → OpenCutList → Lista (materijali i kantovi su podešeni).")
+      postavi_na_zidove(koren, paket)                     # projekat iz analize prostora: kuhinja tačno uz nacrtane zidove
+      begin model.active_path = [koren] rescue nil end  # kuhinja je otvorena: klik bira korpus (grupu), ne celu kuhinju
+      if paket["zameni"]
+        izaberi_korpus(paket["izaberi"]) if paket["izaberi"]
+      else
+        model.active_view.zoom(koren)
+        UI.messagebox("Uvezena kuhinja „#{naziv}“: #{m['elementi'].size} elemenata, #{broj} ploča.\nKlik na korpus u modelu bira ga i u aplikaciji MiSt Kuhinja (korak 4).\nOpenCutList: Extensions → OpenCutList → Lista (materijali i kantovi su podešeni).")
+      end
     rescue StandardError => e
       model.abort_operation if model
       UI.messagebox("Uvoz nije uspeo:\n#{e.message}")
@@ -300,13 +491,9 @@ Nova verzija je učitana (restart nije potreban).")
         next unless d
         ime = "#{d['sifra']} #{d['naziv']}".strip[0, 80]
         mat = model.materials[ime] || model.materials.add(ime)
-        # dezen sa slikom: samo slika (boja preko slike bi je obojila – „isti naziv, druga boja“); bez slike: osnovna boja
+        # samo tekstura izabranog dezena, bez boje (boja preko slike bi je obojila); ranije obojen materijal se vraća na čistu sliku
         tekstura(mat, d["slika"]) if d["slika"] && !mat.texture
-        if mat.texture
-          mat.color = nil                                  # vraća pravi dezen ako je ranije pogrešno obojen
-        else
-          mat.color = { "korpus" => [240, 240, 236], "hdf" => [246, 246, 243], "radna" => [150, 145, 140] }[kljuc] || [201, 180, 143]   # lesonit: beli HDF 101
-        end
+        mat.color = nil if mat.texture
         deb = (d["debljina"].to_f * 10).round(1)
         mat.set_attribute(OCL, "type", OCL_PLOCA)
         mat.set_attribute(OCL, "thickness", "#{deb}mm")
@@ -332,11 +519,7 @@ Nova verzija je učitana (restart nije potreban).")
     def kant_materijal(model, ime, k)
       mat = model.materials[ime] || model.materials.add(ime)
       tekstura(mat, k["slika"]) if k["slika"].to_s =~ %r{\Ahttps?://} && !mat.texture
-      if mat.texture
-        mat.color = nil                                    # kant u dezenu: prava slika dezena, bez bojenja
-      else
-        mat.color = k["boja"].is_a?(Array) ? k["boja"] : (k["vrsta"] == "PVC" ? [240, 240, 236] : [120, 95, 70])
-      end
+      mat.color = nil if mat.texture                       # kant u dezenu: samo slika dezena, bez boje
       cena = k["cena"].to_f
       {
         "type" => OCL_KANT,
@@ -465,8 +648,96 @@ Nova verzija je učitana (restart nije potreban).")
                                 min_width: 400, min_height: 560, resizable: true, style: UI::HtmlDialog::STYLE_WINDOW)
       @dlg.add_action_callback("uvezi") { |_c, json| uvezi_paket(JSON.parse(json)) }
       @dlg.add_action_callback("github_veza") { |_c, json| github_veza_iz_aplikacije(json) }
+      @dlg.add_action_callback("izaberi_korpus") { |_c, kljuc| izaberi_korpus(kljuc) }
+      @dlg.add_action_callback("spreman") { |_c, _| javi_projekte_u_modelu; posalji_na_cekanju }
+      @dlg.set_on_closed { ukloni_posmatraca }
       @dlg.set_url(url)
       @dlg.show
+      dodaj_posmatraca
+    end
+
+    # zid kuhinje u modelu (pocetak, pravac, normala) ↔ isti zid u nacrtanom prostoru → transformacija cele kuhinje
+    def postavi_na_zidove(koren, paket)
+      osn = ((paket["projekat"] || {})["prostor"] || {})["osnova"]
+      zm = (paket["model"]["zidovi"] || []).find { |z| z["kljuc"] == (osn || {})["zid"] }
+      return unless osn && zm
+      cmv = ->(a) { Geom::Point3d.new(a[0].to_f.cm, a[1].to_f.cm, (a[2] || 0).to_f.cm) }
+      tm = Geom::Transformation.axes(cmv.(zm["pocetak"]), Geom::Vector3d.new(zm["pravac"][0], zm["pravac"][1], 0), Geom::Vector3d.new(zm["normala"][0], zm["normala"][1], 0), Z_AXIS)
+      tw = Geom::Transformation.axes(cmv.(osn["pocetak"]), Geom::Vector3d.new(osn["pravac"][0], osn["pravac"][1], 0), Geom::Vector3d.new(osn["normala"][0], osn["normala"][1], 0), Z_AXIS)
+      koren.transformation = tw * tm.inverse
+    rescue StandardError
+      nil
+    end
+
+    # ---------- izbor korpusa: SketchUp <-> aplikacija ----------
+    def koren_kuhinje(pid = nil)
+      Sketchup.active_model.entities.grep(Sketchup::Group).find { |g| v = g.get_attribute("mist", "projekat_id").to_s; !v.empty? && (pid.nil? || v == pid.to_s) }
+    end
+
+    def javi_projekte_u_modelu
+      return unless @dlg
+      ids = Sketchup.active_model.entities.grep(Sketchup::Group).map { |g| g.get_attribute("mist", "projekat_id").to_s }.reject(&:empty?).uniq
+      @dlg.execute_script("window.mistModelProjekti && window.mistModelProjekti(#{JSON.generate(ids)})")
+    end
+
+    # aplikacija -> SketchUp: izaberi grupu korpusa (kljuc „A:d:3“)
+    def izaberi_korpus(kljuc)
+      model = Sketchup.active_model
+      koren = koren_kuhinje
+      return unless koren && kljuc
+      g = koren.entities.grep(Sketchup::Group).find { |x| x.get_attribute("mist", "kljuc").to_s == kljuc.to_s }
+      return unless g
+      @tiho = true
+      begin model.active_path = [koren] rescue nil end
+      model.selection.clear
+      model.selection.add(g)
+      @zadnji_kljuc = kljuc.to_s
+    ensure
+      @tiho = false
+    end
+
+    # SketchUp -> aplikacija: klik na korpus (ili deo u njemu) javlja oznaku korpusa
+    def kljuc_iz_izbora(model)
+      kandidati = model.selection.to_a + (model.active_path || []).reverse
+      deo = nil                                          # korpus u stubu (fiokar, niše, gornji): „A:d:1:gornji“
+      kandidati.each do |e|
+        next unless e.respond_to?(:get_attribute)
+        v = e.get_attribute("mist", "vrsta").to_s
+        deo ||= v.sub("stub_", "") if v.start_with?("stub_")
+        k = e.get_attribute("mist", "kljuc").to_s
+        return deo ? "#{k}:#{deo}" : k unless k.empty?
+      end
+      nil
+    end
+
+    class PosmatracIzbora < Sketchup::SelectionObserver
+      def onSelectionBulkChange(sel) MiSt::Kuhinja.izbor_promenjen(sel.model) end
+      def onSelectionAdded(sel, _e) MiSt::Kuhinja.izbor_promenjen(sel.model) end
+    end
+
+    def izbor_promenjen(model)
+      return if @tiho || !@dlg || !@dlg.visible?
+      k = kljuc_iz_izbora(model)
+      return if k.nil? || k == @zadnji_kljuc
+      @zadnji_kljuc = k
+      koren = (model.active_path || []).first
+      pid = koren ? koren.get_attribute("mist", "projekat_id").to_s : ""
+      @dlg.execute_script("window.mistIzaberiKorpus && window.mistIzaberiKorpus(#{JSON.generate(k)}, #{JSON.generate(pid)})")
+    rescue StandardError
+      nil
+    end
+
+    def dodaj_posmatraca
+      ukloni_posmatraca
+      @posmatrac = PosmatracIzbora.new
+      Sketchup.active_model.selection.add_observer(@posmatrac)
+    end
+
+    def ukloni_posmatraca
+      Sketchup.active_model.selection.remove_observer(@posmatrac) if @posmatrac
+      @posmatrac = nil
+    rescue StandardError
+      nil
     end
 
     unless file_loaded?(__FILE__)
@@ -481,6 +752,8 @@ Nova verzija je učitana (restart nije potreban).")
       meni.add_item("🔗 Poveži sa postojećim uređajem (kod)…") { MiSt::Kuhinja.povezi_kodom }
       meni.add_item("🔗 Kod za drugi uređaj…") { MiSt::Kuhinja.prikazi_kod }
       meni.add_separator
+      meni.add_item("Analiziraj prostor i predloži kuhinju…") { MiSt::Kuhinja.analiziraj_prostor }
+      meni.add_item("Prepoznaj ručno nacrtanu kuhinju (ponuda)…") { MiSt::Kuhinja.prepoznaj_rucni_model }
       meni.add_item("Izvezi materijale (OpenCutList)…") { MiSt::Kuhinja.izvezi_opencutlist }
       meni.add_item("Proveri ažuriranje dodatka") { MiSt::Kuhinja.proveri_azuriranje(true) }
       UI.start_timer(10, false) { MiSt::Kuhinja.proveri_azuriranje(false) }   # pri pokretanju SketchUp-a: nova verzija sa GitHub-a se instalira sama

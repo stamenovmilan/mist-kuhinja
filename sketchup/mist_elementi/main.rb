@@ -8,7 +8,7 @@ require File.join(File.dirname(__FILE__), 'kuhinja')
 
 module MiSt
   module Elementi
-    VERZIJA = "1.14.0".freeze
+    VERZIJA = "1.15.0".freeze
     FORMAT = "mist-sketchup-elementi".freeze
     VERZIJA_FORMATA = 1
     DIALOG_HTML = File.join(File.dirname(__FILE__), 'dialog.html')
