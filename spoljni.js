@@ -80,7 +80,7 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
     dodaj("Šraf 4x50", C(r.s450)); dodaj("Šraf 4x30", C(r.s430)); dodaj("Šraf 4x18", C(r.s418));
     if (visecaDno > 0) { const m = Math.round(visecaDno / 100 * 1.25 * 10) / 10; dodaj("LED traka (po m)", m, "m"); dodaj("LED profil (po m)", m, "m"); }
     if (radna > 0) dodaj("Ugaona lajsna za radnu ploču 4m", C(radna / 100 / 4));
-    if (asp) dodaj("Crevo za aspirator", 1);
+    if (asp) { dodaj("Crevo za aspirator", 1); dodaj("Reducir za crevo aspiratora", 1); }
     // pravila po šifri dela: { code: tekst u nazivu, stavke: [{ artikal, mult }] }
     for (const s of sifre || []) {
         if (!norm(s.code)) continue;

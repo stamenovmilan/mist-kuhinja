@@ -109,11 +109,11 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
                 s.el("rect", { x, y: y(vD), width: Math.max(2, w), height: vD * S, fill: fK, stroke: B.linija, "stroke-width": 1 });
                 continue;
             }
-            if (e.prazno && !e.maska && e.frizRam) {                  // ram samostojećeg frižidera: deko stranice (spolja) i W908 stranice, do vrha kuhinje
+            if (e.prazno && !e.maska && e.frizRam) {                  // samostojeći frižider: samo deko maske sa strana do vrha lajsne (bez W908 stranica)
                 const vrhK = GORNJI_DNO + STANDARD.gornjiVisina, d = DEKO_CM * S;
-                [[0, fK, vrhK + 1.8], [DEKO_CM, B.korpus, vrhK], [e.sirina - 2 * DEKO_CM, B.korpus, vrhK], [e.sirina - DEKO_CM, fK, vrhK + 1.8]].forEach(([a, boja, h]) =>
+                [[0, fK, vrhK + 1.8], [e.sirina - DEKO_CM, fK, vrhK + 1.8]].forEach(([a, boja, h]) =>
                     s.el("rect", { x: x + a * S, y: y(h), width: d, height: h * S, fill: boja, stroke: B.linija, "stroke-width": .8 }));
-                s.el("rect", { x: x + 2 * d, y: y(vrhK + 1.8), width: w - 4 * d, height: 1.8 * S, fill: fK, stroke: B.linija, "stroke-width": .8 });   // deko lajsna preko vrha
+                s.el("rect", { x: x + d, y: y(vrhK + 1.8), width: w - 2 * d, height: 1.8 * S, fill: fK, stroke: B.linija, "stroke-width": .8 });   // deko lajsna preko vrha
             }
             if (e.sporet) {                                            // samostojeći šporet: niša 600 mm, bez radne ploče
                 const sv = 85, sw = (e.sirina - 0.4) * S;

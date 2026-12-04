@@ -121,16 +121,13 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
             const yf = STANDARD.gornjiDubina + LES + D;
             dod("deko lajsna", "dekoGornji", [x, Math.min(b, x + DEKO_LAJSNA_KOMAD), yf - DEKO_LAJSNA_SIR, yf, top, top + DEKO_LAJSNA_DEB], { d1: KANTOVI.abs });
         }
-        // samostojeći frižider: ram od W908 (dve stranice + ploča iznad frižidera) i spolja dve deko stranice do vrha lajsne
+        // samostojeći frižider: samo dve deko maske sa strana do vrha lajsne (bez W908 stranica); između njih korpus iznad frižidera (širina frižidera + 10 mm)
         for (const e of z.donjiRed.filter(x => x.prazno && x.frizRam)) {
-            const vrhK = GDNO + STANDARD.gornjiVisina, dub = 60, od = Math.ceil((e.frizVisina || 186) + 3), x0 = e.x, x1 = e.x + e.sirina;
-            const kp = svi4(KANTOVI.pvc), kd = svi4(KANTOVI.abs), r2 = v => Math.round(v * 100) / 100;
-            elementi.push({ naziv: `Ram frižidera ${Math.round(e.sirina * 10)}`, zid: z.kljuc, x: 0, sirina: e.sirina, kljuc: null, delovi: [
+            const vrhK = GDNO + STANDARD.gornjiVisina, x0 = e.x, x1 = e.x + e.sirina;
+            const kd = svi4(KANTOVI.abs), r2 = v => Math.round(v * 100) / 100;
+            elementi.push({ naziv: `Deko maske frižidera ${Math.round(e.sirina * 10)}`, zid: z.kljuc, x: 0, sirina: e.sirina, kljuc: null, delovi: [
                 { naziv: "bočna deko maska (frižider)", mat: "deko", box: [x0, x0 + D, 0, DEKO_MASKA_DUB, 0, vrhK + DEKO_LAJSNA_DEB].map(r2), kant: kd },
-                { naziv: "ram frižidera – stranica", mat: "korpus", box: [x0 + D, x0 + 2 * D, 0, dub, 0, vrhK].map(r2), kant: kp },
-                { naziv: "ram frižidera – stranica", mat: "korpus", box: [x1 - 2 * D, x1 - D, 0, dub, 0, vrhK].map(r2), kant: kp },
-                { naziv: "bočna deko maska (frižider)", mat: "deko", box: [x1 - D, x1, 0, DEKO_MASKA_DUB, 0, vrhK + DEKO_LAJSNA_DEB].map(r2), kant: kd },
-                { naziv: "ram frižidera – ploča iznad frižidera", mat: "korpus", box: [x0 + 2 * D, x1 - 2 * D, 0, dub, od - D, od].map(r2), kant: kp }] });
+                { naziv: "bočna deko maska (frižider)", mat: "deko", box: [x1 - D, x1, 0, DEKO_MASKA_DUB, 0, vrhK + DEKO_LAJSNA_DEB].map(r2), kant: kd }] });
         }
         // gornji ugao: deko maska 18 mm između gornjeg slepog (susedni zid) i prvog gornjeg ovog zida – dubina korpusa + 20, visina gornjeg + lajsna
         if ((z.pocetakGornji || 0) > 0 && z.gornjiRed.some(g => !g.deko)) {

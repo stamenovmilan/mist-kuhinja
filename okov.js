@@ -23,6 +23,7 @@ const ARTIKLI = {
     amortizer80: ["Amortizer 80N", "Gasni amortizer za podizna vrata 80 N", "kom"],
     aspirator: ["Aspirator PIO 650 2MIX", "Aspirator PIO 650 2MIX", "kom"],
     crevo: ["Crevo za aspirator", "Crevo za aspirator F120, 1,5 m", "kom"],
+    reducir: ["Reducir za crevo aspiratora", "Reducir za crevo aspiratora", "kom"],
     ledM: ["LED traka (po m)", "LED traka 12 V, cena po metru (navesti boju i snagu W/m)", "m"],
     ledProfil: ["LED profil (po m)", "Aluminijumski LED profil za nameštaj, cena po metru", "m"],
     ledNapajanje: ["LED napajanje 12V", "LED napajanje 12 V, proveriti snagu u W", "kom"],
@@ -83,7 +84,7 @@ function okovOsnovni(e) {
     else dodaj("push", (fr + fioke) * k);
     if (e.tip === "DONJI" || e.tip === "KUHINJA") { const ng = 4 + (Number(e.slepiUgao) && Number(e.sirina) > 60 ? 2 : 0); dodaj("nogice", ng * k); dodaj("s418", ng * 4 * k); } // slepi korpus širi od 60 cm: + 2 srednje nogice // 4 nogice, po 4 šrafa 4×18
     if ((e.tip === "GORNJI" && !e.uStubu) || e.aspirator) { dodaj("nosaci", 2 * k); dodaj("tipl1080", 2 * k); dodaj("s680", 2 * k); }
-    if (e.aspirator) { dodaj("aspirator", k); dodaj("crevo", k); }
+    if (e.aspirator) { dodaj("aspirator", k); dodaj("crevo", k); dodaj("reducir", k); }
     if (e.zica) {
         dodaj("zica", k);
         L[L.length - 1].naziv += " " + Math.round(Number(e.sirina) || 0) + " cm"; // širina žičanog elementa

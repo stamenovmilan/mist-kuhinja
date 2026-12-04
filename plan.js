@@ -288,20 +288,20 @@ function zavrsi(zidovi, o) {
 }
 
 // Samostojeći frižider: mere frižidera (od korisnika ili po šifri uređaja); niša = širina frižidera + 1 cm sa svake strane
-export const FRIZIDER = { sirina: 60, visina: 186, dubina: 65, razmakGore: 3 };
+export const FRIZIDER = { sirina: 60, visina: 186, dubina: 65, razmakGore: 3, vazduh: 1, korpusIznadDubina: 56 };   // korpus iznad: širina frižidera + 10 mm, dubina 560 + front
 export const vrhKuhinje = () => STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak + STANDARD.gornjiVisina;   // gornja linija gornjih elemenata
 function mestoZaFrizider(o) {
     const s = Number(o.frizSirina) || FRIZIDER.sirina, v = Number(o.frizVisina) || FRIZIDER.visina, d = Number(o.frizDubina) || FRIZIDER.dubina;
-    // niša = frižider + 20 mm zazora + 2 × 18 mm ram od W908 + 2 × 18 mm deko stranice (npr. 600 → 692 mm)
-    return { prazno: true, frizider: true, frizRam: true, naziv: "Mesto za samostojeći frižider", sirina: Math.round((s + 2 + 4 * DEKO) * 10) / 10, frizSirina: s, frizVisina: v, frizDubina: d };
+    // niša = frižider + 10 mm (cirkulacija vazduha) + 2 × 18 mm deko maske – bez W908 stranica (npr. 600 → 646 mm)
+    return { prazno: true, frizider: true, frizRam: true, naziv: "Mesto za samostojeći frižider", sirina: Math.round((s + FRIZIDER.vazduh + 2 * DEKO) * 10) / 10, frizSirina: s, frizVisina: v, frizDubina: d };
 }
 // Korpus iznad samostojećeg frižidera: od vrha frižidera + 3 cm slobodno do gornje linije kuhinje (ako ima bar 15 cm)
 function korpusIznadFrizidera(e) {
     const od = Math.ceil((e.frizVisina || FRIZIDER.visina) + FRIZIDER.razmakGore), h = Math.floor(vrhKuhinje() - od);
     if (h < 15) return null;
-    const ram = e.frizRam ? 2 * DEKO : 0, sir = Math.round((e.sirina - 2 * ram) * 10) / 10;      // korpus iznad je unutar rama (između W908 stranica)
+    const ram = e.frizRam ? DEKO : 0, sir = Math.round((e.sirina - 2 * ram) * 10) / 10;      // korpus iznad je između deko maski: širina frižidera + 10 mm
     return element({ naziv: `Gornji iznad frižidera ${sir}`, vrsta: "Gornji iznad frižidera", tip: "GORNJI", sirina: sir, visina: h,
-        dubina: Math.min(60, Math.round(e.frizDubina || FRIZIDER.dubina)), frontCount: sir >= 60 ? 2 : 1, shelfCount: 0, zOd: od, iznadFrizidera: true, x: e.x + ram });
+        dubina: e.frizRam ? FRIZIDER.korpusIznadDubina : Math.min(60, Math.round(e.frizDubina || FRIZIDER.dubina)), frontCount: sir >= 60 ? 2 : 1, shelfCount: 0, zOd: od, iznadFrizidera: true, x: e.x + ram });
 }
 // Gornji red iznad donjih (osim iznad visokara i frižidera); iznad ploče aspirator; u uglu gornji slepi element
 function napraviGornji(z, o) {

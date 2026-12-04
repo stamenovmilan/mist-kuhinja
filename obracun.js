@@ -151,12 +151,9 @@ export function obracunaj(plan, mat, cene, o = {}) {
         dekoGornjiM2 += lajsnaM * DEKO_LAJSNA_SIR / 10000;             // deko lajsna na gornjima: deko gornji
         dekoKant += lajsnaM / 100;                                    // PVC u dezenu na prednjoj ivici
     }
-    // Samostojeći frižider: ram od W908 (dve stranice + gornja ploča iznad frižidera), spolja dve deko stranice i deko lajsna preko vrha
+    // Samostojeći frižider: samo dve deko maske sa strana (bez W908 stranica) i deko lajsna preko vrha
     const vrhK = STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak + STANDARD.gornjiVisina;
     (plan.praznine || []).filter(p => p.frizRam).forEach(p => {
-        const unutra = (p.frizSirina || 60) + 2, dub = 60;
-        const ram = [["ram frižidera – stranica", vrhK, dub, 2], ["ram frižidera – ploča iznad frižidera", unutra, dub, 1]];
-        korpusM2 += m2(ram); korpusKant += obimDelova(ram);
         const dekoStr = [[DEKO_MASKA_DUB, vrhK + 1.8, 2]];
         dekoM2 += m2f(dekoStr); dekoKant += obimFrontova(dekoStr);
     });

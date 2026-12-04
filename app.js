@@ -12,7 +12,7 @@ import { deloviIzCsv, obracunSpoljni, OPIS_PRAVILA, PRAVILA_OSNOVNA } from "./sp
 import { cenovnik, ceneArtikala, sacuvajCenovnik, vratiPodrazumevani, sinhronizujCenovnik, naziviArtikala } from "./cenovnik.js";
 let laserCilj = null;
 
-const VERZIJA = "1.8.0";
+const VERZIJA = "1.8.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -971,7 +971,7 @@ async function korakDezeni(p) {
             h("div", { class: "cipovi" },
                 h("button", { class: "cip" + (tip === "jednobojna" ? " aktivan" : ""), onclick: () => { p.dezeni.tip = "jednobojna"; p.dezeni.gornji = null; sacuvaj(); crtaj(); } }, "Jednobojna"),
                 h("button", { class: "cip" + (tip === "dvobojna" ? " aktivan" : ""), onclick: () => { p.dezeni.tip = "dvobojna"; polje = p.dezeni.gornji ? polje : "gornji"; sacuvaj(); crtaj(); } }, "Dvobojna"),
-                h("button", { class: "cip", onclick: () => otvoriList("ℹ Dezeni", h("p", { class: "opis" }, "Korpus je uvek W908 bela osnovna (18 mm); kant korpusa je PVC 0,5 mm – W908 ili u dezenu fronta (bira se ispod). Frontovi dobijaju ABS 2 mm kant u svom dezenu, deko maske, lajsne i cokla PVC 0,5 mm u svom dezenu. Deko maske i lajsne su u dezenu frontova: donje (bočne maske, ram frižidera) i gornje (maske, lajsna) posebno – kod dvobojne kuhinje birate koji front. Dodirnite red pa izaberite dezen.")) }, "ℹ")),
+                h("button", { class: "cip", onclick: () => otvoriList("ℹ Dezeni", h("p", { class: "opis" }, "Korpus je uvek W908 bela osnovna (18 mm); kant korpusa je PVC 0,5 mm – W908 ili u dezenu fronta (bira se ispod). Frontovi dobijaju ABS 2 mm kant u svom dezenu, deko maske, lajsne i cokla PVC 0,5 mm u svom dezenu. Deko maske i lajsne su u dezenu frontova: donje (bočne maske, maske frižidera) i gornje (maske, lajsna) posebno – kod dvobojne kuhinje birate koji front. Dodirnite red pa izaberite dezen.")) }, "ℹ")),
             redIzbora("front", tip === "dvobojna" ? "Frontovi – donji" : "Frontovi"),
             tip === "dvobojna" ? redIzbora("gornji", "Frontovi – gornji") : null,
             redIzbora("radna", "Radna ploča"),
@@ -1980,14 +1980,12 @@ function mereFrizidera(plan) {
     const mm = v => Math.round(v * 10) + " mm", red = [];
     const sam = (plan.praznine || []).find(e => e.frizRam), ugr = plan.elementi.find(e => e.tip === "PLAKAR" && e.vrataPoVisini);
     if (sam) {
-        const vrhK = vrhKuhinje(), od = Math.ceil((sam.frizVisina || 186) + 3), iznad = (plan.gornjiRed || []).find(g => g.iznadFrizidera && Math.abs(g.x - sam.x - 3.6) < 1);
+        const vrhK = vrhKuhinje(), od = Math.ceil((sam.frizVisina || 186) + 3), iznad = (plan.gornjiRed || []).find(g => g.iznadFrizidera && Math.abs(g.x - sam.x - 1.8) < 1);
         red.push(["Frižider (samostojeći) š × v × d", `${mm(sam.frizSirina || 60)} × ${mm(sam.frizVisina || 186)} × ${mm(sam.frizDubina || 65)}`],
-            ["Niša ukupno (sa ramom i deko maskama)", `${mm(sam.sirina)} široka, do ${mm(vrhK + 1.8)} visine`],
-            ["Unutrašnja niša (između W908 stranica)", `${mm(sam.sirina - 4 * 1.8)} × ${mm(od - 1.8)} (š × v), dubina 600 mm`],
-            ["Slobodno: sa strane / iznad frižidera", `${mm((sam.sirina - 4 * 1.8 - (sam.frizSirina || 60)) / 2)} sa svake strane / 30 mm iznad`],
-            ["Ram W908 – 2 stranice", `${mm(vrhK)} × 600 mm (v × d), 18 mm`],
-            ["Ram W908 – ploča iznad frižidera", `${mm(sam.sirina - 4 * 1.8)} × 600 mm, na ${mm(od - 1.8)} od poda`],
-            ["Deko maske – 2 kom (spolja)", `${mm(vrhK + 1.8)} × ${mm(DEKO_MASKA_DUB)} (v × d), 18 mm, PVC kant u dezenu`]);
+            ["Niša ukupno (sa deko maskama)", `${mm(sam.sirina)} široka, do ${mm(vrhK + 1.8)} visine`],
+            ["Niša između deko maski", `${mm(sam.sirina - 2 * 1.8)} × ${mm(od)} (š × v)`],
+            ["Slobodno: sa strane / iznad frižidera", `${mm((sam.sirina - 2 * 1.8 - (sam.frizSirina || 60)) / 2)} sa svake strane (cirkulacija vazduha) / 30 mm iznad`],
+            ["Deko maske – 2 kom (sa strana)", `${mm(vrhK + 1.8)} × ${mm(DEKO_MASKA_DUB)} (v × d), 18 mm, PVC kant u dezenu`]);
         if (iznad) red.push(["Korpus iznad frižidera š × v × d", `${mm(iznad.sirina)} × ${mm(iznad.visina)} × ${mm(iznad.dubina)}, od ${mm(iznad.zOd)} od poda`]);
     }
     if (ugr) {
