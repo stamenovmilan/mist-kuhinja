@@ -11,6 +11,7 @@ require 'tmpdir'
 require 'time'
 require 'fileutils'
 require 'securerandom'
+require 'digest/md5'
 
 module MiSt
   module Kuhinja
@@ -430,49 +431,75 @@ Nova verzija je učitana (restart nije potreban).")
       pid = (paket["projekat"] || {})["id"].to_s
       model.start_operation("MiSt: uvoz kuhinje", true)
       begin model.active_path = nil rescue nil end      # uvoz uvek u model (ne u otvorenu grupu)
-      if paket["zameni"] && !pid.empty?                 # izmena iz aplikacije: stara kuhinja tog projekta se briše i crta nova
-        stare = model.entities.grep(Sketchup::Group).select { |g| g.get_attribute("mist", "projekat_id").to_s == pid }
-        model.entities.erase_entities(stare) unless stare.empty?
-      end
       mats = materijali(model, m)
-      koren = model.entities.add_group
-      koren.set_attribute("mist", "projekat_id", pid)
-      koren.name = "MiSt kuhinja – #{naziv}"
       zidovi = (m["zidovi"] || []).map { |z| [z["kljuc"], z] }.to_h
       broj = 0
       definicije = {}                                # isti delovi = ista komponenta (kopije)
-      stubovi = {}                                   # Stub: jedna grupa „Stub …“, u njoj tri korpusa (svaki svoja grupa sa frontovima)
+      # jedinice modela: svaki korpus (ili ceo stub sa svoja tri korpusa) – potpis = sadržaj; izmena iz aplikacije menja samo jedinice čiji se potpis promenio
+      jedinice = []
       m["elementi"].each do |el|
-        z = zidovi[el["zid"]] || { "pocetak" => [0, 0], "pravac" => [1, 0], "normala" => [0, 1] }
-        roditelj = koren
-        if el["grupa"]
-          kljuc = [el["grupa"], el["zid"], el["x"]].join("|")
-          stubovi[kljuc] ||= begin
-            sg = koren.entities.add_group
-            sg.name = el["grupa"].to_s
-            sg.set_attribute("mist", "vrsta", "stub")
-            sg.set_attribute("mist", "kljuc", el["kljuc"].to_s) if el["kljuc"]
-            sg
+        id = el["grupa"] ? "stub|#{el['zid']}|#{el['kljuc'] || el['grupa']}" : "el|#{el['zid']}|#{el['kljuc'] || el['naziv']}"
+        j = jedinice.find { |x| x[:id] == id }
+        if j then j[:elementi] << el else jedinice << { id: id, elementi: [el] } end
+      end
+      jedinice.each { |x| x[:potpis] = Digest::MD5.hexdigest(JSON.generate(x[:elementi])) }
+      koren = nil
+      if paket["zameni"] && !pid.empty?
+        koren = model.entities.grep(Sketchup::Group).find { |g| g.get_attribute("mist", "projekat_id").to_s == pid }
+      end
+      zadrzano = 0
+      if koren                                       # samo izmene: brišu se jedinice kojih više nema ili su promenjene
+        postojece = koren.entities.grep(Sketchup::Group).group_by { |g| g.get_attribute("mist", "id").to_s }
+        nove = jedinice.map { |x| [x[:id], x[:potpis]] }.to_h
+        za_brisanje = []
+        postojece.each do |id, grupe|
+          grupe.each_with_index do |g, k|
+            if k.zero? && nove[id] && g.get_attribute("mist", "potpis").to_s == nove[id] then zadrzano += 1
+            else za_brisanje << g end
           end
-          roditelj = stubovi[kljuc]
         end
-        g = roditelj.entities.add_group
-        g.name = el["naziv"].to_s
-        g.set_attribute("mist", "vrsta", el["deoStuba"] ? "stub_#{el['deoStuba']}" : "korpus")
-        g.set_attribute("mist", "kljuc", el["kljuc"].to_s) if el["kljuc"] && !el["grupa"]     # korpus: zid:red:indeks (stub: na grupi stuba)
-        fioke = {}                                   # svaka fioka je grupa u korpusu: kutija (prednja, zadnja, bočne, dno) + front fioke
-        el["delovi"].each do |d|
-          cilj = g
-          if d["fioka"]
-            cilj = fioke[d["fioka"]] ||= begin
-              fg = g.entities.add_group
-              fg.name = d["fioka"] == "ispod rerne" ? "Fioka ispod rerne" : "Fioka #{d['fioka']}"
-              fg.set_attribute("mist", "vrsta", "fioka")
-              fg
-            end
+        koren.entities.erase_entities(za_brisanje) unless za_brisanje.empty?
+        ostaju = koren.entities.grep(Sketchup::Group).map { |g| g.get_attribute("mist", "id").to_s }
+        jedinice.reject! { |x| ostaju.include?(x[:id]) }
+      else
+        koren = model.entities.add_group
+        koren.set_attribute("mist", "projekat_id", pid)
+        koren.name = "MiSt kuhinja – #{naziv}"
+      end
+      jedinice.each do |jed|
+        z0 = zidovi[jed[:elementi][0]["zid"]] || { "pocetak" => [0, 0], "pravac" => [1, 0], "normala" => [0, 1] }
+        stub = jed[:elementi][0]["grupa"]
+        roditelj = koren
+        if stub                                      # Stub: jedna grupa „Stub …“, u njoj tri korpusa (svaki svoja grupa sa frontovima)
+          roditelj = koren.entities.add_group
+          roditelj.name = stub.to_s
+          roditelj.set_attribute("mist", "vrsta", "stub")
+          roditelj.set_attribute("mist", "kljuc", jed[:elementi][0]["kljuc"].to_s) if jed[:elementi][0]["kljuc"]
+          roditelj.set_attribute("mist", "id", jed[:id]); roditelj.set_attribute("mist", "potpis", jed[:potpis])
+        end
+        jed[:elementi].each do |el|
+          z = zidovi[el["zid"]] || z0
+          g = roditelj.entities.add_group
+          g.name = el["naziv"].to_s
+          g.set_attribute("mist", "vrsta", el["deoStuba"] ? "stub_#{el['deoStuba']}" : "korpus")
+          unless stub
+            g.set_attribute("mist", "kljuc", el["kljuc"].to_s) if el["kljuc"]          # korpus: zid:red:indeks
+            g.set_attribute("mist", "id", jed[:id]); g.set_attribute("mist", "potpis", jed[:potpis])
           end
-          ploca(cilj.entities, d, el["x"].to_f, z, mats, definicije)
-          broj += 1
+          fioke = {}                                 # svaka fioka je grupa u korpusu: kutija (prednja, zadnja, bočne, dno) + front fioke
+          el["delovi"].each do |d|
+            cilj = g
+            if d["fioka"]
+              cilj = fioke[d["fioka"]] ||= begin
+                fg = g.entities.add_group
+                fg.name = d["fioka"] == "ispod rerne" ? "Fioka ispod rerne" : "Fioka #{d['fioka']}"
+                fg.set_attribute("mist", "vrsta", "fioka")
+                fg
+              end
+            end
+            ploca(cilj.entities, d, el["x"].to_f, z, mats, definicije)
+            broj += 1
+          end
         end
       end
       bez_slika = paket.reject { |k, _| k == "slike" }
@@ -501,8 +528,7 @@ Nova verzija je učitana (restart nije potreban).")
         ime = "#{d['sifra']} #{d['naziv']}".strip[0, 80]
         mat = model.materials[ime] || model.materials.add(ime)
         # samo tekstura izabranog dezena, bez boje (boja preko slike bi je obojila); ranije obojen materijal se vraća na čistu sliku
-        tekstura(mat, d["slika"]) if d["slika"] && !mat.texture
-        mat.color = nil if mat.texture
+        tekstura(mat, d["slika"]) if d["slika"]          # samo tekstura (ponovo dodeljena = bez ranijeg bojenja); boja se ne postavlja
         deb = (d["debljina"].to_f * 10).round(1)
         mat.set_attribute(OCL, "type", OCL_PLOCA)
         mat.set_attribute(OCL, "thickness", "#{deb}mm")
@@ -527,8 +553,7 @@ Nova verzija je učitana (restart nije potreban).")
 
     def kant_materijal(model, ime, k)
       mat = model.materials[ime] || model.materials.add(ime)
-      tekstura(mat, k["slika"]) if k["slika"].to_s =~ %r{\Ahttps?://} && !mat.texture
-      mat.color = nil if mat.texture                       # kant u dezenu: samo slika dezena, bez boje
+      tekstura(mat, k["slika"]) if k["slika"].to_s =~ %r{\Ahttps?://}   # kant: samo slika dezena, bez boje
       cena = k["cena"].to_f
       {
         "type" => OCL_KANT,
@@ -553,7 +578,7 @@ Nova verzija je učitana (restart nije potreban).")
 
     def tekstura(mat, url)
       return unless url =~ %r{\Ahttps?://}
-      put = File.join(Dir.tmpdir, "mist_#{url.hash.abs}#{File.extname(URI(url).path)[0, 5]}")
+      put = File.join(Dir.tmpdir, "mist_#{Digest::MD5.hexdigest(url)}#{File.extname(URI(url).path)[0, 5]}")   # isti fajl za istu sliku (keš)
       unless File.exist?(put)
         adresa = url
         odg = nil

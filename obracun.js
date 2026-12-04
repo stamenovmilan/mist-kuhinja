@@ -122,7 +122,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
         else if (e.deko) dekoM2 += fm2;                              // donje i visoke bočne maske
         else if (e.tip === "GORNJI" && mat.gornji && !e.uStubu) frontGornjiM2 += fm2; else frontDonjiM2 += fm2;   // stub je u dezenu donjih frontova
         if (e.ugao && e.tip === "GORNJI") {                            // deko maska između gornjeg slepog i prvog gornjeg na drugom zidu: 18 mm, dubina + 20, visina + lajsna
-            const mD = (e.dubina || STANDARD.gornjiDubina) + 0.3 + 1.8, mH = e.visina + 1.8;
+            const mD = (e.dubina || STANDARD.gornjiDubina) + 0.3 + 1.8, mH = e.visina;   // maska do vrha korpusa, deko lajsna ide preko nje
             dekoGornjiM2 += mD * mH / 10000 * e.kol; dekoKant += 2 * (mD + mH) / 100 * e.kol;
         }
         if (e.deko) dekoKant += obimFrontova(f) * e.kol; else frontKant += obimFrontova(f) * e.kol;

@@ -52,6 +52,11 @@ export const UGAO = { donjiSirina: 100, donjiSlepo: 60, gornjiSirina: 65, gornji
 // Spoj slepog ugla i drugog zida: 50 mm razmaka između slepog fronta i prvog korpusa drugog zida; u razmaku dve maske 50 mm
 // (napred u dezenu fronta sa ABS, iza u boji korpusa). Donji red drugog zida počinje od ugla: lesonit + dubina korpusa + front + 50 mm.
 export const RAZMAK_UGLA = 5;
+// Zazor do zida (pravilo korisnika 05.12.): od ukupne mere prostora oduzima se 7 mm sa svake bočne strane koja ide do zida.
+// Zid koji počinje od ugla (pocetak > 0) počinje iza spoja ugla, pa zazor ima samo na kraju; ostali zidovi na oba kraja.
+export const ZAZOR_ZID = 0.7;
+export const startZida = z => (z.pocetak || 0) > 0 ? z.pocetak : ZAZOR_ZID;
+export const korisnoZida = z => z.duzina - startZida(z) - ZAZOR_ZID;
 export const pocetakUgla = () => Math.round((0.3 + STANDARD.donjiDubina + 1.8 + RAZMAK_UGLA) * 10) / 10;
 // Gornji slepi ugao: fiksni front 20 mm širi od slepog dela (vrata za toliko uža, šarke za slepi ugao); između njega i prvog gornjeg
 // na drugom zidu deko maska 18 mm (dubina korpusa + 20, visina gornjeg + lajsna) – gornji red drugog zida počinje iza maske.
@@ -107,10 +112,10 @@ export function napraviPlan(o) {
 
     const sve = [];
     for (const z of zidovi) {
-        const pocetak = z.pocetak || 0;
+        const pocetak = startZida(z);                                // početak reda: iza spoja ugla ili 7 mm od zida
         const fiksno = [...z.levo, ...z.desno].reduce((a, e) => a + e.sirina, 0);
         const stuboviZ = stuboviZida(o, z);
-        let slobodno = z.duzina - pocetak - fiksno - z.obavezni.reduce((a, e) => a + e.sirina, 0) - stuboviZ.reduce((a, s) => a + s.sirina, 0);
+        let slobodno = korisnoZida(z) - fiksno - z.obavezni.reduce((a, e) => a + e.sirina, 0) - stuboviZ.reduce((a, s) => a + s.sirina, 0);
         if (slobodno < 0 && masina && z.obavezni.includes(masina)) { z.obavezni.splice(z.obavezni.indexOf(masina), 1); slobodno += masina.sirina; }
         if (slobodno < 0 && z.obavezni.includes(sudopera)) { sudopera.sirina = 60; slobodno += 20; }
         const { sirine, maska } = popuni(Math.max(0, slobodno));
@@ -136,7 +141,7 @@ export function napraviPlan(o) {
         if (stuboviZ.length) z.donjiRed = saStubovima([...z.levo, ...red, ...z.desno], stuboviZ, z);   // korpusi zaobilaze stub
         else {
             z.donjiRed = saDekoMaskama([...z.levo, ...red, ...z.desno], z);
-            const ostalo = uskladiZid(z.donjiRed, z.duzina - pocetak);
+            const ostalo = uskladiZid(z.donjiRed, korisnoZida(z));
             if (ostalo > 0) z.donjiRed.push({ prazno: true, maska: true, naziv: `Maska ${ostalo} cm`, sirina: ostalo });   // samo ako nema nijednog korpusa sa vratima ni sudopere
         }
         sve.push(...z.donjiRed);
@@ -158,9 +163,9 @@ function elementStuba(s) {
 }
 // Raspored oko stubova: korpusi po redu u delove zida između stubova, pa svaki deo tačno usklađen
 function saStubovima(elementi, st, z) {
-    const poc = z.pocetak || 0, granice = [];
+    const poc = startZida(z), granice = [];                                  // 7 mm od zida (ili iza spoja ugla)
     st.forEach((s, i) => granice.push([i ? st[i - 1].x + st[i - 1].sirina : poc, s.x]));
-    granice.push([st[st.length - 1].x + st[st.length - 1].sirina, z.duzina]);
+    granice.push([st[st.length - 1].x + st[st.length - 1].sirina, z.duzina - ZAZOR_ZID]);
     const delovi = granice.map(() => []), sumy = granice.map(() => 0);
     let k = 0;
     for (const e of elementi) {
@@ -252,8 +257,8 @@ function saDekoMaskama(red, z) {
 function zavrsi(zidovi, o) {
     const L = zidovi.length > 1;
     for (const z of zidovi) {
-        let x = z.pocetak || 0;
-        z.donjiRed.forEach(e => { e.x = x; e.zid = z.kljuc; x += e.sirina; });
+        let x = startZida(z);                                         // 7 mm od zida (ili iza spoja ugla)
+        z.donjiRed.forEach(e => { e.x = Math.round(x * 10) / 10; e.zid = z.kljuc; x += e.sirina; });
         z.zauzeto = x;
         // instalacija iza korpusa (automatski): sudopera, rerna i korpusi iza kojih su po merama voda ili struja → bez lesonita, treća rasponka dole pozadi
         const tacke = (o.instalacije || []).filter(t => t && t.zid === z.kljuc && t.x != null).map(t => t.x);
@@ -331,6 +336,39 @@ function napraviGornji(z, o) {
         if (razlika > 0) { const g = gornjiEl(o, razlika, prvi.x - razlika, false); g.zid = z.kljuc; g.uzUgao = true; z.gornjiRed.unshift(g); }
     }
     if (o.gornji !== false) okoProzora(z, o);
+    aspirator600(z, o);
+    spojiUskeGornje(z, o);
+}
+// Korpus za aspirator uvek 600 mm: ako je iznad užeg donjeg korpusa, proširi se na 600 (centrirano), a susedni gornji se suze
+function aspirator600(z, o) {
+    const obican = g => g && !g.deko && !g.ugao && !g.aspirator && !g.iznadFrizidera && !g.iznadProzora;
+    for (const g of z.gornjiRed.filter(x => x.aspirator && Math.abs(x.sirina - 60) > 0.05)) {
+        const i = z.gornjiRed.indexOf(g), lev = z.gornjiRed[i - 1], des = z.gornjiRed[i + 1];
+        let fali = Math.round((60 - g.sirina) * 10) / 10, levo = 0, desno = 0;
+        const mozeL = obican(lev) && Math.abs(lev.x + lev.sirina - g.x) < 0.5 ? lev.sirina : 0, mozeD = obican(des) && Math.abs(g.x + g.sirina - des.x) < 0.5 ? des.sirina : 0;
+        levo = Math.min(mozeL, fali / 2); desno = Math.min(mozeD, fali - levo); levo = Math.min(mozeL, fali - desno);
+        const zamena = (stari, sirina, x) => { const n = gornjiEl(o, sirina, x, false); n.zid = z.kljuc; z.gornjiRed.splice(z.gornjiRed.indexOf(stari), 1, n); };
+        if (levo > 0) { if (lev.sirina - levo >= 1) zamena(lev, Math.round((lev.sirina - levo) * 10) / 10, lev.x); else z.gornjiRed.splice(z.gornjiRed.indexOf(lev), 1); }
+        if (desno > 0) { if (des.sirina - desno >= 1) zamena(des, Math.round((des.sirina - desno) * 10) / 10, des.x + desno); else z.gornjiRed.splice(z.gornjiRed.indexOf(des), 1); }
+        const n = gornjiEl(o, Math.round((g.sirina + levo + desno) * 10) / 10, Math.round((g.x - levo) * 10) / 10, true); n.zid = z.kljuc;
+        z.gornjiRed.splice(z.gornjiRed.indexOf(g), 1, n);
+    }
+}
+// Pravilo korisnika: viseći element nije uži od 300 mm – uži se spaja sa susednim običnim gornjim (desnim, inače levim)
+export const GORNJI_MIN = 30;
+function spojiUskeGornje(z, o) {
+    const obican = g => g && !g.deko && !g.ugao && !g.aspirator && !g.iznadFrizidera && !g.iznadProzora;
+    for (let i = 0; i < z.gornjiRed.length; i++) {
+        const g = z.gornjiRed[i];
+        if (!obican(g) || g.sirina >= GORNJI_MIN - 0.05) continue;
+        const des = z.gornjiRed[i + 1], lev = z.gornjiRed[i - 1];
+        const sused = obican(des) && Math.abs(g.x + g.sirina - des.x) < 0.5 ? des : obican(lev) && Math.abs(lev.x + lev.sirina - g.x) < 0.5 ? lev : null;
+        if (!sused) continue;
+        const x0 = Math.min(g.x, sused.x), w = Math.round((g.sirina + sused.sirina) * 10) / 10;
+        const n = gornjiEl(o, w, x0, false); n.zid = z.kljuc; n.uzUgao = g.uzUgao || sused.uzUgao;
+        z.gornjiRed.splice(Math.min(i, z.gornjiRed.indexOf(sused)), 2, n);
+        i = -1;
+    }
 }
 // Prozor na zidu: gornji korpusi koji idu do prozora staju 20 mm od bočne strane prozora (skraćuju se, najmanje 150 mm, inače otpadaju),
 // a iznad prozora (ako ima mesta) idu korpusi od 20 mm iznad prozora do linije gornjih, celom širinom između korpusa pored prozora.
@@ -400,7 +438,7 @@ export function planIzRasporeda(raspored, o) {
         })) }));
     bezFiokaraUzUgao(zidovi);
     for (const z of zidovi) { const imao = z.donjiRed.some(e => e.deko); z.donjiRed = saDekoMaskama(z.donjiRed, z); z.donjiRed.forEach(e => { if (e.deko) e.visina = e.visoki ? visinaVisokara(o) + (e.kolonaMaska ? DEKO_LAJSNA_DEB : 0) : STANDARD.donjiVisina; });
-        if (!imao) uskladiZid(z.donjiRed, z.duzina - (z.pocetak || 0)); }      // stari ručni raspored bez maski: napravi mesto za njih
+        if (!imao || Math.abs(z.donjiRed.reduce((a, e) => a + e.sirina, 0) - korisnoZida(z)) > 0.05) uskladiZid(z.donjiRed, korisnoZida(z)); }   // stari raspored (bez maski ili bez zazora 7 mm): uskladi      // stari ručni raspored bez maski: napravi mesto za njih
     return zavrsi(zidovi, o);
 }
 // Sačuvaj raspored (samo donji red) da bi se širine mogle menjati pojedinačno
@@ -418,7 +456,7 @@ export function promeniSirinu(e, sirina) {
 }
 // Aspirator: korpus je 4 cm kraći (vrh u liniji sa ostalim gornjim), u tih 4 cm dole ide prednja maska aspiratora
 export const MASKA_ASPIRATORA = 4;
-const ASPIRATOR_SIRINA = o => Number(o.aspiratorSirina) || 60;
+const ASPIRATOR_SIRINA = () => 60;                                   // pravilo korisnika: korpus za aspirator je uvek 600 mm spoljne mere
 const gornjiDno = () => STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak;
 function gornjiEl(o, sirina, x, asp) {
     sirina = Math.round(sirina * 10) / 10;                         // bez ostataka zaokruživanja u nazivu (npr. 29.2000000001)

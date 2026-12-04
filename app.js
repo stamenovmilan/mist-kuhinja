@@ -1,7 +1,7 @@
 // MiSt Enterijer – kuhinja po meri (probna verzija, korak 1)
 // Projekti, slike, visina prostora, lokacija i izbor dezena. Sve ostaje u telefonu.
 import { projekti, slike, noviId, smanji } from "./baza.js";
-import { napraviPlan, planIzRasporeda, rasporedIzPlana, promeniSirinu, uskladiZid, promeniVrstu, vrstaKorpusa, policeGornjih, uzSlepiUgao, STANDARD } from "./plan.js";
+import { napraviPlan, planIzRasporeda, rasporedIzPlana, promeniSirinu, uskladiZid, promeniVrstu, vrstaKorpusa, policeGornjih, uzSlepiUgao, STANDARD, korisnoZida, vrhKuhinje, IZNAD_FRIZIDERA, DEKO_MASKA_DUB } from "./plan.js";
 import { crtajSpreda, crtajBocno, crtajPerspektiva, crtajProstor, crtajProstor3D } from "./crtez.js";
 import { obracunaj, kmPutem, OTPAD } from "./obracun.js";
 import { engleski } from "./ai-besplatno.js";
@@ -12,7 +12,7 @@ import { deloviIzCsv, obracunSpoljni, OPIS_PRAVILA, PRAVILA_OSNOVNA } from "./sp
 import { cenovnik, ceneArtikala, sacuvajCenovnik, vratiPodrazumevani, sinhronizujCenovnik, naziviArtikala } from "./cenovnik.js";
 let laserCilj = null;
 
-const VERZIJA = "1.6.2";
+const VERZIJA = "1.7.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -1211,6 +1211,18 @@ async function korakPredlog(p, sl, deo = "raspored") {
                     p.rucniRaspored.zidovi.forEach(z => z.donjiRed.forEach(x => { delete x[kljucMere === "visina" ? "visinaRucna" : "dubinaRucna"]; }));
                     sacuvaj(); preracunaj(); });
     }
+    // Brisanje korpusa: susedni korpus (levo, a ako ga nema – desno) se proširi do njega, zid ostaje tačan
+    function ukloniKorpus(plan, zi, ei) {
+        p.rucniRaspored = p.rucniRaspored || rasporedIzPlana(plan);
+        const red = p.rucniRaspored.zidovi[zi].donjiRed, e = red[ei];
+        if (!e || !confirm(`Ukloniti „${e.naziv}“? Susedni korpus se proširi do njega.`)) return;
+        const korpus = x => x && !x.deko && !x.prazno && !x.ugao && !x.kolona && x.tip === "DONJI";
+        const sused = korpus(red[ei - 1]) ? red[ei - 1] : korpus(red[ei + 1]) ? red[ei + 1] : null;
+        red.splice(ei, 1);
+        if (sused) promeniSirinu(sused, sused.sirina + e.sirina);
+        else poruka("Nema susednog korpusa za proširenje – zid se usklađuje sa ostalim korpusima.");
+        preracunaj.izabran = null; sacuvaj(); preracunaj();
+    }
     // Stub: izbor jednog od tri korpusa (fiokar, niše, gornji) i njegove mere; ostali korpusi stuba se prilagode
     function editorStuba(plan, zi, ei, e) {
         const deo = preracunaj.deoStuba || "donji", [d1, d2, d3] = e.delovi;
@@ -1241,7 +1253,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
         const stara = e.sirina;
         promeniSirinu(e, sirina);
         // zid mora ostati tačan: razliku preuzimaju drugi korpusi sa vratima i sudopera (bez razmaka i preklapanja)
-        const ostalo = uskladiZid(z.donjiRed, z.duzina - (z.pocetak || 0), e);
+        const ostalo = uskladiZid(z.donjiRed, korisnoZida(z), e);
         if (ostalo !== 0) {                      // nema dovoljno mesta za promenu – vrati koliko mora
             promeniSirinu(e, e.sirina + ostalo);
             if (e.sirina === stara) poruka("Ova širina ne može: ostali korpusi ne mogu toliko da se prilagode.");
@@ -1297,7 +1309,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
         const zica = !!e.zica;
         const opcije = zica ? ZICA_SIRINE : [...new Set([...SIRINE_IZBOR, e.sirina])].sort((a, b) => a - b);
         const korak = d => { if (!zica) return e.sirina + d; const i = ZICA_SIRINE.indexOf(e.sirina) + Math.sign(d); return ZICA_SIRINE[Math.max(0, Math.min(ZICA_SIRINE.length - 1, i))]; };
-        const zbir = z.donjiRed.reduce((a, x) => a + x.sirina, 0) + (z.pocetak || 0), razlika = z.duzina - zbir;
+        const zbir = z.donjiRed.reduce((a, x) => a + x.sirina, 0), razlika = Math.round((korisnoZida(z) - zbir) * 10) / 10;   // zid minus 7 mm do zida
         const menjaVrstu = !e.prazno && e.tip === "DONJI" && !e.masina && !e.ugao;
         const vr = vrstaKorpusa(e);
         // izbor vrste korpusa: ilustracija + naziv
@@ -1320,7 +1332,8 @@ async function korakPredlog(p, sl, deo = "raspored") {
                     : h("label", { class: "polje", style: "flex:1;margin:0" }, "Širina (mm)", h("input", { type: "number", inputmode: "numeric", min: 150, max: 1200, step: 1, value: Math.round(e.sirina * 10),
                         onchange: ev => { const mm = Math.round(Number(ev.target.value)); if (!(mm >= 150 && mm <= 1200)) { poruka("Širina mora biti od 150 do 1200mm"); ev.target.value = Math.round(e.sirina * 10); return; } promeni(plan, zi, ei, mm / 10); } })),
                 razlika && !zica ? h("button", { onclick: () => promeni(plan, zi, ei, e.sirina + razlika) }, razlika > 0 ? `popuni ${mmTxt(razlika)}` : `skrati ${mmTxt(-razlika)}`) : null,
-                h("button", { onclick: () => { preracunaj.izabran = null; preracunaj(); } }, "✓ Gotovo")),
+                h("button", { onclick: () => { preracunaj.izabran = null; preracunaj(); } }, "✓ Gotovo"),
+                !e.ugao && !e.deko ? h("button", { class: "opasno", title: "Ukloni korpus – susedni se proširi do njega", onclick: () => ukloniKorpus(plan, zi, ei) }, "🗑 Ukloni") : null),
             e.kolona ? editorStuba(plan, zi, ei, e)
             : e.tip === "DONJI" && !e.prazno && !e.masina ? h("div", { class: "red" },
                 poljeMm("Visina (mm)", e.visina, 300, 1000, cm => meraKorpusa(plan, zi, ei, "visina", cm)),
@@ -1934,14 +1947,41 @@ async function stampaOkova(p, m, zadnji) {
     if (p.podsetnik) b.push({ naslov: "Podsetnik" }, { tekst: p.podsetnik, okvir: true });
     sacuvajBlob(await pdfDokument({ naslov: "Okov", podnaslov: p.naziv || "", logo, blokovi: b }), imePdf(p, "okov")); poruka("📄 PDF je sačuvan (Preuzimanja).");
 }
+// Sve mere frižidera za PDF (samostojeći: frižider, niša, ram, deko maske, korpus iznad; ugradni: visoki korpus, niša, maske, lajsna)
+function mereFrizidera(plan) {
+    if (!plan) return [];
+    const mm = v => Math.round(v * 10) + " mm", red = [];
+    const sam = (plan.praznine || []).find(e => e.frizRam), ugr = plan.elementi.find(e => e.tip === "PLAKAR" && e.vrataPoVisini);
+    if (sam) {
+        const vrhK = vrhKuhinje(), od = Math.ceil((sam.frizVisina || 186) + 3), iznad = (plan.gornjiRed || []).find(g => g.iznadFrizidera && Math.abs(g.x - sam.x - 3.6) < 1);
+        red.push(["Frižider (samostojeći) š × v × d", `${mm(sam.frizSirina || 60)} × ${mm(sam.frizVisina || 186)} × ${mm(sam.frizDubina || 65)}`],
+            ["Niša ukupno (sa ramom i deko maskama)", `${mm(sam.sirina)} široka, do ${mm(vrhK + 1.8)} visine`],
+            ["Unutrašnja niša (između W908 stranica)", `${mm(sam.sirina - 4 * 1.8)} × ${mm(od - 1.8)} (š × v), dubina 600 mm`],
+            ["Slobodno: sa strane / iznad frižidera", `${mm((sam.sirina - 4 * 1.8 - (sam.frizSirina || 60)) / 2)} sa svake strane / 30 mm iznad`],
+            ["Ram W908 – 2 stranice", `${mm(vrhK)} × 600 mm (v × d), 18 mm`],
+            ["Ram W908 – ploča iznad frižidera", `${mm(sam.sirina - 4 * 1.8)} × 600 mm, na ${mm(od - 1.8)} od poda`],
+            ["Deko maske – 2 kom (spolja)", `${mm(vrhK + 1.8)} × ${mm(DEKO_MASKA_DUB)} (v × d), 18 mm, PVC kant u dezenu`]);
+        if (iznad) red.push(["Korpus iznad frižidera š × v × d", `${mm(iznad.sirina)} × ${mm(iznad.visina)} × ${mm(iznad.dubina)}, od ${mm(iznad.zOd)} od poda`]);
+    }
+    if (ugr) {
+        red.push(["Frižider (ugradni) – visoki korpus š × v × d", `${mm(ugr.sirina)} × ${mm(ugr.visina)} × ${mm(ugr.dubina)} (na nogicama ${mm(STANDARD.nogice)})`],
+            ["Unutrašnja niša (između stranica)", `${mm(ugr.sirina - 3.6)} široka`],
+            ["Vrata (frontovi po visini)", `${ugr.frontCount || 2} kom`],
+            ["Deko maske – 2 kom", `${mm(ugr.visina + IZNAD_FRIZIDERA + STANDARD.nogice)} × ${mm(DEKO_MASKA_DUB)} (v × d), 18 mm`],
+            ["Deko lajsna između maski", `${mm(IZNAD_FRIZIDERA)} iznad korpusa, ${mm(ugr.sirina)} široka`]);
+    }
+    return red;
+}
 // 🔌 uređaji za ugradnju (šifre i mere niša)
 async function stampaUredjaja(p, m, zadnji) {
     const { pdfDokument } = await import("./izvestaj.js");
-    const { r, logo, datum } = await podaciStampe(p, m, zadnji);
+    const { plan, r, logo, datum } = await podaciStampe(p, m, zadnji);
     const po = { ...OPCIJE_PLANA, ...(p.planOpcije || {}) }, ur = p.uredjaji || {};
     const d = cm => cm ? String(Math.round(cm * 10)) : "?";
     const redovi = uredjajiKuhinje(po).map(([k, naziv]) => { const u = ur[k] || {}; return [naziv, u.sifra ? `${u.proizvodjac ? u.proizvodjac + " " : ""}${u.sifra}` : "– (upisati)", u.sirinaCm ? `${d(u.sirinaCm)}×${d(u.visinaCm)}×${d(u.dubinaCm)}` : "", u.nisaSirinaCm ? `${d(u.nisaSirinaCm)}×${d(u.nisaVisinaCm)}×${d(u.nisaDubinaCm)}` : ""]; });
+    const fz = mereFrizidera(plan);
     const b = [metaKupca(p, datum), { naslov: "Uređaji za ugradnju" }, { tabela: { vel: 19, zaglavlje: ["Uređaj", "Šifra", "Mere (mm)", "Niša (mm)"], kolone: [[420, false], [300, false], [180, false], [180, false]], redovi } },
+        ...(fz.length ? [{ naslov: "Frižider – sve mere" }, { tabela: { vel: 19, kolone: [[480, false], [600, false]], redovi: fz } }] : []),
         { naslov: "Mere i napomene iz projekta" }, { tekst: r.uredjaji.map(x => "• " + x).join("\n"), vel: 19 }];
     const nap = (r.napomeneIzrade || []).filter(x => /stub|niš|šuko|frižider|aspirator|rern|mikrotalas/i.test(x));
     if (nap.length) b.push({ tekst: nap.map(x => "• " + x).join("\n"), vel: 18, boja: "#444" });
@@ -1969,7 +2009,7 @@ async function izvestajPdf(p, m, zadnji) {
     stavke.push(["Izrada i montaža", "", din(r.izrada || 0)]); if (r.prevoz) stavke.push(["Prevoz", "", din(r.prevoz)]);
     const blob = await napraviIzvestaj({ naslov: p.naziv || "Kuhinja po meri", podnaslov: `Izveštaj ${new Date().toLocaleDateString("sr-RS")}` + (p.lokacija && p.lokacija.adresa ? " · " + p.lokacija.adresa : ""), logo,
         slike3d: [crtajPerspektiva(plan, m.front, m.gornji, m.radna, "render", opts)], spreda: crtajSpreda(plan, m.front, m.gornji, opts), renderBlob: renderi.length ? renderi[renderi.length - 1].blob : null,
-        dezeni: dezeniL, mere, elementi, stavke, ukupno: "Ukupno: " + dinEur(r.ukupno, r.kurs), montaza: r.napomeneIzrade || [], napomenaPonude: NAPOMENA_PONUDE });
+        dezeni: dezeniL, mere: [...mere, ...mereFrizidera(plan)], elementi, stavke, ukupno: "Ukupno: " + dinEur(r.ukupno, r.kurs), montaza: r.napomeneIzrade || [], napomenaPonude: NAPOMENA_PONUDE });
     const ime = imeFajla(p, "pdf");
     sacuvajBlob(blob, ime);
     poruka("📄 PDF je sačuvan u telefonu (Preuzimanja): " + ime);

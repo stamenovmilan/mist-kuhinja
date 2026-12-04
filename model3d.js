@@ -116,13 +116,25 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         }
         const g = z.gornjiRed.filter(e => !e.deko).sort((a, b) => a.x - b.x), seg = [];
         for (const e of g) { const p = seg[seg.length - 1], top = (e.zOd ?? GDNO) + e.visina; if (p && e.x - p[1] < 0.5) { p[1] = Math.max(p[1], e.x + e.sirina); p[2] = Math.max(p[2], top); } else seg.push([e.x, e.x + e.sirina, top]); }
+        if (seg.length && (z.pocetakGornji || 0) > 0 && Math.abs(seg[0][0] - z.pocetakGornji) < 0.5) seg[0][0] = LES + STANDARD.gornjiDubina + D;   // preko maske ugla, do lajsne susednog zida
         for (const [a, b, top] of seg) for (let x = a; x < b - 0.5; x += DEKO_LAJSNA_KOMAD) {
             const yf = STANDARD.gornjiDubina + LES + D;
             dod("deko lajsna", "dekoGornji", [x, Math.min(b, x + DEKO_LAJSNA_KOMAD), yf - DEKO_LAJSNA_SIR, yf, top, top + DEKO_LAJSNA_DEB], { d1: KANTOVI.abs });
         }
+        // samostojeći frižider: ram od W908 (dve stranice + ploča iznad frižidera) i spolja dve deko stranice do vrha lajsne
+        for (const e of z.donjiRed.filter(x => x.prazno && x.frizRam)) {
+            const vrhK = GDNO + STANDARD.gornjiVisina, dub = 60, od = Math.ceil((e.frizVisina || 186) + 3), x0 = e.x, x1 = e.x + e.sirina;
+            const kp = svi4(KANTOVI.pvc), kd = svi4(KANTOVI.abs), r2 = v => Math.round(v * 100) / 100;
+            elementi.push({ naziv: `Ram frižidera ${Math.round(e.sirina * 10)}`, zid: z.kljuc, x: 0, sirina: e.sirina, kljuc: null, delovi: [
+                { naziv: "bočna deko maska (frižider)", mat: "deko", box: [x0, x0 + D, 0, DEKO_MASKA_DUB, 0, vrhK + DEKO_LAJSNA_DEB].map(r2), kant: kd },
+                { naziv: "ram frižidera – stranica", mat: "korpus", box: [x0 + D, x0 + 2 * D, 0, dub, 0, vrhK].map(r2), kant: kp },
+                { naziv: "ram frižidera – stranica", mat: "korpus", box: [x1 - 2 * D, x1 - D, 0, dub, 0, vrhK].map(r2), kant: kp },
+                { naziv: "bočna deko maska (frižider)", mat: "deko", box: [x1 - D, x1, 0, DEKO_MASKA_DUB, 0, vrhK + DEKO_LAJSNA_DEB].map(r2), kant: kd },
+                { naziv: "ram frižidera – ploča iznad frižidera", mat: "korpus", box: [x0 + 2 * D, x1 - 2 * D, 0, dub, od - D, od].map(r2), kant: kp }] });
+        }
         // gornji ugao: deko maska 18 mm između gornjeg slepog (susedni zid) i prvog gornjeg ovog zida – dubina korpusa + 20, visina gornjeg + lajsna
         if ((z.pocetakGornji || 0) > 0 && z.gornjiRed.some(g => !g.deko)) {
-            const xb = z.pocetakGornji, gh = STANDARD.gornjiVisina + DEKO_LAJSNA_DEB;
+            const xb = z.pocetakGornji, gh = STANDARD.gornjiVisina;                // do vrha korpusa – deko lajsna ide preko maske
             elementi.push({ naziv: `Deko maska gornjeg ugla (${z.naziv})`, zid: z.kljuc, x: 0, sirina: D, delovi: [
                 { naziv: "deko maska gornjeg ugla", mat: "dekoGornji", box: [xb - D, xb, 0, LES + STANDARD.gornjiDubina + D, GDNO, GDNO + gh].map(v => Math.round(v * 100) / 100), kant: svi4(KANTOVI.abs) }] });
         }
@@ -163,6 +175,19 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
 }
 
 // Krojna lista iz modela: iste ploče se spajaju; dužina = duža strana (frontovi i deko: visina = smer dezena), kant po ivicama
+// Naziv dela u krojnoj listi: deo + kome pripada + širina korpusa (npr. „bočna sudopere 80“, „dno fiokara 60“, „bočna fioke – fiokar 60“)
+const KOME = [[/sudoper/i, "sudopere"], [/^Stub – donji/i, "fiokara stuba"], [/^Stub – korpus za/i, "niša stuba"], [/^Stub – gornji/i, "gornjeg stuba"], [/fiokar/i, "fiokara"],
+    [/rernu|rerne/i, "rerne"], [/Gornji ugaoni|gornji.*slep/i, "gornjeg slepog"], [/Ugaoni|slep/i, "slepog"], [/aspirator/i, "aspiratora"], [/iznad frižidera/i, "iznad frižidera"],
+    [/iznad prozora/i, "iznad prozora"], [/^Gornji/i, "gornjeg"], [/Visokar za frižider/i, "visokara frižidera"], [/Visokar/i, "visokara"], [/Mašina/i, "mašine"], [/^Donji/i, "donjeg"]];
+const DEO = [[/^fioka (\d+|ispod rerne) – prednja\/zadnja/i, "prednja/zadnja fioke"], [/^fioka (\d+|ispod rerne) – bočna/i, "bočna fioke"], [/^fioka (\d+|ispod rerne) – dno/i, "dno fioke"],
+    [/^stranica/i, "bočna"], [/^podnica/i, "dno"], [/^gornja podnica/i, "gornje dno"], [/^rasponka (prednja|zadnja|\(vertikalna)/i, "rasponka"], [/^front fioke/i, "front fioke"]];
+export function nazivDela(deo, element, sirina) {
+    const kome = (KOME.find(([re]) => re.test(element || "")) || [])[1];
+    if (!kome) return deo;                                             // radna ploča, cokla, lajsne, deko maske, ram frižidera: naziv dela
+    const d = (DEO.find(([re]) => re.test(deo)) || [null, deo])[1], w = String(Math.round(sirina * 10) / 10).replace(".", ",");
+    const nom = { fiokara: "fiokar", donjeg: "donji", sudopere: "sudopera", rerne: "rerna", slepog: "slepi", visokara: "visokar" };   // fioka: „bočna fioke – fiokar 60“
+    return / fioke$/.test(d) ? `${d} – ${kome.replace(/^\S+/, s => nom[s] || s)} ${w}` : `${d} ${kome} ${w}`;
+}
 export function krojnaLista(model) {
     const mapa = new Map();
     for (const el of model.elementi) for (const d of el.delovi) {
@@ -172,8 +197,9 @@ export function krojnaLista(model) {
         const vert = /front|vrata|maska|deko/.test(d.naziv) && (z1 - z0) !== deb;
         if (vert) { duzina = Math.round((z1 - z0) * 10) / 10; sirina = dim.filter(v => v !== deb && v !== duzina)[0] ?? sirina; }
         const mt = model.materijali[d.mat] || {}, k = d.kant || {};
-        const kljuc = [mt.sifra, d.naziv.replace(/\s\d+.*$/, ""), duzina, sirina, deb, k.d1, k.d2, k.s1, k.s2].join("|");
-        const r = mapa.get(kljuc) || { element: el.naziv, naziv: d.naziv, materijal: mt.sifra ? `${mt.sifra} ${mt.naziv}` : d.mat, kom: 0, duzina, sirina, debljina: deb, kant: k };
+        const naziv = nazivDela(d.naziv, el.naziv, el.sirina);
+        const kljuc = [mt.sifra, naziv, duzina, sirina, deb, k.d1, k.d2, k.s1, k.s2].join("|");
+        const r = mapa.get(kljuc) || { element: el.naziv, naziv, materijal: mt.sifra ? `${mt.sifra} ${mt.naziv}` : d.mat, kom: 0, duzina, sirina, debljina: deb, kant: k };
         r.kom++; mapa.set(kljuc, r);
     }
     return [...mapa.values()].sort((a, b) => a.materijal.localeCompare(b.materijal) || b.duzina - a.duzina);
