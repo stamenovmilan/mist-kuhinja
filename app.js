@@ -12,7 +12,7 @@ import { deloviIzCsv, obracunSpoljni, OPIS_PRAVILA, PRAVILA_OSNOVNA } from "./sp
 import { cenovnik, ceneArtikala, sacuvajCenovnik, vratiPodrazumevani, sinhronizujCenovnik, naziviArtikala } from "./cenovnik.js";
 let laserCilj = null;
 
-const VERZIJA = "1.6.1";
+const VERZIJA = "1.6.2";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -534,7 +534,7 @@ function korakSlike(p, lista) {
             h("label", { class: "dugme" }, "🖼 Galerija", galerija),
             h("button", { onclick: saveti, "aria-label": "Šta slikati" }, "ℹ")),
         // u prozoru SketchUp-a: prostor (zidovi, prozori, natpisi instalacija) iz aktivnog modela umesto slika
-        window.sketchup && window.sketchup.analiziraj_prostor ? h("div", { class: "red" },
+        window.sketchup && window.sketchup.analiziraj_prostor ? h("div", { class: "red analiza-prostora" },
             h("button", { class: p.prostor ? "" : "glavno", style: "flex:1", onclick: e => { e.currentTarget.disabled = true; poruka("📐 Analiziram prostor iz SketchUp modela…"); try { window.sketchup.analiziraj_prostor(p.id); } catch (er) { poruka("SketchUp: " + er.message); } } },
                 p.prostor ? "📐 Ponovo analiziraj prostor iz SketchUp modela" : "📐 Analiziraj prostor iz SketchUp modela")) : null,
         p.prostor ? h("p", { class: "opis" }, `📐 Prostor iz SketchUp-a: ${Object.keys(p.prostor.zidovi || {}).length} zida, visina ${Math.round((p.prostor.visina || 0) * 10)}mm` + (Object.values(p.prostor.zidovi || {}).some(z => (z.otvori || []).length) ? ", sa otvorima" : "") + `, natpisa ${Object.values(p.prostor.zidovi || {}).reduce((a, z) => a + (z.oznake || []).length, 0)}. Dodirnite zidove za kuhinju.`) : null,

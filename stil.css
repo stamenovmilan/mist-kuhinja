@@ -368,7 +368,9 @@ nav.koraci, .dno-omot, .donji-red { flex-shrink: 0; }
     .ekran-telo[data-korak="podaci"] > * { grid-column: auto; }
     /* Slike: slike levo, izbor zidova i AI analiza desno */
     .ekran-telo[data-korak="slike"] > .red { grid-column: 1; grid-row: 1; }
-    .ekran-telo[data-korak="slike"] > .stranice-omot { grid-column: 1; grid-row: 2 / -1; align-self: start; }
+    .ekran-telo[data-korak="slike"] > .red.analiza-prostora { grid-row: 2; }                      /* SketchUp: analiza prostora ispod Slikaj / Galerija */
+    .ekran-telo[data-korak="slike"] > .opis { grid-column: 1; grid-row: 3; }
+    .ekran-telo[data-korak="slike"] > .stranice-omot { grid-column: 1; grid-row: 4 / -1; align-self: start; }
     .ekran-telo[data-korak="slike"] > .izbor-zidova { grid-column: 2; grid-row: 1; }
     .ekran-telo[data-korak="slike"] > .rasiri { grid-column: 2; grid-row: 2 / -1; overflow-y: auto; }
     /* Mere: forma desno sme da se skroluje ako je prozor nizak */
