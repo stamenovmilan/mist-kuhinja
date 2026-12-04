@@ -1,7 +1,7 @@
 // Projekat „Iz SketchUp-a / CSV“: kuhinja nacrtana ručno u SketchUp-u ili krojna lista iz OpenCutList-a (CSV).
 // Delovi → ploče (m² po materijalu, sa otpadom), kant (m po kant traci), okov po pravilima prepoznavanja (kao obračun naplate).
 // delovi: [{ naziv, element, kol, duzina, sirina, debljina (cm), materijal, kant: { d1, d2, s1, s2 } }]
-import { OTPAD, dodajFinansije, PREVOZ_DIN_KM } from "./obracun.js";
+import { OTPAD, zavrsiObracun } from "./obracun.js";
 
 // ---------- Pravila prepoznavanja okova po nazivu dela (⚙ Podešavanja → Pravila okova) ----------
 export const PRAVILA_OSNOVNA = {
@@ -114,14 +114,7 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
     for (const x of o.dodatniOkov || []) { if (!x || !x.artikal || !(Number(x.kol) > 0)) continue; const r = okov.get(x.artikal) || { artikal: x.artikal, kol: 0, jed: x.jed || "kom" }; r.kol += Number(x.kol); r.rucno = true; okov.set(x.artikal, r); }
     for (const [art, r] of okov) { const c = cene[art]; if (c == null) { nemaCene.push(art); continue; } if (r.kol > 0) st.push({ grupa: "Okov", naziv: (o.naziviArtikala || {})[art] || art, artikal: art, kol: r.kol, jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!r.rucno }); }
-    dodajFinansije(st, o);
-    const uv = Math.min(100, Math.max(0, Number(o.uvecanje) || 0)) / 100, naMat = o.uvecanjeNa === "materijal";
-    if (uv) st.forEach(s => { s.cena *= 1 + uv; s.iznos *= 1 + uv; });
-    const materijal = st.reduce((a, s) => a + s.iznos, 0), k2 = uv && !naMat ? 1 + uv : 1;
-    const procenat = Math.min(100, Math.max(25, Math.round((o.procenat ?? 30) / 5) * 5)), izrada = materijal * procenat / 100;
-    const km = o.km || 0, prevoz = km * 2 * (Number(o.prevozDinKm) || PREVOZ_DIN_KM) * k2;
-    const dodatno = ((o.sprat || 0) * (o.spratCena || 0) + (o.dodatno || 0)) * k2, izradaProjekta = (Number(o.izradaProjekta) || 0) * k2;
-    const ukupno = materijal + izrada + prevoz + dodatno + izradaProjekta, kurs = Number(o.kurs) || 0;
-    return { stavke: st, nemaCene, uredjaji: [], napomeneIzrade: [], materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, ukupnoEur: kurs ? ukupno / kurs : null,
+    const { materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, uv, fin } = zavrsiObracun(st, o);
+    return { stavke: st, nemaCene, uredjaji: [], napomeneIzrade: [], materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, ukupnoEur: kurs ? ukupno / kurs : null, fin,
         uvecanje: uv * 100, raspon: [Math.round(ukupno * 0.95 / 1000) * 1000, Math.round(ukupno * 1.15 / 1000) * 1000] };
 }

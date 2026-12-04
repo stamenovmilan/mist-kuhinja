@@ -211,20 +211,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     if ((plan.opcije || {}).popupSuko) dodaj("Okov", "Pop-up šuko utičnica u radnoj ploči", 1, "kom", cene["Pop up šuko utičnica"] || 0);
     if (donjaDuz > 0) dodaj("Okov", "Al diht lajsna za radnu ploču 4 m", Math.ceil(donjaDuz / 400), "kom", cene["Ugaona lajsna za radnu ploču 4m"] || 0);
 
-    dodajFinansije(st, o);                                          // uvećanje okova i ostali materijali (staklo, metal, …) iz 🛠
-    // Uvećanje cene (podešavanja): na ukupnu cenu ili samo na materijal; kupac vidi samo konačne iznose
-    const uv = Math.min(100, Math.max(0, Number(o.uvecanje) || 0)) / 100, naMat = o.uvecanjeNa === "materijal";
-    if (uv) st.forEach(s => { s.cena *= 1 + uv; s.iznos *= 1 + uv; });
-    const materijal = st.reduce((a, s) => a + s.iznos, 0);
-    const procenat = Math.min(100, Math.max(25, Math.round((o.procenat ?? 30) / 5) * 5));
-    const k2 = uv && !naMat ? 1 + uv : 1;                            // ukupno: uvećavaju se i izrada, prevoz i dodatno
-    const izrada = materijal / (naMat ? 1 : 1) * procenat / 100 * (naMat ? 1 : 1);
-    const km = o.km || 0;
-    const prevoz = km * 2 * (Number(o.prevozDinKm) || PREVOZ_DIN_KM) * k2;
-    const dodatno = ((o.sprat || 0) * (o.spratCena || 0) + (o.dodatno || 0)) * k2;
-    const izradaProjekta = (Number(o.izradaProjekta) || 0) * k2;      // izrada projekta (fiksni iznos, bez zarade)
-    const ukupno = materijal + izrada + prevoz + dodatno + izradaProjekta;
-    const kurs = Number(o.kurs) || 0;
+    const { materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, uv, fin } = zavrsiObracun(st, o);
     // Uređaji: samo napomena sa merama (ne ulaze u cenu)
     const ima = f => plan.elementi.some(f);
     const uredjaji = [];
@@ -260,11 +247,50 @@ export function obracunaj(plan, mat, cene, o = {}) {
     return {
         stavke: st, nemaCene, uredjaji, napomeneIzrade,
         cokla: coklaM, lajsna: { m: Math.round(lajsnaM) / 100, komada: lajsnaKom }, povrsine: { korpusM2, frontDonjiM2, frontGornjiM2, ledjaM2, korpusKant, frontKant, dekoKant, radnaM, ledM },
-        materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, ukupnoEur: kurs ? ukupno / kurs : null, uvecanje: uv * 100,
+        materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, ukupnoEur: kurs ? ukupno / kurs : null, uvecanje: uv * 100, fin,
         raspon: [Math.round(ukupno * 0.95 / 1000) * 1000, Math.round(ukupno * 1.15 / 1000) * 1000]
     };
 }
 
+// Kraj obračuna (isti za kuhinju i spoljni projekat) – po principu obračuna naplate:
+// Finansije 1–8: pločasti materijali sa kantom (auto ili ručno), zbir okova (+%, auto ili ručno), staklo, metal, plastifikacija, tapacirani, izrada projekta, prevoz (auto iz km i spratova ili ručno).
+// Zarada (%) se računa na materijal (pločasti + okov + staklo, metal, plastifikacija, tapacirani); prevoz i izrada projekta su bez zarade.
+// Ručni iznos važi svuda (ekran, ponuda, PDF-ovi): stavke grupe se srazmerno preračunaju da im zbir bude upisani iznos.
+export const PROCENTI_ZARADE = [20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100];
+export function zavrsiObracun(st, o = {}) {
+    dodajFinansije(st, o);                                          // uvećanje okova i ostali materijali (staklo, metal, …)
+    // Uvećanje cene (podešavanja): na ukupnu cenu ili samo na materijal; kupac vidi samo konačne iznose
+    const uv = Math.min(100, Math.max(0, Number(o.uvecanje) || 0)) / 100, naMat = o.uvecanjeNa === "materijal";
+    if (uv) st.forEach(s => { s.cena *= 1 + uv; s.iznos *= 1 + uv; });
+    const k2 = uv && !naMat ? 1 + uv : 1;                            // ukupno: uvećavaju se i prevoz i dodatno
+    const jePlocasti = s => s.grupa !== "Okov" && s.grupa !== "Ostali materijali";
+    const zbirG = f => st.filter(f).reduce((a, s) => a + s.iznos, 0);
+    const postavi = (f, rucno, naziv, grupa) => {                   // ručni iznos grupe: srazmerno preračunate stavke
+        const auto = zbirG(f), v = Number(rucno);
+        if (rucno == null || rucno === "" || !isFinite(v) || Math.abs(v - auto) < 0.5) return auto;
+        if (auto > 0) { const k = v / auto; st.filter(f).forEach(s => { s.cena *= k; s.iznos *= k; s.rucno = true; }); }
+        else if (v > 0) st.push({ grupa, naziv, kol: 1, jed: "pauš.", cena: v, iznos: v, rucno: true });
+        return auto;
+    };
+    const autoPlocasti = postavi(jePlocasti, o.rucnoPlocasti, "Pločasti materijali sa kantom", "Ploče");
+    const autoOkov = postavi(s => s.grupa === "Okov", o.rucnoOkov, "Okov", "Okov");
+    const materijal = st.reduce((a, s) => a + s.iznos, 0);
+    const procenat = Math.min(100, Math.max(20, Math.round((o.procenat ?? 30) / 5) * 5));
+    const izrada = materijal * procenat / 100;
+    const km = o.km || 0;
+    const autoPrevoz = (km * 2 * (Number(o.prevozDinKm) || PREVOZ_DIN_KM) + (o.sprat || 0) * (o.spratCena || 0)) * k2;   // prevoz = put + spratovi bez lifta
+    const prevoz = o.rucnoPrevoz != null && o.rucnoPrevoz !== "" && isFinite(Number(o.rucnoPrevoz)) ? Number(o.rucnoPrevoz) : autoPrevoz;
+    const dodatno = (Number(o.dodatno) || 0) * k2;
+    const izradaProjekta = (Number(o.izradaProjekta) || 0) * k2;      // izrada projekta (fiksni iznos, bez zarade)
+    const ukupno = materijal + izrada + prevoz + dodatno + izradaProjekta;
+    const kurs = Number(o.kurs) || 0;
+    const ost = n => zbirG(s => s.grupa === "Ostali materijali" && s.naziv === n);
+    const fin = { plocasti: zbirG(jePlocasti), okov: zbirG(s => s.grupa === "Okov"), staklo: ost("Staklo i ogledala"), metal: ost("Metalne konstrukcije"), plast: ost("Plastifikacija"),
+        tapacirani: ost("Tapacirani elementi"), izradaProjekta, prevoz, dodatno, autoPlocasti, autoOkov, autoPrevoz };
+    fin.ostalo = fin.staklo + fin.metal + fin.plast + fin.tapacirani + prevoz + dodatno + izradaProjekta;
+    fin.materijalZbirno = fin.plocasti + fin.okov + fin.ostalo;      // materijal zbirno bez zarade (kao u obračunu naplate)
+    return { materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, uv, fin };
+}
 // Iz obračuna naplate (🛠 u koraku 6): uvećanje okova u % i ostali materijali (paušalni iznosi) – ulaze u osnovicu za izradu (zaradu)
 export function dodajFinansije(st, o = {}) {
     const okovProc = Number(o.okovProc) || 0;
