@@ -108,7 +108,9 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
             const yC = STANDARD.donjiDubina - 4, zi = plan.zidovi.indexOf(z), sledeci = plan.zidovi[zi + 1];
             if (delCokle.length && (z.pocetak || 0) > 0 && delCokle[0][0] <= (z.pocetak || 0) + 0.5) delCokle[0][0] = yC;                  // počinje od ugla: do zadnje strane cokle prethodnog zida
             if (delCokle.length && sledeci && delCokle[delCokle.length - 1][1] >= z.duzina - 0.5) delCokle[delCokle.length - 1][1] = z.duzina - (yC + D);   // ide do ugla: staje na liniji cokle sledećeg zida
-            for (const [ca, cb] of delCokle) { for (let x = ca; x < cb - 0.5; x += DEKO_LAJSNA_KOMAD) dod("cokla", "front", [x, Math.min(cb, x + DEKO_LAJSNA_KOMAD), STANDARD.donjiDubina - 4, STANDARD.donjiDubina - 4 + D, NOG - COKLA, NOG], { d1: KANTOVI.abs, d2: KANTOVI.abs }); }
+            for (const [ca, cb] of delCokle) {                     // cokla duža od 2700 mm: dužina se deli na jednake komade (kao deko lajsna)
+                const n = Math.max(1, Math.ceil((cb - ca) / DEKO_LAJSNA_KOMAD - 1e-9)), k = (cb - ca) / n;
+                for (let i = 0; i < n; i++) dod("cokla", "front", [ca + i * k, i === n - 1 ? cb : ca + (i + 1) * k, STANDARD.donjiDubina - 4, STANDARD.donjiDubina - 4 + D, NOG - COKLA, NOG].map(v => Math.round(v * 100) / 100), { d1: KANTOVI.abs, d2: KANTOVI.abs }); }
         }
         for (const e of z.donjiRed.filter(x => x.kolona)) {                     // stub: položena deko lajsna 100 mm na vrhu, u ravni fronta, između bočnih maski
             const top = NOG + e.visina, yf = STANDARD.visokarDubina + LES + D;
