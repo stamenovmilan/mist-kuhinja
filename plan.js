@@ -14,7 +14,7 @@ const ogranici = (v, a, b, d) => { v = Number(v); return isFinite(v) && v > 0 ? 
 export function postaviMere(o = {}) {
     const radna = ogranici(o.radnaVisina, 80, 100, ERGONOMIJA.radnaVisina);     // standard 850 mm; prema pločicama 800–1000 mm
     STANDARD.donjiVisina = Math.round((radna - STANDARD.nogice - STANDARD.radnaDebljina) * 10) / 10;   // korpus = radna visina − sokla − ploča
-    STANDARD.razmak = ogranici(o.razmak, 45, 70, ERGONOMIJA.razmak);          // standard 600 mm = visina pločica
+    STANDARD.razmak = ogranici(o.razmak, 30, 100, ERGONOMIJA.razmak);         // standard 600 mm = visina pločica (izmerene pločice: tačno, 300–1000 mm)
     // gornji elementi: vrh najviše 20 mm ispod plafona (prostor za montažu); „plafon“ = do plafona − 20 mm
     // vrh gornjih = plafon − 20 mm slobodno (montaža) − 18 mm položena deko lajsna
     const dno = STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak, vrhMax = (Number(o.visinaProstora) || 0) - MONTAZA_GORE - DEKO_LAJSNA_DEB;
@@ -272,9 +272,9 @@ function zavrsi(zidovi, o) {
         });
         z.gornjiRed.sort((a, b) => a.x - b.x);
         // vrata gornjih elemenata (izbor korisnika po elementu)
-        z.gornjiRed.forEach(g => { const m = (o.gornjiMere || {})[z.kljuc + ":" + Math.round(g.x)];   // ručna visina / dubina jednog gornjeg (vrh ostaje u liniji gornjih)
+        z.gornjiRed.forEach(g => { const m = (o.gornjiMere || {})[z.kljuc + ":" + (g.x0 ?? Math.round(g.x))];   // ručna visina / dubina jednog gornjeg (vrh ostaje u liniji gornjih)
             if (m && !g.deko) { if (m.visina > 20) { const vrh = (g.zOd ?? gornjiDno()) + g.visina; g.visina = m.visina; g.zOd = Math.round((vrh - m.visina) * 10) / 10; g.visinaRucna = m.visina; } if (m.dubina > 15) { g.dubina = m.dubina; g.dubinaRucna = m.dubina; } } });
-        z.gornjiRed.forEach(g => { const v = (o.vrataGornjih || {})[z.kljuc + ":" + Math.round(g.x)]; if (v && !g.ugao && !g.aspirator && !g.deko) { g.frontCount = v; g.naziv = `Gornji ${v > 1 ? "dvokrilni" : "jednokrilni"} ${g.sirina}`; g.vrsta = v > 1 ? "Gornji dvokrilni" : "Gornji jednokrilni"; } });
+        z.gornjiRed.forEach(g => { const v = (o.vrataGornjih || {})[z.kljuc + ":" + (g.x0 ?? Math.round(g.x))]; if (v && !g.ugao && !g.aspirator && !g.deko) { g.frontCount = v; g.naziv = `Gornji ${v > 1 ? "dvokrilni" : "jednokrilni"} ${g.sirina}`; g.vrsta = v > 1 ? "Gornji dvokrilni" : "Gornji jednokrilni"; } });
     }
     const sve = zidovi.flatMap(z => z.donjiRed), gornjiSvi = zidovi.flatMap(z => z.gornjiRed);
     return {
@@ -290,6 +290,24 @@ function zavrsi(zidovi, o) {
 // Samostojeći frižider: mere frižidera (od korisnika ili po šifri uređaja); niša = širina frižidera + 1 cm sa svake strane
 export const FRIZIDER = { sirina: 60, visina: 186, dubina: 65, razmakGore: 3, vazduh: 1, korpusIznadDubina: 56 };   // korpus iznad: širina frižidera + 10 mm, dubina 560 + front
 export const vrhKuhinje = () => STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak + STANDARD.gornjiVisina;   // gornja linija gornjih elemenata
+// Obloga zida (iverica 18 mm, kad nema pločica): od radne ploče do dna gornjih, duž radne ploče; ne ide iza stuba, visokih i frižidera, ni preko prozora
+export const OBLOGA_DEB = 1.8, OBLOGA_KOMAD = 280;
+export function oblogaZida(z, o = {}) {
+    const seg = [];
+    let tek = null;
+    for (const e of z.donjiRed || []) {
+        const ide = !e.kolona && !e.stub && ((e.tip === "DONJI" && !e.prazno) || (e.deko && !e.visoki));
+        if (!ide) { tek = null; continue; }
+        if (tek && Math.abs(tek[1] - e.x) < 0.5) tek[1] = e.x + e.sirina; else seg.push(tek = [e.x, e.x + e.sirina]);
+    }
+    const radnaVrh = STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina;
+    let out = seg;
+    for (const p of (o.prozori || []).filter(p => p && p.zid === z.kljuc && p.sirina > 0 && (Number(p.parapet) || 90) < radnaVrh + STANDARD.razmak)) {
+        const a = p.x, b = p.x + p.sirina;
+        out = out.flatMap(([x0, x1]) => b <= x0 || a >= x1 ? [[x0, x1]] : [[x0, Math.min(x1, a)], [Math.max(x0, b), x1]].filter(([u, v]) => v - u >= 5));
+    }
+    return out.map(([a, b]) => [Math.round(a * 10) / 10, Math.round(b * 10) / 10]);
+}
 function mestoZaFrizider(o) {
     const s = Number(o.frizSirina) || FRIZIDER.sirina, v = Number(o.frizVisina) || FRIZIDER.visina, d = Number(o.frizDubina) || FRIZIDER.dubina;
     // niša = frižider + 10 mm (cirkulacija vazduha) + 2 × 18 mm deko maske – bez W908 stranica (npr. 600 → 646 mm)
@@ -338,6 +356,37 @@ function napraviGornji(z, o) {
     if (o.gornji !== false) okoProzora(z, o);
     aspirator600(z, o);
     spojiUskeGornje(z, o);
+    z.gornjiRed.forEach(g => { g.x0 = Math.round(g.x); });          // položaj pre ručnih širina: ključ za ručne izmene gornjeg
+    rucneSirineGornjih(z, o);
+}
+// Ručna širina gornjeg korpusa (izbor korisnika): o.gornjiSirine = { "A:123": 45 } (ključ = zid + položaj pre izmene, cm).
+// Razliku preuzima susedni obični gornji (desni, pa levi), tako da red ostaje iste dužine; nijedan nije uži od 300 mm ni širi od 1200 mm.
+export const GORNJI_MAX = 120;
+export const menjaSirinuGornjeg = g => !!g && !g.deko && !g.ugao && !g.aspirator && !g.iznadFrizidera && !g.iznadProzora;
+function rucneSirineGornjih(z, o) {
+    const ruc = o.gornjiSirine || {}, r = v => Math.round(v * 10) / 10;
+    const zameni = (stari, sirina, x) => { const n = gornjiEl(o, sirina, x, false); Object.assign(n, { zid: z.kljuc, x0: stari.x0, uzUgao: stari.uzUgao, doProzora: stari.doProzora, sirinaRucna: stari.sirinaRucna });
+        z.gornjiRed.splice(z.gornjiRed.indexOf(stari), 1, n); return n; };
+    for (const pocetni of [...z.gornjiRed]) {
+        const zeli = Number(ruc[z.kljuc + ":" + pocetni.x0]);
+        const g = z.gornjiRed.find(x => x.x0 === pocetni.x0 && menjaSirinuGornjeg(x));
+        if (!g || !(zeli > 0)) continue;
+        const i = z.gornjiRed.indexOf(g), des = z.gornjiRed[i + 1], lev = z.gornjiRed[i - 1];
+        const D = menjaSirinuGornjeg(des) && Math.abs(g.x + g.sirina - des.x) < 0.5 ? des : null;
+        const L = menjaSirinuGornjeg(lev) && Math.abs(lev.x + lev.sirina - g.x) < 0.5 ? lev : null;
+        // koliko sused može da da (g se širi) ili primi (g se sužava)
+        const moze = s => !s ? [0, 0] : [Math.max(0, s.sirina - GORNJI_MIN), Math.max(0, GORNJI_MAX - s.sirina)];
+        let raz = r(Math.min(GORNJI_MAX, Math.max(GORNJI_MIN, zeli)) - g.sirina);
+        if (!raz) { g.sirinaRucna = true; continue; }
+        const [dD, pD] = moze(D), [dL, pL] = moze(L);
+        raz = raz > 0 ? Math.min(raz, dD + dL) : -Math.min(-raz, pD + pL);
+        if (!raz) continue;                                                // nema suseda koji može da se prilagodi
+        const odD = raz > 0 ? Math.min(raz, dD) : -Math.min(-raz, pD), odL = r(raz - odD);
+        let x = g.x;
+        if (odL && L) { zameni(L, r(L.sirina - odL), L.x); x = r(g.x - odL); }
+        const n = zameni(g, r(g.sirina + raz), x); n.sirinaRucna = true;
+        if (odD && D) zameni(D, r(D.sirina - odD), r(n.x + n.sirina));
+    }
 }
 // Korpus za aspirator uvek 600 mm: ako je iznad užeg donjeg korpusa, proširi se na 600 (centrirano), a susedni gornji se suze
 function aspirator600(z, o) {

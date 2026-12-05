@@ -429,12 +429,14 @@ Nova verzija je učitana (restart nije potreban).")
       model = Sketchup.active_model
       naziv = (paket["projekat"] || {})["naziv"] || "Kuhinja"
       pid = (paket["projekat"] || {})["id"].to_s
-      model.start_operation("MiSt: uvoz kuhinje", true)
-      begin model.active_path = nil rescue nil end      # uvoz uvek u model (ne u otvorenu grupu)
-      mats = materijali(model, m)
       zidovi = (m["zidovi"] || []).map { |z| [z["kljuc"], z] }.to_h
+      koren = (paket["zameni"] && !pid.empty?) ? nadji_koren(pid) : nil
+      postojao = !koren.nil?
+      model.start_operation(postojao ? "MiSt: izmena kuhinje" : "MiSt: uvoz kuhinje", true)
+      begin model.active_path = nil rescue nil end unless postojao   # nov uvoz uvek u model; izmena ne dira otvorenu grupu ni kameru
+      mats = materijali(model, m)
       broj = 0
-      definicije = {}                                # isti delovi = ista komponenta (kopije)
+      definicije = postojece_definicije(model)       # isti delovi = ista komponenta (kopije), i sa delovima koji su već u modelu
       # jedinice modela: svaki korpus (ili ceo stub sa svoja tri korpusa) – potpis = sadržaj; izmena iz aplikacije menja samo jedinice čiji se potpis promenio
       jedinice = []
       m["elementi"].each do |el|
@@ -442,49 +444,73 @@ Nova verzija je učitana (restart nije potreban).")
         j = jedinice.find { |x| x[:id] == id }
         if j then j[:elementi] << el else jedinice << { id: id, elementi: [el] } end
       end
-      jedinice.each { |x| x[:potpis] = Digest::MD5.hexdigest(JSON.generate(x[:elementi])) }
-      koren = nil
-      if paket["zameni"] && !pid.empty?
-        koren = model.entities.grep(Sketchup::Group).find { |g| g.get_attribute("mist", "projekat_id").to_s == pid }
+      # oblik = sadržaj bez položaja duž zida; poz = zid + x. Izmena iz aplikacije: isti oblik na drugom mestu se samo POMERI,
+      # promenjen oblik se ponovo nacrta, a sve ostalo (i položaj cele kuhinje) ostaje kako jeste.
+      jedinice.each do |x|
+        x0 = x[:elementi][0]["x"].to_f
+        x[:potpis] = Digest::MD5.hexdigest(JSON.generate(x[:elementi]))
+        x[:oblik] = Digest::MD5.hexdigest(JSON.generate(x[:elementi].map { |el| el.merge("x" => (el["x"].to_f - x0).round(2)) }))
+        z = zidovi[x[:elementi][0]["zid"]] || {}
+        x[:poz] = JSON.generate([z["pocetak"], z["pravac"], z["normala"], x0.round(2)])
       end
       zadrzano = 0
-      if koren                                       # samo izmene: brišu se jedinice kojih više nema ili su promenjene
-        postojece = koren.entities.grep(Sketchup::Group).group_by { |g| g.get_attribute("mist", "id").to_s }
-        nove = jedinice.map { |x| [x[:id], x[:potpis]] }.to_h
+      pomereno = 0
+      if koren                                       # samo izmene: nepromenjene ostaju, pomerene se pomere, promenjene i suvišne se brišu
+        ents = entiteti_korena(koren)
+        postojece = ents.grep(Sketchup::Group).group_by { |g| g.get_attribute("mist", "id").to_s }
         za_brisanje = []
-        postojece.each do |id, grupe|
-          grupe.each_with_index do |g, k|
-            if k.zero? && nove[id] && g.get_attribute("mist", "potpis").to_s == nove[id] then zadrzano += 1
-            else za_brisanje << g end
+        crtaj = []
+        jedinice.each do |jed|
+          g, *duplikati = postojece.delete(jed[:id]) || []
+          za_brisanje.concat(duplikati)
+          if g && g.get_attribute("mist", "oblik").to_s == jed[:oblik]
+            stara = g.get_attribute("mist", "poz").to_s
+            if stara != jed[:poz]
+              g.transform!(transformacija_poz(jed[:poz]) * transformacija_poz(stara).inverse)
+              g.set_attribute("mist", "poz", jed[:poz])
+              pomereno += 1
+            else
+              zadrzano += 1
+            end
+            g.set_attribute("mist", "potpis", jed[:potpis])
+          else
+            za_brisanje << g if g
+            crtaj << jed
           end
         end
-        koren.entities.erase_entities(za_brisanje) unless za_brisanje.empty?
-        ostaju = koren.entities.grep(Sketchup::Group).map { |g| g.get_attribute("mist", "id").to_s }
-        jedinice.reject! { |x| ostaju.include?(x[:id]) }
+        postojece.each { |id, grupe| za_brisanje.concat(grupe) unless id.empty? }   # jedinice kojih više nema (grupe koje je korisnik sam dodao ostaju)
+        unless za_brisanje.empty?
+          begin model.active_path = nil if (model.active_path || []).any? { |e| za_brisanje.include?(e) } rescue nil end   # ne brisati grupu koja je otvorena
+          ents.erase_entities(za_brisanje)
+        end
+        jedinice = crtaj
       else
         koren = model.entities.add_group
         koren.set_attribute("mist", "projekat_id", pid)
         koren.name = "MiSt kuhinja – #{naziv}"
+        ents = koren.entities
       end
       jedinice.each do |jed|
         z0 = zidovi[jed[:elementi][0]["zid"]] || { "pocetak" => [0, 0], "pravac" => [1, 0], "normala" => [0, 1] }
         stub = jed[:elementi][0]["grupa"]
-        roditelj = koren
+        roditelj = nil
         if stub                                      # Stub: jedna grupa „Stub …“, u njoj tri korpusa (svaki svoja grupa sa frontovima)
-          roditelj = koren.entities.add_group
+          roditelj = ents.add_group
           roditelj.name = stub.to_s
           roditelj.set_attribute("mist", "vrsta", "stub")
           roditelj.set_attribute("mist", "kljuc", jed[:elementi][0]["kljuc"].to_s) if jed[:elementi][0]["kljuc"]
           roditelj.set_attribute("mist", "id", jed[:id]); roditelj.set_attribute("mist", "potpis", jed[:potpis])
+          roditelj.set_attribute("mist", "oblik", jed[:oblik]); roditelj.set_attribute("mist", "poz", jed[:poz])
         end
         jed[:elementi].each do |el|
           z = zidovi[el["zid"]] || z0
-          g = roditelj.entities.add_group
+          g = (roditelj ? roditelj.entities : ents).add_group
           g.name = el["naziv"].to_s
           g.set_attribute("mist", "vrsta", el["deoStuba"] ? "stub_#{el['deoStuba']}" : "korpus")
           unless stub
             g.set_attribute("mist", "kljuc", el["kljuc"].to_s) if el["kljuc"]          # korpus: zid:red:indeks
             g.set_attribute("mist", "id", jed[:id]); g.set_attribute("mist", "potpis", jed[:potpis])
+            g.set_attribute("mist", "oblik", jed[:oblik]); g.set_attribute("mist", "poz", jed[:poz])
           end
           fioke = {}                                 # svaka fioka je grupa u korpusu: kutija (prednja, zadnja, bočne, dno) + front fioke
           el["delovi"].each do |d|
@@ -506,12 +532,16 @@ Nova verzija je učitana (restart nije potreban).")
       koren.set_attribute("mist", "paket", JSON.generate(bez_slika))
       model.set_attribute("mist", "ponuda", JSON.generate(paket["ponuda"])) if paket["ponuda"]
       model.set_attribute("mist", "projekat_id", (paket["projekat"] || {})["id"].to_s)
+      postavi_na_zidove(koren, paket) unless postojao      # samo pri prvom uvozu: kuhinja tačno uz nacrtane zidove (izmena ne pomera kuhinju)
       model.commit_operation
-      postavi_na_zidove(koren, paket)                     # projekat iz analize prostora: kuhinja tačno uz nacrtane zidove
-      begin model.active_path = [koren] rescue nil end  # kuhinja je otvorena: klik bira korpus (grupu), ne celu kuhinju
-      if paket["zameni"]
+      if postojao
+        puts "MiSt Kuhinja: izmena – nepromenjeno #{zadrzano}, pomereno #{pomereno}, ponovo nacrtano #{jedinice.size}"
+        izaberi_korpus(paket["izaberi"]) if paket["izaberi"]
+      elsif paket["zameni"]
+        begin model.active_path = [koren] rescue nil end
         izaberi_korpus(paket["izaberi"]) if paket["izaberi"]
       else
+        begin model.active_path = [koren] rescue nil end  # kuhinja je otvorena: klik bira korpus (grupu), ne celu kuhinju
         model.active_view.zoom(koren)
         UI.messagebox("Uvezena kuhinja „#{naziv}“: #{m['elementi'].size} elemenata, #{broj} ploča.\nKlik na korpus u modelu bira ga i u aplikaciji MiSt Kuhinja (korak 4).\nOpenCutList: Extensions → OpenCutList → Lista (materijali i kantovi su podešeni).")
       end
@@ -617,6 +647,7 @@ Nova verzija je učitana (restart nije potreban).")
         df.entities.grep(Sketchup::Face).each { |f| f.material = mat } if mat
         kant(df, d, dim, [1, 0], [0, 1], mats)                 # kant u osama komponente
         df.set_attribute("mist", "mat", d["mat"].to_s)
+        df.set_attribute("mist", "kljuc_def", kljuc)
         df
       end
       pocetak = Geom::Point3d.new((po[0] + pr[0] * (ex + x0) + no[0] * y0).cm, (po[1] + pr[1] * (ex + x0) + no[1] * y0).cm, z0.cm)
@@ -650,7 +681,7 @@ Nova verzija je učitana (restart nije potreban).")
     # ---------- slanje na GitHub (projekat uvezen u ovaj model) ----------
     def posalji_na_github
       model = Sketchup.active_model
-      koren = model.entities.grep(Sketchup::Group).find { |g| g.get_attribute("mist", "paket") }
+      koren = svi_koreni.find { |g| g.get_attribute("mist", "paket") }
       return UI.messagebox("U modelu nema kuhinje uvezene iz MiSt aplikacije.") unless koren
       paket = JSON.parse(koren.get_attribute("mist", "paket"))
       paket["sacuvano"] = Time.now.utc.iso8601
@@ -691,6 +722,69 @@ Nova verzija je učitana (restart nije potreban).")
       dodaj_posmatraca
     end
 
+    # ---------- izmena na mestu (bez ponovnog uvoza cele kuhinje) ----------
+    # kuhinja (koren) i kad je korisnik stavi u drugu grupu ili komponentu
+    def nadji_koren(pid = nil, ents = Sketchup.active_model.entities, dubina = 0)
+      return nil if dubina > 5
+      ents.each do |e|
+        next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
+        v = e.get_attribute("mist", "projekat_id").to_s
+        return e if !v.empty? && (pid.nil? || v == pid.to_s)
+        r = nadji_koren(pid, e.definition.entities, dubina + 1)
+        return r if r
+      end
+      nil
+    end
+
+    def svi_koreni(ents = Sketchup.active_model.entities, dubina = 0, out = [])
+      return out if dubina > 5
+      ents.each do |e|
+        next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
+        if e.get_attribute("mist", "projekat_id").to_s.empty? then svi_koreni(e.definition.entities, dubina + 1, out) else out << e end
+      end
+      out
+    end
+
+    def entiteti_korena(koren) koren.is_a?(Sketchup::Group) ? koren.entities : koren.definition.entities end
+
+    # put od modela do kuhinje (za otvaranje kuhinje kad je u drugoj grupi)
+    def put_do_korena(koren)
+      put = [koren]
+      cur = koren
+      while cur.parent.is_a?(Sketchup::ComponentDefinition)
+        inst = cur.parent.instances.first
+        break unless inst
+        put.unshift(inst)
+        cur = inst
+      end
+      put
+    end
+
+    # položaj jedinice (poz = [pocetak zida, pravac, normala, x duž zida]) → transformacija u okviru kuhinje
+    def transformacija_poz(poz)
+      niz = begin
+        JSON.parse(poz.to_s)
+      rescue StandardError
+        []
+      end
+      po, pr, no, x = niz.is_a?(Array) ? niz : []
+      po ||= [0, 0]; pr ||= [1, 0]; no ||= [0, 1]
+      x = x.to_f
+      Geom::Transformation.axes(Geom::Point3d.new((po[0].to_f + pr[0].to_f * x).cm, (po[1].to_f + pr[1].to_f * x).cm, 0),
+                                Geom::Vector3d.new(pr[0].to_f, pr[1].to_f, 0), Geom::Vector3d.new(no[0].to_f, no[1].to_f, 0), Z_AXIS)
+    end
+
+    # komponente ploča koje su već u modelu (isti naziv, mere, materijal i kant) – novi korpusi koriste iste
+    def postojece_definicije(model)
+      out = {}
+      model.definitions.each do |d|
+        next unless d.valid? && !d.group? && !d.image?
+        k = d.get_attribute("mist", "kljuc_def").to_s
+        out[k] ||= d unless k.empty?
+      end
+      out
+    end
+
     # zid kuhinje u modelu (pocetak, pravac, normala) ↔ isti zid u nacrtanom prostoru → transformacija cele kuhinje
     def postavi_na_zidove(koren, paket)
       osn = ((paket["projekat"] || {})["prostor"] || {})["osnova"]
@@ -706,12 +800,12 @@ Nova verzija je učitana (restart nije potreban).")
 
     # ---------- izbor korpusa: SketchUp <-> aplikacija ----------
     def koren_kuhinje(pid = nil)
-      Sketchup.active_model.entities.grep(Sketchup::Group).find { |g| v = g.get_attribute("mist", "projekat_id").to_s; !v.empty? && (pid.nil? || v == pid.to_s) }
+      nadji_koren(pid)
     end
 
     def javi_projekte_u_modelu
       return unless @dlg
-      ids = Sketchup.active_model.entities.grep(Sketchup::Group).map { |g| g.get_attribute("mist", "projekat_id").to_s }.reject(&:empty?).uniq
+      ids = svi_koreni.map { |g| g.get_attribute("mist", "projekat_id").to_s }.reject(&:empty?).uniq
       @dlg.execute_script("window.mistModelProjekti && window.mistModelProjekti(#{JSON.generate(ids)})")
     end
 
@@ -720,10 +814,10 @@ Nova verzija je učitana (restart nije potreban).")
       model = Sketchup.active_model
       koren = koren_kuhinje
       return unless koren && kljuc
-      g = koren.entities.grep(Sketchup::Group).find { |x| x.get_attribute("mist", "kljuc").to_s == kljuc.to_s }
+      g = entiteti_korena(koren).grep(Sketchup::Group).find { |x| x.get_attribute("mist", "kljuc").to_s == kljuc.to_s }
       return unless g
       @tiho = true
-      begin model.active_path = [koren] rescue nil end
+      begin model.active_path = put_do_korena(koren) rescue nil end
       model.selection.clear
       model.selection.add(g)
       @zadnji_kljuc = kljuc.to_s
@@ -755,7 +849,7 @@ Nova verzija je učitana (restart nije potreban).")
       k = kljuc_iz_izbora(model)
       return if k.nil? || k == @zadnji_kljuc
       @zadnji_kljuc = k
-      koren = (model.active_path || []).first
+      koren = (model.active_path || []).find { |e| !e.get_attribute("mist", "projekat_id").to_s.empty? }   # kuhinja može biti i u drugoj grupi
       pid = koren ? koren.get_attribute("mist", "projekat_id").to_s : ""
       @dlg.execute_script("window.mistIzaberiKorpus && window.mistIzaberiKorpus(#{JSON.generate(k)}, #{JSON.generate(pid)})")
     rescue StandardError

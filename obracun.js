@@ -3,7 +3,7 @@
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
 import { okovOsnovni, postaviRucice } from "./okov.js";
-import { STANDARD, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO } from "./plan.js";
+import { STANDARD, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD } from "./plan.js";
 
 export const KANT = { pvc: 100, abs: 200, abs242: 400 };       // din po metru (kant + kantovanje)
 export const PREVOZ_DIN_KM = 60;
@@ -159,11 +159,18 @@ export function obracunaj(plan, mat, cene, o = {}) {
         const dekoStr = [[DEKO_MASKA_DUB, vrhK + 1.8, 2]];
         dekoM2 += m2f(dekoStr); dekoKant += obimFrontova(dekoStr);
     });
+    // Obloga zida (nema pločica): iverica 18 mm od radne ploče do dna gornjih, duž radne ploče; kant PVC u dezenu na gornjoj ivici i krajevima
+    let oblogaM2 = 0;
+    if (mat.obloga && plan.opcije && plan.opcije.obloga) for (const z of zidoviPlana) for (const [a, b] of oblogaZida(z, plan.opcije)) {
+        const n = Math.max(1, Math.ceil((b - a) / OBLOGA_KOMAD - 1e-9));
+        oblogaM2 += (b - a) * STANDARD.razmak / 10000; dekoKant += ((b - a) + 2 * n * STANDARD.razmak) / 100;
+    }
     const sOtpadom = x => x * (1 + OTPAD);
     dodaj("Ploče", `Korpus: ${mat.korpus.n}`, sOtpadom(korpusM2), "m²", mat.korpus.c);
     // deko obloge su u dezenu frontova: donje (maske, ram frižidera) i gornje (maske, lajsna) posebno, prema izboru
     const naFront = (d, m2x) => { if (!(m2x > 0)) return; if (mat.gornji && d && d.s === mat.gornji.s && d.m === mat.gornji.m) frontGornjiM2 += m2x; else if (!d || (d.s === mat.front.s && d.m === mat.front.m)) frontDonjiM2 += m2x; else dodaj("Ploče", `Deko obloge: ${d.n}`, sOtpadom(m2x), "m²", d.c); };
     naFront(mat.deko || mat.front, dekoM2); naFront(mat.dekoGornji || mat.gornji || mat.deko || mat.front, dekoGornjiM2);
+    if (oblogaM2 > 0) dodaj("Ploče", `Obloga zida: ${mat.obloga.n}`, sOtpadom(oblogaM2), "m²", mat.obloga.c);
     dodaj("Ploče", `Frontovi${mat.gornji ? " – donji" : ""}: ${mat.front.n}`, sOtpadom(frontDonjiM2), "m²", mat.front.c);
     if (mat.gornji) dodaj("Ploče", `Frontovi – gornji: ${mat.gornji.n}`, sOtpadom(frontGornjiM2), "m²", mat.gornji.c);
     if (mat.hdf) dodaj("Ploče", `Leđa i dno fioka: ${mat.hdf.n}`, sOtpadom(ledjaM2), "m²", mat.hdf.c);

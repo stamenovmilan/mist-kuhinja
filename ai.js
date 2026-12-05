@@ -42,6 +42,9 @@ const slikeZaAi = async lista => Promise.all(lista.slice(0, 8).map(s => zaAi(s.b
 
 export const ai = {
     analiza: async (p, slike) => posalji("/ai/analiza", { zidovi: (p.zidoviKuhinje || []).map(k => ({ levi: "levi", ceoni: "čeoni (naspram ulaza)", desni: "desni", prednji: "zid iza posmatrača" }[k])), visina: p.visina, odgovori: odgovoriTekst(p), slike: await slikeZaAi(slike) }),
+    // drugi prolaz (korak 4): slike + potvrđene mere (+ prostor iz SketchUp-a) → priključci, pitanja, preporuke
+    analizaMere: async (p, slike) => posalji("/ai/analiza-mere", { zidovi: (p.zidoviKuhinje || []).map(k => ({ levi: "levi", ceoni: "čeoni (naspram ulaza)", desni: "desni", prednji: "zid iza posmatrača" }[k])), visina: p.visina,
+        mere: analizaSaMerama(p).izmereneMere || null, prostor: p.prostor || null, odgovori: odgovoriTekst(p), slike: await slikeZaAi(slike) }),
     predlozi: async (p, slike) => posalji("/ai/predlozi", { visina: p.visina, analiza: analizaSaMerama(p), odgovori: odgovoriTekst(p), slike: await slikeZaAi(slike.slice(0, 3)) }),
     uredjaji: lista => posalji("/ai/uredjaji", { uredjaji: lista.map(u => ({ vrsta: u.vrsta, sifra: u.sifra })) }),
     izmena: (predlog, tekst) => posalji("/ai/izmena", { predlog, tekst }),
@@ -52,6 +55,8 @@ export const ai = {
 // Analiza sa merama koje je korisnik izmerio i potvrdio (one važe umesto procena sa slika)
 function analizaSaMerama(p) {
     const a = { ...((p.ai && p.ai.analiza) || {}) }, m = p.mere;
+    const am = p.ai && p.ai.analizaMere;                              // drugi prolaz (posle mera) važi ispred brze procene
+    if (am) { for (const k of ["tipProstora", "prikljucci", "postojece", "stil", "preporuke", "napomena"]) if (am[k] != null) a[k] = am[k]; delete a.mereNaSlikama; delete a.pitanja; }
     if (!m || !m.potvrdjeno) return a;
     a.duzinaZidaCm = m.duzina; a.oblik = m.oblik; a.duzinaZida2Cm = m.oblik !== "ravna" ? m.duzina2 : null; a.duzinaZida3Cm = m.oblik === "U" ? m.duzina3 : null;
     a.pouzdanostDuzine = "izmereno metrom (tačno)";

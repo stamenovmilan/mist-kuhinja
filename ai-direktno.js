@@ -1,6 +1,6 @@
 // AI direktno sa telefona, ključem korisnika (njegov besplatni Gemini sa Google naloga – Google AI Studio).
 // Isti upiti kao most i Cloudflare posrednik (ai-upiti.js se pravi iz most/upiti.mjs alatom posrednik-ai/spoji.mjs).
-import { upitAnaliza, upitPredlozi, upitIzmena, upitDezeni } from "./ai-upiti.js";
+import { upitAnaliza, upitAnalizaSaMerama, upitPredlozi, upitIzmena, upitDezeni } from "./ai-upiti.js";
 import { pitajBesplatno } from "./ai-besplatno.js";
 
 const API = "https://generativelanguage.googleapis.com/v1beta";
@@ -64,6 +64,7 @@ async function katalog() { if (!DEZENI) DEZENI = (await (await fetch("podaci/dez
 // isti „putevi“ kao most i posrednik
 export async function direktno(put, b, kljuc) {
     if (put === "/ai/analiza") return json(await pitaj(kljuc, upitAnaliza({ visina: b.visina, odgovori: b.odgovori, brojSlika: (b.slike || []).length, zidovi: b.zidovi || [] }), slike(b.slike)));
+    if (put === "/ai/analiza-mere") return json(await pitaj(kljuc, upitAnalizaSaMerama({ visina: b.visina, mere: b.mere, prostor: b.prostor, odgovori: b.odgovori, brojSlika: (b.slike || []).length, zidovi: b.zidovi || [] }), slike(b.slike)));
     if (put === "/ai/predlozi") { const r = json(await pitaj(kljuc, upitPredlozi({ analiza: b.analiza, visina: b.visina, odgovori: b.odgovori }), slike(b.slike))); r.predlozi = (r.predlozi || []).slice(0, 3).map(ocisti); return r; }
     if (put === "/ai/izmena") { const r = json(await pitaj(kljuc, upitIzmena({ predlog: b.predlog, tekst: b.tekst }))); if (r.predlog) ocisti(r.predlog); return r; }
     if (put === "/ai/dezeni") {

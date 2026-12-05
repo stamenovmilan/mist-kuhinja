@@ -152,6 +152,7 @@ main { flex: 1 1 auto; min-height: 0; width: 100%; padding: 6px 12px 0; display:
 .ekran-telo { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; overflow-x: hidden; padding-bottom: 4px; }
 .ekran-telo > * { flex: 0 0 auto; }
 .ekran-telo > .rasiri, .ekran-telo .rasiri-v { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.ekran-telo > .analiza-slika, .analiza-slika .rasiri-v { flex: 0 0 auto; }   /* procena mera (korak 2): samo koliko treba, slike i zidovi ostaju vidljivi */
 .donji-red { position: static; flex: 0 0 auto; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); background: none; align-items: center; }
 .donji-red .dugme { min-height: 42px; }
 h1 { font-size: 1.05rem; margin: 0 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

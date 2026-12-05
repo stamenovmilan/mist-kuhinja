@@ -54,6 +54,40 @@ mereNaSlikama: za SVAKU sliku na kojoj se mera vidi, daj liniju koja pokazuje tu
 Npr. "duzina" = linija duž poda od jednog kraja zida do drugog; "visina" = uspravna linija od poda do plafona; "voda" = linija od levog kraja zida do priključka vode; "struja" = do priključka jake struje; prozor: od kraja zida do prozora, širina prozora, parapet od poda do prozora. Mera koja se ne vidi na slici se ne navodi za tu sliku.`;
 }
 
+// Drugi prolaz (korak 4, posle potvrđenih mera): mere su tačne, AI ih NE procenjuje ponovo,
+// nego iz slika i mera određuje priključke, postojeće stvari i stil, i postavlja pitanja za bolji raspored.
+export function upitAnalizaSaMerama({ visina, mere, prostor, odgovori, brojSlika, zidovi = [] }) {
+    return `${PRAVILA}
+${zidovi.length ? "Kuhinja ide na zidove (gledano sa ulaza): " + zidovi.join(", ") + "." : ""}
+
+Korisnik je IZMERIO i POTVRDIO mere prostora. OVO SU STVARNE MERE – ne procenjuj ih ponovo i ne menjaj ih:
+${JSON.stringify(mere || {})}
+Visina prostora (pod–plafon): ${visina || "nije uneta"} cm.
+${prostor ? "Prostor je nacrtan u SketchUp-u (zidovi, otvori i natpisi instalacija): " + JSON.stringify(prostor).slice(0, 4000) : ""}
+${brojSlika ? `Poslato je ${brojSlika} slika prostora.` : "Slike nisu poslate – radi samo po merama" + (prostor ? " i crtežu iz SketchUp-a." : ".")}
+${odgovori && Object.keys(odgovori).length ? "Korisnik je već odgovorio na pitanja: " + JSON.stringify(odgovori) + ". Ta pitanja NE postavljaj ponovo." : ""}
+
+Zadatak – pripremi sve što treba za TRI dobra predloga rasporeda:
+1. Uskladi slike sa merama: gde su voda, odvod, jaka struja, izvod za aspirator, prozor, radijator, vrata, stubovi. Gde mera postoji, ona važi; sa slika dodaj samo ono što mera ne kaže.
+2. Ako postoji stara kuhinja, šta od nje ostaje ili se zadržava (uređaji, frižider, mašina).
+3. Postavi KRATKA pitanja (najviše 6) sa 2–4 ponuđena odgovora (uvek i "Ne znam") samo o onome što menja raspored i što mere ne kažu:
+   npr. samostojeći ili ugradni frižider, rerna ispod ploče ili u visokaru, mašina za sudove 45/60/bez, visokar, mikrotalasna, gornji do plafona, šta je važnije (radna površina ili ostava).
+   Ne pitaj za mere – one su izmerene.
+4. Opiši stil prostora (pod, zidovi, svetlo) za dezene.
+5. U "preporuke" daj 2–4 kratke napomene za raspored po ovim merama (npr. "sudopera ispod prozora", "ploča ne sme uz prozor", "visokar uz levi zid").
+
+Odgovori ISKLJUČIVO jednim JSON objektom, bez teksta pre i posle:
+{
+ "tipProstora": "prazan" | "stara_kuhinja",
+ "prikljucci": { "voda": {"odLevogUglaCm": broj ili null, "zid": "A"|"B"|"C", "vidi_se": true|false}, "odvod": {...}, "jakaStruja": {...}, "aspirator": {...} },
+ "postojece": [ {"sta": "sudopera|šporet|rerna|frižider|mašina za sudove|aspirator|prozor|vrata|radijator|stub", "zid": "A"|"B"|"C", "odLevogUglaCm": broj ili null, "sirinaCm": broj ili null, "ostaje": true|false} ],
+ "pitanja": [ {"id": "kratak_id", "pitanje": "…?", "ponudjeni": ["…", "…", "Ne znam"]} ],
+ "stil": {"pod": "…", "zidovi": "…", "svetlo": "svetlo|srednje|tamno", "preporuka": "kratko koje boje i dezeni bi se slagali"},
+ "preporuke": [ "…" ],
+ "napomena": "kratko za korisnika"
+}`;
+}
+
 const PLAN_SEMA = `{"oblik": "ravna"|"L"|"U", "duzina": cm (ravna: dužina zida; L i U: dužina LEVOG zida, ugao je na njegovom desnom kraju),
            "duzina2": cm (L i U: dužina ČEONOG zida) ili null, "duzina3": cm (samo U: dužina DESNOG zida) ili null,
            "sudoperaZid": "A"|"B"|"C" (L: A = levi, B = čeoni; U: još C = desni; ploča/rerna ide na DRUGI zid),
@@ -66,7 +100,7 @@ STRUJA: trofazni priključak (400 V) – može indukciona ploča pune snage; mon
 export function upitPredlozi({ analiza, visina, odgovori }) {
     return `${PRAVILA}
 
-Analiza prostora (iz slika): ${JSON.stringify(analiza)}
+Analiza prostora (slike + izmerene mere; "izmereneMere" su tačne i važe ispred procena, "preporuke" poštuj): ${JSON.stringify(analiza)}
 Visina prostora: ${visina} cm. Odgovori korisnika: ${JSON.stringify(odgovori || {})}
 
 Napravi TRI različita predloga RASPOREDA kuhinje za ovaj prostor, poštujući položaj vode, odvoda i struje i odgovore korisnika.

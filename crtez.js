@@ -3,7 +3,8 @@
 //  • crtajBocno    – bočni presek sa visinama
 //  • crtajPerspektiva(…, "skica")  – perspektiva kao tehnički crtež: svetla pozadina, crvene kote, bez uređaja
 //  • crtajPerspektiva(…, "render") – 3D render: senčenje, uređaji (sudopera, ploča, rerna, aspirator, frižider), pločice, bela pozadina
-import { STANDARD, postaviMere, DEKO_MASKA_DUB } from "./plan.js";
+import { STANDARD, postaviMere, DEKO_MASKA_DUB, oblogaZida, OBLOGA_DEB } from "./plan.js";
+const imaOblogu = (plan, opts) => !!(opts && opts.obloga && plan.opcije && plan.opcije.obloga);   // nema pločica: obloga zida od iverice
 import { visineFrontovaFioka } from "./obracun.js";
 // granice frontova fioka (cm od vrha korpusa, sredina fuge 3 mm) i vrhovi frontova
 const graniceFioka = e => { const hs = visineFrontovaFioka(e); let y = 0.15; const g = [], vrh = []; hs.forEach((h, i) => { vrh.push(y); y += h; if (i < hs.length - 1) { g.push(y + 0.15); y += 0.3; } }); return { hs, g, vrh }; };
@@ -70,7 +71,7 @@ const ruciceDa = plan => !plan.opcije || plan.opcije.rucice !== false;
 // ======================= 1. SPREDA =======================
 export function crtajSpreda(plan, front, gornji, opts = {}) {
     if (plan.opcije) postaviMere(plan.opcije); osveziVisine();
-    const S = 1.3, razmak = 50, H = Math.max(240, Math.ceil(GORNJI_DNO + STANDARD.gornjiVisina + 18)), dole = 85;
+    const S = 1.3, razmak = 50, H = Math.max(240, Math.ceil(GORNJI_DNO + STANDARD.gornjiVisina + 30)), dole = 85;   // gore: kote gornjih korpusa + dužina zida
     const ukupno = plan.zidovi.reduce((a, z) => a + z.duzina, 0) + razmak * (plan.zidovi.length - 1);
     const s = svg(ukupno * S + 60, H * S + dole + 30);
     const fD = s.uzorak(front, undefined, DEZEN_CM * S), fG = gornji ? s.uzorak(gornji, undefined, DEZEN_CM * S) : fD, fK = s.uzorak(opts.deko || front, undefined, DEZEN_CM * S), fKG = opts.dekoGornji ? s.uzorak(opts.dekoGornji, undefined, DEZEN_CM * S) : fK;   // deko donji / gornji
@@ -91,9 +92,16 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
     for (const z of plan.zidovi) {
         const X = cm => ox + cm * S;
         // zid i pločice
+        if (imaOblogu(plan, opts)) {                               // bez pločica: obloga od iverice (komadi do 2800 mm)
+            const fO = s.uzorak(opts.obloga, "#d8d2c8", DEZEN_CM * S);
+            for (const [a, b] of oblogaZida(z, plan.opcije)) s.el("rect", { x: X(a), y: y(GORNJI_DNO), width: (b - a) * S, height: (GORNJI_DNO - RADNA_VRH) * S, fill: fO, stroke: B.linija, "stroke-width": .8 });
+        } else {
         s.el("rect", { x: X(0), y: y(GORNJI_DNO), width: z.duzina * S, height: (GORNJI_DNO - RADNA_VRH) * S, fill: B.plocice, stroke: "none" });
         for (let c = 0; c < z.duzina; c += 20) s.el("line", { x1: X(c), x2: X(c), y1: y(GORNJI_DNO), y2: y(RADNA_VRH), stroke: B.fuga, "stroke-width": .6 });
+        // visine od poda (iste idu u SketchUp): gornji počinju na vrhu pločica, radna ploča na donjoj ivici
+        if (z === plan.zidovi[0]) natpisi.push([X(z.duzina / 2), (y(GORNJI_DNO) + y(RADNA_VRH)) / 2 + 4, `gornji od ${mm(GORNJI_DNO)} · radna ${mm(RADNA_VRH)} (od poda)`]);
         for (let v = RADNA_VRH; v < GORNJI_DNO; v += 10) s.el("line", { x1: X(0), x2: X(z.duzina), y1: y(v), y2: y(v), stroke: B.fuga, "stroke-width": .6 });
+        }
         s.el("line", { x1: X(0) - 10, x2: X(z.duzina) + 10, y1: y(0), y2: y(0), stroke: B.linija, "stroke-width": 1.5 });
         for (const p of ((plan.opcije || {}).prozori || []).filter(p => p && p.zid === z.kljuc && p.sirina > 0)) {     // prozor (iza korpusa)
             const p0 = Number(p.parapet) || 90, p1 = Math.min(H - 5, p0 + (Number(p.visina) || 140));
@@ -218,8 +226,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             if (e.deko) return;
             const x = X(e.x), w = e.sirina * S, z0 = e.zOd ?? GORNJI_DNO, gy = y(z0 + e.visina), gh = e.visina * S;
             if (opts.izabranGornji === z.kljuc + ":" + i) {
-                s.el("rect", { x: x - 2, y: gy - 2, width: w + 4, height: gh + 4, fill: "rgba(210,50,45,.10)", stroke: B.kota, "stroke-width": 3, "pointer-events": "none" });
-                s.el("text", { x: x + w / 2, y: gy - 6, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: B.kota }, mm(e.sirina));
+                s.el("rect", { x: x - 2, y: gy - 2, width: w + 4, height: gh + 4, fill: "rgba(210,50,45,.10)", stroke: B.kota, "stroke-width": 3, "pointer-events": "none" });   // širina: u koti iznad (veća)
             }
             if (opts.naKlikGornji) {
                 const r = s.el("rect", { x, y: gy, width: w, height: gh, fill: "transparent", style: "cursor:pointer" });
@@ -230,7 +237,10 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
         z.donjiRed.forEach((e, i) => { if (!e.deko) kotaH(X(e.x), X(e.x + e.sirina), y(0) + 22, String(Math.round(e.sirina * 10)), opts.izabran === z.kljuc + ":" + i ? 13 : 10); });
         const zbir = z.donjiRed.reduce((a, e) => a + e.sirina, 0) + (z.pocetak || 0);
         kotaH(X(0), X(z.duzina), y(0) + 46, zbir === z.duzina ? `ukupno ${mm(z.duzina)}` : `ukupno ${mm(zbir)} (zid ${mm(z.duzina)})`, 12);
-        kotaH(X(0), X(z.duzina), y(GORNJI_DNO + STANDARD.gornjiVisina) - 22, mm(z.duzina), 13);
+        // kote iznad gornjih: širina svakog gornjeg korpusa (ručno menjana širina podebljana), pa dužina zida
+        const vrhG = Math.max(GORNJI_DNO + STANDARD.gornjiVisina, ...z.gornjiRed.filter(e => !e.deko).map(e => (e.zOd ?? GORNJI_DNO) + e.visina)) + 1.8;
+        z.gornjiRed.forEach((e, i) => { if (!e.deko) kotaH(X(e.x), X(e.x + e.sirina), y(vrhG) - 8, String(Math.round(e.sirina * 10)) + (e.sirinaRucna ? "*" : ""), opts.izabranGornji === z.kljuc + ":" + i ? 13 : 10); });
+        kotaH(X(0), X(z.duzina), y(vrhG) - (z.gornjiRed.some(e => !e.deko) ? 32 : 10), mm(z.duzina), 13);
         if (plan.zidovi.length > 1) s.el("text", { x: X(z.duzina / 2), y: y(0) + 68, "text-anchor": "middle", "font-size": 12, fill: B.tanka }, z.naziv);
         ox += (z.duzina + razmak) * S;
     }
@@ -253,7 +263,7 @@ function crtajNatpise(s, natpisi, vel) {
 }
 
 // ======================= 2. BOČNO =======================
-export function crtajBocno(plan, front, gornji, radna) {
+export function crtajBocno(plan, front, gornji, radna, opts = {}) {
     if (plan.opcije) postaviMere(plan.opcije); osveziVisine();
     const S = 1.35, H = Math.max(plan.visinaProstora || 260, 230), D = 120;
     const s = svg(D * S + 290, H * S + 30);
@@ -273,6 +283,16 @@ export function crtajBocno(plan, front, gornji, radna) {
     s.el("rect", { x: x(0), y: y(RADNA_VIS), width: STANDARD.donjiDubina * S, height: STANDARD.donjiVisina * S, fill: B.korpus, stroke: B.linija, "stroke-width": 1.5 });
     s.el("rect", { x: x(STANDARD.donjiDubina), y: y(RADNA_VIS), width: 1.8 * S, height: STANDARD.donjiVisina * S, fill: fD, stroke: B.linija });
     s.el("rect", { x: x(0), y: y(RADNA_VRH), width: 60 * S, height: STANDARD.radnaDebljina * S, fill: fR, stroke: B.linija });
+    // pločice (sa lepkom) na zidu od radne ploče do gornjih: gornji stoje uz zid, dno im naleže na gornju ivicu pločica
+    const debP = plan.opcije && plan.opcije.plociceDebljina;
+    if (debP > 0 && plan.gornjiRed.length) {
+        s.el("rect", { x: x(0), y: y(GORNJI_DNO), width: Math.max(2, debP * S), height: (GORNJI_DNO - RADNA_VRH) * S, fill: B.plocice, stroke: B.linija, "stroke-width": 1 });
+        s.el("text", { x: x(debP) + 4, y: (y(GORNJI_DNO) + y(RADNA_VRH)) / 2, "font-size": 10, fill: B.kota }, `pločice ${Math.round(debP * 10)}mm`);
+    }
+    if (imaOblogu(plan, opts)) {                                       // bez pločica: obloga 18 mm od radne do gornjih, gornji u ravni sa donjima (uz zid)
+        s.el("rect", { x: x(0), y: y(GORNJI_DNO), width: OBLOGA_DEB * S, height: (GORNJI_DNO - RADNA_VRH) * S, fill: s.uzorak(opts.obloga, "#d8d2c8", DEZEN_CM * S), stroke: B.linija, "stroke-width": 1 });
+        s.el("text", { x: x(OBLOGA_DEB) + 4, y: (y(GORNJI_DNO) + y(RADNA_VRH)) / 2, "font-size": 10, fill: B.kota }, `obloga ${Math.round(OBLOGA_DEB * 10)}mm ${opts.obloga.s || ""}`);
+    }
     if (plan.gornjiRed.length) {
         s.el("rect", { x: x(0), y: y(GORNJI_DNO + STANDARD.gornjiVisina), width: STANDARD.gornjiDubina * S, height: STANDARD.gornjiVisina * S, fill: B.korpus, stroke: B.linija, "stroke-width": 1.5 });
         s.el("rect", { x: x(STANDARD.gornjiDubina), y: y(GORNJI_DNO + STANDARD.gornjiVisina), width: 1.8 * S, height: STANDARD.gornjiVisina * S, fill: fG, stroke: B.linija });
@@ -441,25 +461,48 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         poli(pts, B.plocice, { stroke: "none" });
         return korak;
     };
+    // pločice su debljine DP od zida (sa lepkom); samo iza radne ploče – stub i visoki elementi stoje uz goli zid
+    const DP = Math.max(0.2, Number(plan.opcije && plan.opcije.plociceDebljina) || 0.2);
+    const fO = imaOblogu(plan, opts) ? DZ(opts.obloga, "#d8d2c8") : null, OD = OBLOGA_DEB;   // bez pločica: obloga zida 18 mm (iverica)
     for (const z of plan.zidovi) {
+        if (fO) {
+            for (const [a, b] of oblogaZida(z, plan.opcije)) {
+                if (L && z === zidA) {
+                    const ya = z.duzina - b, yb = z.duzina - a;
+                    poli([[OD, ya, RADNA_VRH], [OD, yb, RADNA_VRH], [OD, yb, GORNJI_DNO], [OD, ya, GORNJI_DNO]], fO);
+                    poli([[0, ya, GORNJI_DNO], [OD, ya, GORNJI_DNO], [OD, yb, GORNJI_DNO], [0, yb, GORNJI_DNO]], B.fuga);
+                } else if (z === zidC) {
+                    const xz = Bd - OD;
+                    poli([[xz, a, RADNA_VRH], [xz, b, RADNA_VRH], [xz, b, GORNJI_DNO], [xz, a, GORNJI_DNO]], fO);
+                    poli([[Bd, a, GORNJI_DNO], [xz, a, GORNJI_DNO], [xz, b, GORNJI_DNO], [Bd, b, GORNJI_DNO]], B.fuga);
+                } else {
+                    poli([[a, OD, RADNA_VRH], [b, OD, RADNA_VRH], [b, OD, GORNJI_DNO], [a, OD, GORNJI_DNO]], fO);
+                    poli([[a, 0, GORNJI_DNO], [b, 0, GORNJI_DNO], [b, OD, GORNJI_DNO], [a, OD, GORNJI_DNO]], B.fuga);
+                }
+            }
+            continue;
+        }
         const d = z.donjiRed.filter(e => (!e.prazno && e.tip !== "PLAKAR" && !e.visoki) || e.maska);
         if (!d.length) continue;
         const od = Math.min(...d.map(e => e.x)), do_ = Math.max(...d.map(e => e.x + e.sirina));
         if (L && z === zidA) {
             const ya = Math.max(0, z.duzina - do_), yb = z.duzina - od;
-            plocice([[0.2, ya, RADNA_VRH], [0.2, yb, RADNA_VRH], [0.2, yb, GORNJI_DNO], [0.2, ya, GORNJI_DNO]]);
-            for (let yy = ya; yy <= yb; yy += 15) linija([0.2, yy, RADNA_VRH], [0.2, yy, GORNJI_DNO], B.fuga, .6);
-            for (let zz = RADNA_VRH; zz <= GORNJI_DNO; zz += 7.5) linija([0.2, ya, zz], [0.2, yb, zz], B.fuga, .6);
+            plocice([[DP, ya, RADNA_VRH], [DP, yb, RADNA_VRH], [DP, yb, GORNJI_DNO], [DP, ya, GORNJI_DNO]]);
+            if (DP > 0.5) poli([[0, ya, GORNJI_DNO], [DP, ya, GORNJI_DNO], [DP, yb, GORNJI_DNO], [0, yb, GORNJI_DNO]], B.fuga, { stroke: "none" });   // gornja ivica pločica (na nju naležu gornji)
+            for (let yy = ya; yy <= yb; yy += 15) linija([DP, yy, RADNA_VRH], [DP, yy, GORNJI_DNO], B.fuga, .6);
+            for (let zz = RADNA_VRH; zz <= GORNJI_DNO; zz += 7.5) linija([DP, ya, zz], [DP, yb, zz], B.fuga, .6);
         } else if (z === zidC) {
-            const ya = 0, yb = do_, xz = Bd - 0.2;
+            const ya = 0, yb = do_, xz = Bd - DP;
             plocice([[xz, ya, RADNA_VRH], [xz, yb, RADNA_VRH], [xz, yb, GORNJI_DNO], [xz, ya, GORNJI_DNO]]);
+            if (DP > 0.5) poli([[Bd, ya, GORNJI_DNO], [xz, ya, GORNJI_DNO], [xz, yb, GORNJI_DNO], [Bd, yb, GORNJI_DNO]], B.fuga, { stroke: "none" });
             for (let yy = ya; yy <= yb; yy += 15) linija([xz, yy, RADNA_VRH], [xz, yy, GORNJI_DNO], B.fuga, .6);
             for (let zz = RADNA_VRH; zz <= GORNJI_DNO; zz += 7.5) linija([xz, ya, zz], [xz, yb, zz], B.fuga, .6);
         } else {
             const xa = L ? 0 : od, xb = do_;
-            plocice([[xa, 0.2, RADNA_VRH], [xb, 0.2, RADNA_VRH], [xb, 0.2, GORNJI_DNO], [xa, 0.2, GORNJI_DNO]]);
-            for (let xx = xa; xx <= xb; xx += 15) linija([xx, 0.2, RADNA_VRH], [xx, 0.2, GORNJI_DNO], B.fuga, .6);
-            for (let zz = RADNA_VRH; zz <= GORNJI_DNO; zz += 7.5) linija([xa, 0.2, zz], [xb, 0.2, zz], B.fuga, .6);
+            plocice([[xa, DP, RADNA_VRH], [xb, DP, RADNA_VRH], [xb, DP, GORNJI_DNO], [xa, DP, GORNJI_DNO]]);
+            if (DP > 0.5) poli([[xa, 0, GORNJI_DNO], [xb, 0, GORNJI_DNO], [xb, DP, GORNJI_DNO], [xa, DP, GORNJI_DNO]], B.fuga, { stroke: "none" });
+            for (let xx = xa; xx <= xb; xx += 15) linija([xx, DP, RADNA_VRH], [xx, DP, GORNJI_DNO], B.fuga, .6);
+            for (let zz = RADNA_VRH; zz <= GORNJI_DNO; zz += 7.5) linija([xa, DP, zz], [xb, DP, zz], B.fuga, .6);
         }
     }
 
