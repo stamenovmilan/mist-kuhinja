@@ -276,18 +276,20 @@ export function crtajBocno(plan, front, gornji, radna, opts = {}) {
     const ima = f => plan.elementi.some(f);
     if (ima(e => e.tip === "PLAKAR")) {
         const vis = Math.max(...plan.elementi.filter(e => e.tip === "PLAKAR").map(e => e.visina));
-        s.el("rect", { x: x(0), y: y(vis + STANDARD.nogice), width: STANDARD.visokarDubina * S, height: vis * S, fill: "none", stroke: B.tanka, "stroke-dasharray": "5 4" });
-        s.el("text", { x: x(STANDARD.visokarDubina) + 4, y: y(vis + STANDARD.nogice) + 12, "font-size": 11, fill: B.tanka }, `visoki ${Math.round((vis + STANDARD.nogice) * 10)}mm`);
+        s.el("rect", { x: x(DEKO_MASKA_DUB - 1.8 - STANDARD.visokarDubina), y: y(vis + STANDARD.nogice), width: (STANDARD.visokarDubina + 1.8) * S, height: vis * S, fill: "none", stroke: B.tanka, "stroke-dasharray": "5 4" });   // visoki: front u ravni sa maskom (603 mm)
+        s.el("text", { x: x(DEKO_MASKA_DUB) + 4, y: y(vis + STANDARD.nogice) + 12, "font-size": 11, fill: B.tanka }, `visoki ${Math.round((vis + STANDARD.nogice) * 10)}mm`);
     }
-    s.el("rect", { x: x(4), y: y(STANDARD.nogice), width: (STANDARD.donjiDubina - 8) * S, height: STANDARD.nogice * S, fill: B.nogice });
-    s.el("rect", { x: x(0), y: y(RADNA_VIS), width: STANDARD.donjiDubina * S, height: STANDARD.donjiVisina * S, fill: B.korpus, stroke: B.linija, "stroke-width": 1.5 });
-    s.el("rect", { x: x(STANDARD.donjiDubina), y: y(RADNA_VIS), width: 1.8 * S, height: STANDARD.donjiVisina * S, fill: fD, stroke: B.linija });
-    s.el("rect", { x: x(0), y: y(RADNA_VRH), width: 60 * S, height: STANDARD.radnaDebljina * S, fill: fR, stroke: B.linija });
+    const T = STANDARD.plociceIza || 0;                                    // pločice od poda: donji red uz lice pločica
+    if (T > 0) s.el("rect", { x: x(0), y: y(RADNA_VRH), width: Math.max(2, T * S), height: RADNA_VRH * S, fill: B.plocice, stroke: B.linija, "stroke-width": 1 });
+    s.el("rect", { x: x(T + 4), y: y(STANDARD.nogice), width: (STANDARD.donjiDubina - 8) * S, height: STANDARD.nogice * S, fill: B.nogice });
+    s.el("rect", { x: x(T), y: y(RADNA_VIS), width: STANDARD.donjiDubina * S, height: STANDARD.donjiVisina * S, fill: B.korpus, stroke: B.linija, "stroke-width": 1.5 });
+    s.el("rect", { x: x(T + STANDARD.donjiDubina), y: y(RADNA_VIS), width: 1.8 * S, height: STANDARD.donjiVisina * S, fill: fD, stroke: B.linija });
+    s.el("rect", { x: x(T), y: y(RADNA_VRH), width: 60 * S, height: STANDARD.radnaDebljina * S, fill: fR, stroke: B.linija });
     // pločice (sa lepkom) na zidu od radne ploče do gornjih: gornji stoje uz zid, dno im naleže na gornju ivicu pločica
     const debP = plan.opcije && plan.opcije.plociceDebljina;
     if (debP > 0 && plan.gornjiRed.length) {
         s.el("rect", { x: x(0), y: y(GORNJI_DNO), width: Math.max(2, debP * S), height: (GORNJI_DNO - RADNA_VRH) * S, fill: B.plocice, stroke: B.linija, "stroke-width": 1 });
-        s.el("text", { x: x(debP) + 4, y: (y(GORNJI_DNO) + y(RADNA_VRH)) / 2, "font-size": 10, fill: B.kota }, `pločice ${Math.round(debP * 10)}mm`);
+        s.el("text", { x: x(debP) + 4, y: (y(GORNJI_DNO) + y(RADNA_VRH)) / 2, "font-size": 10, fill: B.kota }, `pločice ${Math.round(debP * 10)}mm${T > 0 ? " (od poda)" : ""}`);
     }
     if (imaOblogu(plan, opts)) {                                       // bez pločica: obloga 18 mm od radne do gornjih, gornji u ravni sa donjima (uz zid)
         s.el("rect", { x: x(0), y: y(GORNJI_DNO), width: OBLOGA_DEB * S, height: (GORNJI_DNO - RADNA_VRH) * S, fill: s.uzorak(opts.obloga, "#d8d2c8", DEZEN_CM * S), stroke: B.linija, "stroke-width": 1 });
@@ -330,19 +332,21 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
     const Bd = zidN ? zidN.duzina : 0;
     const D = STANDARD.donjiDubina, GD = STANDARD.gornjiDubina;
     const kutije = [];
+    const TP = STANDARD.plociceIza || 0;                                   // pločice od poda: donji red pomeren od zida za debljinu pločica
     const dodaj = (e, z, gore) => {
-        const dub = gore ? (e.iznadFrizidera ? e.dubina : e.gornjiDeko ? GD + 2.3 : GD) : e.tip === "PLAKAR" ? STANDARD.visokarDubina : e.deko ? DEKO_MASKA_DUB : D;
+        const pom = !gore && TP > 0 && e.tip !== "PLAKAR" && !(e.deko && e.visoki) ? TP : 0;
+        const dub =gore ? (e.iznadFrizidera ? e.dubina : e.gornjiDeko ? GD + 2.3 : GD) : e.tip === "PLAKAR" ? DEKO_MASKA_DUB : e.deko ? DEKO_MASKA_DUB : D;   // visoki: front u ravni sa prednjom ivicom deko maski
         const z0 = gore ? (e.zOd ?? GORNJI_DNO) : e.deko ? 0 : STANDARD.nogice, z1 = gore ? (e.zOd ?? GORNJI_DNO) + e.visina : e.tip === "PLAKAR" || (e.deko && e.visoki) ? STANDARD.nogice + e.visina : RADNA_VIS;
         if (L && z === zidA) {
             const y1 = z.duzina - e.x;
             const y0 = y1 - e.sirina;                                   // slepi ugao ide u dubinu do zida (lesonita susednog korpusa)
-            kutije.push({ e, x0: 0, x1: dub, y0, y1, z0, z1, frontX: true, gore });
+            kutije.push({ e, x0: pom, x1: dub + pom, y0, y1, z0, z1, frontX: true, gore });
         } else if (z === zidC) {
             const y0 = e.x, y1 = e.x + e.sirina;
-            kutije.push({ e, x0: Bd - dub, x1: Bd, y0, y1, z0, z1, frontXm: true, gore });
+            kutije.push({ e, x0: Bd - dub - pom, x1: Bd - pom, y0, y1, z0, z1, frontXm: true, gore });
         } else {
             const x1 = e.x + e.sirina;                                  // slepi ugao ide do zida (lesonita susednog korpusa)
-            kutije.push({ e, x0: e.x, x1, y0: 0, y1: dub, z0, z1, frontX: false, gore });
+            kutije.push({ e, x0: e.x, x1, y0: pom, y1: dub + pom, z0, z1, frontX: false, gore });
         }
     };
     const frizideri = [];
@@ -371,7 +375,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
             }
         }
         for (const e of z.donjiRed.filter(x => x.tip === "PLAKAR" && (x.vrataPoVisini || x.kolona))) {     // ugradni frižider: lajsna između maski, 188 mm iznad korpusa; stub: lajsna na vrhu
-            const top = STANDARD.nogice + e.visina + (e.kolona ? 1.8 : 18.8), yf = STANDARD.visokarDubina + 2, la = { e: { maskaPloca: true, lajsna: true, donji: true }, z0: top - 1.8, z1: top, gore: true };
+            const top = STANDARD.nogice + e.visina + (e.kolona ? 1.8 : 18.8), yf = DEKO_MASKA_DUB, la = { e: { maskaPloca: true, lajsna: true, donji: true }, z0: top - 1.8, z1: top, gore: true };
             if (uloga(z) === "levo") { const y1 = z.duzina - e.x; kutije.push({ ...la, x0: yf - 10, x1: yf, y0: y1 - e.sirina, y1, frontX: true }); }
             else if (uloga(z) === "desno") kutije.push({ ...la, x0: Bd - yf, x1: Bd - yf + 10, y0: e.x, y1: e.x + e.sirina, frontXm: true });
             else kutije.push({ ...la, x0: e.x, x1: e.x + e.sirina, y0: yf - 10, y1: yf });
@@ -400,9 +404,9 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         const d = z.donjiRed.filter(e => (!e.prazno && e.tip !== "PLAKAR" && !e.visoki) || e.maska);
         if (!d.length) continue;
         const od = Math.min(...d.map(e => e.x)), do_ = Math.max(...d.map(e => e.x + e.sirina));
-        if (L && z === zidA) radne.push({ x0: 0, x1: 60, y0: Math.max(60, z.duzina - do_), y1: z.duzina - od, z0: RADNA_VIS, z1: RADNA_VRH, radna: true, zid: z });
-        else if (z === zidC) radne.push({ x0: Bd - 60, x1: Bd, y0: Math.max(60, od), y1: do_, z0: RADNA_VIS, z1: RADNA_VRH, radna: true, zid: z });
-        else radne.push({ x0: L ? 0 : od, x1: do_, y0: 0, y1: 60, z0: RADNA_VIS, z1: RADNA_VRH, radna: true, zid: z });
+        if (L && z === zidA) radne.push({ x0: TP, x1: 60 + TP, y0: Math.max(60 + TP, z.duzina - do_), y1: z.duzina - od, z0: RADNA_VIS, z1: RADNA_VRH, radna: true, zid: z });
+        else if (z === zidC) radne.push({ x0: Bd - 60 - TP, x1: Bd - TP, y0: Math.max(60 + TP, od), y1: do_, z0: RADNA_VIS, z1: RADNA_VRH, radna: true, zid: z });
+        else radne.push({ x0: L ? TP : od, x1: do_, y0: TP, y1: 60 + TP, z0: RADNA_VIS, z1: RADNA_VRH, radna: true, zid: z });
     }
 
     // Projekcija: ravna i L – kosa projekcija (spreda-desno); П – prava perspektiva sa kamerom spreda (vide se oba bočna zida iznutra)

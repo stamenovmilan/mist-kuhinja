@@ -12,7 +12,7 @@ import { deloviIzCsv, obracunSpoljni, OPIS_PRAVILA, PRAVILA_OSNOVNA } from "./sp
 import { cenovnik, ceneArtikala, sacuvajCenovnik, vratiPodrazumevani, sinhronizujCenovnik, naziviArtikala } from "./cenovnik.js";
 let laserCilj = null;
 
-const VERZIJA = "1.8.3";
+const VERZIJA = "1.8.4";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -720,9 +720,19 @@ function mereIzProstora(p) {
         strujaFaza: tro ? "tro" : struja ? "mono" : null, aspirator: asp ? r5(asp.x) : null, aspiratorZid: asp ? asp.zid : "A",
         led: led ? (/prekida/.test(led.t) ? "prekidac" : "bez") : "nema", ledOd: led ? r5(led.x) : null, ledZid: led ? led.zid : "A",
         prozorOd: prozor ? r5(prozor.x0) : null, prozorSirina: prozor ? r5(prozor.x1 - prozor.x0) : 0, prozorParapet: prozor ? r5(prozor.z0) : null, prozorVisina: prozor ? r5(prozor.z1 - prozor.z0) : null, prozorZid: prozor ? prozor.zid : "A",
-        plocice: null, nazivi: o.nazivi, uloge: o.uloge, frizider: "samostojeci", kuvanje: "donji", mikrotalasna: "ne", popupSuko: "ne",
+        ...plociceIzProstora(zidovi), nazivi: o.nazivi, uloge: o.uloge, frizider: "samostojeci", kuvanje: "donji", mikrotalasna: "ne", popupSuko: "ne",
         uticnice: mono.map(x => `${x.tekst} (zid ${x.zid}, ${Math.round(x.x * 10)}mm)`),
         korak: 99, potvrdjeneMere: [], potvrdjeno: false, procena: false, izProstora: true, pogled: "3d" };
+}
+// Pločice iz SketchUp modela (materijal „pločice“ ispred zida): debljina, donja i gornja ivica. Od poda (donja ivica < 50 mm):
+// pločice idu iza donjih korpusa, a „donja ivica“ u merama je visina radne (850 mm) – gornja ivica ostaje izmerena.
+function plociceIzProstora(zidovi) {
+    const pl = zidovi.map(z => z.plocice).filter(x => x && x.do > x.od);
+    if (!pl.length) return { plocice: null };
+    const deb = Math.max(...pl.map(x => x.debljina)), od = Math.min(...pl.map(x => x.od)), vrh = Math.max(...pl.map(x => x.do));
+    const r = v => Math.round(v * 10) / 10, odPoda = od < 5;
+    const donja = odPoda ? Math.min(85, vrh - 30) : od;
+    return { plocice: r(donja), plociceVisina: r(vrh - donja), plociceDebljina: r(Math.min(3, Math.max(0.3, deb))), plociceOdPoda: odPoda ? "da" : "ne" };
 }
 function pocetneMere(p) {
     if (p.prostor) { const o = oblikIzZidova(p.zidoviKuhinje); if (o && !o.greska) return mereIzProstora(p); }
@@ -759,7 +769,9 @@ function koraciMera(m) {
         { k: "duzina", naslov: "Dužina – " + naziviZidova(m)[0].toLowerCase(), opis: "Ceo zid gde ide kuhinja – od ugla do ugla (ili do vrata/prepreke).", polja: [["duzina", "Dužina", 90, 800]] },
         ...(L ? [{ k: "duzina2", naslov: "Dužina – " + (naziviZidova(m)[1] || "čeoni zid").toLowerCase(), opis: U ? "Zid naspram vas, od levog do desnog ugla." : "Drugi zid, od ugla do kraja kuhinje.", polja: [["duzina2", "Dužina", 90, 800]] }] : []),
         ...(U ? [{ k: "duzina3", naslov: "Dužina – " + (naziviZidova(m)[2] || "desni zid").toLowerCase(), opis: "Treći zid, od ugla do kraja kuhinje.", polja: [["duzina3", "Dužina", 90, 800]] }] : []),
-        { k: "plocice", naslov: "Pločice na zidu", opis: "Ako postoje pločice: visina DONJE ivice od poda (radna ploča ide do nje), visina pločica (standardno 600mm; gornji stoje uz zid, dno im naleže na gornju ivicu pločica) i debljina pločica sa lepkom (standardno 10mm). Stub i visoki elementi stoje uz zid – pločice nisu iza njih. Bez pločica: radna 850mm.", polja: [["plocice", "Donja ivica", 70, 110], ["plociceVisina", "Visina pločica", 20, 150], ["plociceDebljina", "Debljina sa lepkom", 0.3, 3]], nema: "nema pločica" },
+        { k: "plocice", naslov: "Pločice na zidu", opis: "Ako postoje pločice: visina DONJE ivice od poda (radna ploča ide do nje), visina pločica (standardno 600mm; gornji stoje uz zid, dno im naleže na gornju ivicu pločica) i debljina pločica sa lepkom (standardno 10mm). Stub i visoki elementi stoje uz zid – pločice nisu iza njih. Bez pločica: od radne ploče do gornjih ide obloga od iverice.", polja: [["plocice", "Donja ivica", 70, 110], ["plociceVisina", "Visina pločica", 20, 150], ["plociceDebljina", "Debljina sa lepkom", 0.3, 3]], nema: "nema pločica" },
+        ...(m.plocice ? [{ k: "plociceOdPoda", naslov: "Pločice iza donjih korpusa", opis: `Da li pločice idu od poda (iza donjih korpusa)? Ako idu: donji korpusi, radna ploča, cokla i donje maske stoje uz lice pločica (odmaknuti od zida ${mmTxt(m.plociceDebljina ?? 1)}), a gornji, stub i visoki uz goli zid.`, izbor: [["da", "Da – od poda"], ["ne", "Ne – samo iznad radne"]] }] : []),
+        { k: "radnaVisina", naslov: "Visina radne ploče", opis: m.plocice ? `Od poda do vrha radne ploče. Predlog: donja ivica pločica (${mmTxt(m.plocice)}). Gornji i dalje naležu na gornju ivicu pločica.` : "Od poda do vrha radne ploče (standardno 850mm, za više osobe 900–950mm). Gornji počinju 600mm iznad radne.", polja: [["radnaVisina", "Visina radne", 80, 100]] },
         { k: "voda", naslov: "Voda i odvod", opis: "Od levog kraja zida do sredine priključka za vodu/odvod.", polja: [["voda", "Udaljenost", 0, 800]], zid: L ? "vodaZid" : null, nema: "ne znam" },
         { k: "struja", naslov: "Jaka struja (za ploču za kuvanje)", opis: "Od levog kraja zida do priključka za ploču.", polja: [["struja", "Udaljenost", 0, 800]], zid: L ? "strujaZid" : null, nema: "ne znam" },
         { k: "strujaFaza", naslov: "Vrsta struje za ploču", opis: "Monofazna: 230 V (kabl sa 3 žice). Trofazna: 400 V (kabl sa 5 žica) – za indukciju pune snage." + (m.strujaFazaAi ? " AI procena: " + m.strujaFazaAi + "." : ""), izbor: [["mono", "Monofazna 230 V"], ["tro", "Trofazna 400 V"], ["ne", "Ne znam"]] },
@@ -803,6 +815,10 @@ function slikeSaMerom(p, sl, kljuc, vrednost) {
     return stranice(kartice, 4, k => k, "slike-traka", slikeSaMerom.stanje || (slikeSaMerom.stanje = { s: 0 }));
 }
 const mmTxt = cm => Math.round(cm * 10) + "mm";
+// Radna visina iz mera: upisana, inače donja ivica pločica, inače 850 mm
+const radnaIzMera = m => m.radnaVisina ?? m.plocice ?? 85;
+// Razmak radna → gornji: sa pločicama dno gornjih je na gornjoj ivici pločica, bez pločica 600 mm
+const razmakIzMera = m => m.plocice ? Math.round((m.plocice + (m.plociceVisina || 60) - radnaIzMera(m)) * 10) / 10 : 60;
 const dim = cm => cm == null ? "?" : String(Math.round(cm * 10));
 function karticaMera(p, sl = []) {
     if (!p.mere) p.mere = pocetneMere(p);
@@ -822,6 +838,7 @@ function karticaMera(p, sl = []) {
         if (m.korak > koraci.length) m.korak = koraci.length;
         const kraj = m.korak >= koraci.length;
         const kk = kraj ? null : koraci[m.korak];
+        if (kk && kk.k === "radnaVisina" && m.radnaVisina == null) m.radnaVisina = radnaIzMera(m);   // predlog: donja ivica pločica ili 850 mm
         const aktivna = kk && kk.polja ? kk.polja[0][0] : kk && kk.k;
         const crtez = h("div", { class: "crtez rasiri" }, nacrt(aktivna));
         const pogledi = h("div", { class: "cipovi pogledi" }, ...[["3d", "3D prostor"], ["zidovi", "Zidovi spreda"]].map(([v, t]) =>
@@ -838,7 +855,8 @@ function karticaMera(p, sl = []) {
                 h("h2", {}, "Provera svih mera ", h("span", { class: "sitno" }, "(dodirnite meru da je promenite)")),
                 h("div", { class: "mere-rez" }, ...koraci.map((x, i) => red(x.naslov,
                     x.k === "oblik" ? (m.oblik === "U" ? "П – tri zida" : m.oblik === "L" ? "L – dva zida" : "ravna") :
-                    x.k === "plocice" ? (m.plocice ? `od ${mmTxt(m.plocice)}, visina ${mmTxt(m.plociceVisina || 60)}, debljina ${mmTxt(m.plociceDebljina ?? 1)}` : "nema (radna 850mm)") :
+                    x.k === "plocice" ? (m.plocice ? `od ${mmTxt(m.plocice)}, visina ${mmTxt(m.plociceVisina || 60)}, debljina ${mmTxt(m.plociceDebljina ?? 1)}` : "nema (obloga od iverice)") :
+                    x.k === "radnaVisina" ? mmTxt(radnaIzMera(m)) :
                     x.k === "strujaFaza" ? ({ mono: "monofazna 230 V", tro: "trofazna 400 V" }[m.strujaFaza] || "ne znam") :
                     x.k === "led" ? ((m.led === "prekidac" ? "sa prekidačem" : m.led === "bez" ? "bez prekidača" : "nema") + (m.led && m.led !== "nema" && m.ledOd != null ? `, od ${mmTxt(m.ledOd)}` : "")) :
                     x.k === "stubOd" || x.k === "stub2Od" ? (() => { const q = x.k === "stubOd" ? "stub" : "stub2"; return m[q + "Sirina"] > 0 ? `od ${mmTxt(m[q + "Od"] || 0)}, ${dim(m[q + "Sirina"])}×${dim(m[q + "Dubina"])}mm${zidTxt(m[q + "Zid"])}` : "nema"; })() :
@@ -852,8 +870,8 @@ function karticaMera(p, sl = []) {
                     h("button", { class: "glavno rasiri", onclick: async () => {
                         m.potvrdjeno = true;
                         p.visina = m.visina;
-                        if (!(p.planOpcije && p.planOpcije.radnaVisinaRucno)) p.planOpcije = { ...(p.planOpcije || {}), radnaVisina: m.plocice ? m.plocice : 85 };   // radna visina prema pločicama
-                        if (!(p.planOpcije && p.planOpcije.razmakRucno)) p.planOpcije = { ...p.planOpcije, razmak: m.plocice ? (m.plociceVisina || 60) : 60 };   // gornji počinju iznad pločica
+                        p.planOpcije = { ...(p.planOpcije || {}), radnaVisina: radnaIzMera(m), razmak: razmakIzMera(m) };   // izmerena radna visina; gornji počinju iznad pločica
+                        delete p.planOpcije.radnaVisinaRucno; delete p.planOpcije.razmakRucno;      // nove mere važe umesto ranijih ručnih izmena
                         const o = p.planOpcije = { ...(p.planOpcije || {}), oblik: m.oblik, duzina: m.duzina, duzina2: m.duzina2, duzina3: m.duzina3, naziviZidova: m.nazivi || null, ulogeZidova: m.uloge || null };
                         if (m.frizider) o.frizider = m.frizider;                      // uređaji iz pitanja u merama
                         if (m.kuvanje) o.rerna = m.kuvanje;
@@ -872,7 +890,7 @@ function karticaMera(p, sl = []) {
             const polja = (kk.polja || []).map(([kljuc, naziv, min, max]) => h("label", { class: "polje jedinica" }, naziv,
                 h("input", { type: "number", inputmode: "numeric", min: min * 10, max: max * 10, step: "1", value: m[kljuc] == null ? "" : Math.round(m[kljuc] * 10),
                     onfocus: () => { crtez.replaceChildren(nacrt(kljuc)); osveziSlike(kljuc); },
-                    oninput: e => { const v = e.target.value === "" ? null : Number(e.target.value) / 10; m[kljuc] = v; if (kljuc === "plocice" && m.plociceVisina == null) m.plociceVisina = 60; if (kljuc === "plocice" && m.plociceDebljina == null) m.plociceDebljina = 1; if (kljuc === "prozorOd" && !m.prozorSirina) m.prozorSirina = 100; if (kljuc === "prozorOd" && m.prozorParapet == null) m.prozorParapet = 90; if (kljuc === "prozorOd" && m.prozorVisina == null) m.prozorVisina = 140;
+                    oninput: e => { const v = e.target.value === "" ? null : Number(e.target.value) / 10; if (kljuc === "plocice" && m.radnaVisina != null && m.radnaVisina === (m.plocice ?? 85)) m.radnaVisina = v ?? 85; m[kljuc] = v; if (kljuc === "plocice" && m.plociceVisina == null) m.plociceVisina = 60; if (kljuc === "plocice" && m.plociceDebljina == null) m.plociceDebljina = 1; if (kljuc === "prozorOd" && !m.prozorSirina) m.prozorSirina = 100; if (kljuc === "prozorOd" && m.prozorParapet == null) m.prozorParapet = 90; if (kljuc === "prozorOd" && m.prozorVisina == null) m.prozorVisina = 140;
                         m.potvrdjeno = false; sacuvaj(); crtez.replaceChildren(nacrt(kljuc)); osveziSlike(kljuc); } }), h("span", {}, "mm")));
             // Bosch GLM laser (Bluetooth): merenje se upisuje u izabrano polje (dodir na polje), pa prelazi na sledeće
             const ulazi = polja.map(l => l.querySelector("input"));
@@ -936,7 +954,7 @@ async function korakDezeni(p) {
     const svi = baza.dezeni;
     p.dezeni = p.dezeni || { tip: "jednobojna" };
     const nadji = s => s && svi.find(d => d.s === s.s && d.m === s.m);
-    const sacuvaj = () => projekti.sacuvaj(p);
+    const sacuvaj = () => projekti.sacuvaj(p).then(() => osveziKorake());   // dugme „Dalje ›“ se pojavi čim su izabrani front i radna
     const imaOblogu = !!(p.mere && p.mere.potvrdjeno && !p.mere.plocice);   // bez pločica: obloga zida od iverice
     let polje = null;                                   // liste dezena se prikazuju tek kad se dodirne Frontovi / Radna ploča / Deko obloge
     let filter = "J", trazi = "";
@@ -1094,7 +1112,8 @@ function planProjekta(p, o = p.planOpcije) {
     const stubovi = ["stub", "stub2"].filter(q => m[q + "Sirina"] > 0).map(q => ({ zid: m[q + "Zid"] || "A", x: m[q + "Od"] || 0, sirina: m[q + "Sirina"], dubina: m[q + "Dubina"] || 20 }));
     const prozori = m.prozorSirina > 0 ? [{ zid: m.prozorZid || "A", x: m.prozorOd || 0, sirina: m.prozorSirina, parapet: m.prozorParapet ?? 90, visina: m.prozorVisina || 140 }] : [];
     // pločice iz mera (tačno u mm, bez zaokruživanja): radna ploča do donje ivice, gornji počinju na gornjoj ivici pločica – osim ako je korisnik ručno podesio
-    const izPlocica = m.potvrdjeno && m.plocice ? { ...(o.radnaVisinaRucno ? {} : { radnaVisina: m.plocice }), ...(o.razmakRucno ? {} : { razmak: m.plociceVisina || 60 }), plociceDebljina: m.plociceDebljina ?? 1 } : m.potvrdjeno ? { obloga: true, plociceDebljina: 0 } : {};
+    const izMera = m.potvrdjeno ? { ...(o.radnaVisinaRucno ? {} : { radnaVisina: radnaIzMera(m) }), ...(o.razmakRucno ? {} : { razmak: razmakIzMera(m) }) } : {};
+    const izPlocica = m.potvrdjeno && m.plocice ? { ...izMera, plociceDebljina: m.plociceDebljina ?? 1, plociceOdPoda: m.plociceOdPoda === "da" } : m.potvrdjeno ? { ...izMera, obloga: true, plociceDebljina: 0 } : {};
     const opc = { ...OPCIJE_PLANA, ...o, ...izPlocica, instalacije, stubovi, prozori, visinaProstora: p.visina, strujaFaza: m.strujaFaza || null, ledDovod: m.led || null };
     return p.rucniRaspored ? planIzRasporeda(p.rucniRaspored, opc) : napraviPlan(opc);
 }
@@ -1148,7 +1167,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
     const po = p.planOpcije, co = p.ceneOpcije;
     if (po.rerna === "visokar") { po.rerna = "stub"; if (po.mikrotalasna == null || po.mikrotalasna === "ne") po.mikrotalasna = "ugradna"; }   // stari „visokar sa rernom“ je sada Stub
     if (po.gornjiDubina === 35 && !po.gornjiDubinaRucno) po.gornjiDubina = 30;          // stara podrazumevana dubina 350 → 300 mm + front
-    if (po.radnaVisina === 90 && !po.radnaVisinaRucno && !(p.mere && p.mere.plocice)) po.radnaVisina = 85;   // standard je 850 mm
+    if (po.radnaVisina === 90 && !po.radnaVisinaRucno && !(p.mere && (p.mere.plocice || p.mere.radnaVisina != null))) po.radnaVisina = 85;   // standard je 850 mm
     const sacuvaj = () => projekti.sacuvaj(p);
     const m = materijal(p, baza);
 

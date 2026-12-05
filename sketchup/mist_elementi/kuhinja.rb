@@ -293,36 +293,43 @@ Nova verzija je učitana (restart nije potreban).")
     def analiza_prostora(model)
       cm = ->(v) { (v.to_f * 2.54).round(1) }
       lica = []; tekstovi = []
-      skupi = lambda do |ents, tr|
+      # materijal se nasleđuje sa grupe/komponente na površine bez svog materijala
+      skupi = lambda do |ents, tr, mat|
         ents.each do |e|
-          if e.is_a?(Sketchup::Face) then lica << [e, tr]
+          if e.is_a?(Sketchup::Face) then lica << [e, tr, e.material || e.back_material || mat]
           elsif e.is_a?(Sketchup::Text) then tekstovi << [e, tr]
           elsif e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
             next if e.get_attribute("mist", "projekat_id")            # uvezena kuhinja nije deo prostora
             next if e.respond_to?(:hidden?) && e.hidden?
             d = e.respond_to?(:definition) ? e.definition : e.entities.parent
-            skupi.call(d.entities, tr * e.transformation)
+            skupi.call(d.entities, tr * e.transformation, e.material || mat)
           end
         end
       end
-      skupi.call(model.entities, Geom::Transformation.new)
-      kand = []
-      lica.each do |fc, tr|
+      skupi.call(model.entities, Geom::Transformation.new, nil)
+      # pločice: vertikalne površine sa materijalom čije ime sadrži „pločice“ (ili keramika / tile) – nisu zid, iz njih se čitaju mere pločica
+      plocica = ->(m) { m && "#{m.display_name} #{m.name}" =~ /plo[čc]ic|keramik|tile/i }
+      kand = []; plk = []
+      lica.each do |fc, tr, mat|
         n = fc.normal.transform(tr); next unless n.valid?
         n.normalize!
         next unless n.z.abs < 0.02
         pts = fc.outer_loop.vertices.map { |v| v.position.transform(tr) }
         zmin, zmax = pts.map(&:z).minmax
-        next if cm.(zmax - zmin) < 150
-        kand << { f: fc, tr: tr, n: Geom::Vector3d.new(n.x, n.y, 0).normalize, pts: pts, zmin: zmin, zmax: zmax }
+        x = { f: fc, tr: tr, n: Geom::Vector3d.new(n.x, n.y, 0).normalize, pts: pts, zmin: zmin, zmax: zmax }
+        if plocica.(mat) then plk << x if cm.(zmax - zmin) >= 5
+        elsif cm.(zmax - zmin) >= 30 then kand << x                      # zid iznad pločica može biti niži od 150 cm (visina se proverava za ceo zid)
+        end
       end
       raise "U modelu nema zidova (vertikalnih površina višlih od 150 cm)." if kand.empty?
       sve = kand.flat_map { |k| k[:pts] }
       cx = sve.sum(&:x) / sve.size; cy = sve.sum(&:y) / sve.size
-      unutra = kand.select do |k|
+      ka_sredini = lambda do |k|
         c = Geom::Point3d.new(k[:pts].sum(&:x) / k[:pts].size, k[:pts].sum(&:y) / k[:pts].size, 0)
         (Geom::Vector3d.new(cx - c.x, cy - c.y, 0) % k[:n]) > 0
       end
+      unutra = kand.select(&ka_sredini)
+      plk = plk.select(&ka_sredini)
       # zidovi: lica iste ravni (ista normala i udaljenost) se spajaju
       grupe = {}
       unutra.each do |k|
@@ -330,7 +337,18 @@ Nova verzija je učitana (restart nije potreban).")
         kljuc = [k[:n].x.round(2), k[:n].y.round(2), cm.(d).round(0)]
         (grupe[kljuc] ||= []) << k
       end
-      pod = unutra.map { |k| k[:zmin] }.min
+      pod = (unutra + plk).map { |k| k[:zmin] }.min
+      # pločice uz zid: ista normala, ispred ravni zida do 5 cm
+      ravan = ->(k) { k[:pts][0].x * k[:n].x + k[:pts][0].y * k[:n].y }
+      plocice_zida = lambda do |gl|
+        n = gl[0][:n]; dz = ravan.(gl[0])
+        plk.select { |t| (t[:n] % n) > 0.99 && (ravan.(t) - dz) > 0.05 / 2.54 && (ravan.(t) - dz) <= 5 / 2.54 }
+      end
+      # zid: cela visina (sa pločicama ispred) najmanje 150 cm
+      grupe.select! do |_, gl|
+        z = (gl + plocice_zida.(gl)).flat_map { |k| [k[:zmin], k[:zmax]] }
+        cm.(z.max - z.min) >= 150
+      end
       zidovi = grupe.values.map do |gl|
         n = gl[0][:n]
         p = n * Z_AXIS; p.normalize!                        # pravac zida (kao u modelu kuhinje)
@@ -347,8 +365,17 @@ Nova verzija je učitana (restart nije potreban).")
             { "x0" => xs.min, "x1" => xs.max, "z0" => zs.min, "z1" => zs.max }
           end
         end
+        # pločice ovog zida: debljina (od ravni zida do lica pločica), donja i gornja ivica od poda, od–do duž zida
+        pl = plocice_zida.(gl)
+        plocice = nil
+        unless pl.empty?
+          dz = ravan.(gl[0]); tp = pl.flat_map { |k| k[:pts] }; xs = tp.map { |q| x_od.(q) }
+          plocice = { "debljina" => cm.(pl.map { |k| ravan.(k) - dz }.max), "od" => cm.(pl.map { |k| k[:zmin] }.min - pod), "do" => cm.(pl.map { |k| k[:zmax] }.max - pod),
+                      "x0" => xs.min, "x1" => xs.max }
+        end
         { "duzina" => cm.(b - a), "visina" => cm.(gl.map { |k| k[:zmax] }.max - pod), "pocetak" => [cm.(pocetak.x), cm.(pocetak.y), cm.(pod)],
-          "pravac" => [p.x.round(4), p.y.round(4)], "normala" => [n.x.round(4), n.y.round(4)], "otvori" => otvori, "oznake" => [], "_d" => pocetak.x * n.x + pocetak.y * n.y, "_n" => n, "_p" => p, "_poc" => pocetak }
+          "pravac" => [p.x.round(4), p.y.round(4)], "normala" => [n.x.round(4), n.y.round(4)], "otvori" => otvori, "oznake" => [], "plocice" => plocice,
+          "_d" => pocetak.x * n.x + pocetak.y * n.y, "_n" => n, "_p" => p, "_poc" => pocetak }
       end.select { |z| z["duzina"] >= 50 }
       # natpisi: tačka strelice na najbližem zidu (do 20 cm od ravni)
       tekstovi.each do |tx, tr|

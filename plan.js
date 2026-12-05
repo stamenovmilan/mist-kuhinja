@@ -23,6 +23,8 @@ export function postaviMere(o = {}) {
     STANDARD.gornjiVisina = Math.round(Math.max(30, gv) * 10) / 10;
     STANDARD.gornjiDubina = ogranici(o.gornjiDubina, 30, 40, ERGONOMIJA.gornjiDubina);
     STANDARD.donjiDubina = ogranici(o.donjiDubina, 30, 70, 56);              // dubina donjeg reda (ceo red), standard 560 mm
+    // pločice od poda: donji red (korpusi, radna, cokla, donje maske) odmaknut od zida za debljinu pločica; gornji i visoki uz goli zid
+    STANDARD.plociceIza = o.plociceOdPoda && Number(o.plociceDebljina) > 0 ? Math.round(Number(o.plociceDebljina) * 10) / 10 : 0;
     return STANDARD;
 }
 const SIRINE = [60, 50, 45, 40, 30];                       // standardne širine elemenata (cm)
@@ -55,9 +57,11 @@ export const RAZMAK_UGLA = 5;
 // Zazor do zida (pravilo korisnika 05.12.): od ukupne mere prostora oduzima se 7 mm sa svake bočne strane koja ide do zida.
 // Zid koji počinje od ugla (pocetak > 0) počinje iza spoja ugla, pa zazor ima samo na kraju; ostali zidovi na oba kraja.
 export const ZAZOR_ZID = 0.7;
-export const startZida = z => (z.pocetak || 0) > 0 ? z.pocetak : ZAZOR_ZID;
-export const korisnoZida = z => z.duzina - startZida(z) - ZAZOR_ZID;
-export const pocetakUgla = () => Math.round((0.3 + STANDARD.donjiDubina + 1.8 + RAZMAK_UGLA) * 10) / 10;
+// pločice od poda (iza donjih korpusa): donji red stoji uz lice pločica – i na bočnim zidovima, pa je zazor na krajevima veći za debljinu pločica
+export const zazorZida = () => Math.round((ZAZOR_ZID + (STANDARD.plociceIza || 0)) * 10) / 10;
+export const startZida = z => (z.pocetak || 0) > 0 ? z.pocetak : zazorZida();
+export const korisnoZida = z => z.duzina - startZida(z) - zazorZida();
+export const pocetakUgla = () => Math.round((0.3 + STANDARD.donjiDubina + 1.8 + RAZMAK_UGLA + (STANDARD.plociceIza || 0)) * 10) / 10;
 // Gornji slepi ugao: fiksni front 20 mm širi od slepog dela (vrata za toliko uža, šarke za slepi ugao); između njega i prvog gornjeg
 // na drugom zidu deko maska 18 mm (dubina korpusa + 20, visina gornjeg + lajsna) – gornji red drugog zida počinje iza maske.
 export const SLEPI_GORNJI_DODATAK = 2;
@@ -165,7 +169,7 @@ function elementStuba(s) {
 function saStubovima(elementi, st, z) {
     const poc = startZida(z), granice = [];                                  // 7 mm od zida (ili iza spoja ugla)
     st.forEach((s, i) => granice.push([i ? st[i - 1].x + st[i - 1].sirina : poc, s.x]));
-    granice.push([st[st.length - 1].x + st[st.length - 1].sirina, z.duzina - ZAZOR_ZID]);
+    granice.push([st[st.length - 1].x + st[st.length - 1].sirina, z.duzina - zazorZida()]);
     const delovi = granice.map(() => []), sumy = granice.map(() => 0);
     let k = 0;
     for (const e of elementi) {
@@ -222,9 +226,19 @@ export function stubElement(vVis, rerna, mikro, sirina = 60, izmene = null) {
 }
 // Stub se za obračun, okov, model po pločama i SketchUp deli na svoja tri korpusa (svaki korpus sa svojim frontovima)
 const TIP_DELA = { donji: "DONJI", nise: "NISE", gornji: "GORNJI" };
+// Visoki elementi između bočnih deko maski (stub, visokar frižidera, ostava): front u ravni sa prednjom ivicom maske (603 mm od zida) –
+// korpus ostaje svoje dubine i odmiče se od zida (odmak = razmak iza leđa)
+export const odmakDoMaske = dub => Math.max(0, Math.round((DEKO_MASKA_DUB - DEKO - 0.3 - dub) * 10) / 10);
+// Stub sa ugradnom rernom: korpusi ispod i iznad rerne kraći 50 mm (od zida) zbog protoka vazduha; front ostaje u ravni
+export const VAZDUH_RERNE = 5;
 export function deloviStuba(e) {
-    return (e.delovi || []).map(d => ({ ...e, ...d, tip: TIP_DELA[d.deo], kolona: false, delovi: null, stubDeo: d.deo, uStubu: true, stubNaziv: e.naziv,
-        rerna: d.deo === "nise" && !!d.rerna, mikrotalasna: d.deo === "nise" && !!d.mikrotalasna, led: false, ledM: 0 }));
+    const dub0 = e.dubina || STANDARD.visokarDubina, odmak0 = odmakDoMaske(dub0);
+    return (e.delovi || []).map(d => {
+        const vazduh = e.rerna && (d.deo === "donji" || d.deo === "gornji") ? VAZDUH_RERNE : 0;
+        return { ...e, ...d, tip: TIP_DELA[d.deo], kolona: false, delovi: null, stubDeo: d.deo, uStubu: true, stubNaziv: e.naziv,
+            dubina: dub0 - vazduh, odmak: odmak0 + vazduh, vazduhRerne: vazduh || 0,
+            rerna: d.deo === "nise" && !!d.rerna, mikrotalasna: d.deo === "nise" && !!d.mikrotalasna, led: false, ledM: 0 };
+    });
 }
 export const razlozi = lista => lista.flatMap(e => e && e.kolona ? deloviStuba(e) : [e]);
 

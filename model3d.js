@@ -1,6 +1,6 @@
 // Model kuhinje po pločama (svaka ploča = kvadar sa materijalom i kantom po ivicama) – za SketchUp (OpenCutList) i krojnu listu.
 // Jedinice: cm. Koordinate ploče su u okviru zida: x duž zida (od levog kraja), y od zida ka prostoriji, z od poda.
-import { STANDARD, DEKO_LAJSNA_DEB, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, deloviStuba, NISA_MIKRO, RAZMAK_UGLA, oblogaZida, OBLOGA_DEB, OBLOGA_KOMAD } from "./plan.js";
+import { STANDARD, DEKO_LAJSNA_DEB, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, deloviStuba, NISA_MIKRO, RAZMAK_UGLA, odmakDoMaske, oblogaZida, OBLOGA_DEB, OBLOGA_KOMAD } from "./plan.js";
 import { delovi, frontovi, visineFrontovaFioka, COKLA, RASPONKA_UGLA } from "./obracun.js";
 
 const D = 1.8, LES = 0.3, FUGA = 0.3, RASP = 10, NISA = 59.5;
@@ -20,7 +20,10 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
     const elementi = [];
     for (const z of plan.zidovi) {
         // svaki korpus sa svojim frontovima je jedan element (u SketchUp-u posebna grupa); korpusi stuba imaju zajedničku grupu „Stub“
-        const ploce = (e, lista) => elementi.push({ naziv: e.naziv || e.vrsta || "Element", zid: z.kljuc, x: e.x || 0, sirina: e.sirina, delovi: lista, kljuc: e.__kljuc || null, ...(e.uStubu ? { grupa: e.stubNaziv || "Stub", deoStuba: e.stubDeo } : {}) });
+        // pločice od poda: donji red (korpusi, mašina, maske, donje deko maske) stoji uz lice pločica – pomeren od zida za debljinu pločica
+        const T = STANDARD.plociceIza || 0;
+        const uzPlocice = e => T > 0 && !e.uStubu && e.tip !== "PLAKAR" && e.tip !== "GORNJI" && !(e.deko && (e.visoki || e.gornjiDeko));
+        const ploce = (e, lista) => (uzPlocice(e) && lista.forEach(d => { d.box[2] = Math.round((d.box[2] + T) * 100) / 100; d.box[3] = Math.round((d.box[3] + T) * 100) / 100; }), elementi.push({ naziv: e.naziv || e.vrsta || "Element", zid: z.kljuc, x: e.x || 0, sirina: e.sirina, delovi: lista, kljuc: e.__kljuc || null, ...(e.uStubu ? { grupa: e.stubNaziv || "Stub", deoStuba: e.stubDeo } : {}) }));
         // oznaka korpusa (zid:red:indeks) – po njoj se korpus prepoznaje u SketchUp-u i bira u aplikaciji (d = donji red, g = gornji red)
         const svi = [...z.donjiRed.map((x, i) => [x, `${z.kljuc}:d:${i}`]), ...z.gornjiRed.map((x, i) => [x, `${z.kljuc}:g:${i}`])]
             .flatMap(([x, kl]) => (x.kolona ? deloviStuba(x) : [x]).map(y => { y.__kljuc = kl; return y; }));
@@ -37,7 +40,8 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 dodaj(e.naziv || "bočna deko maska", dekoMat, 0, D, 0, e.gornjiDeko ? Dub + LES + 2 : DEKO_MASKA_DUB, z0, z0 + h, svi4(KANTOVI.abs)); ploce(e, L); continue;
             }
             if (e.masina) { dodaj("front mašine za sudove", frontMat, FUGA / 2, W - FUGA / 2, STANDARD.donjiDubina + LES, STANDARD.donjiDubina + LES + D, NOG + FUGA / 2, NOG + STANDARD.donjiVisina - FUGA / 2, svi4(KANTOVI.abs)); ploce(e, L); continue; }
-            const z0 = e.uStubu ? NOG + e.z0 : gornji ? (e.zOd ?? GDNO) : NOG, vrh = z0 + H, y0 = LES, yF = LES + Dub;
+            const odmak = e.uStubu ? (e.odmak || 0) : e.tip === "PLAKAR" ? odmakDoMaske(Dub) : 0;   // visoki između deko maski: front u ravni sa maskom
+            const z0 = e.uStubu ? NOG + e.z0 : gornji ? (e.zOd ?? GDNO) : NOG, vrh = z0 + H, y0 = LES + odmak, yF = y0 + Dub;
             const { korpus, ledja } = delovi(e);
             for (const [naziv, a, b, n] of korpus) {
                 const kn = svi4(KANTOVI.pvc);
@@ -62,7 +66,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 } else dodaj(naziv, "korpus", D, D + a, y0, y0 + D, z0 + D, z0 + D + b, kn);
             }
             for (const [naziv, a, b, n] of ledja) {
-                if (/^leđa/.test(naziv)) dodaj(naziv, "hdf", 0.2, W - 0.2, 0, LES, z0 + 0.2, z0 + 0.2 + b, {});
+                if (/^leđa/.test(naziv)) dodaj(naziv, "hdf", 0.2, W - 0.2, odmak, odmak + LES, z0 + 0.2, z0 + 0.2 + b, {});
                 else {                                                          // dno fioke (lesonit): ispod kutije svoje fioke, 2 mm manje u krug
                     const i = Math.max(0, (Number((naziv.match(/fioka (\d+)/) || [])[1]) || 1) - 1);
                     const vis = visineFrontovaFioka(e), zf = e.rerna || i === vis.length - 1 ? z0 + D + DONJA_FIOKA + LES : vrh - vis.slice(0, i + 1).reduce((s, h) => s + h + FUGA, 0) + 2;   // donja fioka: dno 10 mm iznad podnice
@@ -99,21 +103,21 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 if (!pod) { if (p) p.kraj = true; continue; }
                 if (p && !p.kraj && Math.abs(p[1] - e.x) < 0.5) p[1] = e.x + e.sirina; else delRadne.push([e.x, e.x + e.sirina]);
             }
-            for (const [xa, xb] of delRadne) dod("radna ploča", "radna", [xa, xb, 0, 62, zr, zr + STANDARD.radnaDebljina], { d1: KANTOVI.absRadna });
+            for (const [xa, xb] of delRadne) dod("radna ploča", "radna", [xa, xb, T, 62 + T, zr, zr + STANDARD.radnaDebljina], { d1: KANTOVI.absRadna });   // uz lice pločica (pločice od poda)
             const delCokle = []; let tek = null;
             for (const e of z.donjiRed) {
                 if ((e.tip === "DONJI" && !e.prazno) || e.maska) { if (tek && Math.abs(tek[1] - e.x) < 0.5) tek[1] = e.x + e.sirina; else delCokle.push(tek = [e.x, e.x + e.sirina]); }
-                else { tek = null; if (e.tip === "PLAKAR") delCokle.push([e.x, e.x + e.sirina]); }     // visoki (stub, frižider, ostava): svoja cokla
+                else { tek = null; if (e.tip === "PLAKAR") delCokle.push([e.x, e.x + e.sirina, odmakDoMaske(e.dubina || STANDARD.visokarDubina) - T]); }     // visoki (stub, frižider, ostava): svoja cokla, pomerena sa korpusom
             }
-            const yC = STANDARD.donjiDubina - 4, zi = plan.zidovi.indexOf(z), sledeci = plan.zidovi[zi + 1];
+            const yC = STANDARD.donjiDubina - 4 + T, zi = plan.zidovi.indexOf(z), sledeci = plan.zidovi[zi + 1];
             if (delCokle.length && (z.pocetak || 0) > 0 && delCokle[0][0] <= (z.pocetak || 0) + 0.5) delCokle[0][0] = yC;                  // počinje od ugla: do zadnje strane cokle prethodnog zida
             if (delCokle.length && sledeci && delCokle[delCokle.length - 1][1] >= z.duzina - 0.5) delCokle[delCokle.length - 1][1] = z.duzina - (yC + D);   // ide do ugla: staje na liniji cokle sledećeg zida
-            for (const [ca, cb] of delCokle) {                     // cokla duža od 2700 mm: dužina se deli na jednake komade (kao deko lajsna)
+            for (const [ca, cb, odm = 0] of delCokle) {            // cokla duža od 2700 mm: dužina se deli na jednake komade (kao deko lajsna)
                 const n = Math.max(1, Math.ceil((cb - ca) / DEKO_LAJSNA_KOMAD - 1e-9)), k = (cb - ca) / n;
-                for (let i = 0; i < n; i++) dod("cokla", "front", [ca + i * k, i === n - 1 ? cb : ca + (i + 1) * k, STANDARD.donjiDubina - 4, STANDARD.donjiDubina - 4 + D, NOG - COKLA, NOG].map(v => Math.round(v * 100) / 100), { d1: KANTOVI.abs, d2: KANTOVI.abs }); }
+                for (let i = 0; i < n; i++) dod("cokla", "front", [ca + i * k, i === n - 1 ? cb : ca + (i + 1) * k, yC + odm, yC + D + odm, NOG - COKLA, NOG].map(v => Math.round(v * 100) / 100), { d1: KANTOVI.abs, d2: KANTOVI.abs }); }
         }
         for (const e of z.donjiRed.filter(x => x.kolona)) {                     // stub: položena deko lajsna 100 mm na vrhu, u ravni fronta, između bočnih maski
-            const top = NOG + e.visina, yf = STANDARD.visokarDubina + LES + D;
+            const top = NOG + e.visina, yf = LES + odmakDoMaske(e.dubina || STANDARD.visokarDubina) + (e.dubina || STANDARD.visokarDubina) + D;   // u ravni sa frontom (ivica maske)
             dod("deko lajsna (stub)", "deko", [e.x, e.x + e.sirina, yf - DEKO_LAJSNA_SIR, yf, top, top + DEKO_LAJSNA_DEB], { d1: KANTOVI.abs });
         }
         // deko lajsna: preko gornjih korpusa i preko maski prozora (one idu do lajsne); iznad samostojećeg frižidera posebna lajsna u dezenu maski frižidera
@@ -145,7 +149,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         }
         // spoj sa slepim uglom (zid koji počinje od ugla): razmak 50 mm, napred maska u dezenu fronta (ABS), iza maska u boji korpusa (PVC)
         if ((z.pocetak || 0) > 0 && z.donjiRed.some(e => !e.prazno)) {
-            const yF = LES + STANDARD.donjiDubina, xa = z.pocetak - RAZMAK_UGLA, xb = z.pocetak, zz = [NOG, NOG + STANDARD.donjiVisina];
+            const yF = LES + STANDARD.donjiDubina + T, xa = z.pocetak - RAZMAK_UGLA, xb = z.pocetak, zz = [NOG, NOG + STANDARD.donjiVisina];
             elementi.push({ naziv: `Spoj ugla – razmak ${RAZMAK_UGLA * 10} mm (${z.naziv})`, zid: z.kljuc, x: 0, sirina: RAZMAK_UGLA, delovi: [
                 { naziv: "rasponka ugla – prednja (dezen fronta)", mat: "front", box: [xa, xb, yF, yF + D, ...zz].map(v => Math.round(v * 100) / 100), kant: svi4(KANTOVI.abs) },
                 { naziv: "rasponka ugla – zadnja (boja korpusa)", mat: "korpus", box: [xa, xb, yF - D, yF, ...zz].map(v => Math.round(v * 100) / 100), kant: svi4(KANTOVI.pvc) }] });
