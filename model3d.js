@@ -114,20 +114,26 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
             const top = NOG + e.visina, yf = STANDARD.visokarDubina + LES + D;
             dod("deko lajsna (stub)", "deko", [e.x, e.x + e.sirina, yf - DEKO_LAJSNA_SIR, yf, top, top + DEKO_LAJSNA_DEB], { d1: KANTOVI.abs });
         }
-        const g = z.gornjiRed.filter(e => !e.deko).sort((a, b) => a.x - b.x), seg = [];
+        // deko lajsna: preko gornjih korpusa i preko maski prozora (one idu do lajsne); iznad samostojećeg frižidera posebna lajsna u dezenu maski frižidera
+        const frizRam = z.donjiRed.some(x => x.prazno && x.frizRam);
+        const g = z.gornjiRed.filter(e => (!e.deko || e.prozorMaska) && !(frizRam && e.iznadFrizidera)).sort((a, b) => a.x - b.x), seg = [];
         for (const e of g) { const p = seg[seg.length - 1], top = (e.zOd ?? GDNO) + e.visina; if (p && e.x - p[1] < 0.5) { p[1] = Math.max(p[1], e.x + e.sirina); p[2] = Math.max(p[2], top); } else seg.push([e.x, e.x + e.sirina, top]); }
         if (seg.length && (z.pocetakGornji || 0) > 0 && Math.abs(seg[0][0] - z.pocetakGornji) < 0.5) seg[0][0] = LES + STANDARD.gornjiDubina + D;   // preko maske ugla, do lajsne susednog zida
-        for (const [a, b, top] of seg) for (let x = a; x < b - 0.5; x += DEKO_LAJSNA_KOMAD) {
-            const yf = STANDARD.gornjiDubina + LES + D;
-            dod("deko lajsna", "dekoGornji", [x, Math.min(b, x + DEKO_LAJSNA_KOMAD), yf - DEKO_LAJSNA_SIR, yf, top, top + DEKO_LAJSNA_DEB], { d1: KANTOVI.abs });
-        }
+        // duža od 2700 mm: potrebna dužina se deli na jednake komade (npr. 3200 → 2 × 1600)
+        for (const [a, b, top] of seg) { const n = Math.max(1, Math.ceil((b - a) / DEKO_LAJSNA_KOMAD - 1e-9)), k = (b - a) / n;
+            for (let i = 0; i < n; i++) {
+                const yf = STANDARD.gornjiDubina + LES + D, x = a + i * k;
+                dod("deko lajsna", "dekoGornji", [x, i === n - 1 ? b : x + k, yf - DEKO_LAJSNA_SIR, yf, top, top + DEKO_LAJSNA_DEB].map(v => Math.round(v * 100) / 100), { d1: KANTOVI.abs });
+            } }
         // samostojeći frižider: samo dve deko maske sa strana do vrha lajsne (bez W908 stranica); između njih korpus iznad frižidera (širina frižidera + 10 mm)
         for (const e of z.donjiRed.filter(x => x.prazno && x.frizRam)) {
             const vrhK = GDNO + STANDARD.gornjiVisina, x0 = e.x, x1 = e.x + e.sirina;
             const kd = svi4(KANTOVI.abs), r2 = v => Math.round(v * 100) / 100;
             elementi.push({ naziv: `Deko maske frižidera ${Math.round(e.sirina * 10)}`, zid: z.kljuc, x: 0, sirina: e.sirina, kljuc: null, delovi: [
                 { naziv: "bočna deko maska (frižider)", mat: "deko", box: [x0, x0 + D, 0, DEKO_MASKA_DUB, 0, vrhK + DEKO_LAJSNA_DEB].map(r2), kant: kd },
-                { naziv: "bočna deko maska (frižider)", mat: "deko", box: [x1 - D, x1, 0, DEKO_MASKA_DUB, 0, vrhK + DEKO_LAJSNA_DEB].map(r2), kant: kd }] });
+                { naziv: "bočna deko maska (frižider)", mat: "deko", box: [x1 - D, x1, 0, DEKO_MASKA_DUB, 0, vrhK + DEKO_LAJSNA_DEB].map(r2), kant: kd },
+                // deko lajsna iznad frižidera: u dezenu maski frižidera, između maski, u ravni sa prednjom ivicom maski
+                { naziv: "deko lajsna (frižider)", mat: "deko", box: [x0 + D, x1 - D, DEKO_MASKA_DUB - DEKO_LAJSNA_SIR, DEKO_MASKA_DUB, vrhK, vrhK + DEKO_LAJSNA_DEB].map(r2), kant: { d1: KANTOVI.abs } }] });
         }
         // gornji ugao: deko maska 18 mm između gornjeg slepog (susedni zid) i prvog gornjeg ovog zida – dubina korpusa + 20, visina gornjeg + lajsna
         if ((z.pocetakGornji || 0) > 0 && z.gornjiRed.some(g => !g.deko)) {

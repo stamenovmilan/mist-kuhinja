@@ -138,11 +138,13 @@ export function obracunaj(plan, mat, cene, o = {}) {
     // Deko lajsna: položena preko vrha svih gornjih korpusa, 100 mm, u dezenu (gornjih) frontova, do bočnih deko maski; komadi do 2700 mm
     let lajsnaM = 0, lajsnaKom = 0;
     for (const z of zidoviPlana) {
-        const g = (z.gornjiRed || []).slice().sort((a, b) => a.x - b.x), seg = [];
+        const frizRam = (z.donjiRed || []).some(x => x.prazno && x.frizRam);
+        const g = (z.gornjiRed || []).filter(e => !(frizRam && e.iznadFrizidera) && !(e.deko && !e.prozorMaska && (e.visoki || /frižider/i.test(e.naziv || "")))).sort((a, b) => a.x - b.x), seg = [];
         for (const e of g) { const p = seg[seg.length - 1]; if (p && e.x - p[1] < 0.5) p[1] = Math.max(p[1], e.x + e.sirina); else seg.push([e.x, e.x + e.sirina]); }
         seg.forEach(([a, b]) => { const d = b - a; lajsnaM += d; lajsnaKom += Math.ceil(d / DEKO_LAJSNA_KOMAD - 1e-9); });
     }
     let lajsnaFriz = 0;
+    (plan.praznine || []).filter(p => p.frizRam).forEach(p => { lajsnaFriz += p.sirina - 2 * 1.8; lajsnaKom += 1; });   // lajsna iznad samostojećeg frižidera: dezen maski frižidera (deko donji)
     plan.elementi.filter(e => e.tip === "PLAKAR" && (e.vrataPoVisini || e.kolona)).forEach(e => { lajsnaFriz += e.sirina; lajsnaKom += 1; });   // lajsna između maski ugradnog frižidera i na vrhu stuba (deko donji)
     if (lajsnaFriz > 0) { dekoM2 += lajsnaFriz * DEKO_LAJSNA_SIR / 10000; dekoKant += lajsnaFriz / 100; }
     if (lajsnaM > 0) {
