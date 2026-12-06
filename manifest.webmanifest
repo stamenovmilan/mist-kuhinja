@@ -1,7 +1,7 @@
 {
-  "name": "MiSt Enterijer – Kuhinja po meri",
-  "short_name": "MiSt Kuhinja",
-  "description": "Slikajte prostor, izaberite dezene i dobijte predlog i orijentacionu cenu kuhinje.",
+  "name": "MiSt Enterijer – Nameštaj po meri",
+  "short_name": "MiSt Nameštaj",
+  "description": "Slikajte prostor, izaberite dezene i dobijte predlog i orijentacionu cenu nameštaja po meri.",
   "lang": "sr",
   "start_url": "./",
   "scope": "./",

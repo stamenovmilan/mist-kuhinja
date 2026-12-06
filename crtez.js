@@ -11,7 +11,7 @@ const graniceFioka = e => { const hs = visineFrontovaFioka(e); let y = 0.15; con
 
 const NS = "http://www.w3.org/2000/svg";
 const B = {
-    papir: "#fbfaf7", linija: "#3a3530", tanka: "#8d867e", kota: "#d2322d", korpus: "#f4f2ee", nogice: "#4a4540",
+    papir: "#fbfaf7", linija: "#3a3530", tanka: "#8d867e", kota: "#d2322d", korpus: "#f4f2ee", unutra: "#e6e1d8", nogice: "#4a4540",
     zidZad: "#eeebe6", zidLevo: "#e6e2dc", pod: "#e9e5df", plocice: "#f1efeb", fuga: "#d9d4cc", led: "#ffe9a8",
     staklo: "#1f2326", celik: "#b9bcbf", celikTamno: "#8f9397", crno: "#141618"
 };
@@ -81,7 +81,8 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
         [x1, x2].forEach(x => s.el("line", { x1: x, x2: x, y1: yy - 5, y2: yy + 5, stroke: B.kota, "stroke-width": 1 }));
         s.el("text", { x: (x1 + x2) / 2, y: yy - 4, "text-anchor": "middle", "font-size": vel, fill: B.kota, "font-family": "system-ui, sans-serif" }, tekst);
     };
-    const rucica = (x, yy, w, h, vodoravno) => { if (!ruciceDa(plan)) return;
+    const bezV = !!opts.bezVrata;                                  // bez vrata: unutrašnjost korpusa (police), za mušteriju
+    const rucica = (x, yy, w, h, vodoravno) => { if (!ruciceDa(plan) || bezV) return;
         if (vodoravno) s.el("rect", { x: x - w / 2, y: yy - 1.5, width: w, height: 3, rx: 1.5, fill: B.linija });
         else s.el("rect", { x: x - 1.5, y: yy - h / 2, width: 3, height: h, rx: 1.5, fill: B.linija }); };
     // natpisi dezena (crtaju se na kraju, preko svega)
@@ -143,12 +144,12 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             const slepo = e.slepoCm ? (e.slepoCm + (e.tip === "DONJI" ? 5 : 0)) * S : 0, ugaoDesno = e.slepoDesno ?? e.zid === "A";
             if (slepo) s.el("rect", { x: ugaoDesno ? x + w - slepo : x, y: y(vH), width: slepo, height: (vH - STANDARD.nogice) * S, fill: e.tip === "DONJI" ? fD : B.korpus, stroke: B.linija, "stroke-width": 1.4 });
             const fx = ugaoDesno ? x : x + slepo, fw = w - slepo, fy = y(vH), fh = (vH - STANDARD.nogice) * S;
-            s.el("rect", { x: fx, y: fy, width: fw, height: fh, fill: fD, stroke: B.linija, "stroke-width": 1.4 });
+            s.el("rect", { x: fx, y: fy, width: fw, height: fh, fill: bezV && !(e.drawerCount && !e.frontCount) ? B.unutra : fD, stroke: B.linija, "stroke-width": 1.4 });
             if (!e.maska && fw > 20) natpis(fx + fw / 2, fy + fh * .62, front);
             s.el("rect", { x, y: y(STANDARD.nogice), width: w, height: STANDARD.nogice * S, fill: fD, stroke: B.linija, "stroke-width": .5 });   // cokla u dezenu donjeg fronta
             if (e.tip !== "PLAKAR") s.el("rect", { x: x - 1, y: y(RADNA_VRH), width: w + 2, height: STANDARD.radnaDebljina * S, fill: fR, stroke: B.linija, "stroke-width": .8 });
             if (e.maska) continue;
-            if (!e.rerna && !e.vrataPoVisini && !e.kolona) visinePolica(e).forEach(cm => { const yy = fy + fh - cm * S; s.el("line", { x1: fx + 3, x2: fx + fw - 3, y1: yy, y2: yy, stroke: B.linija, "stroke-width": 1, "stroke-dasharray": "5 4", opacity: .75, "pointer-events": "none" }); });   // police (isprekidano)
+            if (!e.rerna && !e.vrataPoVisini && !e.kolona) visinePolica(e).forEach(cm => { const yy = fy + fh - cm * S; s.el("line", { x1: fx + 3, x2: fx + fw - 3, y1: yy, y2: yy, stroke: B.linija, "stroke-width": bezV ? 2 : 1, "stroke-dasharray": bezV ? "none" : "5 4", opacity: bezV ? 1 : .75, "pointer-events": "none" }); });   // police (isprekidano; bez vrata pune)
             if (e.kolona) {                                             // Stub: tri korpusa – dole fiokar, u sredini niše (rerna, mikrotalasna), gore dvoja vrata
                 const zz = cm => y(STANDARD.nogice + cm), [d1, d2, d3] = e.delovi;
                 [d2.z0, d3.z0].forEach(c => s.el("line", { x1: fx, x2: fx + fw, y1: zz(c), y2: zz(c), stroke: B.linija, "stroke-width": 2 }));
@@ -182,7 +183,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
                 } else rucica(xr, fy + fh / 2, 0, 40, false);
             } else {
                 const n = Math.max(1, e.frontCount || 1);
-                for (let i = 1; i < n; i++) s.el("line", { x1: fx + fw * i / n, x2: fx + fw * i / n, y1: fy, y2: fy + fh, stroke: B.linija, "stroke-width": 1.2 });
+                if (!bezV) for (let i = 1; i < n; i++) s.el("line", { x1: fx + fw * i / n, x2: fx + fw * i / n, y1: fy, y2: fy + fh, stroke: B.linija, "stroke-width": 1.2 });
                 if (e.masina || e.zica) rucica(fx + fw / 2, fy + 10, Math.min(60, fw * .5), 0, true);       // mašina i žica: ručica na sredini fronta
                 else for (let i = 0; i < n; i++) { const xr = n === 1 ? (ugaoDesno ? fx + 8 : fx + fw - 8) : (i === 0 ? fx + fw / n - 8 : fx + fw * i / n + 8); rucica(xr, fy + 22, 0, 26, false); }
             }
@@ -196,13 +197,13 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             const sf = slepo ? slepo + 2 * S : 0;                       // gornji slepi: fiksni front 20 mm širi od slepog dela (u dezenu gornjih)
             if (sf) s.el("rect", { x: ugaoDesno ? x + w - sf : x, y: fy, width: sf, height: fh, fill: fG, stroke: B.linija, "stroke-width": 1.4 });
             const fx = ugaoDesno ? x : x + sf, fw = w - sf;
-            s.el("rect", { x: fx, y: fy, width: fw, height: fh, fill: fG, stroke: B.linija, "stroke-width": 1.4 });
+            s.el("rect", { x: fx, y: fy, width: fw, height: fh, fill: bezV ? B.unutra : fG, stroke: B.linija, "stroke-width": 1.4 });
             if (fw > 20) natpis(fx + fw / 2, fy + fh * .45, gornji || front);
             const n = e.aspirator ? 1 : Math.max(1, e.frontCount || 1);
-            for (let i = 1; i < n; i++) s.el("line", { x1: fx + fw * i / n, x2: fx + fw * i / n, y1: fy, y2: fy + fh, stroke: B.linija, "stroke-width": 1.2 });
+            if (!bezV) for (let i = 1; i < n; i++) s.el("line", { x1: fx + fw * i / n, x2: fx + fw * i / n, y1: fy, y2: fy + fh, stroke: B.linija, "stroke-width": 1.2 });
             for (let i = 0; i < n; i++) { const xr = n === 1 ? (ugaoDesno ? fx + 8 : fx + fw - 8) : (i === 0 ? fx + fw / n - 8 : fx + fw * i / n + 8); rucica(xr, fy + fh - Math.min(22, fh / 2), 0, Math.min(26, fh * .5), false); }
             if (e.led) s.el("rect", { x: x + 4, y: y(GORNJI_DNO), width: Math.max(0, w - 8), height: 3, fill: B.led });
-            visinePolica(e).forEach(cm => { const yy = fy + fh - cm * S; s.el("line", { x1: fx + 3, x2: fx + fw - 3, y1: yy, y2: yy, stroke: B.linija, "stroke-width": 1, "stroke-dasharray": "5 4", opacity: .75, "pointer-events": "none" }); });   // police (isprekidano)
+            visinePolica(e).forEach(cm => { const yy = fy + fh - cm * S; s.el("line", { x1: fx + 3, x2: fx + fw - 3, y1: yy, y2: yy, stroke: B.linija, "stroke-width": bezV ? 2 : 1, "stroke-dasharray": bezV ? "none" : "5 4", opacity: bezV ? 1 : .75, "pointer-events": "none" }); });   // police (isprekidano; bez vrata pune)
             if (e.aspirator && e.maskaAsp) s.el("rect", { x: fx + 1, y: y(e.zOd), width: fw - 2, height: e.maskaAsp * S, fill: B.celik, stroke: B.linija, "stroke-width": 1 });   // maska aspiratora
         }
         // natpis radne ploče (jednom po zidu, iznad ploče)
@@ -667,13 +668,14 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
             return;
         }
         const pr = prednja(b);                                                    // cokla se crta posebno (traka po zidu, samo vidljivi deo)
-        for (const [pts, k] of lica(b)) { poli(pts, k === pr ? f : B.korpus); senka(pts, k === pr ? (pr === "y1" ? 0 : .1) : senkaLica[k]); }
+        const bezV = opts.bezVrata && !(e.drawerCount && !e.frontCount);                 // bez vrata: vidi se unutrašnjost (fioke ostaju)
+        for (const [pts, k] of lica(b)) { poli(pts, k === pr ? (bezV ? B.unutra : f) : B.korpus); senka(pts, k === pr ? (pr === "y1" ? (bezV ? .12 : 0) : .1) : senkaLica[k]); }
         if (b.gore && e.led) s.el("polygon", { points: tp([[x0 + 2, y1 - 2, z0], [x1 - 2, y1 - 2, z0], [x1 - 2, y1 - 5, z0], [x0 + 2, y1 - 5, z0]]), fill: B.led });
-        if (!render && !e.rerna && !e.vrataPoVisini) visinePolica(e).forEach(cm => {                         // skica: police isprekidano (u renderu se ne vide)
+        if ((bezV || !render) && !e.rerna && !e.vrataPoVisini) visinePolica(e).forEach(cm => {                         // skica: police isprekidano; bez vrata: pune
             const [a1, a2] = [T(...naFrontu(b, 0.03, b.z0 + cm)), T(...naFrontu(b, 0.97, b.z0 + cm))];
-            s.el("line", { x1: a1[0], y1: a1[1], x2: a2[0], y2: a2[1], stroke: B.linija, "stroke-width": .9, "stroke-dasharray": "5 4", opacity: .7 });
+            s.el("line", { x1: a1[0], y1: a1[1], x2: a2[0], y2: a2[1], stroke: B.linija, "stroke-width": bezV ? 2 : .9, "stroke-dasharray": bezV ? "none" : "5 4", opacity: bezV ? 1 : .7 });
         });
-        detalji(b);
+        if (!bezV) detalji(b);
         if (NATPISI_NA_FRONTOVIMA && !render && !e.maskaPloca) {                      // natpis dezena na frontu
             const d = b.gore ? (gornji || front) : front;
             if (d && d.s && (b.frontX || b.frontXm ? y1 - y0 : x1 - x0) > 25) natpisi3d.push([...T(...naFrontu(b, .5, z0 + (z1 - z0) * (b.gore ? .45 : .4))), d.s]);

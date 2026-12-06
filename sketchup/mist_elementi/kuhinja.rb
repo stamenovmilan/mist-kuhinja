@@ -1,7 +1,7 @@
 # encoding: UTF-8
-# MiSt Kuhinja u SketchUp-u: uvoz kuhinje iz aplikacije (fajl .mist ili GitHub) – svaka ploča kao posebna grupa
+# MiSt Nameštaj u SketchUp-u: uvoz kuhinje iz aplikacije (fajl .mist ili GitHub) – svaka ploča kao posebna grupa
 # sa materijalom (dezen) i kantom po ivicama, tako da OpenCutList prepozna ploče, debljine, dezene i kantove.
-# Aplikacija MiSt Kuhinja može da se otvori i u prozoru SketchUp-a (sve opcije kao na telefonu) i da projekat pošalje pravo u model.
+# Aplikacija MiSt Nameštaj može da se otvori i u prozoru SketchUp-a (sve opcije kao na telefonu) i da projekat pošalje pravo u model.
 require 'sketchup.rb'
 require 'json'
 require 'net/http'
@@ -28,8 +28,8 @@ module MiSt
     def pisi(k, v) Sketchup.write_default(PODESAVANJA, k, v.to_s) end
 
     def podesavanja_github
-      r = UI.inputbox(["Repozitorijum (vlasnik/ime)", "GitHub token", "Adresa aplikacije (MiSt Kuhinja)"],
-                      [repo, citaj("token").empty? ? "" : "••• (nepromenjen)", adresa_aplikacije(citaj("app_url"))], "MiSt Kuhinja – GitHub i aplikacija")
+      r = UI.inputbox(["Repozitorijum (vlasnik/ime)", "GitHub token", "Adresa aplikacije (MiSt Nameštaj)"],
+                      [repo, citaj("token").empty? ? "" : "••• (nepromenjen)", adresa_aplikacije(citaj("app_url"))], "MiSt Nameštaj – GitHub i aplikacija")
       return unless r
       pisi("repo", r[0].strip.sub(%r{\Ahttps?://github\.com/}, "").sub(/\.git\z/, ""))
       pisi("token", r[1].strip) unless r[1].start_with?("•••")
@@ -39,7 +39,7 @@ module MiSt
 
     def github(put, metod = :get, telo = nil, sirovo = false)
       repo, token = self.repo, citaj("token")
-      raise "Upišite GitHub repozitorijum i token (MiSt Kuhinja → GitHub podešavanja)." if repo.empty? || token.empty?
+      raise "Upišite GitHub repozitorijum i token (MiSt Nameštaj → GitHub podešavanja)." if repo.empty? || token.empty?
       uri = URI("https://api.github.com/repos/#{repo}#{put}")
       zahtev = metod == :put ? Net::HTTP::Put.new(uri) : Net::HTTP::Get.new(uri)
       zahtev["Authorization"] = "Bearer #{token}"
@@ -80,8 +80,8 @@ module MiSt
       pisi("token", tk)
       github("")                                     # provera veze
       UI.messagebox("✓ Povezano sa GitHub-om (#{rp}).
-Projekti sa telefona i drugih uređaja: Extensions → MiSt Kuhinja → Uvezi kuhinju sa GitHub-a.
-Aplikacija MiSt Kuhinja u SketchUp-u dobija vezu sama.")
+Projekti sa telefona i drugih uređaja: Extensions → MiSt Nameštaj → Uvezi kuhinju sa GitHub-a.
+Aplikacija MiSt Nameštaj u SketchUp-u dobija vezu sama.")
     rescue StandardError => e
       UI.messagebox("Povezivanje nije uspelo:
 #{e.message}")
@@ -442,7 +442,7 @@ Nova verzija je učitana (restart nije potreban).")
     end
 
     def uvezi_iz_fajla
-      put = UI.openpanel("Izaberi projekat MiSt Kuhinja", nil, "MiSt projekat (*.mist;*.json)|*.mist;*.json||")
+      put = UI.openpanel("Izaberi projekat MiSt Nameštaj", nil, "MiSt projekat (*.mist;*.json)|*.mist;*.json||")
       return unless put
       uvezi_paket(JSON.parse(File.read(put, encoding: "UTF-8")))
     rescue StandardError => e
@@ -562,7 +562,7 @@ Nova verzija je učitana (restart nije potreban).")
       postavi_na_zidove(koren, paket) unless postojao      # samo pri prvom uvozu: kuhinja tačno uz nacrtane zidove (izmena ne pomera kuhinju)
       model.commit_operation
       if postojao
-        puts "MiSt Kuhinja: izmena – nepromenjeno #{zadrzano}, pomereno #{pomereno}, ponovo nacrtano #{jedinice.size}"
+        puts "MiSt Nameštaj: izmena – nepromenjeno #{zadrzano}, pomereno #{pomereno}, ponovo nacrtano #{jedinice.size}"
         izaberi_korpus(paket["izaberi"]) if paket["izaberi"]
       elsif paket["zameni"]
         begin model.active_path = [koren] rescue nil end
@@ -570,7 +570,7 @@ Nova verzija je učitana (restart nije potreban).")
       else
         begin model.active_path = [koren] rescue nil end  # kuhinja je otvorena: klik bira korpus (grupu), ne celu kuhinju
         model.active_view.zoom(koren)
-        UI.messagebox("Uvezena kuhinja „#{naziv}“: #{m['elementi'].size} elemenata, #{broj} ploča.\nKlik na korpus u modelu bira ga i u aplikaciji MiSt Kuhinja (korak 4).\nOpenCutList: Extensions → OpenCutList → Lista (materijali i kantovi su podešeni).")
+        UI.messagebox("Uvezena kuhinja „#{naziv}“: #{m['elementi'].size} elemenata, #{broj} ploča.\nKlik na korpus u modelu bira ga i u aplikaciji MiSt Nameštaj (korak 4).\nOpenCutList: Extensions → OpenCutList → Lista (materijali i kantovi su podešeni).")
       end
     rescue StandardError => e
       model.abort_operation if model
@@ -722,7 +722,7 @@ Nova verzija je učitana (restart nije potreban).")
       UI.messagebox("Slanje nije uspelo:\n#{e.message}")
     end
 
-    # ---------- aplikacija MiSt Kuhinja u prozoru SketchUp-a (sve opcije kao na telefonu) ----------
+    # ---------- aplikacija MiSt Nameštaj u prozoru SketchUp-a (sve opcije kao na telefonu) ----------
     APP_URL = "https://stamenovmilan.github.io/mist-kuhinja/".freeze
     # prava adresa: https://nesto.domen/… ; ako je upisano bez https:// dodaje se, a ako nije adresa (npr. samo ime) koristi se objavljena aplikacija
     def adresa_aplikacije(u)
@@ -736,7 +736,7 @@ Nova verzija je učitana (restart nije potreban).")
       pisi("app_url", url)
       if @dlg && @dlg.visible? then @dlg.bring_to_front; return end
       # običan Windows prozor (umanji / uvećaj / promena veličine); aplikacija se sama raspoređuje u širini (nacrt levo, kontrole desno)
-      @dlg = UI::HtmlDialog.new(dialog_title: "MiSt Kuhinja", preferences_key: "MiSt_Kuhinja_prozor", width: 1360, height: 860,
+      @dlg = UI::HtmlDialog.new(dialog_title: "MiSt Nameštaj", preferences_key: "MiSt_Kuhinja_prozor", width: 1360, height: 860,
                                 min_width: 400, min_height: 560, resizable: true, style: UI::HtmlDialog::STYLE_WINDOW)
       @dlg.add_action_callback("uvezi") { |_c, json| uvezi_paket(JSON.parse(json)) }
       @dlg.add_action_callback("github_veza") { |_c, json| github_veza_iz_aplikacije(json) }
@@ -897,8 +897,8 @@ Nova verzija je učitana (restart nije potreban).")
     end
 
     unless file_loaded?(__FILE__)
-      meni = UI.menu("Extensions").add_submenu("MiSt Kuhinja")
-      meni.add_item("Otvori aplikaciju MiSt Kuhinja…") { MiSt::Kuhinja.otvori_aplikaciju }
+      meni = UI.menu("Extensions").add_submenu("MiSt Nameštaj")
+      meni.add_item("Otvori aplikaciju MiSt Nameštaj…") { MiSt::Kuhinja.otvori_aplikaciju }
       meni.add_separator
       meni.add_item("Uvezi kuhinju iz fajla (.mist)…") { MiSt::Kuhinja.uvezi_iz_fajla }
       meni.add_item("Uvezi kuhinju sa GitHub-a…") { MiSt::Kuhinja.uvezi_sa_githuba }

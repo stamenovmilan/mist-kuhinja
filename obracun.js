@@ -1,5 +1,5 @@
 // Obračun kuhinje iz plana: ploče (m²), kant (m), okov, radna ploča, LED, izrada i montaža, prevoz.
-// Pravila korisnika: korpus W908 18 mm + PVC kant na svim ivicama (100 din/m); frontovi izabrani dezen + ABS (200 din/m);
+// Pravila korisnika: korpus W908 18 mm + PVC kant samo na vidnim ivicama (100 din/m); frontovi izabrani dezen + ABS (200 din/m);
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
 import { okovOsnovni, postaviRucice } from "./okov.js";
@@ -101,7 +101,15 @@ function frontovi(e) {
     return r;
 }const m2 = l => l.reduce((a, [, x, y, n]) => a + x * y * n, 0) / 10000;
 const m2f = l => l.reduce((a, [x, y, n]) => a + x * y * n, 0) / 10000;
-const obimDelova = l => l.reduce((a, [, x, y, n]) => a + 2 * (x + y) * n, 0) / 100;
+// Kant korpusa samo na vidnim ivicama (pravilo korisnika): podnica napred i bočno, stranice napred (gornji korpus i dole i gore),
+// dno, vrh, police, rasponke i pregrade napred, kutije fioka gore; rasponka ugla (zadnja) bez kanta. Isto kao u model3d (kantStrane).
+const kantDelova = (l, e) => l.reduce((s, [naziv, a, b, n]) => {
+    let m = a;
+    if (/^podnica$/.test(naziv)) m = a + 2 * b;
+    else if (/^stranica/.test(naziv)) m = e.tip === "GORNJI" ? a + 2 * b : a;
+    else if (/^rasponka ugla/.test(naziv)) m = 0;
+    return s + m * n;
+}, 0) / 100;
 const obimFrontova = l => l.reduce((a, [x, y, n]) => a + 2 * (x + y) * n, 0) / 100;
 
 /**
@@ -117,7 +125,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     const KN = { pvc: (o.kant && o.kant.pvc) || KANT.pvc, abs: (o.kant && o.kant.abs) || KANT.abs, abs242: (o.kant && o.kant.abs242) || KANT.abs242 };
     for (const e of razlozi(plan.elementi)) {                        // stub: svaki njegov korpus posebno
         const d = delovi(e), f = frontovi(e);
-        korpusM2 += m2(d.korpus) * e.kol; ledjaM2 += m2(d.ledja) * e.kol; korpusKant += obimDelova(d.korpus) * e.kol;
+        korpusM2 += m2(d.korpus) * e.kol; ledjaM2 += m2(d.ledja) * e.kol; korpusKant += kantDelova(d.korpus, e) * e.kol;
         const fm2 = m2f(f) * e.kol;
         if (e.deko && e.gornjiDeko) dekoGornjiM2 += fm2;             // gornje bočne maske
         else if (e.deko) dekoM2 += fm2;                              // donje i visoke bočne maske
@@ -147,12 +155,12 @@ export function obracunaj(plan, mat, cene, o = {}) {
     let lajsnaFriz = 0;
     (plan.praznine || []).filter(p => p.frizRam).forEach(p => { lajsnaFriz += p.sirina - 2 * 1.8; lajsnaKom += 1; });   // lajsna iznad samostojećeg frižidera: dezen maski frižidera (deko donji)
     plan.elementi.filter(e => e.tip === "PLAKAR" && (e.vrataPoVisini || e.kolona)).forEach(e => { lajsnaFriz += e.sirina; lajsnaKom += 1; });   // lajsna između maski ugradnog frižidera i na vrhu stuba (deko donji)
-    if (lajsnaFriz > 0) { dekoM2 += lajsnaFriz * DEKO_LAJSNA_SIR / 10000; dekoKant += lajsnaFriz / 100; }
+    if (lajsnaFriz > 0) { dekoM2 += lajsnaFriz * DEKO_LAJSNA_SIR / 10000; dekoKant += 2 * lajsnaFriz / 100; }
     if (lajsnaM > 0) {
         const pocG = (zidoviPlana[1] && zidoviPlana[1].pocetakGornji) ?? 32;
         lajsnaM = Math.max(0, lajsnaM - uglova * (STANDARD.gornjiDubina - (pocG - STANDARD.gornjiDubina)));   // spoj u uglu, kao kod cokle
         dekoGornjiM2 += lajsnaM * DEKO_LAJSNA_SIR / 10000;             // deko lajsna na gornjima: deko gornji
-        dekoKant += lajsnaM / 100;                                    // PVC u dezenu na prednjoj ivici
+        dekoKant += 2 * lajsnaM / 100;                                // PVC u dezenu po obe duže ivice
     }
     // Samostojeći frižider: samo dve deko maske sa strana (bez W908 stranica) i deko lajsna preko vrha
     const vrhK = STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak + STANDARD.gornjiVisina;
@@ -175,7 +183,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     dodaj("Ploče", `Frontovi${mat.gornji ? " – donji" : ""}: ${mat.front.n}`, sOtpadom(frontDonjiM2), "m²", mat.front.c);
     if (mat.gornji) dodaj("Ploče", `Frontovi – gornji: ${mat.gornji.n}`, sOtpadom(frontGornjiM2), "m²", mat.gornji.c);
     if (mat.hdf) dodaj("Ploče", `Leđa i dno fioka: ${mat.hdf.n}`, sOtpadom(ledjaM2), "m²", mat.hdf.c);
-    dodaj("Kant", "PVC kant korpusa (sve ivice)", korpusKant, "m", KN.pvc);
+    dodaj("Kant", "PVC kant korpusa (vidne ivice)", korpusKant, "m", KN.pvc);
     dodaj("Kant", "ABS kant frontova 2 mm (u dezenu)", frontKant, "m", KN.abs);
     dodaj("Kant", "PVC kant deko obloga 0,5 mm (u dezenu: maske, lajsne, cokla)", dekoKant, "m", KN.pvc);
     if (o.abs242m) dodaj("Kant", "ABS 2/42 (po dizajnu)", o.abs242m, "m", KN.abs242);

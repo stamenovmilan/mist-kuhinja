@@ -6,7 +6,7 @@ require File.join(File.dirname(__FILE__), 'kuhinja')
 
 module MiSt
   module Elementi
-    VERZIJA = "1.19.0".freeze
+    VERZIJA = "1.20.0".freeze
     FASCIKLA = File.dirname(__FILE__)
     FAJLOVI_KODA = %w[kuhinja main].freeze
 
@@ -23,7 +23,7 @@ module MiSt
       ensure
         $VERBOSE = stari
       end
-      UI.messagebox("MiSt Kuhinja (dodatak) #{MiSt::Elementi::VERZIJA} je učitan.\nRestart SketchUp-a nije potreban.") if javi
+      UI.messagebox("MiSt Nameštaj (dodatak) #{MiSt::Elementi::VERZIJA} je učitan.\nRestart SketchUp-a nije potreban.") if javi
       true
     rescue StandardError, ScriptError => e
       UI.messagebox("Ponovno učitavanje nije uspelo:\n#{e.message}")
@@ -32,7 +32,7 @@ module MiSt
 
     # Instalira izabrani .rbz preko postojeće verzije i odmah učitava novi kod.
     def azuriraj_iz_rbz
-      putanja = UI.openpanel("Izaberi novu verziju dodatka MiSt Kuhinja", nil, "SketchUp dodatak (*.rbz)|*.rbz||")
+      putanja = UI.openpanel("Izaberi novu verziju dodatka MiSt Nameštaj", nil, "SketchUp dodatak (*.rbz)|*.rbz||")
       return if putanja.nil?
       unless File.basename(putanja).downcase.end_with?(".rbz")
         UI.messagebox("Izaberi .rbz fajl dodatka.")
@@ -55,7 +55,7 @@ module MiSt
       file_loaded(__FILE__)
     end
 
-    # Traka sa alatima „MiSt Kuhinja“: ikonica otvara aplikaciju MiSt Kuhinja.
+    # Traka sa alatima „MiSt Nameštaj“: ikonica otvara aplikaciju MiSt Nameštaj.
     # Stara traka „MiSt Elementi“ (prepoznavanje) se sakriva ako je još otvorena u ovom pokretanju.
     def napravi_traku
       if @traka
@@ -67,18 +67,18 @@ module MiSt
         @traka = nil
       end
       return @traka_kuhinja if @traka_kuhinja
-      cmd = UI::Command.new("Otvori MiSt Kuhinja") { MiSt::Kuhinja.otvori_aplikaciju }
+      cmd = UI::Command.new("Otvori MiSt Nameštaj") { MiSt::Kuhinja.otvori_aplikaciju }
       ikona = File.join(FASCIKLA, "ikone", "kuhinja.svg")
       cmd.small_icon = ikona
       cmd.large_icon = ikona
-      cmd.tooltip = "Otvori aplikaciju MiSt Kuhinja"
-      cmd.status_bar_text = "Otvara aplikaciju MiSt Kuhinja u prozoru SketchUp-a."
-      traka = UI::Toolbar.new("MiSt Kuhinja")
+      cmd.tooltip = "Otvori aplikaciju MiSt Nameštaj"
+      cmd.status_bar_text = "Otvara aplikaciju MiSt Nameštaj u prozoru SketchUp-a."
+      traka = UI::Toolbar.new("MiSt Nameštaj")
       traka.add_item(cmd)
       traka.get_last_state == TB_NEVER_SHOWN ? traka.show : traka.restore
       @traka_kuhinja = traka
     rescue StandardError => e
-      puts "MiSt Kuhinja: traka sa alatima nije napravljena (#{e.message})"
+      puts "MiSt Nameštaj: traka sa alatima nije napravljena (#{e.message})"
       nil
     end
     napravi_traku

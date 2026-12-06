@@ -367,6 +367,16 @@ nav.koraci, .dno-omot, .donji-red { flex-shrink: 0; }
     /* Projekat: dve karte jedna pored druge */
     .ekran-telo[data-korak="podaci"] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: max-content; overflow-y: auto; }
     .ekran-telo[data-korak="podaci"] > * { grid-column: auto; }
+    /* Kupac: podaci, stavke i zbirna ponuda u tri kolone */
+    .ekran-telo[data-korak="kupac"] { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: max-content; overflow-y: auto; align-items: start; }
+    .ekran-telo[data-korak="kupac"] > * { grid-column: auto; }
+    .ekran-telo[data-korak="kupac"] .lista-projekata { grid-template-columns: minmax(0, 1fr); overflow: visible; }
+    /* Garderober: crtež levo preko cele visine, kontrole desno */
+    .ekran-telo[data-korak^="garderober-"] { overflow-y: auto; }
+    .ekran-telo[data-korak^="garderober-"] > .karta:has(.crtez-garderobera) { grid-column: 1; grid-row: 1 / -1; align-self: start; }
+    .ekran-telo[data-korak^="garderober-"] .crtez-garderobera { max-height: calc(100vh - 230px); }
+    .ekran-telo[data-korak="garderober-podaci"] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: max-content; }
+    .ekran-telo[data-korak="garderober-podaci"] > * { grid-column: auto; }
     /* Slike: slike levo, izbor zidova i AI analiza desno */
     .ekran-telo[data-korak="slike"] > .red { grid-column: 1; grid-row: 1; }
     .ekran-telo[data-korak="slike"] > .red.analiza-prostora { grid-row: 2; }                      /* SketchUp: analiza prostora ispod Slikaj / Galerija */
@@ -402,3 +412,4 @@ nav.koraci, .dno-omot, .donji-red { flex-shrink: 0; }
 .obr-red b { white-space: nowrap; }
 .obr-ukupno { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
 .obr-ukupno > div { display: flex; justify-content: space-between; align-items: center; background: var(--hrast); color: #1a1410; border-radius: 10px; padding: 10px 14px; font-weight: 700; }
+.crtez-garderobera { width: 100%; height: auto; display: block; margin: 0 auto; }
