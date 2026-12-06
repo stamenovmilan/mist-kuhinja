@@ -227,9 +227,9 @@ export function modelGarderobera(plan, mat = {}, ceneKanta = {}) {
                 const x = kz.od + i * (kz.krilo - G.preklop) + G.kriloSir / 2, y = i % 2 ? yK + 1 : yK + 1 + D + 1.5;
                 dod(`klizno krilo ${i + 1} (ispuna)`, "front", [x, x + kz.sirina, y, y + D, D + G.kriloVis / 2, D + G.kriloVis / 2 + kz.visina], svi4(KANTOVI.abs));
             }
-            if (z.poc === "ugao") dod("fiksna deko maska ugla", "front", [yF, yF + D, 0, yF, 0, H], svi4(KANTOVI.abs));
+            if (z.poc === "ugao") dod("fiksna deko maska ugla", "front", [yF, yF + D, 0, yF, 0, H], poDuzini);
         } else if (z.poc === "ugao" && !plan.ugaoL) {
-            dod("deko maska ugla (prednja)", "front", [yF, yF + G.razmakUgla, yK + G.sarka, yF, G.cokla, T], svi4(KANTOVI.abs));
+            dod("deko maska ugla (prednja)", "front", [yF, yF + G.razmakUgla, yK + G.sarka, yF, G.cokla, T], poDuzini);
             dod("rasponka ugla (zadnja)", "korpus", [yF, yF + G.razmakUgla, yK - D, yK, G.cokla, T], {});
         }
         elementi.push({ naziv: `Lajsne, maske i cokla – ${z.naziv}`, zid: z.kljuc, x: 0, sirina: z.duzina, delovi: L, kljuc: null });
@@ -298,11 +298,17 @@ export function crtajGarderober(plan, model, { saVratima = false, boje = {} } = 
         const deli = model.elementi.filter(e => e.zid === z.kljuc).flatMap(e => e.delovi.map(d => ({ d, x: e.x })));
         deli.sort((a, b) => a.d.box[3] - b.d.box[3]);
         for (const { d, x } of deli) {
-            const [x0, x1, , , z0, z1] = d.box, jeVrata = /^vrata|klizno|slepi front/.test(d.naziv);
+            const [x0, x1, , , z0, z1] = d.box, jeVrata = /^vrata|klizno|slepi front|^front fioke/.test(d.naziv);   // svi frontovi (i fioka): bez frontova se vidi samo obris
             if (d.mat === "hdf" && !/leđa/.test(d.naziv)) continue;
             if (jeVrata && !saVratima) { el("rect", { x: ox + x + x0, y: Y(z1), width: x1 - x0, height: z1 - z0, fill: "none", stroke: "#7a5a32", "stroke-width": 0.5, "stroke-dasharray": "3 2" }); continue; }
             const boja = d.mat === "front" ? fr : d.mat === "hdf" ? "#e8e2d8" : ko;
             el("rect", { x: ox + x + x0, y: Y(z1), width: x1 - x0, height: z1 - z0, fill: boja, stroke: "#5a4a3a", "stroke-width": 0.3 });
+            if (jeVrata && /^vrata/.test(d.naziv)) {                       // ručica: uz ivicu koja se otvara (ka sredini korpusa)
+                const sred = deli.filter(o => o.x === x && /^vrata/.test(o.d.naziv) && o.d.box[4] === z0).length > 1, el0 = model.elementi.find(e => e.zid === z.kljuc && e.x === x);
+                const desno = sred ? (x0 + x1) / 2 < (el0 ? el0.sirina / 2 : 0) : true, xr = ox + x + (desno ? x1 - 3 : x0 + 3);
+                const zc = z0 > 150 ? z0 + 12 : Math.min(z1 - 12, Math.max(z0 + 12, 110)), dz = Math.min(10, (z1 - z0) / 4);
+                el("line", { x1: xr, x2: xr, y1: Y(zc + dz), y2: Y(zc - dz), stroke: "#3a3530", "stroke-width": 1.2, "stroke-linecap": "round" });
+            }
         }
         if (!saVratima) for (const e of model.elementi.filter(e => e.zid === z.kljuc && e.info)) for (const sp of e.info.sipke) {
             el("line", { x1: ox + e.x + 3, x2: ox + e.x + e.sirina - 3, y1: Y(sp.z), y2: Y(sp.z), stroke: "#666", "stroke-width": 1.4, "stroke-linecap": "round" });

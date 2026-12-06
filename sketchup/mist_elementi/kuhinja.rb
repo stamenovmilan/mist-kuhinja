@@ -80,7 +80,7 @@ module MiSt
       pisi("token", tk)
       github("")                                     # provera veze
       UI.messagebox("✓ Povezano sa GitHub-om (#{rp}).
-Projekti sa telefona i drugih uređaja: Extensions → MiSt Nameštaj → Uvezi kuhinju sa GitHub-a.
+Projekti sa telefona i drugih uređaja: Extensions → MiSt Nameštaj → Uvezi projekat sa GitHub-a.
 Aplikacija MiSt Nameštaj u SketchUp-u dobija vezu sama.")
     rescue StandardError => e
       UI.messagebox("Povezivanje nije uspelo:
@@ -432,9 +432,11 @@ Nova verzija je učitana (restart nije potreban).")
     def uvezi_sa_githuba
       lista = (github("/contents/projekti") || []).select { |f| f["name"].to_s.end_with?(".mist") }
       return UI.messagebox("Na GitHub-u još nema projekata (fascikla projekti/).") if lista.empty?
-      paketi = lista.first(40).map { |f| [f, JSON.parse(github("/contents/projekti/#{URI.encode_www_form_component(f['name'])}", :get, nil, true))] }
-      imena = paketi.map { |f, p| "#{(p['projekat'] || {})['naziv'] || f['name']} (#{(p['sacuvano'] || '')[0, 10]})".tr("|", "/") }
-      izbor = UI.inputbox(["Projekat"], [imena.first], [imena.join("|")], "Uvezi kuhinju sa GitHub-a")
+      paketi = lista.first(60).map { |f| [f, JSON.parse(github("/contents/projekti/#{URI.encode_www_form_component(f['name'])}", :get, nil, true))] }
+      paketi = paketi.select { |_, p| p["model"] && p["model"]["elementi"] }     # kupci (bez modela) se ne uvoze – samo kuhinje i garderoberi
+      return UI.messagebox("Na GitHub-u još nema kuhinje ni garderobera sa rasporedom.") if paketi.empty?
+      imena = paketi.each_with_index.map { |(f, p), i| pr = p["projekat"] || {}; "#{i + 1}. #{[pr['kupacNaziv'], pr['naziv']].compact.join(' – ').then { |t| t.empty? ? f['name'] : t }} (#{(p['sacuvano'] || '')[0, 10]})".tr("|", "/") }
+      izbor = UI.inputbox(["Projekat"], [imena.first], [imena.join("|")], "Uvezi projekat sa GitHub-a")
       return unless izbor
       uvezi_paket(paketi[imena.index(izbor[0])][1])
     rescue StandardError => e
@@ -454,7 +456,10 @@ Nova verzija je učitana (restart nije potreban).")
       m = paket["model"]
       raise "Projekat još nema raspored (u aplikaciji izaberite raspored i dezene)." unless m && m["elementi"]
       model = Sketchup.active_model
-      naziv = (paket["projekat"] || {})["naziv"] || "Kuhinja"
+      pr = paket["projekat"] || {}
+      vrsta = pr["vrsta"] == "garderober" ? "garderober" : "kuhinja"
+      naziv = [pr["kupacNaziv"], pr["naziv"]].compact.map(&:to_s).reject(&:empty?).join(" – ")
+      naziv = vrsta.capitalize if naziv.empty?
       pid = (paket["projekat"] || {})["id"].to_s
       zidovi = (m["zidovi"] || []).map { |z| [z["kljuc"], z] }.to_h
       koren = (paket["zameni"] && !pid.empty?) ? nadji_koren(pid) : nil
@@ -514,7 +519,7 @@ Nova verzija je učitana (restart nije potreban).")
       else
         koren = model.entities.add_group
         koren.set_attribute("mist", "projekat_id", pid)
-        koren.name = "MiSt kuhinja – #{naziv}"
+        koren.name = "MiSt #{vrsta} – #{naziv}"
         ents = koren.entities
       end
       jedinice.each do |jed|
@@ -570,7 +575,7 @@ Nova verzija je učitana (restart nije potreban).")
       else
         begin model.active_path = [koren] rescue nil end  # kuhinja je otvorena: klik bira korpus (grupu), ne celu kuhinju
         model.active_view.zoom(koren)
-        UI.messagebox("Uvezena kuhinja „#{naziv}“: #{m['elementi'].size} elemenata, #{broj} ploča.\nKlik na korpus u modelu bira ga i u aplikaciji MiSt Nameštaj (korak 4).\nOpenCutList: Extensions → OpenCutList → Lista (materijali i kantovi su podešeni).")
+        UI.messagebox("Uvezen#{vrsta == 'kuhinja' ? 'a' : ''} #{vrsta} „#{naziv}“: #{m['elementi'].size} elemenata, #{broj} ploča.\nKlik na korpus u modelu bira ga i u aplikaciji MiSt Nameštaj (korak 4).\nOpenCutList: Extensions → OpenCutList → Lista (materijali i kantovi su podešeni).")
       end
     rescue StandardError => e
       model.abort_operation if model
@@ -900,8 +905,8 @@ Nova verzija je učitana (restart nije potreban).")
       meni = UI.menu("Extensions").add_submenu("MiSt Nameštaj")
       meni.add_item("Otvori aplikaciju MiSt Nameštaj…") { MiSt::Kuhinja.otvori_aplikaciju }
       meni.add_separator
-      meni.add_item("Uvezi kuhinju iz fajla (.mist)…") { MiSt::Kuhinja.uvezi_iz_fajla }
-      meni.add_item("Uvezi kuhinju sa GitHub-a…") { MiSt::Kuhinja.uvezi_sa_githuba }
+      meni.add_item("Uvezi projekat iz fajla (.mist)…") { MiSt::Kuhinja.uvezi_iz_fajla }
+      meni.add_item("Uvezi projekat sa GitHub-a…") { MiSt::Kuhinja.uvezi_sa_githuba }
       meni.add_item("Pošalji projekat iz modela na GitHub") { MiSt::Kuhinja.posalji_na_github }
       meni.add_separator
       meni.add_item("GitHub i adresa aplikacije…") { MiSt::Kuhinja.podesavanja_github }

@@ -59,7 +59,7 @@ function novaStrana() {
     const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
     return { c, g, y: M };
 }
-export async function napraviIzvestaj({ naslov, podnaslov, logo, slike3d = [], spreda, renderBlob, dezeni = [], mere = [], elementi = [], stavke = [], ukupno, napomene = [], napomenaPonude, montaza = [] }) {
+export async function napraviIzvestaj({ naslov, podnaslov, logo, slike3d = [], bezVrata = [], spreda, renderBlob, dezeni = [], mere = [], elementi = [], stavke = [], ukupno, napomene = [], napomenaPonude, montaza = [] }) {
     const strane = [];
     let s = novaStrana();
     const font = (vel, deb = 400) => { s.g.font = `${deb} ${vel}px system-ui, "Segoe UI", Roboto, Arial, sans-serif`; };
@@ -96,6 +96,7 @@ export async function napraviIzvestaj({ naslov, podnaslov, logo, slike3d = [], s
     for (const sv of slike3d) { try { slika(await svgUSliku(sv), 700); } catch (e) { /* preskoči */ } }
     if (renderBlob) { try { odeljakSaSlikom("Realistični render (ilustracija)", await slikaIzBloba(renderBlob), 640); } catch (e) { } }
     if (spreda) { try { odeljakSaSlikom("Nacrt spreda sa merama", await svgUSliku(spreda, 1080), 820); } catch (e) { } }
+    for (const [i, sv] of bezVrata.entries()) { try { odeljakSaSlikom(i ? "Raspored unutra – nacrt spreda bez frontova" : "Raspored unutra – bez frontova", await svgUSliku(sv, 1080), 760); } catch (e) { } }   // za mušteriju: police i fioke
     // 2. dezeni
     if (dezeni.length) {
         naslovOdeljka("Dezeni");
@@ -152,6 +153,7 @@ export async function pdfDokument({ naslov, podnaslov = "", logo = null, blokovi
     };
     zaglavlje(false);
     for (const b of blokovi) {
+        if (b.naslov && b.slika) { const k = Math.min(sir / b.slika.width, (b.maxH || 600) / b.slika.height); mesto(90 + b.slika.height * k + 10); }   // naslov ostaje uz svoju sliku
         if (b.naslov) { mesto(90); s.y += 14; font(30, 700); s.g.fillStyle = "#6b4a2b"; s.g.fillText(b.naslov, M, s.y + 30); s.y += 42; s.g.fillStyle = "#e3d3c0"; s.g.fillRect(M, s.y, sir, 2); s.y += 12; }
         if (b.meta) for (const [k, v] of b.meta) { if (v == null || v === "") continue; mesto(32); font(22, 700); s.g.fillStyle = "#333"; s.g.fillText(k + ":", M, s.y + 22); const w = s.g.measureText(k + ": ").width; font(22); s.g.fillText(String(v), M + w, s.y + 22); s.y += 32; }
         if (b.tekst) {

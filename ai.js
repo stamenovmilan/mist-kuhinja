@@ -22,11 +22,6 @@ async function posaljiMostu(put, telo) {                               // stari 
     if (!r.ok) throw new Error(j.greska || ("AI greška " + r.status));
     return j;
 }
-export async function aiDostupan() {
-    return true;                                                        // besplatni AI je uvek dostupan (uz internet)
-    if (!AI_URL) return false;
-    try { const r = await fetch(AI_URL + "/ai/status", { cache: "no-store" }); return r.ok; } catch (e) { return false; }
-}
 const odgovoriTekst = p => Object.fromEntries(Object.entries((p.ai && p.ai.odgovori) || {}).map(([id, v]) => [((p.ai.pitanjaTekst || {})[id]) || id, v]));
 // AI-ju se šalju manje slike (najviše 1024 px, JPEG 0.7) – brže slanje i brži odgovor; u telefonu ostaju originali
 async function zaAi(blob, max = 1024, kvalitet = 0.7) {

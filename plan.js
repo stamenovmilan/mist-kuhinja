@@ -506,7 +506,6 @@ export function uskladiZid(red, raspolozivo, izuzmi = null) {
     for (let i = red.length - 1; i >= 0; i--) if (red[i].maska && razlika === 0 && raspolozivo === zbir()) { /* zadržana samo ako je bila potrebna */ }
     return razlika;
 }
-export function raspodeliOstatak(red, ostatak) { return uskladiZid(red, red.reduce((a, e) => a + e.sirina, 0) + ostatak) === 0; }
 // Ručni raspored: { zidovi: [{ kljuc, naziv, duzina, pocetak, pocetakGornji, donjiRed: [...] }] } – širine menja korisnik.
 export function planIzRasporeda(raspored, o) {
     postaviMere(o);

@@ -243,8 +243,8 @@ export function krojnaLista(model) {
         const [x0, x1, y0, y1, z0, z1] = d.box, dim = [x1 - x0, y1 - y0, z1 - z0].map(v => Math.round(v * 10) / 10);
         const deb = Math.min(...dim), ostale = dim.slice().sort((a, b) => b - a).filter((v, i, a) => !(v === deb && a.lastIndexOf(deb) === i));
         let [duzina, sirina] = ostale.length >= 2 ? ostale : [dim[0], dim[1]];
-        const vert = /front|vrata|maska|deko/.test(d.naziv) && (z1 - z0) !== deb;
-        if (vert) { duzina = Math.round((z1 - z0) * 10) / 10; sirina = dim.filter(v => v !== deb && v !== duzina)[0] ?? sirina; }
+        const vert = /front|vrata|maska|deko/.test(d.naziv) && dim[2] !== deb;               // dim su zaokruženi (1,8000001 ≠ 1,8)
+        if (vert) { duzina = dim[2]; sirina = dim.filter(v => v !== deb && v !== duzina)[0] ?? sirina; }
         const mt = model.materijali[d.mat] || {}, k = d.kant || {};
         const naziv = nazivDela(d.naziv, el.naziv, el.sirina);
         const kljuc = [mt.sifra, naziv, duzina, sirina, deb, k.d1, k.d2, k.s1, k.s2].join("|");

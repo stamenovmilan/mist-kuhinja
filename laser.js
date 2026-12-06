@@ -29,4 +29,3 @@ export async function poveziLaser(status = () => {}) {
     status("📡 " + (uredjaj.name || "Laser") + " povezan – izmerite (taster na laseru)");
     return uredjaj.name || "laser";
 }
-export function prekiniLaser() { try { uredjaj && uredjaj.gatt && uredjaj.gatt.disconnect(); } catch (e) { } uredjaj = null; kar = null; }
