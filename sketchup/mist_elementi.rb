@@ -1,7 +1,6 @@
 # encoding: UTF-8
-# MiSt – Elementi za kalkulaciju
-# Prepoznaje elemente (korpuse) u aktivnom SketchUp modelu i čuva ih u fajl
-# koji se učitava u aplikaciju MiSt Enterijer – Kalkulacija (sekcija „Obračun po elementima“).
+# MiSt Kuhinja – SketchUp dodatak
+# Otvara aplikaciju MiSt Kuhinja i uvozi kuhinju iz aplikacije u model.
 require 'sketchup.rb'
 require 'extensions.rb'
 
@@ -13,10 +12,9 @@ module MiSt
     else
       ext = SketchupExtension.new('MiSt – Elementi za kalkulaciju',
                                   File.join(File.dirname(__FILE__), 'mist_elementi', 'main'))
-      ext.description = 'Prepoznaje elemente u modelu (frontovi, fioke, police, sudopera, rerna, aspirator, LED) ' \
-                        'i čuva fajl za aplikaciju MiSt Enterijer – Kalkulacija. MiSt Kuhinja: uvoz kuhinje iz aplikacije (.mist / GitHub) za OpenCutList. ' \
-                        'Nova verzija: Extensions → MiSt Elementi → Ažuriraj dodatak (.rbz), bez restarta.'
-      ext.version = '1.18.0'
+      ext.description = 'MiSt Kuhinja: aplikacija u SketchUp-u (traka „MiSt Kuhinja“), uvoz kuhinje iz aplikacije (.mist / GitHub) za OpenCutList, ' \
+                        'analiza prostora. Nova verzija: Extensions → MiSt dodatak → Ažuriraj dodatak (.rbz), bez restarta.'
+      ext.version = '1.19.0'
       ext.creator = 'MiSt Enterijer'
       Sketchup.register_extension(ext, true)
       file_loaded(__FILE__)

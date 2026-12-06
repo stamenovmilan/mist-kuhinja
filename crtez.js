@@ -333,8 +333,11 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
     const D = STANDARD.donjiDubina, GD = STANDARD.gornjiDubina;
     const kutije = [];
     const TP = STANDARD.plociceIza || 0;                                   // pločice od poda: donji red pomeren od zida za debljinu pločica
+    const TF = STANDARD.plociceFrizider || 0;                              // maske frižidera naležu na pločice
     const dodaj = (e, z, gore) => {
-        const pom = !gore && TP > 0 && e.tip !== "PLAKAR" && !(e.deko && e.visoki) ? TP : 0;
+        const pom = gore ? (e.iznadFrizidera && e.dubina <= 58.5 ? TF + DEKO_MASKA_DUB - e.dubina : 0)        // korpus iznad frižidera: front u ravni sa maskama
+            : (e.vrataPoVisini || e.frizMaska) ? TF                                                          // ugradni frižider i njegove maske naležu na pločice
+            : TP > 0 && e.tip !== "PLAKAR" && !(e.deko && e.visoki) ? TP : 0;
         const dub =gore ? (e.iznadFrizidera ? e.dubina : e.gornjiDeko ? GD + 2.3 : GD) : e.tip === "PLAKAR" ? DEKO_MASKA_DUB : e.deko ? DEKO_MASKA_DUB : D;   // visoki: front u ravni sa prednjom ivicom deko maski
         const z0 = gore ? (e.zOd ?? GORNJI_DNO) : e.deko ? 0 : STANDARD.nogice, z1 = gore ? (e.zOd ?? GORNJI_DNO) + e.visina : e.tip === "PLAKAR" || (e.deko && e.visoki) ? STANDARD.nogice + e.visina : RADNA_VIS;
         if (L && z === zidA) {
@@ -362,9 +365,9 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
                     const vrhK = GORNJI_DNO + STANDARD.gornjiVisina, w = e.sirina;
                     [[0, DEKO_CM, 62.3, vrhK + 1.8, { deko: true }], [DEKO_CM, 2 * DEKO_CM, 60, vrhK, { ramFrizidera: true }],
                      [w - 2 * DEKO_CM, w - DEKO_CM, 60, vrhK, { ramFrizidera: true }], [w - DEKO_CM, w, 62.3, vrhK + 1.8, { deko: true }]].forEach(([a, b2, dub, zv, ee]) => {
-                        if (L && z === zidA) { const y1 = z.duzina - e.x; kutije.push({ e: ee, x0: 0, x1: dub, y0: y1 - b2, y1: y1 - a, z0: 0, z1: zv, frontX: true, gore: false }); }
-                        else if (z === zidC) kutije.push({ e: ee, x0: Bd - dub, x1: Bd, y0: e.x + a, y1: e.x + b2, z0: 0, z1: zv, frontXm: true, gore: false });
-                        else kutije.push({ e: ee, x0: e.x + a, x1: e.x + b2, y0: 0, y1: dub, z0: 0, z1: zv, gore: false });
+                        if (L && z === zidA) { const y1 = z.duzina - e.x; kutije.push({ e: ee, x0: TF, x1: dub + TF, y0: y1 - b2, y1: y1 - a, z0: 0, z1: zv, frontX: true, gore: false }); }
+                        else if (z === zidC) kutije.push({ e: ee, x0: Bd - dub - TF, x1: Bd - TF, y0: e.x + a, y1: e.x + b2, z0: 0, z1: zv, frontXm: true, gore: false });
+                        else kutije.push({ e: ee, x0: e.x + a, x1: e.x + b2, y0: TF, y1: dub + TF, z0: 0, z1: zv, gore: false });
                     });
                 }
                 const ram = e.frizRam ? 2 * DEKO_CM : 0;
@@ -375,7 +378,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
             }
         }
         for (const e of z.donjiRed.filter(x => x.tip === "PLAKAR" && (x.vrataPoVisini || x.kolona))) {     // ugradni frižider: lajsna između maski, 188 mm iznad korpusa; stub: lajsna na vrhu
-            const top = STANDARD.nogice + e.visina + (e.kolona ? 1.8 : 18.8), yf = DEKO_MASKA_DUB, la = { e: { maskaPloca: true, lajsna: true, donji: true }, z0: top - 1.8, z1: top, gore: true };
+            const top = STANDARD.nogice + e.visina + (e.kolona ? 1.8 : 18.8), yf = DEKO_MASKA_DUB + (e.vrataPoVisini ? TF : 0), la = { e: { maskaPloca: true, lajsna: true, donji: true }, z0: top - 1.8, z1: top, gore: true };
             if (uloga(z) === "levo") { const y1 = z.duzina - e.x; kutije.push({ ...la, x0: yf - 10, x1: yf, y0: y1 - e.sirina, y1, frontX: true }); }
             else if (uloga(z) === "desno") kutije.push({ ...la, x0: Bd - yf, x1: Bd - yf + 10, y0: e.x, y1: e.x + e.sirina, frontXm: true });
             else kutije.push({ ...la, x0: e.x, x1: e.x + e.sirina, y0: yf - 10, y1: yf });

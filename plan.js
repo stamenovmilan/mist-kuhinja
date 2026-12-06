@@ -25,6 +25,8 @@ export function postaviMere(o = {}) {
     STANDARD.donjiDubina = ogranici(o.donjiDubina, 30, 70, 56);              // dubina donjeg reda (ceo red), standard 560 mm
     // pločice od poda: donji red (korpusi, radna, cokla, donje maske) odmaknut od zida za debljinu pločica; gornji i visoki uz goli zid
     STANDARD.plociceIza = o.plociceOdPoda && Number(o.plociceDebljina) > 0 ? Math.round(Number(o.plociceDebljina) * 10) / 10 : 0;
+    // deko maske frižidera (i frižider između njih) uvek naležu na pločice: odmaknute od zida za debljinu pločica
+    STANDARD.plociceFrizider = !o.obloga && Number(o.plociceDebljina) > 0 ? Math.round(Number(o.plociceDebljina) * 10) / 10 : 0;
     return STANDARD;
 }
 const SIRINE = [60, 50, 45, 40, 30];                       // standardne širine elemenata (cm)
@@ -344,11 +346,13 @@ function napraviGornji(z, o) {
         if (e.frizider || (e.prazno && /frižider/i.test(e.naziv || ""))) { const k = korpusIznadFrizidera(e); if (k) { k.zid = z.kljuc; z.gornjiRed.push(k); } continue; }
         if ((e.prazno && !e.maska && !e.sporet) || e.tip === "PLAKAR" || e.maska) continue;   // iznad samostojećeg šporeta ide aspirator
         if (e.ugao) {
-            const w = UGAO.gornjiSirina, dodatak = e.sirina - w;
+            // gornji slepi ide do zida u uglu (bez zazora od 7 mm koji ima donji red); dodatni deo ide u vrata
+            const doZida = Math.round((z.duzina - (e.x + e.sirina)) * 10) / 10;
+            const w = Math.round((UGAO.gornjiSirina + (doZida > 0 && doZida < 5 ? doZida : 0)) * 10) / 10, dodatak = e.sirina - UGAO.gornjiSirina;
             if (dodatak >= 30) { const g = gornjiEl(o, dodatak, e.x, false); g.zid = z.kljuc; z.gornjiRed.push(g); }
             z.gornjiRed.push(element({ naziv: `Gornji ugaoni (slepi ugao) ${w}`, vrsta: "Gornji ugaoni – slepi ugao", tip: "GORNJI", sirina: w,
                 visina: STANDARD.gornjiVisina, dubina: STANDARD.gornjiDubina, frontCount: 1, slepiUgao: 1, slepoCm: UGAO.gornjiSlepo, shelfCount: policeGornjih(o), ugao: true, slepoDesno: true,
-                led: !!o.led, ledM: o.led ? (w - UGAO.gornjiSlepo) / 100 : 0, x: e.x + e.sirina - w, zid: z.kljuc }));
+                led: !!o.led, ledM: o.led ? (w - UGAO.gornjiSlepo) / 100 : 0, x: e.x + e.sirina - UGAO.gornjiSirina, zid: z.kljuc }));
             continue;
         }
         if (e.ploca && o.aspirator !== false && e.sirina !== ASPIRATOR_SIRINA(o)) {        // aspirator je uvek 60 cm (osim ako se ne traži drugačije); ostatak je običan gornji
@@ -467,11 +471,14 @@ function okoProzora(z, o) {
         if (b + DEKO <= z.duzina + 0.05) {
             if (R && R.x + R.sirina - b - DEKO >= 15) zamena(R, gornjiEl(o, Math.round((R.x + R.sirina - b - DEKO) * 10) / 10, b + DEKO, false)); else if (R && R.x < b + DEKO - 0.05) novi.splice(novi.indexOf(R), 1);
             novi.push(maska(b)); }
-        const od = Math.round((top + PROZOR_RAZMAK) * 10) / 10, h = Math.floor(vrh - od), w = Math.round((b - a) * 10) / 10;
+        // ispod korpusa iznad prozora: donja deko maska 18 mm (20 mm iznad prozora), između bočnih maski i njihove dubine; korpus stoji na njoj (kraći za 18 mm)
+        const od = Math.round((top + PROZOR_RAZMAK) * 10) / 10, h = Math.floor(vrh - od - DEKO), w = Math.round((b - a) * 10) / 10;
         if (h >= 15 && w >= 15) {
+            novi.push({ deko: true, gornjiDeko: true, prozorDno: true, tip: "DEKO", naziv: "Donja deko maska (iznad prozora)", vrsta: "Donja deko maska", sirina: w, x: Math.round(a * 10) / 10, zid: z.kljuc,
+                zOd: od, visina: DEKO, dubina: STANDARD.gornjiDubina, frontCount: 0, drawerCount: 0, shelfCount: 0, kol: 1 });
             const n = w > 100 ? 2 : 1, sir = Math.round(w / n * 10) / 10;          // širi od 1000 mm: dva korpusa
             for (let i = 0; i < n; i++) novi.push(element({ naziv: `Gornji iznad prozora ${sir}`, vrsta: "Gornji iznad prozora", tip: "GORNJI", sirina: sir, visina: h,
-                dubina: STANDARD.gornjiDubina, frontCount: sir >= 60 ? 2 : 1, shelfCount: h >= 45 ? 1 : 0, zOd: od, iznadProzora: true, bezAspiratora: bezAsp, x: Math.round((a + i * sir) * 10) / 10, zid: z.kljuc }));
+                dubina: STANDARD.gornjiDubina, frontCount: sir >= 60 ? 2 : 1, shelfCount: h >= 45 ? 1 : 0, zOd: Math.round((od + DEKO) * 10) / 10, iznadProzora: true, bezAspiratora: bezAsp, x: Math.round((a + i * sir) * 10) / 10, zid: z.kljuc }));
         }
         z.gornjiRed = novi.sort((x, y) => x.x - y.x);
     }

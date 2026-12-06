@@ -84,6 +84,7 @@ export const RASPONKA_UGLA = 5;   // cm, dupla rasponka između slepog korpusa i
 export const SLEPI_ZAZOR = 5;      // cm: vidljiva vrata slepog korpusa uža (otvaranje), slepi front širi za isto
 function frontovi(e) {
     // bočna deko maska: u dezenu fronta, visina korpusa + cokla, širina bočne stranice + 3 mm lesonit + 20 mm vrata
+    if (e.prozorDno) return [[e.sirina, e.dubina + 0.3 + 2, 1]];          // donja deko maska iznad prozora: širina × dubina bočnih maski
     if (e.deko) return [[e.gornjiDeko ? e.dubina + 0.3 + 2 : DEKO_MASKA_DUB, e.gornjiDeko ? e.visina : e.visina + COKLA, 1]];   // donja i visoka: 603 mm   // gornja: visina gornjeg + lajsna
     const slepo = e.slepoCm ? e.slepoCm + (e.tip === "DONJI" ? SLEPI_ZAZOR : 0) : 0;
     const W = e.sirina - slepo - FUGA, H = e.visina - FUGA;               // ugaoni: vrata samo na vidljivom delu

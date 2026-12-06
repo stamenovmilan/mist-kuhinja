@@ -12,7 +12,7 @@ import { deloviIzCsv, obracunSpoljni, OPIS_PRAVILA, PRAVILA_OSNOVNA } from "./sp
 import { cenovnik, ceneArtikala, sacuvajCenovnik, vratiPodrazumevani, sinhronizujCenovnik, naziviArtikala } from "./cenovnik.js";
 let laserCilj = null;
 
-const VERZIJA = "1.8.4";
+const VERZIJA = "1.8.6";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -769,8 +769,8 @@ function koraciMera(m) {
         { k: "duzina", naslov: "Dužina – " + naziviZidova(m)[0].toLowerCase(), opis: "Ceo zid gde ide kuhinja – od ugla do ugla (ili do vrata/prepreke).", polja: [["duzina", "Dužina", 90, 800]] },
         ...(L ? [{ k: "duzina2", naslov: "Dužina – " + (naziviZidova(m)[1] || "čeoni zid").toLowerCase(), opis: U ? "Zid naspram vas, od levog do desnog ugla." : "Drugi zid, od ugla do kraja kuhinje.", polja: [["duzina2", "Dužina", 90, 800]] }] : []),
         ...(U ? [{ k: "duzina3", naslov: "Dužina – " + (naziviZidova(m)[2] || "desni zid").toLowerCase(), opis: "Treći zid, od ugla do kraja kuhinje.", polja: [["duzina3", "Dužina", 90, 800]] }] : []),
-        { k: "plocice", naslov: "Pločice na zidu", opis: "Ako postoje pločice: visina DONJE ivice od poda (radna ploča ide do nje), visina pločica (standardno 600mm; gornji stoje uz zid, dno im naleže na gornju ivicu pločica) i debljina pločica sa lepkom (standardno 10mm). Stub i visoki elementi stoje uz zid – pločice nisu iza njih. Bez pločica: od radne ploče do gornjih ide obloga od iverice.", polja: [["plocice", "Donja ivica", 70, 110], ["plociceVisina", "Visina pločica", 20, 150], ["plociceDebljina", "Debljina sa lepkom", 0.3, 3]], nema: "nema pločica" },
-        ...(m.plocice ? [{ k: "plociceOdPoda", naslov: "Pločice iza donjih korpusa", opis: `Da li pločice idu od poda (iza donjih korpusa)? Ako idu: donji korpusi, radna ploča, cokla i donje maske stoje uz lice pločica (odmaknuti od zida ${mmTxt(m.plociceDebljina ?? 1)}), a gornji, stub i visoki uz goli zid.`, izbor: [["da", "Da – od poda"], ["ne", "Ne – samo iznad radne"]] }] : []),
+        { k: "plocice", naslov: "Pločice na zidu", opis: "Ako postoje pločice: visina DONJE ivice od poda (radna ploča ide do nje), visina pločica (standardno 600mm; gornji stoje uz zid, dno im naleže na gornju ivicu pločica) i debljina pločica sa lepkom (standardno 10mm). Stub i visoki elementi stoje uz zid – pločice nisu iza njih. Ako pločice idu od poda: donji korpusi, radna ploča i cokla stoje uz lice pločica. Bez pločica: od radne ploče do gornjih ide obloga od iverice.", polja: [["plocice", "Donja ivica", 70, 110], ["plociceVisina", "Visina pločica", 20, 150], ["plociceDebljina", "Debljina sa lepkom", 0.3, 3]], nema: "nema pločica",
+            izborKljuc: "plociceOdPoda", izborPod: "ne", izborNaslov: "Iza donjih korpusa:", izbor: [["ne", "Samo iznad radne"], ["da", "Od poda (donji uz pločice)"]] },
         { k: "radnaVisina", naslov: "Visina radne ploče", opis: m.plocice ? `Od poda do vrha radne ploče. Predlog: donja ivica pločica (${mmTxt(m.plocice)}). Gornji i dalje naležu na gornju ivicu pločica.` : "Od poda do vrha radne ploče (standardno 850mm, za više osobe 900–950mm). Gornji počinju 600mm iznad radne.", polja: [["radnaVisina", "Visina radne", 80, 100]] },
         { k: "voda", naslov: "Voda i odvod", opis: "Od levog kraja zida do sredine priključka za vodu/odvod.", polja: [["voda", "Udaljenost", 0, 800]], zid: L ? "vodaZid" : null, nema: "ne znam" },
         { k: "struja", naslov: "Jaka struja (za ploču za kuvanje)", opis: "Od levog kraja zida do priključka za ploču.", polja: [["struja", "Udaljenost", 0, 800]], zid: L ? "strujaZid" : null, nema: "ne znam" },
@@ -855,7 +855,7 @@ function karticaMera(p, sl = []) {
                 h("h2", {}, "Provera svih mera ", h("span", { class: "sitno" }, "(dodirnite meru da je promenite)")),
                 h("div", { class: "mere-rez" }, ...koraci.map((x, i) => red(x.naslov,
                     x.k === "oblik" ? (m.oblik === "U" ? "П – tri zida" : m.oblik === "L" ? "L – dva zida" : "ravna") :
-                    x.k === "plocice" ? (m.plocice ? `od ${mmTxt(m.plocice)}, visina ${mmTxt(m.plociceVisina || 60)}, debljina ${mmTxt(m.plociceDebljina ?? 1)}` : "nema (obloga od iverice)") :
+                    x.k === "plocice" ? (m.plocice ? `od ${mmTxt(m.plocice)}, visina ${mmTxt(m.plociceVisina || 60)}, debljina ${mmTxt(m.plociceDebljina ?? 1)}${m.plociceOdPoda === "da" ? ", od poda" : ""}` : "nema (obloga od iverice)") :
                     x.k === "radnaVisina" ? mmTxt(radnaIzMera(m)) :
                     x.k === "strujaFaza" ? ({ mono: "monofazna 230 V", tro: "trofazna 400 V" }[m.strujaFaza] || "ne znam") :
                     x.k === "led" ? ((m.led === "prekidac" ? "sa prekidačem" : m.led === "bez" ? "bez prekidača" : "nema") + (m.led && m.led !== "nema" && m.ledOd != null ? `, od ${mmTxt(m.ledOd)}` : "")) :
@@ -901,8 +901,9 @@ function karticaMera(p, sl = []) {
             const laserDugme = laserPodrzan() && ulazi.length ? h("button", { class: "cip laser", onclick: async e => { const b = e.currentTarget; try { b.textContent = "📡 …"; const ime = await poveziLaser(t => poruka(t)); b.textContent = "📡 " + ime; } catch (er) { b.textContent = "📡 Bosch laser"; if (er.name !== "NotFoundError") poruka("Laser: " + er.message); } } }, laserPovezan() ? "📡" : "📡 laser") : null;
             const zid = kk.zid ? h("div", { class: "cipovi" }, ...ZIDOVI_MERA(m).map(([v, t]) =>
                 h("button", { class: "cip" + ((m[kk.zid] || "A") === v ? " aktivan" : ""), onclick: () => { m[kk.zid] = v; sacuvaj(); crtaj(); } }, t))) : null;
-            const izbor = kk.izbor ? h("div", { class: "cipovi" }, ...kk.izbor.map(([v, t]) =>
-                h("button", { class: "cip" + (m[kk.k] === v ? " aktivan" : ""), onclick: () => { m[kk.k] = v; m.potvrdjeno = false; sacuvaj(); crtaj(); } }, t))) : null;
+            const kIzb = kk.izborKljuc || kk.k;                                  // izbor može da ide u posebno polje (npr. pločice od poda uz mere pločica)
+            const izbor = kk.izbor ? h("div", { class: "cipovi" }, ...bez(kk.izborNaslov ? h("span", { class: "sitno" }, kk.izborNaslov) : null), ...kk.izbor.map(([v, t]) =>
+                h("button", { class: "cip" + ((m[kIzb] ?? kk.izborPod) === v ? " aktivan" : ""), onclick: () => { m[kIzb] = v; m.potvrdjeno = false; sacuvaj(); crtaj(); } }, t))) : null;
             const nijeUneto = (kk.polja || []).some(([kl]) => m[kl] == null);
             if (kk.k === "prozorOd" && m.prozorOd == null && m.prozorSirina) m.prozorOd = 0;
             deo = h("div", { class: "mera-forma" },

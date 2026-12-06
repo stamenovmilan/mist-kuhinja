@@ -1,13 +1,10 @@
 {
-    "verzija":  "1.18.0",
-    "objavljeno":  "2026-12-06T00:51:28",
+    "verzija":  "1.19.0",
+    "objavljeno":  "2026-12-06T01:23:39",
     "fajlovi":  [
                     "mist_elementi.rb",
-                    "mist_elementi/analiza.rb",
-                    "mist_elementi/dialog.html",
                     "mist_elementi/kuhinja.rb",
                     "mist_elementi/main.rb",
-                    "mist_elementi/model_citac.rb",
-                    "mist_elementi/ikone/prepoznaj.svg"
+                    "mist_elementi/ikone/kuhinja.svg"
                 ]
 }
