@@ -126,6 +126,7 @@ export async function napraviIzvestaj({ naslov, podnaslov, logo, slike3d = [], b
 
 // ---------- Opšti dokument (ponuda, interni obračun, trebovanje, krojna lista, okov, uređaji) ----------
 // blokovi: { naslov } | { meta: [[oznaka, vrednost]] } | { tekst, okvir, vel } | { slika (Image/Canvas), maxH }
+//          | { slike: [Image…], natpisi: [tekst…], maxH } – slike jedna pored druge
 //          | { tabela: { zaglavlje: [...], kolone: [[širina px, desno]], redovi: [[...], { podebljano, celije }] } }
 export async function pdfDokument({ naslov, podnaslov = "", logo = null, blokovi = [] }) {
     const strane = [];
@@ -161,6 +162,18 @@ export async function pdfDokument({ naslov, podnaslov = "", logo = null, blokovi
                 const y0 = s.y; s.y += 10; pisi(b.tekst, b.vel || 20, 400, "#333", M + 14, sir - 28); s.y += 8;
                 s.g.strokeStyle = "#c9b9a6"; s.g.lineWidth = 1.5; s.g.strokeRect(M, y0, sir, s.y - y0); s.y += 10;
             } else pisi(b.tekst, b.vel || 22, b.deb || 400, b.boja || "#222");
+        }
+        if (b.slike) {                                                       // više slika jedna pored druge (npr. garderober sa vratima i bez vrata)
+            const n = b.slike.length, raz = 24, sl = (sir - raz * (n - 1)) / n, maxH = b.maxH || 600;
+            const dim = b.slike.map(im => { const k = Math.min(sl / im.width, maxH / im.height); return [im.width * k, im.height * k]; });
+            const vis = Math.max(...dim.map(d => d[1])), nat = b.natpisi ? 34 : 0;
+            mesto(vis + nat + 14);
+            b.slike.forEach((im, i) => {
+                const x = M + i * (sl + raz), [iw, ih] = dim[i];
+                if (b.natpisi) { font(20, 700); s.g.fillStyle = "#6b4a2b"; const t = b.natpisi[i] || ""; s.g.fillText(t, x + (sl - s.g.measureText(t).width) / 2, s.y + 22); }
+                s.g.drawImage(im, x + (sl - iw) / 2, s.y + nat + (vis - ih), iw, ih);
+            });
+            s.y += vis + nat + 14;
         }
         if (b.slika) { const im = b.slika, maxH = b.maxH || 600, k = Math.min(sir / im.width, maxH / im.height), iw = im.width * k, ih = im.height * k; mesto(ih + 10); s.g.drawImage(im, M + (sir - iw) / 2, s.y, iw, ih); s.y += ih + 14; }
         if (b.tabela) {

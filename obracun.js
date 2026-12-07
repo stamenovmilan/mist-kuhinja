@@ -88,8 +88,8 @@ function frontovi(e) {
     if (e.deko) return [[e.gornjiDeko ? e.dubina + 0.3 + 2 : DEKO_MASKA_DUB, e.gornjiDeko ? e.visina : e.visina + COKLA, 1]];   // donja i visoka: 603 mm   // gornja: visina gornjeg + lajsna
     const slepo = e.slepoCm ? e.slepoCm + (e.tip === "DONJI" ? SLEPI_ZAZOR : 0) : 0;
     const W = e.sirina - slepo - FUGA, H = e.visina - FUGA;               // ugaoni: vrata samo na vidljivom delu
-    if (slepo && e.tip === "DONJI") return [[slepo, H, 1], [W, H, 1], [RASPONKA_UGLA, e.visina, 1]];   // slepi front (fiksan) + vrata + prednja rasponka ugla (dezen fronta)
-    if (slepo) { const fiks = slepo + SLEPI_GORNJI_DODATAK; return [[fiks, H, 1], [e.sirina - fiks - FUGA, H, 1]]; }   // gornji slepi: fiksni front (slepi deo + 20 mm) + vrata (šarke za slepi ugao)
+    if (slepo && e.tip === "DONJI") return [[slepo, e.visina, 1], [W, H, 1], [RASPONKA_UGLA, e.visina, 1]];   // slepi front (fiksan, puna visina korpusa) + vrata + prednja rasponka ugla (dezen fronta)
+    if (slepo) { const fiks = slepo + SLEPI_GORNJI_DODATAK; return [[fiks, e.visina, 1], [e.sirina - fiks - FUGA, H, 1]]; }   // gornji slepi: fiksni front (slepi deo + 20 mm, puna visina) + vrata (šarke za slepi ugao)
     if (e.aspirator && e.tip === "GORNJI") return [[W, H, 1]];
     const r = [];
     const fi = Math.round(e.drawerCount || 0), fr = Math.round(e.frontCount || 0);
@@ -97,7 +97,7 @@ function frontovi(e) {
     if (fi && !fr) { visineFrontovaFioka(e).forEach(h => r.push([W, h, 1])); return r; }
     if (e.rerna && e.tip === "PLAKAR") { const h = H - 60 - 45; r.push([W / Math.max(1, fr), h, Math.max(1, fr)]); return r; } // vrata ispod i iznad niša
     if (fr && e.vrataPoVisini) { r.push([W, H / fr, fr]); return r; }     // ugradni frižider: vrata jedna iznad drugih, cela širina
-    if (fr) r.push([W / fr, H, fr]);
+    if (fr) r.push([fr > 1 ? Math.round((e.sirina / fr - FUGA) * 100) / 100 : W, H, fr]);   // više vrata jedno pored drugih: svako = širina modula / broj − 3 mm (razmak između njih 3 mm)
     return r;
 }const m2 = l => l.reduce((a, [, x, y, n]) => a + x * y * n, 0) / 10000;
 const m2f = l => l.reduce((a, [x, y, n]) => a + x * y * n, 0) / 10000;
@@ -122,12 +122,14 @@ export function obracunaj(plan, mat, cene, o = {}) {
     const dodaj = (grupa, naziv, kol, jed, cena) => { if (kol > 0) st.push({ grupa, naziv, kol: Math.round(kol * 100) / 100, jed, cena, iznos: kol * cena }); };
     let korpusM2 = 0, ledjaM2 = 0, korpusKant = 0, frontDonjiM2 = 0, frontGornjiM2 = 0, frontKant = 0, dekoKant = 0, dekoM2 = 0, dekoGornjiM2 = 0;   // frontKant: ABS u dezenu (frontovi); dekoKant: PVC 0,5 u dezenu (deko maske, lajsne, cokla)
       // deko donji / gornji: u dezenu izabranog fronta
+    const poElementu = {};
     const KN = { pvc: (o.kant && o.kant.pvc) || KANT.pvc, abs: (o.kant && o.kant.abs) || KANT.abs, abs242: (o.kant && o.kant.abs242) || KANT.abs242 };
     for (const e of razlozi(plan.elementi)) {                        // stub: svaki njegov korpus posebno
         const d = delovi(e), f = frontovi(e);
         korpusM2 += m2(d.korpus) * e.kol; ledjaM2 += m2(d.ledja) * e.kol; korpusKant += kantDelova(d.korpus, e) * e.kol;
         const fm2 = m2f(f) * e.kol;
-        if (e.deko && e.gornjiDeko) dekoGornjiM2 += fm2;             // gornje bočne maske
+        if (e.dezenLica) { const k = e.dezenLica.s; (poElementu[k] = poElementu[k] || { d: e.dezenLica, m2: 0 }).m2 += fm2; }   // dezen izabran klikom na element: posebna stavka
+        else if (e.deko && e.gornjiDeko) dekoGornjiM2 += fm2;            // gornje bočne maske
         else if (e.deko) dekoM2 += fm2;                              // donje i visoke bočne maske
         else if (e.tip === "GORNJI" && mat.gornji && !e.uStubu) frontGornjiM2 += fm2; else frontDonjiM2 += fm2;   // stub je u dezenu donjih frontova
         if (e.ugao && e.tip === "GORNJI") {                            // deko maska između gornjeg slepog i prvog gornjeg na drugom zidu: 18 mm, dubina + 20, visina + lajsna
@@ -182,6 +184,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     if (oblogaM2 > 0) dodaj("Ploče", `Obloga zida: ${mat.obloga.n}`, sOtpadom(oblogaM2), "m²", mat.obloga.c);
     dodaj("Ploče", `Frontovi${mat.gornji ? " – donji" : ""}: ${mat.front.n}`, sOtpadom(frontDonjiM2), "m²", mat.front.c);
     if (mat.gornji) dodaj("Ploče", `Frontovi – gornji: ${mat.gornji.n}`, sOtpadom(frontGornjiM2), "m²", mat.gornji.c);
+    for (const { d, m2: m2x } of Object.values(poElementu)) dodaj("Ploče", `Frontovi i maske izabranih elemenata: ${d.n}`, sOtpadom(m2x), "m²", d.c);
     if (mat.hdf) dodaj("Ploče", `Leđa i dno fioka: ${mat.hdf.n}`, sOtpadom(ledjaM2), "m²", mat.hdf.c);
     dodaj("Kant", "PVC kant korpusa (vidne ivice)", korpusKant, "m", KN.pvc);
     dodaj("Kant", "ABS kant frontova 2 mm (u dezenu)", frontKant, "m", KN.abs);

@@ -260,9 +260,39 @@ Nova verzija je učitana (restart nije potreban).")
       delovi.values
     end
 
+    # vrsta komponente po nazivu dela i grupe (korpus, front, polica, maska, lajsna, cokla, radna ploča); prozor i uređaji nisu ploče – idu u spisak „ostalo“
+    VRSTE_DELA = [["prozor", /prozor|window/i], ["uredjaj", /rerna|ploča za kuvanje|ploca za kuvanje|frižider|frizider|aspirator uređaj|mašina za sudove|masina za sudove|sudopera \(uređaj\)|mikrotalas/i],
+                  ["radna", /radna/i], ["cokla", /cokl/i], ["lajsna", /lajsn/i], ["maska", /mask|obloga/i], ["front", /front|vrata|klapn/i],
+                  ["polica", /polic/i], ["fioka", /fiok/i], ["korpus", /bočn|bocn|stranic|dno|vrh|plafon|podnic|rasponk|leđa|ledja|korpus/i]].freeze
+    def razvrstaj_delove(delovi)
+      ploce = []; ostalo = []
+      delovi.each do |d|
+        tekst = "#{d['naziv']} #{d['element']}"
+        vrsta = (VRSTE_DELA.find { |_, r| d["naziv"].to_s =~ r } || VRSTE_DELA.find { |_, r| tekst =~ r } || ["ostalo"])[0]
+        d["vrsta"] = vrsta
+        if %w[prozor uredjaj].include?(vrsta) then ostalo << d else ploce << d end
+      end
+      [ploce, ostalo]
+    end
+
+    # izvoz delova modela u fajl za aplikaciju (telefon, Windows): „📂 Otvori fajl“ u aplikaciji pravi projekat sa krojnom listom, okovom i ponudom
+    def izvezi_delove_json
+      model = Sketchup.active_model
+      ploce, ostalo = razvrstaj_delove(delovi_modela(model))
+      return UI.messagebox("U modelu (ili izboru) nema ploča – izaberite kuhinju ili ostavite prazan izbor za ceo model.") if ploce.empty?
+      ime = File.basename(model.path.to_s, ".skp"); ime = "Kuhinja iz SketchUp-a" if ime.empty?
+      put = UI.savepanel("Sačuvaj model za aplikaciju MiSt", Dir.home, "#{ime}.mist-skp.json")
+      return unless put
+      put += ".json" unless put =~ /\.json\z/i
+      File.write(put, JSON.pretty_generate({ "format" => "mist-skp-delovi", "verzija" => 1, "ime" => ime, "delovi" => ploce, "ostalo" => ostalo }), mode: "w:UTF-8")
+      UI.messagebox("Sačuvano: #{ploce.size} vrsta ploča#{ostalo.empty? ? '' : ", #{ostalo.size} ostalo (prozor, uređaji)"}.\n#{put}\n\nU aplikaciji: „📂 Otvori fajl“ i izaberite ovaj fajl.")
+    rescue StandardError => e
+      UI.messagebox("Izvoz nije uspeo:\n#{e.message}")
+    end
+
     def prepoznaj_rucni_model
       model = Sketchup.active_model
-      delovi = delovi_modela(model)
+      delovi, = razvrstaj_delove(delovi_modela(model))
       return UI.messagebox("U modelu (ili izboru) nema ploča – izaberite kuhinju ili ostavite prazan izbor za ceo model.") if delovi.empty?
       ime = File.basename(model.path.to_s, ".skp")
       ime = "Kuhinja iz SketchUp-a" if ime.empty?
@@ -915,6 +945,7 @@ Nova verzija je učitana (restart nije potreban).")
       meni.add_separator
       meni.add_item("Analiziraj prostor i predloži kuhinju…") { MiSt::Kuhinja.analiziraj_prostor }
       meni.add_item("Prepoznaj ručno nacrtanu kuhinju (ponuda)…") { MiSt::Kuhinja.prepoznaj_rucni_model }
+      meni.add_item("Izvezi model za aplikaciju (.json – telefon, Windows)…") { MiSt::Kuhinja.izvezi_delove_json }
       meni.add_item("Izvezi materijale (OpenCutList)…") { MiSt::Kuhinja.izvezi_opencutlist }
       meni.add_item("Proveri ažuriranje dodatka") { MiSt::Kuhinja.proveri_azuriranje(true) }
       UI.start_timer(10, false) { MiSt::Kuhinja.proveri_azuriranje(false) }   # pri pokretanju SketchUp-a: nova verzija sa GitHub-a se instalira sama

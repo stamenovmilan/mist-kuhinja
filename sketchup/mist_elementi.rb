@@ -14,7 +14,7 @@ module MiSt
                                   File.join(File.dirname(__FILE__), 'mist_elementi', 'main'))
       ext.description = 'MiSt Nameštaj: aplikacija u SketchUp-u (traka „MiSt Nameštaj“), uvoz kuhinje iz aplikacije (.mist / GitHub) za OpenCutList, ' \
                         'analiza prostora. Nova verzija: Extensions → MiSt dodatak → Ažuriraj dodatak (.rbz), bez restarta.'
-      ext.version = '1.21.0'
+      ext.version = '1.22.0'
       ext.creator = 'MiSt Enterijer'
       Sketchup.register_extension(ext, true)
       file_loaded(__FILE__)
