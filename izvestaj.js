@@ -51,7 +51,7 @@ export async function svgUSliku(svgEl, sirina = 1080) {
     try { return await new Promise((ok, ne) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ne; i.src = url; }); }
     finally { setTimeout(() => URL.revokeObjectURL(url), 5000); }
 }
-const slikaIzBloba = blob => new Promise((ok, ne) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ne; i.src = URL.createObjectURL(blob); });
+export const slikaIzBloba = blob => new Promise((ok, ne) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ne; i.src = URL.createObjectURL(blob); });
 
 // ---------- Crtanje strane ----------
 function novaStrana() {
@@ -59,74 +59,10 @@ function novaStrana() {
     const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
     return { c, g, y: M };
 }
-export async function napraviIzvestaj({ naslov, podnaslov, logo, slike3d = [], bezVrata = [], spreda, renderBlob, dezeni = [], mere = [], elementi = [], stavke = [], ukupno, napomene = [], napomenaPonude, montaza = [] }) {
-    const strane = [];
-    let s = novaStrana();
-    const font = (vel, deb = 400) => { s.g.font = `${deb} ${vel}px system-ui, "Segoe UI", Roboto, Arial, sans-serif`; };
-    const nova = () => { podnozje(); strane.push(s.c); s = novaStrana(); zaglavlje(true); };
-    const mesto = h => { if (s.y + h > A4.h - M - 40) nova(); };
-    const tekst = (t, vel = 26, deb = 400, boja = "#222", x = M, sir = A4.w - 2 * M) => {
-        font(vel, deb); s.g.fillStyle = boja;
-        const reci = String(t).split(/\s+/); let red = "";
-        const lin = vel * 1.32;
-        for (const r of reci) { const pr = red ? red + " " + r : r; if (s.g.measureText(pr).width > sir && red) { mesto(lin); s.g.fillText(red, x, s.y + vel); s.y += lin; red = r; } else red = pr; }
-        if (red) { mesto(lin); s.g.fillText(red, x, s.y + vel); s.y += lin; }
-    };
-    const naslovOdeljka = t => { mesto(80); s.y += 18; font(34, 700); s.g.fillStyle = "#6b4a2b"; s.g.fillText(t, M, s.y + 34); s.y += 46; s.g.fillStyle = "#c9a27a"; s.g.fillRect(M, s.y, A4.w - 2 * M, 3); s.y += 16; };
-    const visinaSlike = (img, maxH) => Math.min((A4.w - 2 * M) / img.width, maxH / img.height) * img.height;
-    const odeljakSaSlikom = (naslov, img, maxH) => { mesto(visinaSlike(img, maxH) + 100); naslovOdeljka(naslov); slika(img, maxH); };
-    const slika = (img, maxH = 760) => { const w = A4.w - 2 * M, k = Math.min(w / img.width, maxH / img.height), iw = img.width * k, ih = img.height * k; mesto(ih + 10); s.g.drawImage(img, M + (w - iw) / 2, s.y, iw, ih); s.y += ih + 14; };
-    const tabela = (redovi, kolone) => {
-        font(22); for (const r of redovi) {
-            mesto(34); let x = M;
-            r.forEach((v, i) => { const [sir, desno] = kolone[i]; font(22, r.podebljano ? 700 : 400); s.g.fillStyle = "#222"; let t = String(v ?? ""); while (s.g.measureText(t).width > sir - 10 && t.length > 3) t = t.slice(0, -2) + "…"; s.g.fillText(t, desno ? x + sir - 8 - s.g.measureText(t).width : x, s.y + 24); x += sir; });
-            s.y += 32; s.g.fillStyle = "#eee"; s.g.fillRect(M, s.y - 3, A4.w - 2 * M, 1);
-        }
-    };
-    function zaglavlje(kratko) {
-        if (logo) { const k = (kratko ? 60 : 110) / logo.height; s.g.drawImage(logo, M, s.y, logo.width * k, logo.height * k); }
-        font(kratko ? 26 : 44, 700); s.g.fillStyle = "#3a2a1c"; s.g.fillText(naslov, M + (kratko ? 90 : 160), s.y + (kratko ? 40 : 56));
-        if (!kratko) { font(24); s.g.fillStyle = "#666"; s.g.fillText(podnaslov, M + 160, s.y + 96); }
-        s.y += kratko ? 80 : 140;
-    }
-    function podnozje() { font(18); s.g.fillStyle = "#999"; s.g.fillText(`MiSt Enterijer · ${naslov} · strana ${strane.length + 1}`, M, A4.h - 40); }
-    zaglavlje(false);
-    // 1. 3D prikaz i (ako postoji) realistični render
-    naslovOdeljka("3D prikaz kuhinje");
-    for (const sv of slike3d) { try { slika(await svgUSliku(sv), 700); } catch (e) { /* preskoči */ } }
-    if (renderBlob) { try { odeljakSaSlikom("Realistični render (ilustracija)", await slikaIzBloba(renderBlob), 640); } catch (e) { } }
-    if (spreda) { try { odeljakSaSlikom("Nacrt spreda sa merama", await svgUSliku(spreda, 1080), 820); } catch (e) { } }
-    for (const [i, sv] of bezVrata.entries()) { try { odeljakSaSlikom(i ? "Raspored unutra – nacrt spreda bez frontova" : "Raspored unutra – bez frontova", await svgUSliku(sv, 1080), 760); } catch (e) { } }   // za mušteriju: police i fioke
-    // 2. dezeni
-    if (dezeni.length) {
-        naslovOdeljka("Dezeni");
-        for (const d of dezeni) {
-            mesto(110);
-            try { if (d.img) { const im = await slikaIzBloba(await blobDezena(d.img)); s.g.drawImage(im, M, s.y, 140, 96); } } catch (e) { }
-            font(24, 700); s.g.fillStyle = "#222"; s.g.fillText(d.gde, M + 160, s.y + 32);
-            font(22); s.g.fillStyle = "#444"; s.g.fillText(`${d.sifra} – ${d.naziv}`.slice(0, 80), M + 160, s.y + 66);
-            s.y += 110;
-        }
-    }
-    // 3. mere prostora i elementi (za montažu)
-    if (mere.length) { naslovOdeljka("Mere prostora"); tabela(mere, [[620, false], [460, true]]); }
-    if (elementi.length) { naslovOdeljka("Elementi (redom, s leva na desno)"); tabela(elementi, [[140, false], [560, false], [200, true], [180, true]]); }
-    if (montaza.length) { naslovOdeljka("Napomene za izradu i montažu"); montaza.forEach(t => tekst("• " + t, 22)); }
-    // 4. ponuda
-    if (stavke.length) {
-        naslovOdeljka("Ponuda");
-        tabela(stavke, [[700, false], [180, true], [200, true]]);
-        s.y += 10; tekst(ukupno, 32, 700, "#3a2a1c");
-    }
-    if (napomene.length) { s.y += 6; napomene.forEach(t => tekst(t, 20, 400, "#555")); }
-    if (napomenaPonude) { s.y += 6; tekst("ℹ " + napomenaPonude, 20, 400, "#555"); }
-    podnozje(); strane.push(s.c);
-    return pdfIzStranica(strane);
-}
-
-// ---------- Opšti dokument (ponuda, interni obračun, trebovanje, krojna lista, okov, uređaji) ----------
+// ---------- Opšti dokument (ponuda, interni obračun, nabavka, krojna lista, montaža) ----------
 // blokovi: { naslov } | { meta: [[oznaka, vrednost]] } | { tekst, okvir, vel } | { slika (Image/Canvas), maxH }
 //          | { slike: [Image…], natpisi: [tekst…], maxH } – slike jedna pored druge
+//          | { dezeni: [{ gde, sifra, naziv, img }] } – dezeni sa sličicom
 //          | { tabela: { zaglavlje: [...], kolone: [[širina px, desno]], redovi: [[...], { podebljano, celije }] } }
 export async function pdfDokument({ naslov, podnaslov = "", logo = null, blokovi = [] }) {
     const strane = [];
@@ -156,6 +92,10 @@ export async function pdfDokument({ naslov, podnaslov = "", logo = null, blokovi
     zaglavlje(false);
     for (const b of blokovi) {
         if (b.novaStrana) { nova(); continue; }                       // npr. krojna lista uvek na posebnom papiru
+        if (b.tabela && b.zajedno) {                                   // kratka tabela (cena) se ne prelama: ide cela, sa naslovom, na sledeću stranu
+            const vis = (b.tabela.vel || 20) + 12, uk = (b.naslov ? 90 : 0) + (b.tabela.zaglavlje ? vis + 4 : 0) + b.tabela.redovi.length * vis + 10;
+            if (uk < A4.h - 2 * M - 200) mesto(uk);
+        }
         if (b.naslov && b.slika) { const k = Math.min(sir / b.slika.width, (b.maxH || 600) / b.slika.height); mesto(90 + b.slika.height * k + 10); }   // naslov ostaje uz svoju sliku
         if (b.naslov) { mesto(90); s.y += 14; font(30, 700); s.g.fillStyle = "#6b4a2b"; s.g.fillText(b.naslov, M, s.y + 30); s.y += 42; s.g.fillStyle = "#e3d3c0"; s.g.fillRect(M, s.y, sir, 2); s.y += 12; }
         if (b.meta) for (const [k, v] of b.meta) { if (v == null || v === "") continue; mesto(32); font(22, 700); s.g.fillStyle = "#333"; s.g.fillText(k + ":", M, s.y + 22); const w = s.g.measureText(k + ": ").width; font(22); s.g.fillText(String(v), M + w, s.y + 22); s.y += 32; }
@@ -176,6 +116,13 @@ export async function pdfDokument({ naslov, podnaslov = "", logo = null, blokovi
                 s.g.drawImage(im, x + (sl - iw) / 2, s.y + nat + (vis - ih), iw, ih);
             });
             s.y += vis + nat + 14;
+        }
+        if (b.dezeni) for (const d of b.dezeni) {                        // dezen: sličica + gde se koristi + šifra i naziv
+            mesto(84);
+            try { if (d.img) s.g.drawImage(await slikaIzBloba(await blobDezena(d.img)), M, s.y, 110, 74); } catch (e) { }
+            font(22, 700); s.g.fillStyle = "#222"; s.g.fillText(d.gde, M + 130, s.y + 28);
+            font(20); s.g.fillStyle = "#444"; s.g.fillText(`${d.sifra} – ${d.naziv}`.slice(0, 80), M + 130, s.y + 58);
+            s.y += 84;
         }
         if (b.slika) { const im = b.slika, maxH = b.maxH || 600, k = Math.min(sir / im.width, maxH / im.height), iw = im.width * k, ih = im.height * k; mesto(ih + 10); s.g.drawImage(im, M + (sir - iw) / 2, s.y, iw, ih); s.y += ih + 14; }
         if (b.tabela) {
