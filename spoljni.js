@@ -52,6 +52,25 @@ export function deloviIzCsv(tekst) {
     }).filter(d => d.naziv && d.kol > 0 && !norm(d.naziv).includes("ivice"));
 }
 
+// ---------- Spojeni delovi: debljina 36 mm = dve iverice od 18 mm slepljene ----------
+// Krojna lista: 2 komada × 18 mm sa napomenom „SPOJITI“. Kant: ivice koje u modelu imaju kant dobijaju ABS 2/42 u dezenu iverice
+// (kantuje se posle spajanja, pa se računa jednom po spojenom delu).
+export const jeSpojen = d => Math.abs((Number(d.debljina) || 0) - 3.6) < 0.15;
+export const kant242 = mat => ("ABS 2/42 " + String(mat || "").trim()).trim();
+const kantSpojenog = d => { const k = {}; for (const [i, v] of Object.entries(d.kant || {})) if (v) k[i] = kant242(d.materijal); return k; };
+export const NAPOMENA_SPOJENO = "SPOJITI po 2 kom (2×18 = 36 mm), kant 2/42 posle spajanja";
+// zaMasinu: kant se ne šalje mašini za komade od 18 mm (kantuje se spojeni deo)
+export function krojnaSpoljnog(delovi, { zaMasinu = false } = {}) {
+    return (delovi || []).map(d => jeSpojen(d)
+        ? { ...d, naziv: `${d.naziv} – ${NAPOMENA_SPOJENO}`, kol: d.kol * 2, kom: d.kol * 2, debljina: 1.8, kant: zaMasinu ? {} : kantSpojenog(d), spojeno: true }
+        : { ...d, kom: d.kol });
+}
+export function spojeniPregled(delovi) {
+    const s = (delovi || []).filter(jeSpojen);
+    const kantM = s.reduce((a, d) => a + Object.entries(d.kant || {}).filter(([, v]) => v).reduce((b, [k]) => b + (k[0] === "d" ? d.duzina : d.sirina), 0) * d.kol / 100, 0);
+    return { komada: s.reduce((a, d) => a + d.kol, 0), kantM: Math.round(kantM * 100) / 100 };
+}
+
 // ---------- Okov iz delova po pravilima (isto kao „analiza CSV-a“ u obračunu naplate) ----------
 const klizac = d => { const x = d * 10 + 36; for (const m of [500, 450, 400, 350, 300, 250, 200]) if (x >= m) return m; return 200; };
 export function okovIzDelova(delovi, pravila = {}, sifre = []) {
@@ -97,7 +116,7 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     // ploče po materijalu: dezen se prepoznaje po šifri iz naziva materijala (npr. „1715 BS …“, „W908 SM …“)
     const dezenZa = ime => { const n = norm(ime); return (baza || []).filter(d => d.s && n.includes(norm(d.s))).sort((a, b) => b.s.length - a.s.length)[0] || null; };
     const poMat = new Map();
-    for (const d of delovi) { const k = d.materijal || "(bez materijala)"; poMat.set(k, (poMat.get(k) || 0) + d.duzina * d.sirina * d.kol / 10000); }
+    for (const d of delovi) { const k = d.materijal || "(bez materijala)"; poMat.set(k, (poMat.get(k) || 0) + d.duzina * d.sirina * d.kol * (jeSpojen(d) ? 2 : 1) / 10000); }
     for (const [mat, m2] of poMat) {
         const dz = dezenZa(mat);
         if (!dz) { nemaCene.push("ploča: " + mat); dodaj("Ploče", mat, m2 * (1 + OTPAD), "m²", 0); continue; }
@@ -106,7 +125,7 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     }
     // kant po traci: ivice dužine (d1, d2) = dužina dela, ivice širine (s1, s2) = širina dela
     const kant = new Map();
-    for (const d of delovi) for (const [k, v] of Object.entries(d.kant || {})) if (v) kant.set(v, (kant.get(v) || 0) + (k[0] === "d" ? d.duzina : d.sirina) * d.kol / 100);
+    for (const d of delovi) for (const [k, v] of Object.entries(jeSpojen(d) ? kantSpojenog(d) : d.kant || {})) if (v) kant.set(v, (kant.get(v) || 0) + (k[0] === "d" ? d.duzina : d.sirina) * d.kol / 100);
     const KN = o.kant || {};
     for (const [ime, m] of kant) { const n = norm(ime), cena = /pvc/.test(n) ? (KN.pvc || 100) : /2\/42|42/.test(n) ? (KN.abs242 || 400) : (KN.abs || 200); dodaj("Kant", ime, m, "m", cena); }
     // okov po pravilima + ručne izmene i dodatni artikli (🔩 Okov)
@@ -115,6 +134,7 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     for (const x of o.dodatniOkov || []) { if (!x || !x.artikal || !(Number(x.kol) > 0)) continue; const r = okov.get(x.artikal) || { artikal: x.artikal, kol: 0, jed: x.jed || "kom" }; r.kol += Number(x.kol); r.rucno = true; okov.set(x.artikal, r); }
     for (const [art, r] of okov) { const c = cene[art]; if (c == null) { nemaCene.push(art); continue; } if (r.kol > 0) st.push({ grupa: "Okov", naziv: (o.naziviArtikala || {})[art] || art, artikal: art, kol: r.kol, jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!r.rucno }); }
     const { materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, uv, fin } = zavrsiObracun(st, o);
-    return { stavke: st, nemaCene, uredjaji: [], napomeneIzrade: [], materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, ukupnoEur: kurs ? ukupno / kurs : null, fin,
+    const sp = spojeniPregled(delovi), napomeneIzrade = sp.komada ? [`Spojeni delovi 36 mm: ${sp.komada} kom (svaki od 2 iverice po 18 mm – u krojnoj listi duplo). Kant ABS 2/42 u dezenu iverice: ${String(sp.kantM).replace(".", ",")} m.`] : [];
+    return { stavke: st, nemaCene, uredjaji: [], napomeneIzrade, materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, ukupnoEur: kurs ? ukupno / kurs : null, fin,
         uvecanje: uv * 100, raspon: [Math.round(ukupno * 0.95 / 1000) * 1000, Math.round(ukupno * 1.15 / 1000) * 1000] };
 }

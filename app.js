@@ -9,13 +9,13 @@ import { ai, planIzAnalize, proveriKljuc } from "./ai.js";
 import { podesavanja, sacuvajPodesavanja, osveziKurs } from "./podesavanja.js";
 import { primeniIzradu, NACINI_IZRADE, ZAZORI_IZRADE, IZRADA_PODRAZUMEVANO } from "./izrada.js";
 import { poveziLaser, laserPodrzan, laserPovezan, naMeru } from "./laser.js";
-import { deloviIzCsv, obracunSpoljni, OPIS_PRAVILA, PRAVILA_OSNOVNA } from "./spoljni.js";
+import { deloviIzCsv, obracunSpoljni, OPIS_PRAVILA, PRAVILA_OSNOVNA, jeSpojen, krojnaSpoljnog, spojeniPregled, kant242 } from "./spoljni.js";
 import { cenovnik, ceneArtikala, sacuvajCenovnik, vratiPodrazumevani, sinhronizujCenovnik, naziviArtikala } from "./cenovnik.js";
 import { G, VRSTE_KORPUSA, OPCIJE_GARDEROBERA, planGarderobera, modelGarderobera, obracunGarderobera, crtajGarderober } from "./garderober.js";
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.9.0";
+const VERZIJA = "1.9.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -2028,12 +2028,14 @@ async function ekranSpoljni(p, korak) {
     let telo;
     if (korak === "podaci") telo = korakPodaci(p);
     else if (korak === "delovi") {
-        const delovi = p.delovi || [], mat = [...new Set(delovi.map(d => d.materijal || "(bez materijala)"))];
+        const delovi = p.delovi || [], mat = [...new Set(delovi.map(d => d.materijal || "(bez materijala)"))], sp = spojeniPregled(delovi);
         telo = h("div", {},
             h("p", { class: "opis" }, `Izvor: ${p.izvor || "–"} · ${delovi.length} vrsta delova, ${delovi.reduce((a, d) => a + d.kol, 0)} komada. Okov se računa po ⚙ pravilima prepoznavanja (po nazivu dela).`),
+            sp.komada ? h("p", { class: "opis upozorenje" }, `🔗 Spojeni delovi 36 mm: ${sp.komada} kom – svaki se pravi od 2 iverice po 18 mm (u krojnoj listi ${sp.komada * 2} kom, napomena „SPOJITI“). Kant ABS 2/42 u dezenu iverice: ${String(sp.kantM).replace(".", ",")} m.`) : null,
             ...mat.map(m => h("section", { class: "karta" }, h("h2", {}, m),
                 ...delovi.filter(d => (d.materijal || "(bez materijala)") === m).map(d => h("div", { class: "el-red" },
-                    h("span", { style: "flex:1" }, d.naziv + (d.element ? h("small", { class: "sitno" }, " · " + d.element).textContent : "")),
+                    h("span", { style: "flex:1" }, d.naziv + (d.element ? h("small", { class: "sitno" }, " · " + d.element).textContent : ""),
+                        jeSpojen(d) ? h("small", { class: "sitno", style: "display:block" }, `🔗 spojiti 2 × 18 mm${Object.values(d.kant || {}).some(Boolean) ? ` · kant ${kant242(d.materijal)}` : " · bez kanta"}`) : null),
                     h("span", { class: "sitno" }, `${d.kol} × ${Math.round(d.duzina * 10)}×${Math.round(d.sirina * 10)}×${Math.round(d.debljina * 10)}mm`))))));
     } else {
         const r = await obracunSpoljnog(p), m = materijal(p, await dezeni()), co = p.ceneOpcije = opcijeCene(p);
@@ -2052,7 +2054,7 @@ async function ekranSpoljni(p, korak) {
                         onchange: e => { co[k] = e.target.value === "" ? null : Number(e.target.value); if (k === "km") co.kmRucno = e.target.value !== ""; sacuvaj(); crtaj(); } }));
                     const pomoc = h("details", { class: "detalji" }, h("summary", {}, "🛣 Prevoz (km, spratovi) i ostale naplate"),
                         h("div", { class: "dve" }, brojO("Kilometara (u jednom pravcu)", "km"), brojO("Spratova bez lifta", "sprat"), brojO("Cena po spratu (din)", "spratCena"), brojO("Ostale naplate (din)", "dodatno")));
-                    const crtaj = async () => { const r2 = await obracunSpoljnog(p); el.replaceChildren(karticaObracuna(r2, co, () => { sacuvaj(); crtaj(); }, pomoc,
+                    const crtaj = async () => { const r2 = await obracunSpoljnog(p); el.replaceChildren(...r2.napomeneIzrade.map(t => h("p", { class: "opis upozorenje" }, "🔗 " + t)), karticaObracuna(r2, co, () => { sacuvaj(); crtaj(); }, pomoc,
                         h("details", { class: "detalji" }, h("summary", {}, `Sve stavke (${r2.stavke.length})`), h("table", { class: "stavke" }, h("tbody", {}, ...r2.stavke.map(x => h("tr", {}, h("td", {}, x.naziv), h("td", {}, `${String(x.kol).replace(".", ",")} ${x.jed}`), h("td", {}, din(x.iznos))))))))); };
                     const l = otvoriList("🧮 Obračun", el); l.zatvori = prikazi; crtaj(); }),
                 alat("🖨", "Štampa", () => otvoriList("🖨 Štampa i PDF", karticaStampe(p, m, () => null)))));
@@ -2439,7 +2441,7 @@ async function stampaTrebovanja(p, m, zadnji) {
 // 📐 krojna lista (po materijalu; kant trake kao oznake K1, K2… sa legendom)
 async function stampaKrojne(p, m) {
     const { pdfDokument } = await import("./izvestaj.js");
-    const pk = p.vrsta === "spoljni" ? { model: true, krojnaLista: (p.delovi || []).map(x => ({ ...x, kom: x.kol })) } : await paketProjekta(p, { saSlikama: false });
+    const pk = p.vrsta === "spoljni" ? { model: true, krojnaLista: krojnaSpoljnog(p.delovi) } : await paketProjekta(p, { saSlikama: false });
     if (!pk.model) throw new Error("projekat još nema raspored");
     const lista = pk.krojnaLista || [], logo = await ucitajLogo();
     const kantovi = [...new Set(lista.flatMap(x => [x.kant.d1, x.kant.d2, x.kant.s1, x.kant.s2]).filter(Boolean))];
@@ -2564,7 +2566,7 @@ async function izveziFajl(p) {
 // Krojna lista sa kantovima (CSV za Excel, po principu OpenCutList: kant na ivicama dužine i širine)
 async function izveziZaMasinu(p) {
     const { krojnaZaMasinu, FORMATI_MASINE } = await import("./model3d.js");
-    const lista = p.vrsta === "spoljni" ? (p.delovi || []).map(x => ({ ...x, kom: x.kol })) : (await paketProjekta(p, { saSlikama: false })).krojnaLista;
+    const lista = p.vrsta === "spoljni" ? krojnaSpoljnog(p.delovi, { zaMasinu: true }) : (await paketProjekta(p, { saSlikama: false })).krojnaLista;
     if (!lista || !lista.length) { poruka("Prvo izaberite raspored i dezene."); return; }
     const f = podesavanja().formatMasine || "bnest", ime = (FORMATI_MASINE.find(([k]) => k === f) || ["", ""])[1];
     sacuvajBlob(new Blob([krojnaZaMasinu(lista, f)], { type: "text/csv;charset=utf-8" }), imeFajla(p, "csv").replace(/\.csv$/, `-rover-${f}.csv`));
