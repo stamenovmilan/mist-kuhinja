@@ -275,6 +275,89 @@ Nova verzija je učitana (restart nije potreban).")
       [ploce, ostalo]
     end
 
+    # ---------- skica za aplikaciju (PDF ponude, obračun, krojna lista): 3D (trenutni pogled), spreda i odozgo ----------
+    # Na svaki pogled se privremeno dodaju kote spoljnih mera (širina, visina, dubina); posle slikanja se operacija poništi,
+    # pa kote nestaju, a kamera i izbor se vraćaju kako su bili. Slike su JPEG (data URL), mere u cm.
+    def skice_modela(model)
+      view = model.active_view
+      izbor = model.selection.to_a.select { |e| e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance) }
+      ents = izbor.empty? ? model.active_entities.to_a.select { |e| (e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)) && !e.hidden? } : izbor
+      return nil if ents.empty?
+      bb = Geom::BoundingBox.new
+      ents.each { |e| bb.add(e.bounds) }
+      cm = ->(v) { (v.to_f * 2.54).round(1) }
+      mere = { "sirina" => cm.(bb.width), "dubina" => cm.(bb.height), "visina" => cm.(bb.depth) }
+      cam = view.camera
+      stara = [cam.eye, cam.target, cam.up, cam.perspective?, cam.perspective? ? cam.fov : cam.height]
+      stari_izbor = model.selection.to_a
+      mn = bb.min
+      mx = bb.max
+      c = bb.center
+      r = [bb.diagonal * 0.07, 8.cm].max
+      tacka = ->(x, y, z) { Geom::Point3d.new(x, y, z) }
+      # kote po pogledu: [od, do, pomeraj]
+      kote = {
+        "3d" => [[tacka.(mn.x, mn.y, mn.z), tacka.(mx.x, mn.y, mn.z), [0, -r, 0]], [tacka.(mn.x, mn.y, mn.z), tacka.(mn.x, mn.y, mx.z), [-r, 0, 0]], [tacka.(mn.x, mn.y, mn.z), tacka.(mn.x, mx.y, mn.z), [-r, 0, 0]]],
+        "spreda" => [[tacka.(mn.x, mn.y, mn.z), tacka.(mx.x, mn.y, mn.z), [0, 0, -r]], [tacka.(mn.x, mn.y, mn.z), tacka.(mn.x, mn.y, mx.z), [-r, 0, 0]]],
+        "odozgo" => [[tacka.(mn.x, mn.y, mx.z), tacka.(mx.x, mn.y, mx.z), [0, -r, 0]], [tacka.(mn.x, mn.y, mx.z), tacka.(mn.x, mx.y, mx.z), [-r, 0, 0]]]
+      }
+      d = bb.diagonal * 3
+      kamere = {
+        "spreda" => Sketchup::Camera.new(tacka.(c.x, c.y - d, c.z), c, Z_AXIS, false),
+        "odozgo" => Sketchup::Camera.new(tacka.(c.x, c.y, c.z + d), c, Y_AXIS, false)
+      }
+      nazivi = { "3d" => "3D pogled", "spreda" => "Spreda", "odozgo" => "Odozgo" }
+      # mere svakog parčeta (dužina × širina × debljina, mm) – natpis u sredini parčeta na 3D pogledu i nacrtu spreda
+      oznake = []
+      skupi = lambda do |lista, tr|
+        lista.each do |e|
+          next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
+          next if e.hidden?
+          defn = e.respond_to?(:definition) ? e.definition : e.entities.parent
+          t = tr * e.transformation
+          if defn.entities.grep(Sketchup::Face).size >= 6 && defn.entities.grep(Sketchup::Group).empty? && defn.entities.grep(Sketchup::ComponentInstance).empty?
+            b = defn.bounds
+            m = [b.width, b.height, b.depth].map { |v| (v.to_f * 25.4).round }.sort.reverse
+            # tačka natpisa je na prednjem licu parčeta (vidi se spreda i u 3D)
+            wb = Geom::BoundingBox.new
+            8.times { |i| wb.add(b.corner(i).transform(t)) }
+            oznake << [Geom::Point3d.new(wb.center.x, wb.min.y, wb.center.z), "#{m[0]}×#{m[1]}×#{m[2]}"]
+          else
+            skupi.call(defn.entities, t)
+          end
+        end
+      end
+      skupi.call(ents, Geom::Transformation.new)
+      slike = []
+      model.start_operation("MiSt skica", true)
+      begin
+        model.selection.clear
+        %w[3d spreda odozgo].each do |v|
+          dim = kote[v].map { |a, b, o| model.active_entities.add_dimension_linear(a, b, Geom::Vector3d.new(*o)) }
+          dim += oznake.map { |pt, s| model.active_entities.add_text(s, pt, Geom::Vector3d.new(r * 0.3, -r, r * 0.3)) } if v != "odozgo"
+          view.camera = kamere[v] if kamere[v]
+          view.zoom(ents + dim)
+          put = File.join(Dir.tmpdir, "mist_skica_#{v}_#{SecureRandom.hex(4)}.jpg")
+          visina = (1400.0 * view.vpheight / [view.vpwidth, 1].max).round
+          view.write_image(filename: put, width: 1400, height: visina, antialias: true, compression: 0.85, transparent: false)
+          slike << { "naziv" => nazivi[v], "slika" => "data:image/jpeg;base64," + Base64.strict_encode64(File.binread(put)) }
+          File.delete(put) rescue nil
+          model.active_entities.erase_entities(dim)
+        end
+      ensure
+        model.abort_operation
+        k = Sketchup::Camera.new(stara[0], stara[1], stara[2])
+        k.perspective = stara[3]
+        if stara[3] then k.fov = stara[4] else k.height = stara[4] end
+        view.camera = k
+        model.selection.add(stari_izbor.select(&:valid?)) unless stari_izbor.empty?
+      end
+      { "slike" => slike, "mere" => mere }
+    rescue StandardError => e
+      puts "MiSt skica: #{e.message}"
+      nil
+    end
+
     # izvoz delova modela u fajl za aplikaciju (telefon, Windows): „📂 Otvori fajl“ u aplikaciji pravi projekat sa krojnom listom, okovom i ponudom
     def izvezi_delove_json
       model = Sketchup.active_model
@@ -284,7 +367,8 @@ Nova verzija je učitana (restart nije potreban).")
       put = UI.savepanel("Sačuvaj model za aplikaciju MiSt", Dir.home, "#{ime}.mist-skp.json")
       return unless put
       put += ".json" unless put =~ /\.json\z/i
-      File.write(put, JSON.pretty_generate({ "format" => "mist-skp-delovi", "verzija" => 1, "ime" => ime, "delovi" => ploce, "ostalo" => ostalo }), mode: "w:UTF-8")
+      skice = skice_modela(model)
+      File.write(put, JSON.pretty_generate({ "format" => "mist-skp-delovi", "verzija" => 1, "ime" => ime, "delovi" => ploce, "ostalo" => ostalo, "skice" => skice }), mode: "w:UTF-8")
       UI.messagebox("Sačuvano: #{ploce.size} vrsta ploča#{ostalo.empty? ? '' : ", #{ostalo.size} ostalo (prozor, uređaji)"}.\n#{put}\n\nU aplikaciji: „📂 Otvori fajl“ i izaberite ovaj fajl.")
     rescue StandardError => e
       UI.messagebox("Izvoz nije uspeo:\n#{e.message}")
@@ -296,7 +380,8 @@ Nova verzija je učitana (restart nije potreban).")
       return UI.messagebox("U modelu (ili izboru) nema ploča – izaberite kuhinju ili ostavite prazan izbor za ceo model.") if delovi.empty?
       ime = File.basename(model.path.to_s, ".skp")
       ime = "Kuhinja iz SketchUp-a" if ime.empty?
-      @na_cekanju = [JSON.generate(delovi), ime]
+      skice = skice_modela(model)
+      @na_cekanju = [JSON.generate(delovi), ime, skice ? JSON.generate(skice) : nil]
       if @dlg && @dlg.visible?
         posalji_na_cekanju
       else
@@ -311,9 +396,9 @@ Nova verzija je učitana (restart nije potreban).")
         @dlg.execute_script("window.mistUvoziProstor && window.mistUvoziProstor(#{JSON.generate(json)}, #{JSON.generate(ime)})")
       end
       return unless @dlg && @na_cekanju
-      json, ime = @na_cekanju
+      json, ime, skice = @na_cekanju
       @na_cekanju = nil
-      @dlg.execute_script("window.mistUvoziDelove && window.mistUvoziDelove(#{JSON.generate(json)}, #{JSON.generate(ime)})")
+      @dlg.execute_script("window.mistUvoziDelove && window.mistUvoziDelove(#{JSON.generate(json)}, #{JSON.generate(ime)}, #{JSON.generate(skice)})")
     end
 
     # ---------- analiza nacrtanog prostora → mere u aplikaciji → predlozi → kuhinja na zidovima ----------

@@ -137,11 +137,12 @@ export async function pdfDokument({ naslov, podnaslov = "", logo = null, blokovi
         if (logo) { const k = (kratko ? 56 : 96) / logo.height; s.g.drawImage(logo, M, s.y, logo.width * k, logo.height * k); }
         const x0 = M + (logo ? (kratko ? 76 : 120) : 0);
         font(kratko ? 24 : 40, 700); s.g.fillStyle = "#3a2a1c"; s.g.fillText(naslov, x0, s.y + (kratko ? 38 : 48));
-        if (!kratko && podnaslov) { font(22); s.g.fillStyle = "#666"; s.g.fillText(podnaslov, x0, s.y + 84); }
-        s.y += kratko ? 72 : 116;
+        const linije = String(podnaslov || "").split("\n").filter(Boolean);
+        if (!kratko) linije.forEach((t, i) => { font(22, i === 0 && linije.length > 1 ? 700 : 400); s.g.fillStyle = i === 0 && linije.length > 1 ? "#3a2a1c" : "#666"; s.g.fillText(t, x0, s.y + 84 + i * 30); });
+        s.y += kratko ? 72 : 116 + Math.max(0, linije.length - 1) * 30;
         s.g.fillStyle = "#c9a27a"; s.g.fillRect(M, s.y - 10, sir, 3);
     }
-    const podnozje = () => { font(18); s.g.fillStyle = "#999"; s.g.fillText(`MiSt Enterijer · ${naslov === "MiSt Enterijer" ? podnaslov.toLowerCase() : naslov} · strana ${strane.length + 1}`, M, A4.h - 40); };
+    const podnozje = () => { font(18); s.g.fillStyle = "#999"; s.g.fillText(`MiSt Enterijer · ${naslov === "MiSt Enterijer" ? String(podnaslov).split("\n")[0].toLowerCase() : naslov}${String(podnaslov).includes("\n") ? " · " + String(podnaslov).split("\n").slice(naslov === "MiSt Enterijer" ? 1 : 0).join(" · ") : ""} · strana ${strane.length + 1}`, M, A4.h - 40); };
     const nova = () => { podnozje(); strane.push(s.c); s = novaStrana(); zaglavlje(true); };
     const mesto = h => { if (s.y + h > A4.h - M - 40) nova(); };
     const pisi = (t, vel = 22, deb = 400, boja = "#222", x = M, sirina = sir) => {

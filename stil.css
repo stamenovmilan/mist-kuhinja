@@ -12,6 +12,10 @@ a { color: var(--hrast); }
 .brend { display: flex; align-items: center; gap: 10px; color: var(--tx); text-decoration: none; font-weight: 700; }
 .brend img { width: 36px; height: 36px; border-radius: 9px; }
 .brend small { display: block; font-weight: 400; font-size: .75rem; color: var(--mu); }
+.skica-red { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.skica-red figure { margin: 0; text-align: center; }
+.skica-red img { width: 100%; max-height: 260px; object-fit: contain; background: #fff; border-radius: 8px; border: 1px solid var(--ivica); cursor: zoom-in; }
+.brend small .podnaslov-projekat { display: block; overflow: hidden; text-overflow: ellipsis; opacity: .8; }
 .sitno { font-size: .72rem; color: var(--mu); }
 main { max-width: 760px; margin: 0 auto; padding: 14px; }
 h1 { font-size: 1.35rem; margin: 6px 0 12px; }
