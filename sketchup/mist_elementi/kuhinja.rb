@@ -870,6 +870,58 @@ Nova verzija je učitana (restart nije potreban).")
       dodaj_posmatraca
     end
 
+
+    # ---------- Jedan korpus: prozor aplikacije (#/korpus) sa svim podešavanjima; korpus prati miš, klik ga spušta ----------
+    def otvori_jedan_korpus
+      url = adresa_aplikacije(citaj("app_url")).sub(/#.*\z/, "")
+      if @dlg_korpus && @dlg_korpus.visible? then @dlg_korpus.bring_to_front; return end
+      @dlg_korpus = UI::HtmlDialog.new(dialog_title: "MiSt – Jedan korpus", preferences_key: "MiSt_Jedan_korpus", width: 1150, height: 780,
+                                       min_width: 400, min_height: 500, resizable: true, style: UI::HtmlDialog::STYLE_WINDOW)
+      @dlg_korpus.add_action_callback("ubaci_korpus") { |_c, json| ubaci_korpus(JSON.parse(json)) }
+      @dlg_korpus.set_url(url + "#/korpus")
+      @dlg_korpus.show
+    end
+
+    def ubaci_korpus(paket)
+      m = paket["model"]
+      raise "Korpus nije napravljen." unless m && m["elementi"] && !m["elementi"].empty?
+      model = Sketchup.active_model
+      model.start_operation("MiSt: jedan korpus", true)
+      mats = materijali(model, m)
+      definicije = postojece_definicije(model)
+      zid = { "pocetak" => [0, 0], "pravac" => [1, 0], "normala" => [0, 1] }
+      naziv = paket["naziv"].to_s.strip
+      naziv = "Korpus" if naziv.empty?
+      defn = model.definitions.add("MiSt – #{naziv}")
+      defn.set_attribute("mist", "vrsta", "jedan_korpus")
+      broj = 0
+      m["elementi"].each do |el|
+        g = defn.entities.add_group
+        g.name = el["naziv"].to_s
+        g.set_attribute("mist", "vrsta", "korpus")
+        fioke = {}
+        el["delovi"].each do |d|
+          cilj = g
+          if d["fioka"]
+            cilj = fioke[d["fioka"]] ||= begin
+              fg = g.entities.add_group
+              fg.name = d["fioka"] == "ispod rerne" ? "Fioka ispod rerne" : "Fioka #{d['fioka']}"
+              fg.set_attribute("mist", "vrsta", "fioka")
+              fg
+            end
+          end
+          ploca(cilj.entities, d, 0, zid, mats, definicije)
+          broj += 1
+        end
+      end
+      model.commit_operation
+      # korpus prati miš (tačka miša = zadnji levi donji ugao, kod zida i na podu); klik ga spušta; više komada – klik za svaki, Esc završava
+      model.place_component(defn, paket["kolicina"].to_i > 1)
+      puts "MiSt Nameštaj: jedan korpus „#{naziv}“ – #{broj} ploča"
+    rescue StandardError => e
+      begin model.abort_operation rescue nil end if model
+      UI.messagebox("Ubacivanje korpusa nije uspelo:\n#{e.message}")
+    end
     # ---------- izmena na mestu (bez ponovnog uvoza cele kuhinje) ----------
     # kuhinja (koren) i kad je korisnik stavi u drugu grupu ili komponentu
     def nadji_koren(pid = nil, ents = Sketchup.active_model.entities, dubina = 0)
@@ -1020,6 +1072,7 @@ Nova verzija je učitana (restart nije potreban).")
     unless file_loaded?(__FILE__)
       meni = UI.menu("Extensions").add_submenu("MiSt Nameštaj")
       meni.add_item("Otvori aplikaciju MiSt Nameštaj…") { MiSt::Kuhinja.otvori_aplikaciju }
+      meni.add_item("Jedan korpus (podešavanja → ubaci u model)…") { MiSt::Kuhinja.otvori_jedan_korpus }
       meni.add_separator
       meni.add_item("Uvezi projekat iz fajla (.mist)…") { MiSt::Kuhinja.uvezi_iz_fajla }
       meni.add_item("Uvezi projekat sa GitHub-a…") { MiSt::Kuhinja.uvezi_sa_githuba }

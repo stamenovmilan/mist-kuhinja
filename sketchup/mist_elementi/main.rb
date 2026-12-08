@@ -6,7 +6,7 @@ require File.join(File.dirname(__FILE__), 'kuhinja')
 
 module MiSt
   module Elementi
-    VERZIJA = "1.24.0".freeze
+    VERZIJA = "1.25.0".freeze
     FASCIKLA = File.dirname(__FILE__)
     FAJLOVI_KODA = %w[kuhinja main].freeze
 
@@ -55,7 +55,7 @@ module MiSt
       file_loaded(__FILE__)
     end
 
-    # Traka sa alatima „MiSt Nameštaj“: ikonica otvara aplikaciju MiSt Nameštaj.
+    # Traka sa alatima „MiSt Nameštaj“: prva ikonica otvara aplikaciju MiSt Nameštaj, druga (pored nje) „Jedan korpus“.
     # Stara traka „MiSt Elementi“ (prepoznavanje) se sakriva ako je još otvorena u ovom pokretanju.
     def napravi_traku
       if @traka
@@ -66,17 +66,44 @@ module MiSt
         end
         @traka = nil
       end
-      return @traka_kuhinja if @traka_kuhinja
-      cmd = UI::Command.new("Otvori MiSt Nameštaj") { MiSt::Kuhinja.otvori_aplikaciju }
-      ikona = File.join(FASCIKLA, "ikone", "kuhinja.svg")
-      cmd.small_icon = ikona
-      cmd.large_icon = ikona
-      cmd.tooltip = "Otvori aplikaciju MiSt Nameštaj"
-      cmd.status_bar_text = "Otvara aplikaciju MiSt Nameštaj u prozoru SketchUp-a."
-      traka = UI::Toolbar.new("MiSt Nameštaj")
-      traka.add_item(cmd)
-      traka.get_last_state == TB_NEVER_SHOWN ? traka.show : traka.restore
-      @traka_kuhinja = traka
+      unless @traka_kuhinja
+        cmd = UI::Command.new("Otvori MiSt Nameštaj") { MiSt::Kuhinja.otvori_aplikaciju }
+        ikona = File.join(FASCIKLA, "ikone", "kuhinja.svg")
+        cmd.small_icon = ikona
+        cmd.large_icon = ikona
+        cmd.tooltip = "Otvori aplikaciju MiSt Nameštaj"
+        cmd.status_bar_text = "Otvara aplikaciju MiSt Nameštaj u prozoru SketchUp-a."
+        traka = UI::Toolbar.new("MiSt Nameštaj")
+        traka.add_item(cmd)
+        @traka_kuhinja = traka
+        @traka_nova = true
+      end
+      # dugme „Jedan korpus“ (dodaje se i posle ažuriranja dodatka, bez restarta SketchUp-a)
+      unless @dugme_korpus
+        k = UI::Command.new("Jedan korpus") { MiSt::Kuhinja.otvori_jedan_korpus }
+        ikona_k = File.join(FASCIKLA, "ikone", "korpus.svg")
+        k.small_icon = ikona_k
+        k.large_icon = ikona_k
+        k.tooltip = "Jedan korpus"
+        k.status_bar_text = "Izaberite i podesite jedan korpus (kuhinja ili garderober) i ubacite ga u model – prati miš, klik ga spušta."
+        @traka_kuhinja.add_item(k)
+        @dugme_korpus = k
+        unless @traka_nova
+          begin
+            if @traka_kuhinja.visible?
+              @traka_kuhinja.hide
+              @traka_kuhinja.show
+            end
+          rescue StandardError
+            nil
+          end
+        end
+      end
+      if @traka_nova
+        @traka_kuhinja.get_last_state == TB_NEVER_SHOWN ? @traka_kuhinja.show : @traka_kuhinja.restore
+        @traka_nova = false
+      end
+      @traka_kuhinja
     rescue StandardError => e
       puts "MiSt Nameštaj: traka sa alatima nije napravljena (#{e.message})"
       nil

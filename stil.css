@@ -417,3 +417,12 @@ nav.koraci, .dno-omot, .donji-red { flex-shrink: 0; }
 .obr-ukupno { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
 .obr-ukupno > div { display: flex; justify-content: space-between; align-items: center; background: var(--hrast); color: #1a1410; border-radius: 10px; padding: 10px 14px; font-weight: 700; }
 .crtez-garderobera { width: 100%; height: auto; display: block; margin: 0 auto; }
+
+/* Jedan korpus (SketchUp: Extensions → MiSt Nameštaj → Jedan korpus) */
+.jedan-raspored { display: grid; gap: 14px; grid-template-columns: 1fr; }
+@media (min-width: 900px) { .jedan-raspored { grid-template-columns: minmax(320px, 420px) 1fr; align-items: start; } .jedan-pregled { position: sticky; top: 8px; } }
+.jedan-forma { display: flex; flex-direction: column; gap: 8px; }
+.polje-jedan { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.polje-jedan input, .polje-jedan select { width: 100%; box-sizing: border-box; }
+.red-jedan { display: flex; gap: 8px; }
+.jedan-pregled svg { display: block; }

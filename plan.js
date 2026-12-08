@@ -673,3 +673,49 @@ export function uzSlepiUgao(z, i) {
     const prvi = red.findIndex(x => !x.prazno || x.maska);
     return (z.pocetak || 0) > 0 && i === prvi;
 }
+// ===== Jedan korpus (SketchUp: Extensions → MiSt Nameštaj → Jedan korpus) – svi postojeći korpusi kuhinje, svaki sa svojim podešavanjima =====
+export const VRSTE_JEDNOG = [
+    ["donji", "Donji sa vratima"], ["fiokar", "Fiokar"], ["sudopera", "Element sudopere"], ["rerna", "Element za ugradnu rernu"], ["zica", "Element za žicu"],
+    ["masina", "Front mašine za sudove"], ["donjiUgao", "Donji ugaoni – slepi ugao"], ["gornji", "Gornji sa vratima"], ["aspirator", "Gornji za aspirator"],
+    ["gornjiUgao", "Gornji ugaoni – slepi ugao"], ["boks", "Boks (klapna nagore)"], ["iznadFriz", "Gornji iznad frižidera"], ["visokar", "Visokar (ostava)"],
+    ["frizVisokar", "Visokar za ugradni frižider"], ["stub", "Stub (rerna / mikrotalasna)"]];
+// podrazumevane mere po vrsti (cm): širina, visina, dubina
+export function mereJednog(vrsta) {
+    const S = STANDARD, gornji = ["gornji", "aspirator", "gornjiUgao"].includes(vrsta);
+    if (vrsta === "donjiUgao") return { sirina: UGAO.donjiSirina, visina: S.donjiVisina, dubina: S.donjiDubina };
+    if (vrsta === "gornjiUgao") return { sirina: UGAO.gornjiSirina, visina: S.gornjiVisina, dubina: S.gornjiDubina };
+    if (vrsta === "boks") return { sirina: 60, visina: 35, dubina: 45 };
+    if (vrsta === "iznadFriz") return { sirina: 60, visina: 40, dubina: FRIZIDER.korpusIznadDubina };
+    if (["visokar", "frizVisokar", "stub"].includes(vrsta)) return { sirina: 60, visina: 210, dubina: S.visokarDubina };
+    if (vrsta === "sudopera") return { sirina: 80, visina: S.donjiVisina, dubina: S.donjiDubina };
+    return { sirina: 60, visina: gornji ? S.gornjiVisina : S.donjiVisina, dubina: gornji ? S.gornjiDubina : S.donjiDubina };
+}
+// o: sirina, visina, dubina, vrata (1/2), police, fioke ("A"/"B"/"C"), led, rerna, mikro (stub)
+export function jedanKorpus(vrsta, o = {}) {
+    const m = { ...mereJednog(vrsta) };
+    for (const k of ["sirina", "visina", "dubina"]) if (Number(o[k]) > 0) m[k] = Math.round(Number(o[k]) * 10) / 10;
+    const W = m.sirina, vr = Number(o.vrata) === 1 || Number(o.vrata) === 2 ? Number(o.vrata) : (W >= 60 ? 2 : 1);
+    const pol = Number.isFinite(Number(o.police)) && o.police !== "" && o.police != null ? Math.max(0, Math.min(8, Number(o.police))) : null;
+    const led = !!o.led, base = { sirina: W, visina: m.visina, dubina: m.dubina, x: 0, jedan: true };
+    const S = STANDARD, gDno = S.nogice + S.donjiVisina + S.radnaDebljina + S.razmak;
+    let e;
+    if (vrsta === "donji") e = element({ ...base, naziv: `Donji element ${W}`, vrsta: vr > 1 ? "Donji dvokrilni" : "Donji jednokrilni", frontCount: vr, shelfCount: pol ?? 1 });
+    else if (vrsta === "fiokar") { const f = ["A", "B", "C"].includes(o.fioke) ? o.fioke : "A";
+        e = element({ ...base, naziv: `Fiokar ${W}`, vrsta: "Fiokar", frontCount: 0, drawerCount: f === "B" ? 3 : 4, dveDuboke: f === "C", shelfCount: 0 }); }
+    else if (vrsta === "sudopera") e = element({ ...base, naziv: `Element sudopere ${W}`, vrsta: "Element sudopere", frontCount: vr, shelfCount: 0, hasSink: true });
+    else if (vrsta === "rerna") e = element({ ...base, naziv: `Element za rernu ${W}`, vrsta: "Element za ugradnu rernu", frontCount: 0, drawerCount: 1, shelfCount: 0, rerna: true, ploca: true });
+    else if (vrsta === "zica") e = element({ ...base, naziv: `Element za žicu ${W}`, vrsta: "Element za žicu", frontCount: 1, shelfCount: 0, zica: true, rucnoVrata: true });
+    else if (vrsta === "masina") e = element({ ...base, naziv: `Mašina za sudove ${W}`, vrsta: "Front mašine za sudove", frontCount: 1, shelfCount: 0, masina: true });
+    else if (vrsta === "donjiUgao") e = element({ ...base, naziv: `Ugaoni element (slepi ugao) ${W}`, vrsta: "Donji ugaoni – slepi ugao", frontCount: 1, slepiUgao: 1, slepoCm: Math.min(UGAO.donjiSlepo, W - 20), shelfCount: pol ?? 1, ugao: true, slepoDesno: true });
+    else if (vrsta === "gornji") e = element({ ...base, naziv: `Gornji ${vr > 1 ? "dvokrilni" : "jednokrilni"} ${W}`, vrsta: vr > 1 ? "Gornji dvokrilni" : "Gornji jednokrilni", tip: "GORNJI", frontCount: vr, shelfCount: pol ?? policeGornjih(), led, ledM: led ? W / 100 : 0, zOd: gDno });
+    else if (vrsta === "aspirator") e = element({ ...base, naziv: `Gornji za aspirator ${W}`, vrsta: "Gornji za aspirator", tip: "GORNJI", frontCount: vr, shelfCount: pol ?? 1, aspirator: true, zOd: gDno + MASKA_ASPIRATORA, maskaAsp: MASKA_ASPIRATORA });
+    else if (vrsta === "gornjiUgao") e = element({ ...base, naziv: `Gornji ugaoni (slepi ugao) ${W}`, vrsta: "Gornji ugaoni – slepi ugao", tip: "GORNJI", frontCount: 1, slepiUgao: 1, slepoCm: Math.min(UGAO.gornjiSlepo, W - 20), shelfCount: pol ?? policeGornjih(), ugao: true, slepoDesno: true, led, ledM: led ? (W - UGAO.gornjiSlepo) / 100 : 0, zOd: gDno });
+    else if (vrsta === "boks") e = element({ ...base, naziv: `Boks ${W}`, vrsta: "Boks (klapna nagore)", tip: "GORNJI", boks: true, frontCount: 1, shelfCount: 0, amortizer: true, zOd: gDno + S.gornjiVisina + MASKA_BOKSA });
+    else if (vrsta === "iznadFriz") e = element({ ...base, naziv: `Gornji iznad frižidera ${W}`, vrsta: "Gornji iznad frižidera", tip: "GORNJI", frontCount: vr, shelfCount: pol ?? 0, zOd: FRIZIDER.visina + FRIZIDER.razmakGore, iznadFrizidera: true });
+    else if (vrsta === "visokar") e = element({ ...base, naziv: `Visokar ${W}`, vrsta: "Visokar (ostava)", tip: "PLAKAR", frontCount: vr, shelfCount: pol ?? 4 });
+    else if (vrsta === "frizVisokar") e = element({ ...base, naziv: `Visokar za frižider ${W}`, vrsta: "Visokar za ugradni frižider", tip: "PLAKAR", frontCount: vr, vrataPoVisini: true, shelfCount: pol ?? 1 });
+    else if (vrsta === "stub") { const rer = o.rerna !== false, mik = !!o.mikro || !rer;
+        e = stubElement(m.visina, rer, mik, W, { dubinaRucna: m.dubina, stubFiokar: ["A", "B", "C"].includes(o.fioke) ? o.fioke : "C" }); e.x = 0; e.jedan = true; }
+    else throw new Error("Nepoznata vrsta korpusa: " + vrsta);
+    return e;
+}
