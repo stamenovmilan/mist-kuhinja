@@ -31,6 +31,24 @@ export async function obrisiSaGithuba(id) {
     const put = `/contents/${FASCIKLA}/${encodeURIComponent(id)}.mist`, staro = await zahtev(put, { prazno404: true });
     if (staro && staro.sha) await zahtev(put, { method: "DELETE", body: JSON.stringify({ message: `MiSt: obrisan projekat ${id}`, sha: staro.sha }) });
 }
+// spisak obrisanih (projekti/obrisani.json: { id: datum }) – svaki uređaj briše te projekte kod sebe i ne vraća ih na GitHub
+const OBRISANI = `/contents/${FASCIKLA}/obrisani.json`;
+const izB64 = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(s).replace(/\s/g, "")), c => c.charCodeAt(0))));
+export async function citajObrisane() {
+    const f = await zahtev(OBRISANI, { prazno404: true });
+    return f ? { lista: izB64(f.content) || {}, sha: f.sha } : { lista: {}, sha: null };
+}
+// dodaje id-jeve u spisak (ako je fajl u međuvremenu menjan na drugom uređaju, čita se ponovo)
+export async function dodajObrisane(novi) {
+    for (let pokusaj = 0; pokusaj < 3; pokusaj++) {
+        const { lista, sha } = await citajObrisane();
+        const dodati = Object.entries(novi).filter(([id]) => !lista[id]);
+        if (!dodati.length) return lista;
+        for (const [id, d] of dodati) lista[id] = d;
+        try { await zahtev(OBRISANI, { method: "PUT", body: JSON.stringify({ message: `MiSt: obrisano ${dodati.length}`, content: b64(JSON.stringify(lista)), ...(sha ? { sha } : {}) }) }); return lista; }
+        catch (e) { if (pokusaj === 2) throw e; }
+    }
+}
 export async function posaljiNaGithub(paket) {
     const id = paket.projekat.id, put = `/contents/${FASCIKLA}/${encodeURIComponent(id)}.mist`;
     const staro = await zahtev(put, { prazno404: true });

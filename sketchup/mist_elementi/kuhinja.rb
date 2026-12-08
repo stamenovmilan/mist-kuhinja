@@ -863,6 +863,7 @@ Nova verzija je učitana (restart nije potreban).")
       @dlg.add_action_callback("izaberi_korpus") { |_c, kljuc| izaberi_korpus(kljuc) }
       @dlg.add_action_callback("analiziraj_prostor") { |_c, pid| prostor_za_projekat(pid) }
       @dlg.add_action_callback("spreman") { |_c, _| javi_projekte_u_modelu; posalji_na_cekanju }
+      @dlg.add_action_callback("prepoznaj_model") { |_c, _| prepoznaj_rucni_model }
       @dlg.set_on_closed { ukloni_posmatraca }
       @dlg.set_url(url)
       @dlg.show

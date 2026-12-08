@@ -1,6 +1,6 @@
 {
-    "verzija":  "1.23.0",
-    "objavljeno":  "2026-12-08T08:26:09",
+    "verzija":  "1.24.0",
+    "objavljeno":  "2026-12-08T08:43:15",
     "fajlovi":  [
                     "mist_elementi.rb",
                     "mist_elementi/kuhinja.rb",

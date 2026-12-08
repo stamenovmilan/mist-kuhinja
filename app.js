@@ -15,7 +15,7 @@ import { G, VRSTE_KORPUSA, OPCIJE_GARDEROBERA, planGarderobera, modelGarderobera
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.10.0";
+const VERZIJA = "1.11.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -289,6 +289,7 @@ async function ekranProjekti() {
         h("div", { class: "red" },
             h("button", { class: "glavno rasiri", onclick: noviKupac }, "＋ Novi projekat (kupac)"),
             h("label", { class: "dugme" }, "📂 Otvori fajl", fajl)),
+        h("button", { onclick: uvuciIzSketchupa }, "⬇ Uvuci projekat iz SketchUp-a"),
         h("p", { class: "opis" }, "Prvo upišite kupca (ime, telefon, lokacija), pa u njemu dodajte šta radite: kuhinju, garderober – i više puta."),
         podesavanja().githubToken ? h("button", { onclick: e => sinhronizujGithub(e.currentTarget) }, "☁ Sinhronizuj sa GitHub-om (telefon · SketchUp · web)") : null,
         lista.length ? stranice(kartice, SIROKO.matches ? 12 : 6, k => k, "lista-projekata")
@@ -301,6 +302,15 @@ async function ekranProjekti() {
             poruka("Svi projekti su obrisani."); prikazi();
         } }, "🗑 Obriši sve projekte") : null,
         h("p", { class: "opis", style: "text-align:center" }, "🔒 Slike i podaci se čuvaju samo u ovom telefonu.")));
+}
+// ⬇ projekat iz SketchUp-a: u SketchUp-u dodatak odmah čita otvoreni model (ili izbor); na telefonu/računaru se bira fajl koji je dodatak izvezao
+function uvuciIzSketchupa() {
+    if (window.sketchup && typeof window.sketchup.prepoznaj_model === "function") { poruka("⬇ Čitam model iz SketchUp-a (ploče, skica, mere)…"); window.sketchup.prepoznaj_model(""); return; }
+    const fajl = h("input", { type: "file", accept: ".json,application/json", onchange: e => { const l = document.querySelector(".list"); if (l) l.remove(); uveziFajl(e.target.files[0]); } });
+    otvoriList("⬇ Projekat iz SketchUp-a",
+        h("p", { class: "opis" }, window.sketchup ? "Ovaj SketchUp ima stariji MiSt dodatak. Ažurirajte ga: Extensions → MiSt dodatak → Ažuriraj dodatak, pa dodirnite ponovo." : "U SketchUp-u: Extensions → MiSt Nameštaj → „Izvezi model za aplikaciju (.json – telefon, Windows)…“. Fajl prebacite ovde (Viber, e-pošta, USB) i izaberite ga:"),
+        h("label", { class: "dugme glavno" }, "📂 Izaberi fajl iz SketchUp-a (.json)", fajl),
+        h("p", { class: "opis" }, "Aplikacija pravi projekat sa krojnom listom, okovom, ponudom i skicom (3D, spreda, odozgo sa merama). Kupca birate sa liste ili upišete novog."));
 }
 // ⚙ Podešavanja aplikacije (pre pokretanja projekta): Gemini ključ, uvećanje cene, cene, ergonomija, kurs evra
 function otvoriPodesavanja() {
@@ -417,9 +427,14 @@ async function obrisiProjekat(id, { lokalno = false } = {}) {
     if (p && p.vrsta === "kupac" && !lokalno) for (const x of (await projekti.sve()).filter(x => x.kupacId === id)) await obrisiProjekat(x.id);   // kupac: brišu se i sve njegove stavke
     for (const k of [id, id + "#render"]) for (const s of await slike.zaProjekat(k)) await slike.obrisi(s.id);
     await projekti.obrisi(id);
-    // povezan uređaj: projekat se briše i sa GitHub-a, pa nestaje i sa ostalih uređaja
-    if (!lokalno && podesavanja().githubToken) { try { const g = await import("./github.js"); await g.obrisiSaGithuba(id); } catch (e) { /* bez interneta: ostaje na GitHub-u */ } }
+    if (lokalno) return;
+    // brisanje svuda: id ide u spisak obrisanih (u telefonu, pa na GitHub) – nestaje sa svih uređaja i ne vraća se ni kad je obrisan bez interneta
+    const ob = lokalniObrisani(); ob[id] = new Date().toISOString(); sacuvajObrisane(ob);
+    if (podesavanja().githubToken) { try { const g = await import("./github.js"); await g.obrisiSaGithuba(id); await g.dodajObrisane({ [id]: ob[id] }); } catch (e) { /* bez interneta: šalje se pri sledećoj sinhronizaciji */ } }
 }
+const KLJUC_OBRISANI = "mist-obrisani";
+function lokalniObrisani() { try { return JSON.parse(localStorage.getItem(KLJUC_OBRISANI) || "{}") || {}; } catch (e) { return {}; } }
+function sacuvajObrisane(o) { localStorage.setItem(KLJUC_OBRISANI, JSON.stringify(o)); }
 // ===== Kupac (projekat): ime, telefon, lokacija, rok – i stavke: kuhinje, garderoberi (više puta) =====
 const KUPAC_POLJA = ["telefon", "rok", "lokacija"];
 const ikonaStavke = p => p.vrsta === "garderober" ? "Garderober" : p.vrsta === "spoljni" ? "Iz SketchUp-a" : "Kuhinja";
@@ -2736,7 +2751,16 @@ async function autoSinhronizacija({ tiho = true, javi = () => { } } = {}) {
     let preuzeto = 0, poslato = 0;
     try {
         const g = await import("./github.js");
-        const dalje = await g.listaNaGithubu(), lokalni = await projekti.sve();
+        // obrisani: spisak sa GitHub-a + obrisani ovde (i bez interneta) – brišu se svuda i ne vraćaju se
+        const lok = lokalniObrisani(), ob = await g.citajObrisane();
+        const tomb = Object.keys(lok).some(id => !ob.lista[id]) ? await g.dodajObrisane(lok) : ob.lista;
+        sacuvajObrisane({ ...lok, ...tomb });
+        let dalje = await g.listaNaGithubu(), lokalni = await projekti.sve();
+        for (const f of dalje.filter(f => tomb[f.id])) await g.obrisiSaGithuba(f.id).catch(() => { });
+        const brisano = lokalni.filter(l => tomb[l.id]);
+        for (const l of brisano) await obrisiProjekat(l.id, { lokalno: true });
+        if (brisano.length && (!location.hash || location.hash === "#/")) prikazi();
+        dalje =dalje.filter(f => !tomb[f.id]); lokalni = lokalni.filter(l => !tomb[l.id]);
         const oznaci = async (p, sha) => { p.githubSha = sha; p.githubIzm = p.izmenjen; p.github = new Date().toISOString(); await projekti.sacuvajTiho(p); };
         const posalji = async l => { javi(`☁ šaljem ${++poslato}…`); const r = await g.posaljiNaGithub(await paketProjekta(l)); await oznaci(l, r && r.content && r.content.sha); };
         for (const f of dalje) {
