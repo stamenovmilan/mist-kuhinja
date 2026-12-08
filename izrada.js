@@ -1,0 +1,48 @@
+// Podešavanja izrade: način sklapanja korpusa i fioka i svi zazori (majstor ih menja sam: zupčanik → Podešavanja izrade).
+// Čuvaju se u podešavanjima telefona (p.izrada, mere u mm) i važe za sve projekte: kuhinju (obračun, model, krojna lista) i garderober.
+import { postaviPravilaObracuna } from "./obracun.js";
+import { postaviPravilaModela } from "./model3d.js";
+import { G } from "./garderober.js";
+
+export const NACINI_IZRADE = [
+    { kljuc: "korpus", naziv: "Korpus (donji, visoki, garderober)", izbor: [["naPodnici", "Bočne stoje na podnici (podnica cele širine)"], ["saStrane", "Bočne sa strane podnice (bočne cele visine)"]] },
+    { kljuc: "fioka", naziv: "Kutija fioke", izbor: [["prednjaCela", "Prednja i zadnja celom širinom, bočne između"], ["bocneCele", "Bočne celom dubinom, prednja i zadnja između"]] },
+    { kljuc: "dnoFioke", naziv: "Dno fioke (lesonit)", izbor: [["odozdo", "Kuca se odozdo"], ["utor", "U utor urezan u stranice"]] }
+];
+// [ključ, naziv, podrazumevano mm, grupa]
+export const ZAZORI_IZRADE = [
+    ["fuga", "Fuga između frontova (vrata, fioke)", 3, "Kuhinja"],
+    ["rasponka", "Širina rasponke", 100, "Kuhinja"],
+    ["policaUza", "Polica uža od raspona između stranica", 1, "Kuhinja"],
+    ["policaKraca", "Polica kraća od dubine korpusa", 10, "Kuhinja"],
+    ["klizacZazor", "Kutija fioke uža od unutrašnjosti (klizači, ukupno)", 26, "Kuhinja"],
+    ["fiokaNiza", "Stranica fioke niža od fronta", 50, "Kuhinja i garderober"],
+    ["lesonitManji", "Lesonit (leđa, dno odozdo) manji u krug", 2, "Kuhinja i garderober"],
+    ["lesonit", "Debljina lesonita", 3, "Kuhinja"],
+    ["slepiZazor", "Slepi ugao: vrata uža / slepi front širi", 50, "Kuhinja"],
+    ["utorDub", "Utor za dno fioke: dubina", 8, "Utor (dno fioke u utoru)"],
+    ["utorOd", "Utor: od donje ivice stranice", 10, "Utor (dno fioke u utoru)"],
+    ["utorZazor", "Lesonit manji od dna utora", 1, "Utor (dno fioke u utoru)"],
+    ["zazorVrata", "Zazor vrata u krug", 2, "Garderober"],
+    ["sarka", "Zazor šarke (vrata ispred korpusa)", 2, "Garderober"],
+    ["preklop", "Preklop kliznih krila", 25, "Garderober"],
+    ["mehanizam", "Prostor za klizni mehanizam", 80, "Garderober"],
+    ["kliznoPlice", "Mešana vrata: klizni korpus plići za", 60, "Garderober"],
+    ["policaUvucena", "Polica uvučena od prednje ivice", 10, "Garderober"],
+    ["coklaUvucena", "Cokla uvučena od prednje ivice korpusa", 30, "Garderober"],
+    ["fiokaZazor", "Front fioke u fiokaru: zazor", 2, "Garderober"],
+    ["zazorZid", "Od zida do bočne lajsne / maske", 7, "Garderober"]
+];
+export const IZRADA_PODRAZUMEVANO = { korpus: "naPodnici", fioka: "prednjaCela", dnoFioke: "odozdo", ...Object.fromEntries(ZAZORI_IZRADE.map(([k, , v]) => [k, v])) };
+const G0 = { ...G };
+const GARD = ["zazorVrata", "sarka", "preklop", "mehanizam", "kliznoPlice", "policaUvucena", "coklaUvucena", "fiokaZazor", "zazorZid"];
+
+// mm iz podešavanja → cm u pravila (obračun, model, garderober)
+export function primeniIzradu(izrada = {}) {
+    const p = { ...IZRADA_PODRAZUMEVANO, ...(izrada || {}) }, cm = k => { const v = Number(p[k]); return Number.isFinite(v) && v >= 0 ? v / 10 : IZRADA_PODRAZUMEVANO[k] / 10; };
+    const z = Object.fromEntries(ZAZORI_IZRADE.map(([k]) => [k, cm(k)]));
+    postaviPravilaObracuna({ ...z, korpus: p.korpus, fioka: p.fioka, dnoFioke: p.dnoFioke });
+    postaviPravilaModela(z);
+    for (const k of GARD) G[k] = Number.isFinite(z[k]) ? z[k] : G0[k];
+    return p;
+}

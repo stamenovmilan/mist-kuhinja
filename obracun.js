@@ -19,12 +19,33 @@ const D = 1.8;                                                // debljina ploče
 //        visina stranice fioke = razmak između podnica − 3 cm.
 // Frontovi: 3 mm uži i niži od korpusa (1,5 mm sa svake strane), razmak između fioka 3 mm.
 // Fiokar: uvek 4 fioke – A: 100 + 150 + 150 + duboka; B: 100 + 150 + dve jednake duboke (duboka = ostatak visine). Mere fioka (kutija) – definišu se kasnije.
-const RASPONKA = 10, NISA_RERNE = 59.5, FUGA = 0.3;
+let RASPONKA = 10, FUGA = 0.3; const NISA_RERNE = 59.5;   // menja se u Podešavanjima izrade
 export const COKLA = 9.5;        // cm, visina cokle ispod donjih korpusa
-const LESONIT = 0.3;             // debljina lesonita (HDF) na dnu fioke, cm
-const POLICA_SIRE = 0.1, POLICA_DUB = 1;   // polica: 1 mm uža od raspona između stranica, 10 mm kraća od slobodne dubine
+let LESONIT = 0.3;               // debljina lesonita (HDF) na dnu fioke, cm
+let POLICA_SIRE = 0.1, POLICA_DUB = 1;   // polica: 1 mm uža od raspona između stranica, 10 mm kraća od slobodne dubine
 const FIOKA_RERNE = 50;          // cm, dubina fioke ispod rerne (klizač 500 mm)
-const KLIZAC_ZAZOR = 2.6;        // kutija fioke je uža od unutrašnjosti korpusa za klizače (2 × 13 mm)
+let KLIZAC_ZAZOR = 2.6;          // kutija fioke je uža od unutrašnjosti korpusa za klizače (2 × 13 mm)
+// Podešavanja izrade (zupčanik → Podešavanja izrade): način sklapanja i zazori; važe za sve projekte (kuhinja i garderober)
+// korpus: "naPodnici" (bočne stoje na podnici cele širine) | "saStrane" (bočne do dna, podnica između njih)
+// fioka: "prednjaCela" (prednja i zadnja celom širinom, bočne između) | "bocneCele" (bočne celom dubinom, prednja i zadnja između)
+// dnoFioke: "odozdo" (lesonit se kuca odozdo, manji u krug) | "utor" (lesonit u žlebu urezanom u sve četiri stranice)
+export const KONSTR = { korpus: "naPodnici", fioka: "prednjaCela", dnoFioke: "odozdo", utorDub: 0.8, utorOd: 1, utorZazor: 0.1, lesonitManji: 0.2, fiokaNiza: 5 };
+export function postaviPravilaObracuna(p = {}) {
+    const br = (v, d) => (Number.isFinite(Number(v)) && v !== "" && v != null ? Number(v) : d);
+    FUGA = br(p.fuga, 0.3); RASPONKA = br(p.rasponka, 10); LESONIT = br(p.lesonit, 0.3); POLICA_SIRE = br(p.policaUza, 0.1); POLICA_DUB = br(p.policaKraca, 1);
+    KLIZAC_ZAZOR = br(p.klizacZazor, 2.6); SLEPI_ZAZOR = br(p.slepiZazor, 5);
+    Object.assign(KONSTR, { korpus: p.korpus === "saStrane" ? "saStrane" : "naPodnici", fioka: p.fioka === "bocneCele" ? "bocneCele" : "prednjaCela", dnoFioke: p.dnoFioke === "utor" ? "utor" : "odozdo",
+        utorDub: br(p.utorDub, 0.8), utorOd: br(p.utorOd, 1), utorZazor: br(p.utorZazor, 0.1), lesonitManji: br(p.lesonitManji, 0.2), fiokaNiza: br(p.fiokaNiza, 5) });
+}
+// podnica i bočne stranice korpusa (donji, visoki): po izabranom načinu sklapanja
+const podnicaIStranice = (W, H, Dub) => KONSTR.korpus === "saStrane" ? [["podnica", W - 2 * D, Dub, 1], ["stranica", H, Dub, 2]] : [["podnica", W, Dub, 1], ["stranica", H - D, Dub, 2]];
+// kutija fioke spolja sir × dub: delovi (prednja/zadnja, bočne) i dno od lesonita
+export function kutijaFioke(oznaka, sir, dub, hStranice) {
+    const bc = KONSTR.fioka === "bocneCele", utor = KONSTR.dnoFioke === "utor", m = KONSTR.lesonitManji, u = 2 * (KONSTR.utorDub - KONSTR.utorZazor);
+    return { delovi: [[`fioka ${oznaka} – prednja/zadnja`, bc ? sir - 2 * D : sir, hStranice, 2], [`fioka ${oznaka} – bočna stranica`, bc ? dub : dub - 2 * D, hStranice, 2]],
+        dno: [`fioka ${oznaka} – dno (lesonit${utor ? ", u utoru" : ""})`, utor ? sir - 2 * D + u : sir - 2 * m, utor ? dub - 2 * D + u : dub - 2 * m, 1] };
+}
+export const visinaStraniceFioke = hf => Math.max(3, hf - KONSTR.fiokaNiza - (KONSTR.dnoFioke === "utor" ? 0 : LESONIT));
 export function visineFrontovaFioka(e) {                        // cm, odozgo nadole
     const n = Math.round(e.drawerCount || 0), H = e.visina;
     if (!n) return [];
@@ -44,8 +65,8 @@ function delovi(e) {
     if (e.masina || e.deko) return { korpus: [], ledja: [] };
     const k = [];
     // Stub – korpus sa nišama: podnica cele širine, stranice na njoj, pregrada iznad svake niše (rerna 595 mm, mikrotalasna 380 mm); bez leđa (vazduh)
-    if (e.tip === "NISE") { k.push(["podnica", W, Dub, 1], ["stranica", H - D, Dub, 2], ["pregrada niše", unutra, Dub, (e.rerna ? 1 : 0) + (e.mikrotalasna ? 1 : 0)]); return { korpus: k, ledja: [] }; }
-    let ledja = [["leđa", W - 0.4, H - 0.4, 1]];
+    if (e.tip === "NISE") { k.push(...podnicaIStranice(W, H, Dub), ["pregrada niše", unutra, Dub, (e.rerna ? 1 : 0) + (e.mikrotalasna ? 1 : 0)]); return { korpus: k, ledja: [] }; }
+    let ledja = [["leđa", W - 2 * KONSTR.lesonitManji, H - 2 * KONSTR.lesonitManji, 1]];
     // spoj slepog korpusa sa korpusom na drugom zidu: dupla rasponka 50 mm od dna do vrha – zadnja u dezenu korpusa (šrafi se između korpusa)
     // gornji slepi: umesto rasponki – ploča veličine bočne stranice + 2 cm (širina vrata), šrafi se između gornjeg slepog i susednog korpusa
     if ((e.ugao || e.slepiUgao) && e.tip === "DONJI") k.push(["rasponka ugla (zadnja, vertikalno, dezen korpusa)", RASPONKA_UGLA, H, 1]);
@@ -53,15 +74,15 @@ function delovi(e) {
         k.push(["stranica", H, Dub, 2], ["dno i vrh", unutra, Dub, 2]);
         if (e.shelfCount) k.push(["polica", unutra - POLICA_SIRE, Dub - POLICA_DUB, e.shelfCount]);
     } else if (e.tip === "PLAKAR") {                                   // visoki ormar: kao donji – podnica cele širine, stranice na njoj, gore dve rasponke
-        k.push(["podnica", W, Dub, 1], ["stranica", H - D, Dub, 2], ["rasponka", unutra, RASPONKA, 2]);   // gore dve rasponke 100 mm, kao kod donjih
+        k.push(...podnicaIStranice(W, H, Dub), ["rasponka", unutra, RASPONKA, 2]);   // gore dve rasponke 100 mm, kao kod donjih
         if (e.shelfCount) k.push(["polica", unutra - POLICA_SIRE, Dub - POLICA_DUB, e.shelfCount]);
         if (e.rerna) k.push(["pregrada niše", unutra, Dub, 2]);
     } else {
-        k.push(["podnica", W, Dub, 1], ["stranica", H - D, Dub, 2]);
+        k.push(...podnicaIStranice(W, H, Dub));
         if (e.rerna) {
             const prostor = H - NISA_RERNE - 2 * D;                      // između gornje i donje podnice
             k.push(["gornja podnica (ispod rerne, kraća 50 mm za protok vazduha)", unutra, Dub - 5, 1]);
-            k.push(["fioka ispod rerne – prednja/zadnja", unutra - KLIZAC_ZAZOR, Math.max(5, prostor - 3), 2], ["fioka ispod rerne – bočna stranica", FIOKA_RERNE - 2 * D, Math.max(5, prostor - 3), 2]);
+            k.push(...kutijaFioke("ispod rerne", unutra - KLIZAC_ZAZOR, FIOKA_RERNE, Math.max(5, prostor - 3)).delovi);
         } else k.push([e.hasSink ? "rasponka (vertikalna, sudopera)" : "rasponka", unutra, RASPONKA, 2]);
         if (e.instalacija) { if (!e.rerna) k.push(["rasponka dole pozadi (instalacija)", unutra, RASPONKA, 1]); ledja = []; }   // rerna: bez treće rasponke
         if (e.shelfCount) k.push(["polica", unutra - POLICA_SIRE, Dub - POLICA_DUB, e.shelfCount]);
@@ -69,19 +90,20 @@ function delovi(e) {
         if (!e.rerna && e.drawerCount && !e.frontCount) visineFrontovaFioka(e).forEach((hf, i) => {
             // širina kutije = korpus − 36 mm (stranice) − 26 mm (klizači 2 × 13); dubina = dužina klizača;
             // prednja i zadnja idu celom širinom kutije, bočne stranice su između njih
-            const vis = Math.max(3, hf - 5 - LESONIT), sir = unutra - KLIZAC_ZAZOR, dub = (Number(e.klizac) || 500) / 10;
-            k.push([`fioka ${i + 1} – prednja/zadnja`, sir, vis, 2], [`fioka ${i + 1} – bočna stranica`, dub - 2 * D, vis, 2]);
-            ledja.push([`fioka ${i + 1} – dno (lesonit)`, sir - 0.4, dub - 0.4, 1]);
+            const kf = kutijaFioke(i + 1, unutra - KLIZAC_ZAZOR, (Number(e.klizac) || 500) / 10, visinaStraniceFioke(hf));   // način sklapanja i dno: Podešavanja izrade
+            k.push(...kf.delovi); ledja.push(kf.dno);
         });
     }
     if (e.rerna && e.tip === "DONJI") {                                   // fioka ispod rerne: dno od lesonita, 2 mm manje u krug
-        const sir = unutra - KLIZAC_ZAZOR; ledja.push(["fioka ispod rerne – dno (lesonit)", sir - 0.4, FIOKA_RERNE - 0.4, 1]);
+        ledja.push(kutijaFioke("ispod rerne", unutra - KLIZAC_ZAZOR, FIOKA_RERNE, 0).dno);
     }
     return { korpus: k, ledja };
 }
 // Frontovi: komadi [a, b, kom] (cm)
 export const RASPONKA_UGLA = 5;   // cm, dupla rasponka između slepog korpusa i korpusa na drugom zidu
-export const SLEPI_ZAZOR = 5;      // cm: vidljiva vrata slepog korpusa uža (otvaranje), slepi front širi za isto
+export let SLEPI_ZAZOR = 5;      // cm: vidljiva vrata slepog korpusa uža (otvaranje), slepi front širi za isto
+// Pravilo korisnika: vrata gornjeg za aspirator po težini – jedna vrata najviše 600 mm širine, šire se deli na dvoja
+const ASP_JEDNA_VRATA_MAX = 60;
 function frontovi(e) {
     // bočna deko maska: u dezenu fronta, visina korpusa + cokla, širina bočne stranice + 3 mm lesonit + 20 mm vrata
     if (e.prozorDno) return [[e.sirina, e.dubina + 0.3 + 2, 1]];          // donja deko maska iznad prozora: širina × dubina bočnih maski
@@ -90,7 +112,7 @@ function frontovi(e) {
     const W = e.sirina - slepo - FUGA, H = e.visina - FUGA;               // ugaoni: vrata samo na vidljivom delu
     if (slepo && e.tip === "DONJI") return [[slepo, e.visina, 1], [W, H, 1], [RASPONKA_UGLA, e.visina, 1]];   // slepi front (fiksan, puna visina korpusa) + vrata + prednja rasponka ugla (dezen fronta)
     if (slepo) { const fiks = slepo + SLEPI_GORNJI_DODATAK; return [[fiks, e.visina, 1], [e.sirina - fiks - FUGA, H, 1]]; }   // gornji slepi: fiksni front (slepi deo + 20 mm, puna visina) + vrata (šarke za slepi ugao)
-    if (e.aspirator && e.tip === "GORNJI") return [[W, H, 1]];
+    if (e.aspirator && e.tip === "GORNJI") return (e.frontCount || (W > ASP_JEDNA_VRATA_MAX ? 2 : 1)) > 1 ? [[Math.round((e.sirina / 2 - FUGA) * 100) / 100, H, 2]] : [[W, H, 1]];   // aspirator: po izboru, inače po težini (jedna vrata do 600 mm)
     const r = [];
     const fi = Math.round(e.drawerCount || 0), fr = Math.round(e.frontCount || 0);
     if (e.rerna && e.tip === "DONJI") { r.push([W, e.visina - NISA_RERNE - FUGA, 1]); return r; }   // front fioke ispod rerne

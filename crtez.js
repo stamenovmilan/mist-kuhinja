@@ -40,7 +40,7 @@ function svg(sir, vis, pozadina = B.papir) {
         const m = [(p1[0] - p0[0]) / L1, (p1[1] - p0[1]) / L1, (p3[0] - p0[0]) / L2, (p3[1] - p0[1]) / L2, p0[0], p0[1]].map(v => (isFinite(v) ? v : 0).toFixed(4));
         p.setAttribute("id", id); p.setAttribute("patternUnits", "userSpaceOnUse"); p.setAttribute("width", DEZEN_CM); p.setAttribute("height", DEZEN_CM);
         p.setAttribute("patternTransform", `matrix(${m.join(" ")})`);
-        const im = document.createElementNS(NS, "image"); im.setAttribute("href", d.img); im.setAttribute("width", DEZEN_CM); im.setAttribute("height", DEZEN_CM); im.setAttribute("preserveAspectRatio", "xMidYMid slice");
+        const im = slikaDezena(document.createElementNS(NS, "image"), d, DEZEN_CM);
         p.append(im); defs.append(p); return `url(#${id})`;
     };
     s.uzorak = (d, rezerva = "#c9b48f", vel = 120, okreni = false) => {   // okreni: dezen vodoravno (pravac „h“)
@@ -48,10 +48,17 @@ function svg(sir, vis, pozadina = B.papir) {
         const id = "u" + (++n) + Math.random().toString(36).slice(2, 6);
         const p = document.createElementNS(NS, "pattern");
         p.setAttribute("id", id); p.setAttribute("patternUnits", "userSpaceOnUse"); p.setAttribute("width", vel); p.setAttribute("height", vel); if (okreni) p.setAttribute("patternTransform", "rotate(90)");
-        const im = document.createElementNS(NS, "image"); im.setAttribute("href", d.img); im.setAttribute("width", vel); im.setAttribute("height", vel); im.setAttribute("preserveAspectRatio", "xMidYMid slice");
+        const im = slikaDezena(document.createElementNS(NS, "image"), d, vel);
         p.append(im); defs.append(p); return `url(#${id})`;
     };
     return s;
+}
+// Slika dezena u uzorku: kad je slika proizvođača fotografija prostorije, d.isecak = [x, y, š, v] (delovi slike) bira čist deo ploče
+function slikaDezena(im, d, vel) {
+    im.setAttribute("href", d.img);
+    if (Array.isArray(d.isecak)) { const [x, y, w, h] = d.isecak; im.setAttribute("x", -x * vel / w); im.setAttribute("y", -y * vel / h); im.setAttribute("width", vel / w); im.setAttribute("height", vel / h); im.setAttribute("preserveAspectRatio", "none"); }
+    else { im.setAttribute("width", vel); im.setAttribute("height", vel); im.setAttribute("preserveAspectRatio", "xMidYMid slice"); }
+    return im;
 }
 // Sve mere se prikazuju u milimetrima, bez zareza (npr. 1122mm)
 export const mm = cm => Math.round(cm * 10) + "mm";
@@ -634,10 +641,10 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
                 s.el("polyline", { points: tp(slavina), fill: "none", stroke: "#6f7377", "stroke-width": 3.2, "stroke-linecap": "round", "stroke-linejoin": "round" });
             }
             if (e.ploca) {
-                const mala = plan.opcije && plan.opcije.ploca === "mala", w = mala ? 30 : 58, a = .5 - w / 2 * ru, b2 = .5 + w / 2 * ru;
+                const mala = plan.opcije && plan.opcije.ploca === "mala", w = mala ? 30 : 58, c = e.plocaStrana ? (e.plocaStrana === "levo" ? e.plocaOdIvice + w / 2 : e.sirina - e.plocaOdIvice - w / 2) * ru : .5, a = c - w / 2 * ru, b2 = c + w / 2 * ru;   /* ploča 150 mm od visokog elementa */
                 s.el("polygon", { points: tp([f(a, 5), f(b2, 5), f(b2, 52), f(a, 52)]), fill: B.crno, stroke: "#3a3d40", "stroke-width": .8 });
                 const ind = !plan.opcije || plan.opcije.plocaTip !== "obicna";
-                const pozicije = mala ? [[.5, 16], [.5, 40]] : [[.5 - 15 * ru, 16], [.5 + 14 * ru, 18], [.5 - 15 * ru, 40], [.5 + 14 * ru, 39]];
+                const pozicije = mala ? [[c, 16], [c, 40]] : [[c - 15 * ru, 16], [c + 14 * ru, 18], [c - 15 * ru, 40], [c + 14 * ru, 39]];
                 pozicije.forEach(([u, v], i) => elipsa(f, u, v, (i % 3 === 0 ? 9 : 7) * ru, i % 3 === 0 ? 9 : 7, "none", ind ? "#7a7f84" : "#b5472f"));
             }
         }
