@@ -31,7 +31,7 @@ export const G = {
     komad: 270                // lajsne i cokla: komadi do 2700 mm
 };
 export const VRSTE_KORPUSA = [["sipka", "Šipka + police"], ["police", "Police"], ["sipka-fioke", "Fioke + šipka"], ["fioke-police", "Fioke + police"], ["tv", "TV niša"]];
-export const OPCIJE_GARDEROBERA = { vrata: "obicna", oblik: "prav", duzina: 250, duzina2: 200, dubina: 60, levo: "zid", desno: "zid", ugao: "slepi", gornji: true, jednaVrata: false, korpusi: {}, broj: {}, krila: {} };
+export const OPCIJE_GARDEROBERA = { vrata: "obicna", oblik: "prav", duzina: 250, duzina2: 200, dubina: 60, levo: "zid", desno: "zid", ugao: "slepi", gornji: true, jednaVrata: false, rucice: true, korpusi: {}, broj: {}, krila: {} };
 
 const r2 = v => Math.round(v * 100) / 100;
 const svi4 = k => ({ d1: k, d2: k, s1: k, s2: k });
@@ -308,7 +308,7 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
     // okov
     const okov = new Map(), plus = (art, kol, jed = "kom") => { if (kol > 0) { const r = okov.get(art) || { kol: 0, jed }; r.kol += kol; okov.set(art, r); } };
     const korpusi = model.elementi.filter(e => e.kljuc), vrata = model.elementi.flatMap(e => e.delovi.filter(d => /^vrata/.test(d.naziv)));
-    for (const v of vrata) { const vis = v.box[5] - v.box[4]; const n = vis <= 100 ? 2 : vis <= 160 ? 3 : vis <= 220 ? 4 : 5; plus("Klap šarka ravna", n); plus("Šraf 4x18", n * 4); plus("Ručica", 1); plus("Šraf za ručicu", 2); }
+    for (const v of vrata) { const vis = v.box[5] - v.box[4]; const n = vis <= 100 ? 2 : vis <= 160 ? 3 : vis <= 220 ? 4 : 5; plus("Klap šarka ravna", n); plus("Šraf 4x18", n * 4); if (o.rucice === false) plus("Push sistem za vrata", 1); else { plus("Ručica", 1); plus("Šraf za ručicu", 2); } }   // push (bez ručica): izbor korisnika
     for (const e of korpusi) {
         if (e.visece) { plus("Nosač viseći", 2); plus("Šraf 6x80", 2); plus("DuoPower tipla 10×80", 2); }
         plus("Nogica PVC 100mm", e.nogice || 4); plus("Šnale za coklu", 2);

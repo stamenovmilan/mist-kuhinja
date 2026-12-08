@@ -3,7 +3,7 @@
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
 import { okovOsnovni, postaviRucice } from "./okov.js";
-import { STANDARD, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD } from "./plan.js";
+import { STANDARD, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva } from "./plan.js";
 
 export const KANT = { pvc: 100, abs: 200, abs242: 400 };       // din po metru (kant + kantovanje)
 export const PREVOZ_DIN_KM = 60;
@@ -169,25 +169,31 @@ export function obracunaj(plan, mat, cene, o = {}) {
     coklaM = Math.max(0, coklaM - uglova * (DUB - (pocetakUgla - DUB) - D)) / 100;
     if (coklaM > 0) { frontDonjiM2 += coklaM * COKLA / 100; dekoKant += coklaM * 2; }
     // Deko lajsna: položena preko vrha svih gornjih korpusa, 100 mm, u dezenu (gornjih) frontova, do bočnih deko maski; komadi do 2700 mm
-    let lajsnaM = 0, lajsnaKom = 0;
+    let lajsnaM = 0, lajsnaKom = 0, maskaBoksM = 0, maskaBoksKom = 0;
     for (const z of zidoviPlana) {
         const frizRam = (z.donjiRed || []).some(x => x.prazno && x.frizRam);
-        const g = (z.gornjiRed || []).filter(e => !(frizRam && e.iznadFrizidera) && !(e.deko && !e.prozorMaska && (e.visoki || /frižider/i.test(e.naziv || "")))).sort((a, b) => a.x - b.x), seg = [];
+        const g = (z.gornjiRed || []).filter(e => !(frizRam && e.iznadFrizidera) && !e.podBoksom && !(e.deko && !e.prozorMaska && (e.visoki || /frižider/i.test(e.naziv || "")))).sort((a, b) => a.x - b.x), seg = [];
         for (const e of g) { const p = seg[seg.length - 1]; if (p && e.x - p[1] < 0.5) p[1] = Math.max(p[1], e.x + e.sirina); else seg.push([e.x, e.x + e.sirina]); }
         seg.forEach(([a, b]) => { const d = b - a; lajsnaM += d; lajsnaKom += Math.ceil(d / DEKO_LAJSNA_KOMAD - 1e-9); });
+        // boksevi: horizontalna deko maska ispod bokseva (od fronta bokseva do 50 mm od zida) + deko maska razmaka u uglu
+        const bk = (z.gornjiRed || []).filter(e => e.boks).sort((a, b) => a.x - b.x), segB = [];
+        for (const e of bk) { const p = segB[segB.length - 1]; if (p && e.x - p[1] < 0.5) p[1] = e.x + e.sirina; else segB.push([e.x, e.x + e.sirina]); }
+        const sirM = 0.3 + STANDARD.boksDubina + D - 5;
+        segB.forEach(([a, b]) => { const d = b - a, n = Math.max(1, Math.ceil(d / DEKO_LAJSNA_KOMAD - 1e-9)); dekoGornjiM2 += d * sirM / 10000; dekoKant += (d + 2 * sirM) / 100; maskaBoksM += d; maskaBoksKom += n; });
+        if (bk.length && (z.pocetakGornji || 0) > 0 && Math.abs(bk[0].x - pocetakBokseva(z)) < 0.5) { const h = STANDARD.boksVisina + 1.8; dekoGornjiM2 += 5 * h / 10000; dekoKant += 2 * (5 + h) / 100; }
     }
     let lajsnaFriz = 0;
     (plan.praznine || []).filter(p => p.frizRam).forEach(p => { lajsnaFriz += p.sirina - 2 * 1.8; lajsnaKom += 1; });   // lajsna iznad samostojećeg frižidera: dezen maski frižidera (deko donji)
     plan.elementi.filter(e => e.tip === "PLAKAR" && (e.vrataPoVisini || e.kolona)).forEach(e => { lajsnaFriz += e.sirina; lajsnaKom += 1; });   // lajsna između maski ugradnog frižidera i na vrhu stuba (deko donji)
     if (lajsnaFriz > 0) { dekoM2 += lajsnaFriz * DEKO_LAJSNA_SIR / 10000; dekoKant += 2 * lajsnaFriz / 100; }
     if (lajsnaM > 0) {
-        const pocG = (zidoviPlana[1] && zidoviPlana[1].pocetakGornji) ?? 32;
-        lajsnaM = Math.max(0, lajsnaM - uglova * (STANDARD.gornjiDubina - (pocG - STANDARD.gornjiDubina)));   // spoj u uglu, kao kod cokle
+        const dubL = STANDARD.boksevi ? STANDARD.boksDubina : STANDARD.gornjiDubina, pocG = STANDARD.boksevi && zidoviPlana[1] ? pocetakBokseva(zidoviPlana[1]) : (zidoviPlana[1] && zidoviPlana[1].pocetakGornji) ?? 32;
+        lajsnaM = Math.max(0, lajsnaM - uglova * (dubL - (pocG - dubL)));   // spoj u uglu, kao kod cokle
         dekoGornjiM2 += lajsnaM * DEKO_LAJSNA_SIR / 10000;             // deko lajsna na gornjima: deko gornji
         dekoKant += 2 * lajsnaM / 100;                                // PVC u dezenu po obe duže ivice
     }
     // Samostojeći frižider: samo dve deko maske sa strana (bez W908 stranica) i deko lajsna preko vrha
-    const vrhK = STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak + STANDARD.gornjiVisina;
+    const vrhK = vrhKuhinje();
     (plan.praznine || []).filter(p => p.frizRam).forEach(p => {
         const dekoStr = [[DEKO_MASKA_DUB, vrhK + 1.8, 2]];
         dekoM2 += m2f(dekoStr); dekoKant += obimFrontova(dekoStr);
@@ -239,7 +245,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     const nemaCene = [];
     for (const [art, r] of okov) {
         if (UREDJAJI.has(art)) continue;               // uređaji idu samo u napomenu, ne u cenu
-        const c = cene[art] ?? cene[art.replace(/ \(po paru\)$/, " (po paru)")];
+        const c = cene[art] ?? cene[art.replace(/ \(po paru\)$/, " (po paru)")] ?? (/^Amortizer \d+N$/.test(art) ? cene["Amortizer"] : undefined);   // amortizer 60N / 80N: cena „Amortizer“ iz cenovnika
         if (c == null) { nemaCene.push(art); continue; }
         if (r.kol > 0) st.push({ grupa: "Okov", naziv: (o.naziviArtikala || {})[art] || r.naziv, artikal: art, kol: Math.round(r.kol * 100) / 100, jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!(r.rucno || r.dodatno) });
     }
