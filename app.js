@@ -15,7 +15,7 @@ import { G, VRSTE_KORPUSA, OPCIJE_GARDEROBERA, planGarderobera, modelGarderobera
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.11.0";
+const VERZIJA = "1.11.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -2565,7 +2565,8 @@ async function stampaKrojne(p, m) {
     const lista = pk.krojnaLista || [], logo = await ucitajLogo();
     const kantovi = [...new Set(lista.flatMap(x => [x.kant.d1, x.kant.d2, x.kant.s1, x.kant.s2]).filter(Boolean))];
     const oz = k => k ? "K" + (kantovi.indexOf(k) + 1) : "–";
-    const b = [metaKupca(p, new Date().toLocaleDateString("sr-RS")), ...(p.vrsta === "spoljni" ? await blokoviSkice(p) : []), { naslov: "Kant trake" }, { tabela: { kolone: [[110, false], [970, false]], redovi: kantovi.map(k => [oz(k), k]) } }];
+    const b = [metaKupca(p, new Date().toLocaleDateString("sr-RS")), ...(p.vrsta === "spoljni" ? await blokoviSkice(p) : []),
+        { novaStrana: true }, { naslov: "Kant trake" }, { tabela: { kolone: [[110, false], [970, false]], redovi: kantovi.map(k => [oz(k), k]) } }];
     let rb = 0;
     const { kantMere, mmTekst: mm } = await import("./model3d.js");
     for (const mat of [...new Set(lista.map(x => x.materijal))]) {
