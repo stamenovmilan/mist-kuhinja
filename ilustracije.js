@@ -1,0 +1,160 @@
+// Ilustracije pitanja (pravilo korisnika: svako pitanje u aplikaciji je ilustrovano).
+// ilu(kljuc, vrednost, opts) → <svg class="ilu"> za izabranu vrednost pitanja (ili null ako pitanje nema sliku).
+// Veličina se podešava u stil.css (u dugmetu ~2em, uz padajući izbor ~ 7vh, veliki crtež uz meru ~ 28vh) – crtež ne gura tekst.
+const DRVO = "#d2a964", IVICA = "#6b4f2a", RADNA = "#8a8f96", ZID = "#b4b2a9", APARAT = "#5f5e5a", ISTAK = "#d2322d", SVETLO = "#f5c542", BELO = "#f4f1ea", METAL = "#c9ccd1";
+const r = (x, y, w, h, f = DRVO, s = IVICA, ext = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" stroke="${s}" stroke-width=".8" ${ext}/>`;
+const l = (x1, y1, x2, y2, s = IVICA, w = 1, ext = "") => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${s}" stroke-width="${w}" stroke-linecap="round" ${ext}/>`;
+const c = (x, y, rr, f = "none", s = IVICA, w = 1) => `<circle cx="${x}" cy="${y}" r="${rr}" fill="${f}" stroke="${s}" stroke-width="${w}"/>`;
+const t = (x, y, s, size = 7, f = ISTAK, a = "middle") => `<text x="${x}" y="${y}" font-size="${size}" font-family="Segoe UI,Arial,sans-serif" font-weight="700" fill="${f}" text-anchor="${a}">${s}</text>`;
+const p = (d, f = "none", s = IVICA, w = 1) => `<path d="${d}" fill="${f}" stroke="${s}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+// kota: crvena linija sa krajevima
+const kota = (x1, y1, x2, y2) => l(x1, y1, x2, y2, ISTAK, 1.3) + (x1 === x2 ? l(x1 - 2, y1, x1 + 2, y1, ISTAK, 1.3) + l(x2 - 2, y2, x2 + 2, y2, ISTAK, 1.3) : l(x1, y1 - 2, x1, y1 + 2, ISTAK, 1.3) + l(x2, y2 - 2, x2, y2 + 2, ISTAK, 1.3));
+const precrtano = l(8, 6, 56, 38, ISTAK, 2.2) + l(56, 6, 8, 38, ISTAK, 2.2);
+const kvacica = p("M44 30 l4 4 l8 -9", "none", "#2e8b57", 2.4);
+const mm = v => Number(v) > 0 ? Math.round(Number(v) * 10) + "" : "";
+const da = v => v === true || v === "true" || v === "da";
+
+// ---------- kuhinja: bočni presek (zid levo) ----------
+function presek({ boks = false, gornji = true, plafon = false, isticanje = null, vrednost = "", plocice = null, led = false } = {}) {
+    let s = l(3, 43, 62, 43, ZID, 1.2) + r(1, 1, 3, 42, ZID, ZID);                                     // pod i zid
+    if (plocice === "od poda") s += r(4, 10, 1.6, 33, "#9fc6d9", "#5b8aa3");
+    if (plocice === "iznad") s += r(4, 10, 1.6, 12, "#9fc6d9", "#5b8aa3");
+    s += r(5.6, 25, 22, 15) + r(5.6, 40, 20, 3, APARAT, APARAT) + r(4, 22, 26, 3, RADNA, "#5d6167") + r(27.6, 25.5, 1.4, 14, DRVO);   // donji, cokla, radna, front
+    if (gornji) { const gy = plafon ? 1.5 : 8; s += r(5.6, gy, 11, 14.5 - gy) + r(16.6, gy, 1.2, 14.5 - gy); }
+    if (boks) s += r(5.6, 1.2, 15, 5.3, "#e9c77f") + r(20.6, 1.2, 1.2, 5.3);
+    if (led && gornji) s += p("M7 15 l-3 6 M11 15 v6 M15 15 l3 6", "none", SVETLO, 1.4);
+    if (isticanje === "radna") s += kota(36, 22, 36, 43) + t(46, 35, vrednost || "850");
+    if (isticanje === "razmak") s += kota(24, 14.5, 24, 22) + t(40, 20, vrednost || "600");
+    if (isticanje === "gornji") s += kota(22, plafon ? 1.5 : 8, 22, 14.5) + t(38, 13, vrednost || (plafon ? "plafon" : "720"));
+    if (isticanje === "gornjiDub") s += kota(5.6, 17, 17.8, 17) + t(32, 19, vrednost || "300");
+    if (isticanje === "boksDub") s += kota(5.6, 3.9, 21.8, 3.9) + t(36, 7, vrednost || "450");
+    return s;
+}
+// ---------- kuhinja: pogled spreda (mali niz korpusa) ----------
+const donjiSpreda = (x, w, ruc = true) => r(x, 24, w, 15) + (ruc ? l(x + w - 3, 27, x + w - 3, 31, "#3d2b14", 1.4) : "");
+const radnaSpreda = (x, w) => r(x, 21.5, w, 2.5, RADNA, "#5d6167");
+const gornjiSpreda = (x, w, ruc = true) => r(x, 4, w, 10) + (ruc ? l(x + w - 3, 10, x + w - 3, 13, "#3d2b14", 1.4) : "");
+const pod = l(2, 41.5, 62, 41.5, ZID, 1.2) + r(4, 39, 56, 2.5, APARAT, APARAT);
+// ---------- osnova (pogled odozgo) ----------
+function osnova(oblik, istakniZid = null, sudopera = null) {
+    const zid = (d, k) => p(d, "none", istakniZid === k ? ISTAK : ZID, istakniZid === k ? 3 : 2.2), kor = d => p(d, DRVO, IVICA, .8);
+    let s = "";
+    if (oblik === "ravna" || oblik === "prav") { s += zid("M6 8 H58", "A") + kor("M8 9 H56 V20 H8 Z"); }
+    if (oblik === "L") { s += zid("M6 40 V6 H58", null) + kor("M7 38 V7 H18 V38 Z") + kor("M18 7 H56 V18 H18 Z"); if (istakniZid) s += p(istakniZid === "A" ? "M6 40 V6" : "M6 6 H58", "none", ISTAK, 3); }
+    if (oblik === "U") { s += zid("M6 40 V6 H58 V40", null) + kor("M7 38 V7 H18 V38 Z") + kor("M18 7 H46 V18 H18 Z") + kor("M46 7 H57 V38 H46 Z"); if (istakniZid) s += p(istakniZid === "A" ? "M6 40 V6" : istakniZid === "B" ? "M6 6 H58" : "M58 6 V40", "none", ISTAK, 3); }
+    if (sudopera) { const x = { levo: 12, sredina: 27, desno: 42 }[sudopera] ?? 27; s += r(x, 11, 10, 7, METAL, "#6d7178") + c(x + 5, 14.5, 1.4, "#6d7178", "#6d7178"); }
+    return s;
+}
+const ringle = (n, ind) => (n === 4 ? [[22, 13], [34, 13], [22, 25], [34, 25]] : [[28, 13], [28, 25]]).map(([x, y]) => ind ? c(x, y, 4, "none", "#222", 1.2) + c(x, y, 2, "none", "#222", .8) : c(x, y, 4, "#b33", "#822", 1.2)).join("");
+const korpusGarderobera = (x, w, vrsta) => {
+    let s = r(x, 3, w, 36, BELO);
+    if (vrsta === "sipka" || vrsta === "sipka-fioke") s += l(x + 2, 12, x + w - 2, 12, "#777", 1.6) + p(`M${x + w / 2 - 4} 14 l4 -2 l4 2 v10 h-8 z`, "#9fc6d9", "#5b8aa3", .7);
+    if (vrsta === "police" || vrsta === "sipka") [26, 32].forEach(y => (s += l(x + 1, y, x + w - 1, y, IVICA, 1)));
+    if (vrsta === "police") [10, 16, 21].forEach(y => (s += l(x + 1, y, x + w - 1, y, IVICA, 1)));
+    if (vrsta === "sipka-fioke" || vrsta === "fioke-police") [27, 31, 35].forEach(y => (s += r(x + 1, y, w - 2, 3.6, DRVO)));
+    if (vrsta === "fioke-police") [10, 16, 21].forEach(y => (s += l(x + 1, y, x + w - 1, y, IVICA, 1)));
+    if (vrsta === "tv") s += r(x + 2, 15, w - 4, 9, "#222", "#222") + [10, 30].map(y => l(x + 1, y, x + w - 1, y, IVICA, 1)).join("");
+    return s;
+};
+const garderoberSpreda = ({ klizna = false, delovi = 2, ruc = true, gornji = true } = {}) => {
+    let s = l(2, 42, 62, 42, ZID, 1.2) + r(10, 39, 44, 3, APARAT, APARAT);
+    if (klizna) return s + r(10, 2, 44, 1.6, APARAT, APARAT) + r(10, 4, 24, 35) + r(30, 4, 24, 35, "#c39650") + p("M17 22 h7 m-2 -2 l2 2 l-2 2 M47 22 h-7 m2 -2 l-2 2 l2 2", "none", "#3d2b14", 1.2);
+    if (gornji && delovi === 2) s += r(10, 3, 22, 9) + r(32, 3, 22, 9) + (ruc ? l(30, 8, 30, 11, "#3d2b14", 1.4) + l(34, 8, 34, 11, "#3d2b14", 1.4) : "");
+    const z0 = gornji && delovi === 2 ? 12.5 : 3;
+    s += r(10, z0, 22, 39 - z0) + r(32, z0, 22, 39 - z0) + (ruc ? l(30, 22, 30, 28, "#3d2b14", 1.4) + l(34, 22, 34, 28, "#3d2b14", 1.4) : "");
+    return s;
+};
+// ---------- slike po pitanju ----------
+const SLIKE = {
+    // mere i raspored kuhinje
+    radnaVisina: v => presek({ isticanje: "radna", vrednost: mm(v) }),
+    razmak: v => presek({ isticanje: "razmak", vrednost: mm(v) }),
+    gornjiVisina: v => presek({ isticanje: "gornji", plafon: v === "plafon", vrednost: v === "plafon" ? "plafon" : mm(v) }),
+    gornjiDubina: v => presek({ isticanje: "gornjiDub", vrednost: mm(v) }),
+    boksevi: v => presek({ boks: da(v) }) + (da(v) ? kvacica : l(32, 2, 60, 2, ZID, 1) + t(46, 9, "bez boksa", 6, ISTAK)),
+    boksDubina: v => presek({ boks: true, isticanje: "boksDub", vrednost: mm(v) }),
+    plociceOdPoda: v => presek({ plocice: v === "da" ? "od poda" : "iznad" }) + t(48, 12, v === "da" ? "od poda" : "iznad radne", 6, "#5b8aa3"),
+    plocice: () => presek({ plocice: "iznad" }),
+    oblik: v => osnova(v),
+    sudoperaZid: v => osnova(v === "C" ? "U" : "L", v),
+    zid: (v, o) => osnova(o && o.oblik === "U" ? "U" : "L", v),
+    sudopera: v => osnova("ravna", null, v),
+    masina: v => pod + radnaSpreda(4, 56) + donjiSpreda(4, 18) + (Number(v) ? r(22, 24, Number(v) === 45 ? 11 : 15, 15, METAL, "#6d7178") + t(Number(v) === 45 ? 27.5 : 29.5, 34, Number(v) * 10, 5, "#333") + donjiSpreda(Number(v) === 45 ? 33 : 37, Number(v) === 45 ? 27 : 23) : donjiSpreda(22, 38) + l(28, 28, 52, 36, ISTAK, 1.6) + l(52, 28, 28, 36, ISTAK, 1.6)),
+    rerna: v => v === "stub" ? pod + r(4, 3, 16, 36) + r(6, 18, 12, 9, "#2b2b2b", "#111") + l(7, 19.5, 17, 19.5, METAL, 1) + radnaSpreda(20, 40) + donjiSpreda(20, 20) + donjiSpreda(40, 20) + r(26, 20, 12, 1.5, "#222", "#222")
+        : v === "sporet" ? pod + radnaSpreda(4, 20) + donjiSpreda(4, 20) + r(24, 21, 16, 18, BELO, "#888") + r(26, 27, 12, 8, "#2b2b2b") + [27, 30, 33, 36].map(x => c(x, 23.5, .8, "#444", "#444")).join("") + radnaSpreda(40, 20) + donjiSpreda(40, 20)
+        : v === "ne" ? pod + radnaSpreda(4, 56) + donjiSpreda(4, 28) + donjiSpreda(32, 28) + r(14, 20, 14, 1.5, "#222", "#222")
+        : pod + radnaSpreda(4, 56) + donjiSpreda(4, 18) + r(22, 24, 18, 15, "#2b2b2b", "#111") + l(24, 26.5, 38, 26.5, METAL, 1.2) + donjiSpreda(40, 20) + r(24, 20, 14, 1.5, "#222", "#222"),
+    kuvanje: v => SLIKE.rerna(v),
+    mikrotalasna: v => pod + r(18, 3, 22, 36) + (v === "ugradna" || da(v) ? r(21, 9, 16, 8, "#2b2b2b", "#111") + r(33, 10, 3, 6, "#555", "#555") : r(21, 9, 16, 8, DRVO) + t(29, 30, "bez", 6)) + r(21, 20, 16, 9, "#2b2b2b", "#111"),
+    mikro: v => SLIKE.mikrotalasna(v),
+    popupSuko: v => r(6, 26, 52, 5, RADNA, "#5d6167") + (da(v) ? r(28, 14, 8, 12, "#eee", "#777") + c(32, 19, 2.2, "#ccc", "#777") + p("M32 6 v5 m-2 -2 l2 -3 l2 3", "none", ISTAK, 1.2) : precrtano),
+    frizider: v => v === "ugradni" ? r(18, 3, 26, 38) + l(18, 16, 44, 16) + l(40, 7, 40, 12, "#3d2b14", 1.4) + l(40, 20, 40, 28, "#3d2b14", 1.4) + r(15, 3, 3, 38, DRVO) + r(44, 3, 3, 38, DRVO)
+        : v === "samostojeci" ? r(20, 4, 22, 37, METAL, "#6d7178", 'rx="2"') + l(20, 17, 42, 17, "#6d7178") + l(38, 8, 38, 13, "#444", 1.4) + l(38, 21, 38, 29, "#444", 1.4)
+        : r(20, 4, 22, 37, METAL, "#6d7178", 'rx="2"') + precrtano,
+    frizVrata: v => r(18, 3, 26, 38) + (Number(v) === 2 ? l(18, 16, 44, 16) + l(40, 7, 40, 12, "#3d2b14", 1.4) + l(40, 20, 40, 28, "#3d2b14", 1.4) : l(40, 14, 40, 26, "#3d2b14", 1.4)),
+    ploca: v => r(12, 6, 40, 26, "#1d1d1d", "#000", 'rx="2"') + ringle(v === "mala" ? 2 : 4, true),
+    plocaTip: v => r(12, 6, 40, 26, "#1d1d1d", "#000", 'rx="2"') + ringle(4, v === "indukciona") + (v === "indukciona" ? t(32, 41, "indukcija", 6, "#333") : t(32, 41, "staklokeramika", 6, "#333")),
+    visokar: v => pod + radnaSpreda(24, 36) + donjiSpreda(24, 18) + donjiSpreda(42, 18) + gornjiSpreda(24, 36) + (da(v) ? r(4, 3, 20, 36) + l(14, 3, 14, 39) + l(12, 18, 12, 24, "#3d2b14", 1.4) + l(16, 18, 16, 24, "#3d2b14", 1.4) : r(4, 3, 20, 36, "none", ZID, 'stroke-dasharray="2 2"')),
+    gornji: v => pod + radnaSpreda(4, 56) + donjiSpreda(4, 28) + donjiSpreda(32, 28) + (da(v) ? gornjiSpreda(4, 28) + gornjiSpreda(32, 28) : r(4, 4, 56, 10, "none", ZID, 'stroke-dasharray="2 2"')),
+    rucice: v => pod + radnaSpreda(4, 56) + donjiSpreda(4, 28, da(v)) + donjiSpreda(32, 28, da(v)) + gornjiSpreda(4, 28, da(v)) + gornjiSpreda(32, 28, da(v)) + (da(v) ? "" : t(32, 19.5, "push", 6, ISTAK)),
+    led: v => pod + radnaSpreda(4, 56) + donjiSpreda(4, 28) + donjiSpreda(32, 28) + gornjiSpreda(4, 28) + gornjiSpreda(32, 28)
+        + (v === "nema" || v === false || v === "false" ? "" : p("M8 14.5 l-3 6 M18 14.5 v6 M28 14.5 l2 6 M36 14.5 l-2 6 M46 14.5 v6 M56 14.5 l3 6", "none", SVETLO, 1.5))
+        + (v === "prekidac" ? r(54, 26, 5, 7, "#eee", "#777") + l(56.5, 28, 56.5, 31, "#777", 1.2) : v === "nema" || v === false || v === "false" ? l(8, 17, 56, 17, ISTAK, 1.6) : ""),
+    ledDaljinski: v => da(v) ? r(24, 6, 16, 32, "#333", "#111", 'rx="4"') + c(32, 14, 3.5, SVETLO, SVETLO) + c(28, 24, 1.6, "#999", "#999") + c(36, 24, 1.6, "#999", "#999") + c(32, 30, 1.6, "#999", "#999") : r(24, 6, 16, 32, "#333", "#111", 'rx="4"') + precrtano,
+    aspirator: v => pod + radnaSpreda(4, 56) + donjiSpreda(4, 56) + gornjiSpreda(4, 18) + gornjiSpreda(42, 18) + (da(v) ? r(22, 4, 20, 8) + p("M23 12 h18 l-3 3 h-12 z", METAL, "#6d7178") + p("M27 17 v2 M32 17 v2 M37 17 v2", "none", "#bbb", 1) : gornjiSpreda(22, 20)),
+    policeGornji: v => r(16, 3, 32, 38) + (v === "auto" ? [16, 28].map(y => l(17, y, 47, y, IVICA, 1.2, 'stroke-dasharray="2 2"')).join("") + t(32, 24, "auto", 7) : Array.from({ length: Number(v) || 0 }, (_, i) => l(17, 3 + 38 * (i + 1) / ((Number(v) || 0) + 1), 47, 3 + 38 * (i + 1) / ((Number(v) || 0) + 1), IVICA, 1.4)).join("")),
+    police: v => v === "" || v == null ? SLIKE.policeGornji("auto") : SLIKE.policeGornji(Number(v)),
+    strujaFaza: v => r(22, 8, 20, 20, "#eee", "#777", 'rx="3"') + (v === "ne" ? t(32, 23, "?", 13, "#777") : (v === "tro" ? ["#7a4a1c", "#222", "#888", "#2f6fd0", "#3c9a3c"] : ["#7a4a1c", "#2f6fd0", "#3c9a3c"]).map((b, i, a) => l(32 - (a.length - 1) * 2.5 + i * 5, 28, 32 - (a.length - 1) * 2.5 + i * 5, 41, b, 2)).join("") + t(32, 21, v === "tro" ? "400V" : "230V", 6, "#333")),
+    // garderober
+    vrata: v => v === "klizna" ? garderoberSpreda({ klizna: true }) : v === "obicna" ? garderoberSpreda({ delovi: 1 }) : v === "" ? r(20, 4, 24, 36) + t(32, 25, "auto", 7) : r(20, 4, 24, 36) + (Number(v) === 2 ? l(32, 4, 32, 40) + l(30, 19, 30, 25, "#3d2b14", 1.4) + l(34, 19, 34, 25, "#3d2b14", 1.4) : l(40, 19, 40, 25, "#3d2b14", 1.4)),
+    jednaVrata: v => garderoberSpreda({ delovi: da(v) ? 1 : 2 }),
+    gornjiG: v => garderoberSpreda({ gornji: da(v), delovi: 2 }),
+    dubina: v => r(8, 6, 48, 2, ZID, ZID) + r(10, 8, 44, Number(v) === 58 ? 26 : 28, BELO) + r(10, Number(v) === 58 ? 34 : 36, 44, 2.5) + kota(58, 8, 58, Number(v) === 58 ? 34 : 36) + t(46, 24, mm(v), 7),
+    levo: v => r(4, 2, 4, 40, ZID, ZID) + (v === "zid" ? r(8.5, 3, 3, 36, "#e9c77f") + t(30, 24, "lajsna", 6) : r(8.5, 3, 3, 36, "#c39650") + t(30, 24, "maska", 6)) + r(12, 3, 44, 36, BELO),
+    desno: v => r(56, 2, 4, 40, ZID, ZID) + (v === "zid" ? r(52.5, 3, 3, 36, "#e9c77f") + t(32, 24, "lajsna", 6) : r(52.5, 3, 3, 36, "#c39650") + t(32, 24, "maska", 6)) + r(8, 3, 44, 36, BELO),
+    ugao: v => p("M6 40 V6 H58", "none", ZID, 2.2) + (v === "L" ? p("M7 38 V7 H32 V18 H18 V38 Z", BELO) + t(42, 32, "L", 9) : p("M7 38 V7 H18 V38 Z", BELO) + p("M18 7 H56 V18 H18 Z", BELO) + r(7, 7, 11, 11, "#ddd", "#999", 'stroke-dasharray="2 1.5"') + t(40, 32, "slepi", 7)),
+    gornjiKorpus: v => garderoberSpreda({ gornji: da(v) }),
+    grupa: v => v === "garderober" ? korpusGarderobera(18, 28, "sipka") : pod + radnaSpreda(14, 36) + donjiSpreda(14, 36) + gornjiSpreda(14, 36),
+    gVrsta: v => korpusGarderobera(18, 28, v),
+    fioke: v => r(16, 4, 32, 36) + (v === "B" ? [[4, 9], [13, 9], [22, 18]] : v === "C" ? [[4, 9], [13, 9], [22, 8.8], [31, 8.8]] : [[4, 9], [13, 9], [22, 9], [31, 9]]).map(([y, h]) => r(17, y + .3, 30, h - .6) + l(28, y + 2.5, 36, y + 2.5, "#3d2b14", 1.2)).join(""),
+    gFioke: v => r(18, 3, 28, 36, BELO) + Array.from({ length: Number(v) || 3 }, (_, i) => r(19, 39 - (i + 1) * 5, 26, 4.6)).join(""),
+    kantKorpusa: v => r(12, 6, 40, 30, v === "front" ? DRVO : BELO, "#999") + r(12, 6, 40, 3, v === "front" ? "#b5893f" : "#fff", "#666") + t(32, 26, v === "front" ? "dezen" : "W908", 7, "#333"),
+    // dužine zidova (osnova, istaknut zid koji se meri)
+    duzina: (v, o = {}) => osnova(o.oblik === "L" || o.oblik === "U" ? o.oblik : "ravna", "A") + (o.oblik === "L" || o.oblik === "U" ? "" : kota(6, 30, 58, 30) + t(32, 40, mm(v), 7)),
+    duzina2: (v, o = {}) => osnova(o.oblik === "U" ? "U" : "L", "B"),
+    duzina3: () => osnova("U", "C"),
+    // frižider i mere jednog korpusa (kota na kutiji)
+    frizSirina: v => r(20, 4, 22, 34, METAL, "#6d7178", 'rx="2"') + kota(20, 41, 42, 41) + t(52, 24, mm(v), 7),
+    frizVisina: v => r(20, 4, 22, 34, METAL, "#6d7178", 'rx="2"') + kota(48, 4, 48, 38) + t(56, 24, mm(v), 6),
+    frizDubina: v => r(8, 6, 3, 34, ZID, ZID) + r(11, 8, 34, 30, METAL, "#6d7178", 'rx="2"') + kota(11, 41, 45, 41) + t(54, 26, mm(v), 7),
+    sirina: v => p("M12 12 l6 -6 h30 v28 l-6 6 Z", "#e9dcc6") + r(12, 12, 30, 28) + kota(12, 43, 42, 43) + t(54, 26, mm(v) || "auto", 6),
+    visina: v => p("M12 12 l6 -6 h30 v28 l-6 6 Z", "#e9dcc6") + r(12, 12, 30, 28) + kota(6, 12, 6, 40) + t(54, 26, mm(v) || "auto", 6),
+    dubina3d: v => p("M12 12 l6 -6 h30 v28 l-6 6 Z", "#e9dcc6") + r(12, 12, 30, 28) + kota(43, 41, 49, 35) + t(56, 26, mm(v) || "auto", 6),
+    kolicina: v => [0, 1, 2].map(i => r(10 + i * 14, 10 + i * 2, 16, 26)).join("") + t(54, 40, "×" + (Number(v) || 1), 8),
+    dezen: () => r(10, 6, 44, 32, DRVO) + p("M10 14 q11 -4 22 0 t22 0 M10 24 q11 -4 22 0 t22 0 M10 33 q11 -4 22 0 t22 0", "none", "#b5893f", .8),
+    // podešavanja
+    formatMasine: v => r(14, 4, 26, 34, "#fff", "#777") + p("M32 4 v8 h8", "#eee", "#777") + [16, 22, 28].map(y => l(18, y, 36, y, "#999", 1.2)).join("") + t(27, 35, v === "opsti" ? "CSV" : v === "optiplanning" ? "OP" : "bN", 7, "#2f6fd0") + r(44, 18, 16, 14, APARAT, "#333") + l(52, 32, 52, 38, "#333", 1.5),
+    uvecanje: v => p("M10 22 L26 6 H52 V38 H26 Z", "#fff3d6", "#b5893f") + c(20, 22, 2.5, "#fff", "#b5893f") + t(40, 26, Number(v) ? "+" + v + "%" : "0%", 9),
+    uvecanjeNa: v => c(32, 22, 16, v === "materijal" ? "#eee" : "#f5c4b3", "#993c1d") + (v === "materijal" ? p("M32 22 L32 6 A16 16 0 0 1 47 27 Z", "#f5c4b3", "#993c1d") : "") + t(32, 25, v === "materijal" ? "mat." : "sve", 7, "#712b13"),
+    procenat: v => r(8, 34 - 26, 18, 26, "#c9ccd1", "#6d7178") + r(36, 34 - Math.min(30, 26 * (Number(v) || 0) / 100), 18, Math.min(30, 26 * (Number(v) || 0) / 100), DRVO) + l(4, 34, 60, 34, "#777", 1) + t(17, 41, "mat.", 6, "#333") + t(45, 41, (Number(v) || 0) + "%", 6, ISTAK),
+    zidMera: (v, o) => SLIKE.zid(v, o),
+    stubDeo: v => r(20, 3, 24, 37) + l(20, 16, 44, 16) + l(20, 26, 44, 26) + r(20, v === "gornji" ? 3 : v === "nise" ? 16 : 26, 24, v === "gornji" ? 13 : 10, "none", ISTAK, 'stroke-width="2"')
+};
+// sinonimi ključeva (isto pitanje na više mesta)
+const ALIAS = { rernaJedan: "rerna" };
+export function ilu(kljuc, vrednost, opts = {}) {
+    const f = SLIKE[ALIAS[kljuc] || kljuc];
+    if (!f) return null;
+    let telo; try { telo = f(vrednost, opts); } catch (e) { return null; }
+    if (!telo) return null;
+    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 64 44"); svg.setAttribute("class", "ilu" + (opts.klasa ? " " + opts.klasa : "")); svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = telo;
+    return svg;
+}
+export const imaIlu = kljuc => !!SLIKE[ALIAS[kljuc] || kljuc];
+// dodatne slike za jedan korpus i garderober (vrednosti true/false)
+Object.assign(SLIKE, {
+    stubRerna: v => SLIKE.rerna(da(v) ? "stub" : "ne"),
+    gRucice: v => garderoberSpreda({ delovi: 2, ruc: da(v) }) + (da(v) ? "" : t(32, 25, "push", 7))
+});
