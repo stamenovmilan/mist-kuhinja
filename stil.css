@@ -444,3 +444,23 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .jedinica > .ilu-mesto { position: static; color: inherit; }
 .jedinica.sa-ilu > .ilu-mesto svg.ilu { height: 44px; }
 .jedinica.sa-ilu > span:not(.ilu-mesto) { right: 86px; }
+
+/* Jedan korpus: izbor korpusa pločicama sa slikom (umesto padajuće liste); sve stane, dugmad uvek dole */
+.jedan-korpusi { display: flex; flex-direction: column; gap: 4px; }
+.korpus-plocice { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.korpus-plocica { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 3px; min-height: 0; padding: 4px; border-radius: 8px;
+  font-size: .7rem; font-weight: 600; line-height: 1.15; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+.korpus-plocica svg.slicica-korpusa { display: block; width: 100%; height: clamp(44px, 8vh, 68px); background: #fff; border-radius: 6px; }
+.korpus-plocica.aktivan { background: var(--hrast); color: #1a1410; border-color: var(--hrast); box-shadow: 0 0 0 2px var(--hrast); }
+.jedan-korpus .deko-red { flex-wrap: wrap; row-gap: 4px; }
+.jedan-korpus .deko-red .sitno { flex: 0 0 100%; }
+@media (min-width: 640px) { .jedan-korpus .deko-red .sitno { flex: 0 0 78px; } }
+.jedan-pregled svg:not(.slicica-korpusa) { max-height: min(52vh, 480px) !important; }
+@media (max-width: 899px) { .jedan-pregled svg:not(.slicica-korpusa) { max-height: 34vh !important; } }
+@media (min-width: 900px) { .jedan-raspored { grid-template-columns: minmax(340px, 500px) 1fr; } }
+.jedan-korpus { margin-bottom: 0; }
+@media (max-width: 600px) {
+  .korpus-plocice { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .korpus-plocica { padding: 3px; font-size: .6rem; gap: 2px; border-radius: 7px; }
+  .korpus-plocica svg.slicica-korpusa { height: 40px; border-radius: 5px; }
+}

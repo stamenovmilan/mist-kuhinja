@@ -19,7 +19,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.16.1";
+const VERZIJA = "1.16.2";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -247,10 +247,24 @@ async function ekranKorpus() {
     const baza = await dezeni(), fronti = baza.dezeni.filter(zaFront).sort((a, b) => String(a.n || a.s).localeCompare(String(b.n || b.s)));
     let s; try { s = JSON.parse(localStorage.getItem(JEDAN_KLJUC)) || {}; } catch (e) { s = {}; }
     s = { grupa: "kuhinja", vrsta: "donji", gVrsta: "sipka", vrata: "", police: "", fioke: "A", gFioke: G.fioke, led: false, rucice: true, rerna: true, mikro: false, gornjiG: true, sipka: true, kolicina: 1, front: "W908 SM|F", kantKorpusa: "w908", ...s };
-    const sacuvaj = () => localStorage.setItem(JEDAN_KLJUC, JSON.stringify(s));
+    const stanje = s, sacuvaj = () => localStorage.setItem(JEDAN_KLJUC, JSON.stringify(s));
+    // pločice korpusa: svaki korpus ima svoju sliku (pogled kao u pregledu, podrazumevane mere, izabrani dezen)
+    const slicice = new Map();
+    const slicica = (grupa, k) => {
+        const kl = [grupa, k, s.front, s.kantKorpusa].join("|");
+        if (!slicice.has(kl)) {
+            const st = { ...s, grupa, sirina: "", visina: "", dubina: "", vrata: "", police: "", ...(grupa === "kuhinja" ? { vrsta: k } : { gVrsta: k }) };
+            let svg; try { svg = pregledKorpusa(napravi(st).elementi.flatMap(e => e.delovi)); } catch (er) { svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); }
+            svg.removeAttribute("style"); svg.classList.add("slicica-korpusa"); slicice.set(kl, svg);
+        }
+        return slicice.get(kl).cloneNode(true);
+    };
+    const plocice = (naslov, grupa, kljuc, lista, posle) => h("div", { class: "jedan-korpusi" }, h("span", { class: "sitno" }, naslov),
+        h("div", { class: "korpus-plocice" }, ...lista.map(([k, t]) => h("button", { type: "button", class: "korpus-plocica" + (s[kljuc] === k ? " aktivan" : ""), title: t, "aria-pressed": String(s[kljuc] === k),
+            onclick: () => { if (s[kljuc] === k) return; s[kljuc] = k; if (posle) posle(); crtajFormu(); } }, slicica(grupa, k), h("span", {}, t)))));
     const pregled = h("div", { class: "crtez-jedan" }), info = h("p", { class: "sitno" }), forma = h("div", {});
     const izaberiDezen = kl => { const [sf, mf] = String(kl).split("|"); return baza.dezeni.find(d => d.s === sf && d.m === mf); };
-    function napravi() {
+    function napravi(s = stanje) {
         const fr = izaberiDezen(s.front) || izaberiDezen("W908 SM|F");
         if (s.grupa === "garderober") {
             const W = Number(s.sirina) || 60, Hp = Number(s.visina) || 262, Dub = Number(s.dubina) || G.dubina;
@@ -292,9 +306,7 @@ async function ekranKorpus() {
         const novaVrsta = () => { s.sirina = ""; s.visina = ""; s.dubina = ""; s.vrata = ""; s.police = ""; };
         forma.replaceChildren(...bez(
             izbor("Nameštaj", "grupa", [["kuhinja", "Kuhinja"], ["garderober", "Garderober"]], novaVrsta),
-            kuh ? h("label", { class: "polje-jedan" }, h("span", { class: "sitno naslov-ilu" }, ilu("grupa", "kuhinja", { klasa: "ilu-mala" }), "Korpus"),
-                h("select", { onchange: e => { s.vrsta = e.target.value; novaVrsta(); crtajFormu(); } }, pl.VRSTE_JEDNOG.map(([k, t]) => h("option", { value: k, selected: k === v }, t))))
-                : izbor("Korpus", "gVrsta", VRSTE_KORPUSA),
+            kuh ? plocice("Korpus", "kuhinja", "vrsta", pl.VRSTE_JEDNOG, novaVrsta) : plocice("Korpus", "garderober", "gVrsta", VRSTE_KORPUSA),
             h("div", { class: "red-jedan" }, mmPolje("Širina", "sirina", pod.sirina), mmPolje(kuh ? "Visina" : "Visina prostora", "visina", pod.visina), mmPolje("Dubina", "dubina", pod.dubina)),
             imaVrata ? izbor("Vrata", "vrata", [["", "auto"], [1, "1 krilo"], [2, "2 krila"]]) : null,
             imaPolice ? izbor("Police", "police", [["", "auto"], [0, "0"], [1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]]) : null,
@@ -319,12 +331,12 @@ async function ekranKorpus() {
         if (window.sketchup && window.sketchup.ubaci_korpus) { window.sketchup.ubaci_korpus(JSON.stringify(pk)); poruka("Korpus je poslat u SketchUp – pomerite miš i kliknite gde da ga spusti."); }
         else { const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(pk)], { type: "application/json" })), download: (r.naziv || "korpus").replace(/[^\w\-]+/g, "_") + ".mist-korpus.json" }); a.click(); poruka("Nema veze sa SketchUp-om – sačuvan je fajl korpusa."); }
     };
-    ekran.replaceChildren(h("div", { class: "karta jedan-korpus" },
+    ekran.replaceChildren(h("div", { class: "ekran-telo" }, h("div", { class: "karta jedan-korpus" },
         h("h2", {}, "📦 Jedan korpus"),
-        h("p", { class: "opis" }, "Izaberite korpus, podesite mere i opcije, pa „Ubaci u SketchUp“: korpus prati miš, klik ga spušta."),
-        h("div", { class: "jedan-raspored" }, h("div", { class: "jedan-forma" }, forma), h("div", { class: "jedan-pregled" }, pregled, info)),
+        h("p", { class: "opis" }, "Izaberite korpus (slika), podesite mere i opcije, pa „Ubaci u SketchUp“: korpus prati miš, klik ga spušta."),
+        h("div", { class: "jedan-raspored" }, h("div", { class: "jedan-forma" }, forma), h("div", { class: "jedan-pregled" }, pregled, info)))),
         h("div", { class: "donji-red" }, h("a", { class: "dugme", href: "#/" }, "‹ Projekti"),
-            h("button", { class: "glavno", onclick: posalji }, window.sketchup && window.sketchup.ubaci_korpus ? "⬇ Ubaci u SketchUp" : "⬇ Sačuvaj korpus (fajl)"))));
+            h("button", { class: "glavno", onclick: posalji }, window.sketchup && window.sketchup.ubaci_korpus ? "⬇ Ubaci u SketchUp" : "⬇ Sačuvaj korpus (fajl)")));
     crtajFormu();
 }
 // ---------- Ruter ----------
