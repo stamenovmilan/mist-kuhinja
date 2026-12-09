@@ -19,7 +19,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.16.0";
+const VERZIJA = "1.16.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -482,7 +482,7 @@ function otvoriPodesavanja() {
         })(),
         h("h2", {}, "🪚 Formatizer (Selco SK4) – krojna lista"),
         izbor("Format izvoza krojne liste za mašinu", "formatMasine", [["wintable", "Maretta Wintable – Selco SK4 (.TAB po dezenu)"], ["bnest", "Biesse B_Nest / bSolid (CSV)"], ["optiplanning", "Biesse OptiPlanning (CSV)"], ["opsti", "Opšti CSV za CNC (mm)"]]),
-        h("p", { class: "opis" }, "Wintable: .zip sa po jednim .TAB fajlom za svaki dezen – delovi, gotove mere (sa kantom), količine, smer dezena i kant po ivicama; na nalepnici oznaka, deo i element (npr. „AD4 Bočna - sudopera“). Wintable sam optimizuje i šalje na Selco. CSV formati: mere u mm, kolone se jednom upare pri prvom uvozu."),
+        h("p", { class: "opis" }, "Wintable: .zip sa po jednim .TAB fajlom za svaki dezen – delovi, gotove mere (sa kantom), količine, smer dezena i kant po ivicama; na nalepnici oznaka, deo i element (npr. „AD4 Bočna - sudopera“). Tabla je upisana u fajl (univer i HDF 2800 × 2070, radna 4100 × 650), pa magacin u Wintable-u nije potreban. Wintable sam optimizuje i šalje na Selco. CSV formati: mere u mm, kolone se jednom upare pri prvom uvozu."),
         h("h2", {}, "🔧 Podešavanja izrade"),
         h("p", { class: "opis" }, "Način sklapanja korpusa i fioka, dno fioke (odozdo ili u utor) i svi zazori. Važe za sve projekte (krojna lista, model, obračun)."),
         h("button", { onclick: () => otvoriPodesavanjaIzrade() }, "🔧 Otvori podešavanja izrade"),

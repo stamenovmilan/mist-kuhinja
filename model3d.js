@@ -308,7 +308,7 @@ export function krojnaLista(model, { poElementu = false } = {}) {
         const naziv = nazivDela(d.naziv, el.naziv, el.sirina);
         const oznaka = poElementu ? oznakaElementa(el) : "";
         const kljuc = [mt.sifra, naziv, duzina, sirina, deb, k.d1, k.d2, k.s1, k.s2, grain, napomena, oznaka].join("|");
-        const r = mapa.get(kljuc) || { element: el.naziv, naziv, ...(poElementu ? { oznaka, kratko: kratakNaziv(d.naziv, el.naziv), sifra: mt.sifra || d.mat, nazivMat: mt.naziv || d.mat } : {}), materijal: mt.sifra ? `${mt.sifra} ${mt.naziv}` : d.mat, kom: 0, duzina, sirina, debljina: deb, kant: k, grain, ...(napomena ? { napomena } : {}) };
+        const r = mapa.get(kljuc) || { element: el.naziv, naziv, ...(poElementu ? { oznaka, kratko: kratakNaziv(d.naziv, el.naziv), sifra: mt.sifra || d.mat, nazivMat: mt.naziv || d.mat, ...(d.mat === "radna" ? { radna: true } : {}) } : {}), materijal: mt.sifra ? `${mt.sifra} ${mt.naziv}` : d.mat, kom: 0, duzina, sirina, debljina: deb, kant: k, grain, ...(napomena ? { napomena } : {}) };
         r.kom++; mapa.set(kljuc, r);
     }
     return [...mapa.values()].sort((a, b) => a.materijal.localeCompare(b.materijal) || b.duzina - a.duzina);
@@ -361,14 +361,14 @@ function real48(b, od, v) {                                             // Delph
     for (let i = 1; i <= 5; i++) { b[od + i] = m % 256; m = Math.floor(m / 256); }
 }
 const debKanta = (ime, kantovi = {}) => { const k = kantovi[ime]; if (k && k.debljina) return k.debljina; if (/42\s*\/\s*2|2\s*\/\s*42|ABS/i.test(ime)) return 2; return /PVC/i.test(ime) ? 0.5 : 1; };
-export function wintableFajl(redovi, { nazivMat = "", sifra = "", napomena = "", kantovi = {} } = {}) {
+export function wintableFajl(redovi, { nazivMat = "", sifra = "", napomena = "", kantovi = {}, tabla = null } = {}) {
     const trake = [...new Set(redovi.flatMap(r => ["d1", "d2", "s1", "s2"].map(s => r.kant && r.kant[s]).filter(Boolean)))];
     const delovi = [];
     for (const r of redovi) { let n = r.kom; while (n > 0) { const k = Math.min(n, 255); delovi.push({ ...r, kom: k }); n -= k; } }
-    const b = new Uint8Array(1421 + 79 * delovi.length + 1 + 100 * trake.length + 21), dv = new DataView(b.buffer);
+    const b = new Uint8Array(1421 + 79 * delovi.length + 1 + 100 * trake.length + 21 + (tabla ? 120 : 0)), dv = new DataView(b.buffer);
     pascal(b, 0, "DAT6.4", 6); pascal(b, 7, "TABDTA", 6); pascal(b, 14, "1.2", 3); b[20] = 6;
     dv.setUint16(23, delovi.length, true); b[25] = delovi.some(r => r.grain) ? 1 : 0;
-    pascal(b, 165, napomena, 255); pascal(b, 421, nazivMat, 50); pascal(b, 472, sifra, 20); b[527] = 1;
+    pascal(b, 165, napomena, 255); pascal(b, 421, nazivMat, 50); pascal(b, 472, sifra, 20); b[527] = 1; if (tabla) b[531] = 1;
     delovi.forEach((r, i) => {
         const o = 1421 + 79 * i;
         dv.setInt32(o, Math.round(mmKroj(r.duzina)), true); dv.setInt32(o + 4, Math.round(mmKroj(r.sirina)), true);
@@ -382,6 +382,12 @@ export function wintableFajl(redovi, { nazivMat = "", sifra = "", napomena = "",
     const t = 1421 + 79 * delovi.length;
     b[t] = trake.length;
     trake.forEach((ime, j) => { const e = t + 1 + 100 * j; pascal(b, e + 22, ime, 66); real48(b, e + 89, debKanta(ime, kantovi)); });
+    if (tabla) {                                                        // tabla za sečenje (bez magacina u Wintable-u): dužina, širina, debljina, smer, naziv, šifra
+        const s = t + 1 + 100 * trake.length + 21;
+        dv.setInt32(s, tabla.duzina, true); dv.setInt32(s + 4, tabla.sirina, true); dv.setFloat32(s + 8, tabla.debljina, true);
+        b[s + 12] = tabla.grain ? 1 : 0; pascal(b, s + 25, nazivMat, 40); pascal(b, s + 66, sifra, 20);
+        dv.setUint16(s + 111, 653, true); b[s + 117] = 1;
+    }
     return b;
 }
 // Svi .TAB fajlovi projekta (po jedan za svaki materijal i debljinu) + PROCITAJ.txt, spakovani u .zip
@@ -392,13 +398,15 @@ export function wintableZip(lista, { projekat = "", kantovi = {} } = {}) {
     const fajlovi = [], opis = [];
     for (const rr of grupe.values()) {
         const r0 = rr[0], deb = String(mmKroj(r0.debljina)).replace(".", ","), sif = r0.sifra || r0.materijal;
+        const radna = rr.some(r => r.radna) || /radna/i.test(rr[0].naziv), tabla = { duzina: radna ? 4100 : 2800, sirina: radna ? 650 : 2070, debljina: mmKroj(r0.debljina), grain: rr.some(r => r.grain) };
         const ime = `${cisto(projekat || "MiSt").slice(0, 30)}-${cisto(sif).slice(0, 30)}-${deb}mm.TAB`;
-        fajlovi.push({ ime, podatak: wintableFajl(rr, { nazivMat: r0.nazivMat || r0.materijal, sifra: sif, kantovi,
+        fajlovi.push({ ime, podatak: wintableFajl(rr, { nazivMat: r0.nazivMat || r0.materijal, sifra: sif, kantovi, tabla,
             napomena: `MiSt | ${projekat} | ${sif} ${deb}mm | mere su GOTOVE (sa kantom) - Wintable oduzima traku` }) });
         opis.push(`  - ${ime}: ${r0.materijal}, ${deb} mm - ${rr.reduce((a, r) => a + r.kom, 0)} kom`);
     }
     const txt = [`WINTABLE (.TAB) ZA SELCO SK4 - ${projekat}`, "", "Po jedan .TAB fajl za svaki dezen:", ...opis, "",
         "Mere su GOTOVE (sa kant trakom). Wintable sam oduzima debljinu trake.",
+        "Tabla je upisana u svaki fajl: univer i HDF 2800 x 2070, radna ploča 4100 x 650.",
         "Na nalepnici: oznaka elementa (zid + D donji / G gornji + broj, npr. AD4), deo i element (npr. Bočna - sudopera).",
         "Fajl se otvara u Wintable-u, zatim optimizacija i slanje na mašinu."].join("\r\n");
     fajlovi.push({ ime: "PROCITAJ.txt", podatak: new Uint8Array(cp1250(txt)) });
