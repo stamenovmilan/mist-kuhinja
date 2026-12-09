@@ -19,7 +19,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.15.0";
+const VERZIJA = "1.16.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -480,9 +480,9 @@ function otvoriPodesavanja() {
             } }, "🔗 Poveži sa postojećim uređajem (nalepi kod)");
             return [daj, primi, mesto];
         })(),
-        h("h2", {}, "🪚 Rover (CNC) – krojna lista"),
-        izbor("Format izvoza krojne liste za Rover", "formatMasine", [["bnest", "Biesse B_Nest / bSolid (CSV)"], ["optiplanning", "Biesse OptiPlanning (CSV)"], ["opsti", "Opšti CSV za CNC (mm)"]]),
-        h("p", { class: "opis" }, "CSV sa ; i merama u mm. Pri prvom uvozu u programu Rover-a kolone se jednom upare (naziv, dužina, širina, debljina, količina, smer dezena, kant)."),
+        h("h2", {}, "🪚 Formatizer (Selco SK4) – krojna lista"),
+        izbor("Format izvoza krojne liste za mašinu", "formatMasine", [["wintable", "Maretta Wintable – Selco SK4 (.TAB po dezenu)"], ["bnest", "Biesse B_Nest / bSolid (CSV)"], ["optiplanning", "Biesse OptiPlanning (CSV)"], ["opsti", "Opšti CSV za CNC (mm)"]]),
+        h("p", { class: "opis" }, "Wintable: .zip sa po jednim .TAB fajlom za svaki dezen – delovi, gotove mere (sa kantom), količine, smer dezena i kant po ivicama; na nalepnici oznaka, deo i element (npr. „AD4 Bočna - sudopera“). Wintable sam optimizuje i šalje na Selco. CSV formati: mere u mm, kolone se jednom upare pri prvom uvozu."),
         h("h2", {}, "🔧 Podešavanja izrade"),
         h("p", { class: "opis" }, "Način sklapanja korpusa i fioka, dno fioke (odozdo ili u utor) i svi zazori. Važe za sve projekte (krojna lista, model, obračun)."),
         h("button", { onclick: () => otvoriPodesavanjaIzrade() }, "🔧 Otvori podešavanja izrade"),
@@ -2612,7 +2612,7 @@ function karticaStampe(p, m, zadnji) {
         h("h2", {}, "Interno i radionica"),
         dok("📊", "Obračun i nabavka", "materijal i okov po grupama (količine, cene, zbir), obračun sa zaradom i prevozom, ukupno, podsetnik", () => stampaPonude(p, m, zadnji(), true)),
         dok("📐", "Krojna lista", "ploče po materijalu sa merama i kant trakama (uvek na posebnom papiru)", () => stampaKrojne(p, m)),
-        dok("🪚", "Krojna lista za Rover (CSV)", `za uvoz u program mašine – format: ${({ bnest: "Biesse B_Nest / bSolid", optiplanning: "Biesse OptiPlanning", opsti: "opšti CSV" })[s.formatMasine || "bnest"]} (menja se u ⚙)`, () => izveziZaMasinu(p)),
+        dok("🪚", "Krojna lista za formatizer", `za uvoz u program mašine – format: ${({ wintable: "Maretta Wintable – Selco SK4 (.TAB)", bnest: "Biesse B_Nest / bSolid (CSV)", optiplanning: "Biesse OptiPlanning (CSV)", opsti: "opšti CSV" })[s.formatMasine || "wintable"]} (menja se u ⚙)`, () => izveziZaMasinu(p)),
         dok("🛠", "Montaža", p.vrsta === "spoljni" || p.vrsta === "garderober" ? "nacrt sa merama, elementi redom, napomene za montažu" : "nacrt spreda sa merama, mere prostora, elementi, uređaji i niše, napomene", () => stampaMontaze(p, m, zadnji())),
         h("h2", {}, "Komentar i podsetnik"),
         h("label", { class: "polje" }, "💬 Komentar (ide u ponudu za kupca)", h("textarea", { rows: 3, style: "width:100%", oninput: e => { p.komentar = e.target.value; sacuvaj(); } }, p.komentar || "")),
@@ -2849,12 +2849,20 @@ async function izveziFajl(p) {
 }
 // Krojna lista sa kantovima (CSV za Excel, po principu OpenCutList: kant na ivicama dužine i širine)
 async function izveziZaMasinu(p) {
-    const { krojnaZaMasinu, FORMATI_MASINE } = await import("./model3d.js");
-    const lista = p.vrsta === "spoljni" ? krojnaSpoljnog(p.delovi, { zaMasinu: true }) : (await paketProjekta(p, { saSlikama: false })).krojnaLista;
+    const { krojnaZaMasinu, FORMATI_MASINE, krojnaLista, wintableZip } = await import("./model3d.js");
+    const pk = p.vrsta === "spoljni" ? null : await paketProjekta(p, { saSlikama: false });
+    const lista = p.vrsta === "spoljni" ? krojnaSpoljnog(p.delovi, { zaMasinu: true }) : pk.krojnaLista;
     if (!lista || !lista.length) { poruka("Prvo izaberite raspored i dezene."); return; }
-    const f = podesavanja().formatMasine || "bnest", ime = (FORMATI_MASINE.find(([k]) => k === f) || ["", ""])[1];
-    sacuvajBlob(new Blob([krojnaZaMasinu(lista, f)], { type: "text/csv;charset=utf-8" }), imeFajla(p, "csv", `Krojna lista za Rover (${f})`));
-    poruka(`🪚 Krojna lista za Rover: ${ime} (${lista.length} redova).`);
+    const f = podesavanja().formatMasine || "wintable", ime = (FORMATI_MASINE.find(([k]) => k === f) || ["", ""])[1];
+    if (f === "wintable") {
+        const poEl = pk && pk.model ? krojnaLista(pk.model, { poElementu: true }) : lista;
+        const blob = wintableZip(poEl, { projekat: [p.kupacNaziv, p.naziv].filter(Boolean).join(" ") || "MiSt", kantovi: (pk && pk.model && pk.model.kantovi) || {} });
+        sacuvajBlob(blob, imeFajla(p, "zip", "Wintable za Selco SK4"));
+        poruka(`🪚 Wintable (.TAB) za Selco SK4: ${new Set(poEl.map(r => (r.sifra || r.materijal) + "|" + r.debljina)).size} dezena, ${poEl.reduce((a, r) => a + r.kom, 0)} delova.`);
+        return;
+    }
+    sacuvajBlob(new Blob([krojnaZaMasinu(lista, f)], { type: "text/csv;charset=utf-8" }), imeFajla(p, "csv", `Krojna lista za mašinu (${f})`));
+    poruka(`🪚 Krojna lista za mašinu: ${ime} (${lista.length} redova).`);
 }
 async function izveziKrojnu(p) {
     const { krojnaCsv } = await import("./model3d.js");

@@ -272,7 +272,18 @@ export function osaGoda(d, dim) {
     if (/cokla/i.test(d.naziv) && d.pravac !== "v") return 0;           // cokla: duž zida
     return h ? 0 : 2;                                                  // okrenut napred (front, maska): naviše (h: duž zida)
 }
-export function krojnaLista(model) {
+// Kratka oznaka elementa za nalepnicu: zid + red (D donji, G gornji) + redni broj, npr. „AD4“, „BG2“
+export const oznakaElementa = el => { const m = String(el.kljuc || "").match(/^([A-Z]+):([dg]):(\d+)$/); return m ? `${m[1]}${m[2].toUpperCase()}${+m[3] + 1}` : (el.zid || ""); };
+// Kratak naziv za nalepnicu: „Bočna - sudopera“, „Dno - donji“, „Rasponka - rerna“
+const NOM = { fiokara: "fiokar", donjeg: "donji", sudopere: "sudopera", rerne: "rerna", slepog: "slepi", visokara: "visokar", "gornjeg slepog": "gornji slepi", gornjeg: "gornji", aspiratora: "aspirator",
+    "mašine": "mašina", "visokara frižidera": "frižider", "fiokara stuba": "stub", "niša stuba": "stub", "gornjeg stuba": "stub" };
+export function kratakNaziv(deo, element) {
+    const kome = (KOME.find(([re]) => re.test(element || "")) || [])[1], d = (DEO.find(([re]) => re.test(deo)) || [null, deo])[1];
+    const FI = { "prednja/zadnja fioke": "Fioka pred/zad", "bočna fioke": "Fioka bočna", "dno fioke": "Fioka dno" };
+    const t = FI[d] || (kome ? `${d} - ${NOM[kome] || kome}` : d);
+    return t.charAt(0).toUpperCase() + t.slice(1);
+}
+export function krojnaLista(model, { poElementu = false } = {}) {
     const mapa = new Map(), r20 = v => { const t = Math.round(v * 100) / 100; return Math.round(t * 100) % 10 === 5 ? t : Math.round(t * 10) / 10; };   // mere u mm; tačno pola mm ostaje (npr. 348,5)
     for (const el of model.elementi) for (const d of el.delovi) {
         const [x0, x1, y0, y1, z0, z1] = d.box, dim = [x1 - x0, y1 - y0, z1 - z0].map(r20);
@@ -295,8 +306,9 @@ export function krojnaLista(model) {
         if (osa !== osaK) k = Object.fromEntries(Object.entries({ d1: k.s1, d2: k.s2, s1: k.d1, s2: k.d2 }).filter(([, v]) => v));   // dužina je sada druga ivica: kant d ↔ s
         const duzina = dim[osa], sirina = dim[ostale.find(i => i !== osa)];
         const naziv = nazivDela(d.naziv, el.naziv, el.sirina);
-        const kljuc = [mt.sifra, naziv, duzina, sirina, deb, k.d1, k.d2, k.s1, k.s2, grain, napomena].join("|");
-        const r = mapa.get(kljuc) || { element: el.naziv, naziv, materijal: mt.sifra ? `${mt.sifra} ${mt.naziv}` : d.mat, kom: 0, duzina, sirina, debljina: deb, kant: k, grain, ...(napomena ? { napomena } : {}) };
+        const oznaka = poElementu ? oznakaElementa(el) : "";
+        const kljuc = [mt.sifra, naziv, duzina, sirina, deb, k.d1, k.d2, k.s1, k.s2, grain, napomena, oznaka].join("|");
+        const r = mapa.get(kljuc) || { element: el.naziv, naziv, ...(poElementu ? { oznaka, kratko: kratakNaziv(d.naziv, el.naziv), sifra: mt.sifra || d.mat, nazivMat: mt.naziv || d.mat } : {}), materijal: mt.sifra ? `${mt.sifra} ${mt.naziv}` : d.mat, kom: 0, duzina, sirina, debljina: deb, kant: k, grain, ...(napomena ? { napomena } : {}) };
         r.kom++; mapa.set(kljuc, r);
     }
     return [...mapa.values()].sort((a, b) => a.materijal.localeCompare(b.materijal) || b.duzina - a.duzina);
@@ -315,8 +327,8 @@ export function krojnaCsv(lista) {
     const red = ["Rb.", "Naziv dela", "Materijal", "Dužina (mm)", "Kant dužina (kom)", "Kant dužina", "Širina (mm)", "Kant širina (kom)", "Kant širina", "Količina", "Grain", "Napomena"].map(z).join(";");
     return "\uFEFF" + [red, ...lista.map((r, i) => { const k = kantMere(r.kant); return [i + 1, r.naziv, r.materijal, mm(r.duzina), k.dBr, k.dKant, mm(r.sirina), k.sBr, k.sKant, r.kom, r.grain ?? "", r.napomena || ""].map(z).join(";"); })].join("\r\n");
 }
-// Krojna lista za CNC (Rover): format po izboru u ⚙ Podešavanjima. Bez primera fajla – uobičajene kolone; pri prvom uvozu u programu kolone se jednom upare.
-export const FORMATI_MASINE = [["bnest", "Biesse B_Nest / bSolid (CSV)"], ["optiplanning", "Biesse OptiPlanning (CSV)"], ["opsti", "Opšti CSV za CNC (mm)"]];
+// Krojna lista za mašinu (Selco SK4 – Wintable, ili CSV za Biesse programe): format po izboru u ⚙ Podešavanjima.
+export const FORMATI_MASINE = [["wintable", "Maretta Wintable – Selco SK4 (.TAB po dezenu)"], ["bnest", "Biesse B_Nest / bSolid (CSV)"], ["optiplanning", "Biesse OptiPlanning (CSV)"], ["opsti", "Opšti CSV za CNC (mm)"]];
 export function krojnaZaMasinu(lista, format = "bnest") {
     const mm = mmKroj, z = v => { const s = String(v ?? ""); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
     const smer = r => r.grain ?? (/front|vrata|maska|deko|lajsna|cokla/i.test(r.naziv) ? 1 : 0);      // Grain: 1 = dužina u pravcu goda (dezen sa pravcem), 0 = jednobojni
@@ -333,4 +345,81 @@ export function krojnaZaMasinu(lista, format = "bnest") {
         redovi = lista.map((r, i) => [`P${String(i + 1).padStart(3, "0")}`, r.naziv, r.materijal, mm(r.duzina), mm(r.sirina), mm(r.debljina), r.kom, smer(r), ...ivice(r), r.element || ""]);
     }
     return [zag, ...redovi].map(x => x.map(z).join(";")).join("\r\n");
+}
+
+// ── Maretta Wintable (Biesse Selco SK4 / OSI): WTINPUT .TAB, binarni fajl, jedan po dezenu (materijalu) ──
+// Raspored po primeru WTINPUT fajlova: zaglavlje 1421 bajt, delovi po 79 bajtova, pa tabela kant traka (debljina kao Delphi Real48).
+// Mere su GOTOVE (sa kantom) – Wintable sam oduzima debljinu trake. Tekst u Windows-1250 (č ć š ž đ).
+const CP1250 = { "č": 0xE8, "ć": 0xE6, "š": 0x9A, "ž": 0x9E, "đ": 0xF0, "Č": 0xC8, "Ć": 0xC6, "Š": 0x8A, "Ž": 0x8E, "Đ": 0xD0, "–": 0x96, "—": 0x97, "×": 0xD7, "„": 0x84, "“": 0x93, "”": 0x94, "°": 0xB0 };
+const cp1250 = t => [...String(t ?? "")].map(c => c.charCodeAt(0) < 128 ? c.charCodeAt(0) : (CP1250[c] ?? 0x3F));
+function pascal(b, od, tekst, max) { const x = cp1250(tekst).slice(0, max); b[od] = x.length; x.forEach((v, i) => { b[od + 1 + i] = v; }); }
+function real48(b, od, v) {                                             // Delphi Real (6 bajtova): 1,0 = 81 00 00 00 00 00
+    if (!(v > 0)) return;
+    let e = Math.floor(Math.log2(v)), m = Math.round((v / 2 ** e - 1) * 2 ** 39);
+    if (m >= 2 ** 39) { m = 0; e++; }
+    b[od] = e + 129;
+    for (let i = 1; i <= 5; i++) { b[od + i] = m % 256; m = Math.floor(m / 256); }
+}
+const debKanta = (ime, kantovi = {}) => { const k = kantovi[ime]; if (k && k.debljina) return k.debljina; if (/42\s*\/\s*2|2\s*\/\s*42|ABS/i.test(ime)) return 2; return /PVC/i.test(ime) ? 0.5 : 1; };
+export function wintableFajl(redovi, { nazivMat = "", sifra = "", napomena = "", kantovi = {} } = {}) {
+    const trake = [...new Set(redovi.flatMap(r => ["d1", "d2", "s1", "s2"].map(s => r.kant && r.kant[s]).filter(Boolean)))];
+    const delovi = [];
+    for (const r of redovi) { let n = r.kom; while (n > 0) { const k = Math.min(n, 255); delovi.push({ ...r, kom: k }); n -= k; } }
+    const b = new Uint8Array(1421 + 79 * delovi.length + 1 + 100 * trake.length + 21), dv = new DataView(b.buffer);
+    pascal(b, 0, "DAT6.4", 6); pascal(b, 7, "TABDTA", 6); pascal(b, 14, "1.2", 3); b[20] = 6;
+    dv.setUint16(23, delovi.length, true); b[25] = delovi.some(r => r.grain) ? 1 : 0;
+    pascal(b, 165, napomena, 255); pascal(b, 421, nazivMat, 50); pascal(b, 472, sifra, 20); b[527] = 1;
+    delovi.forEach((r, i) => {
+        const o = 1421 + 79 * i;
+        dv.setInt32(o, Math.round(mmKroj(r.duzina)), true); dv.setInt32(o + 4, Math.round(mmKroj(r.sirina)), true);
+        if (r.grain) b[o + 29] = 1;
+        dv.setUint16(o + 31, r.kom, true);
+        ["d1", "d2", "s1", "s2"].forEach((s, j) => { const t = r.kant && r.kant[s]; if (t) b[o + 43 + j] = trake.indexOf(t) + 1; });
+        b[o + 50] = 1;
+        const nz = r.kratko || r.naziv, pun = `${r.oznaka ? r.oznaka + " " : ""}${nz}`;
+        pascal(b, o + 53, pun.length > 25 && / - /.test(nz) ? `${r.oznaka ? r.oznaka + " " : ""}${nz.split(" - ")[0]}` : pun, 25);   // predugo: element se izostavlja (oznaka ga već kaže)
+    });
+    const t = 1421 + 79 * delovi.length;
+    b[t] = trake.length;
+    trake.forEach((ime, j) => { const e = t + 1 + 100 * j; pascal(b, e + 22, ime, 66); real48(b, e + 89, debKanta(ime, kantovi)); });
+    return b;
+}
+// Svi .TAB fajlovi projekta (po jedan za svaki materijal i debljinu) + PROCITAJ.txt, spakovani u .zip
+export function wintableZip(lista, { projekat = "", kantovi = {} } = {}) {
+    const grupe = new Map();
+    for (const r of lista) { const k = `${r.sifra || r.materijal}|${mmKroj(r.debljina)}`; if (!grupe.has(k)) grupe.set(k, []); grupe.get(k).push(r); }
+    const cisto = t => String(t).replace(/đ/g, "dj").replace(/Đ/g, "Dj").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9,.-]+/g, "-").replace(/^-+|-+$/g, "");
+    const fajlovi = [], opis = [];
+    for (const rr of grupe.values()) {
+        const r0 = rr[0], deb = String(mmKroj(r0.debljina)).replace(".", ","), sif = r0.sifra || r0.materijal;
+        const ime = `${cisto(projekat || "MiSt").slice(0, 30)}-${cisto(sif).slice(0, 30)}-${deb}mm.TAB`;
+        fajlovi.push({ ime, podatak: wintableFajl(rr, { nazivMat: r0.nazivMat || r0.materijal, sifra: sif, kantovi,
+            napomena: `MiSt | ${projekat} | ${sif} ${deb}mm | mere su GOTOVE (sa kantom) - Wintable oduzima traku` }) });
+        opis.push(`  - ${ime}: ${r0.materijal}, ${deb} mm - ${rr.reduce((a, r) => a + r.kom, 0)} kom`);
+    }
+    const txt = [`WINTABLE (.TAB) ZA SELCO SK4 - ${projekat}`, "", "Po jedan .TAB fajl za svaki dezen:", ...opis, "",
+        "Mere su GOTOVE (sa kant trakom). Wintable sam oduzima debljinu trake.",
+        "Na nalepnici: oznaka elementa (zid + D donji / G gornji + broj, npr. AD4), deo i element (npr. Bočna - sudopera).",
+        "Fajl se otvara u Wintable-u, zatim optimizacija i slanje na mašinu."].join("\r\n");
+    fajlovi.push({ ime: "PROCITAJ.txt", podatak: new Uint8Array(cp1250(txt)) });
+    return zipFajlovi(fajlovi);
+}
+// Mali ZIP bez kompresije („stored“) – dovoljno za nekoliko .TAB fajlova
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = 0xFFFFFFFF; for (const x of u) c = CRC[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+export function zipFajlovi(fajlovi) {
+    const delovi = [], centralni = [];
+    let od = 0;
+    const upisi = (dv, polja) => polja.forEach(([o, v, n]) => n === 4 ? dv.setUint32(o, v, true) : dv.setUint16(o, v, true));
+    for (const f of fajlovi) {
+        const ime = new TextEncoder().encode(f.ime), p = f.podatak, crc = crc32(p);
+        const lh = new DataView(new ArrayBuffer(30)), ch = new DataView(new ArrayBuffer(46));
+        upisi(lh, [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [12, 0x21, 2], [14, crc, 4], [18, p.length, 4], [22, p.length, 4], [26, ime.length, 2]]);
+        upisi(ch, [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [14, 0x21, 2], [16, crc, 4], [20, p.length, 4], [24, p.length, 4], [28, ime.length, 2], [42, od, 4]]);
+        delovi.push(new Uint8Array(lh.buffer), ime, p); centralni.push(new Uint8Array(ch.buffer), ime);
+        od += 30 + ime.length + p.length;
+    }
+    const vel = centralni.reduce((a, x) => a + x.length, 0), kraj = new DataView(new ArrayBuffer(22));
+    upisi(kraj, [[0, 0x06054b50, 4], [8, fajlovi.length, 2], [10, fajlovi.length, 2], [12, vel, 4], [16, od, 4]]);
+    return new Blob([...delovi, ...centralni, new Uint8Array(kraj.buffer)], { type: "application/zip" });
 }

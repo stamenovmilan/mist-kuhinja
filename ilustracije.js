@@ -133,7 +133,7 @@ const SLIKE = {
     kolicina: v => [0, 1, 2].map(i => r(10 + i * 14, 10 + i * 2, 16, 26)).join("") + t(54, 40, "×" + (Number(v) || 1), 8),
     dezen: () => r(10, 6, 44, 32, DRVO) + p("M10 14 q11 -4 22 0 t22 0 M10 24 q11 -4 22 0 t22 0 M10 33 q11 -4 22 0 t22 0", "none", "#b5893f", .8),
     // podešavanja
-    formatMasine: v => r(14, 4, 26, 34, "#fff", "#777") + p("M32 4 v8 h8", "#eee", "#777") + [16, 22, 28].map(y => l(18, y, 36, y, "#999", 1.2)).join("") + t(27, 35, v === "opsti" ? "CSV" : v === "optiplanning" ? "OP" : "bN", 7, "#2f6fd0") + r(44, 18, 16, 14, APARAT, "#333") + l(52, 32, 52, 38, "#333", 1.5),
+    formatMasine: v => r(14, 4, 26, 34, "#fff", "#777") + p("M32 4 v8 h8", "#eee", "#777") + [16, 22, 28].map(y => l(18, y, 36, y, "#999", 1.2)).join("") + t(27, 35, v === "opsti" ? "CSV" : v === "optiplanning" ? "OP" : v === "bnest" ? "bN" : "TAB", 7, "#2f6fd0") + r(44, 18, 16, 14, APARAT, "#333") + l(52, 32, 52, 38, "#333", 1.5),
     uvecanje: v => p("M10 22 L26 6 H52 V38 H26 Z", "#fff3d6", "#b5893f") + c(20, 22, 2.5, "#fff", "#b5893f") + t(40, 26, Number(v) ? "+" + v + "%" : "0%", 9),
     uvecanjeNa: v => c(32, 22, 16, v === "materijal" ? "#eee" : "#f5c4b3", "#993c1d") + (v === "materijal" ? p("M32 22 L32 6 A16 16 0 0 1 47 27 Z", "#f5c4b3", "#993c1d") : "") + t(32, 25, v === "materijal" ? "mat." : "sve", 7, "#712b13"),
     procenat: v => r(8, 34 - 26, 18, 26, "#c9ccd1", "#6d7178") + r(36, 34 - Math.min(30, 26 * (Number(v) || 0) / 100), 18, Math.min(30, 26 * (Number(v) || 0) / 100), DRVO) + l(4, 34, 60, 34, "#777", 1) + t(17, 41, "mat.", 6, "#333") + t(45, 41, (Number(v) || 0) + "%", 6, ISTAK),
