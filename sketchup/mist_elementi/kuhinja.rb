@@ -126,7 +126,7 @@ Aplikacija MiSt Nameštaj u SketchUp-u dobija vezu sama.")
       sada = defined?(MiSt::Elementi::VERZIJA) ? MiSt::Elementi::VERZIJA : "0"
       odg = http_get(AZURIRANJE + "?t=#{Time.now.to_i}")
       raise "server je vratio #{odg.code}" unless odg.code == "200"
-      m = JSON.parse(odg.body.force_encoding("UTF-8"))
+      m = JSON.parse(odg.body.force_encoding("UTF-8").sub(/\A\uFEFF/, ""))   # bez BOM-a na početku (inače JSON ne prolazi)
       nova = m["verzija"].to_s
       unless novija?(nova, sada)
         UI.messagebox("MiSt Elementi #{sada} je najnovija verzija.") if javi
