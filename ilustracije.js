@@ -118,7 +118,7 @@ const SLIKE = {
     gVrsta: v => korpusGarderobera(18, 28, v),
     fioke: v => r(16, 4, 32, 36) + (v === "B" ? [[4, 9], [13, 9], [22, 18]] : v === "C" ? [[4, 9], [13, 9], [22, 8.8], [31, 8.8]] : [[4, 9], [13, 9], [22, 9], [31, 9]]).map(([y, h]) => r(17, y + .3, 30, h - .6) + l(28, y + 2.5, 36, y + 2.5, "#3d2b14", 1.2)).join(""),
     gFioke: v => r(18, 3, 28, 36, BELO) + Array.from({ length: Number(v) || 3 }, (_, i) => r(19, 39 - (i + 1) * 5, 26, 4.6)).join(""),
-    kantKorpusa: v => r(12, 6, 40, 30, v === "front" ? DRVO : BELO, "#999") + r(12, 6, 40, 3, v === "front" ? "#b5893f" : "#fff", "#666") + t(32, 26, v === "front" ? "dezen" : "W908", 7, "#333"),
+    kantKorpusa: v => r(12, 6, 40, 30, v === "front" ? DRVO : v === "korpus" ? "#efe9dd" : BELO, "#999") + r(12, 6, 40, 3, v === "front" ? "#b5893f" : v === "korpus" ? "#cfc3ad" : "#fff", "#666") + t(32, 26, v === "front" ? "dezen" : v === "korpus" ? "korpus" : "W908", 7, "#333"),
     // dužine zidova (osnova, istaknut zid koji se meri)
     duzina: (v, o = {}) => osnova(o.oblik === "L" || o.oblik === "U" ? o.oblik : "ravna", "A") + (o.oblik === "L" || o.oblik === "U" ? "" : kota(6, 30, 58, 30) + t(32, 40, mm(v), 7)),
     duzina2: (v, o = {}) => osnova(o.oblik === "U" ? "U" : "L", "B"),
@@ -132,6 +132,11 @@ const SLIKE = {
     dubina3d: v => p("M12 12 l6 -6 h30 v28 l-6 6 Z", "#e9dcc6") + r(12, 12, 30, 28) + kota(43, 41, 49, 35) + t(56, 26, mm(v) || "auto", 6),
     kolicina: v => [0, 1, 2].map(i => r(10 + i * 14, 10 + i * 2, 16, 26)).join("") + t(54, 40, "×" + (Number(v) || 1), 8),
     dezen: () => r(10, 6, 44, 32, DRVO) + p("M10 14 q11 -4 22 0 t22 0 M10 24 q11 -4 22 0 t22 0 M10 33 q11 -4 22 0 t22 0", "none", "#b5893f", .8),
+    nogice: v => l(4, 42, 60, 42, ZID, 1.2) + r(14, 6, 36, 36 - (Number(v) || 10) * 1.2) + [17, 45].map(x => r(x, 42 - (Number(v) || 10) * 1.2, 2.5, (Number(v) || 10) * 1.2, APARAT, APARAT)).join("") + kota(56, 42 - (Number(v) || 10) * 1.2, 56, 42) + t(32, 30 - (Number(v) || 10) * 0.6, mm(v) || "100", 8, "#333"),
+    cokla: v => l(4, 42, 60, 42, ZID, 1.2) + r(14, 6, 36, 24) + [17, 45].map(x => r(x, 30, 2.5, 12, APARAT, APARAT)).join("") + (da(v) ? r(13, 31, 38, 10, DRVO) + t(32, 39, "cokla", 6, "#333") : t(32, 39, "bez", 6)),
+    dekoStrana: v => r(18, 6, 28, 34, BELO, "#999") + r(22, 10, 20, 26) + (v === "levo" || v === "obe" ? r(13, 4, 5, 38, DRVO, IVICA, 'stroke-width="1.4"') : "") + (v === "desno" || v === "obe" ? r(46, 4, 5, 38, DRVO, IVICA, 'stroke-width="1.4"') : "") + (v === "ne" || !v ? precrtano : ""),
+    dubinaMeri: v => r(8, 10, 34, 26, BELO, "#999") + (v === "lesonit" ? r(6, 10, 2, 26, "#b9b2a6", "#777") : "") + (v === "front" || v === "lesonit" ? r(43.5, 10, 3, 26, DRVO) : "") + kota(v === "lesonit" ? 6 : 8, 40, v === "front" || v === "lesonit" ? 46.5 : 42, 40) + t(56, 26, v === "lesonit" ? "+23" : v === "front" ? "+20" : "0", 7),
+    korpusDezen: () => r(12, 6, 40, 32, "#efe9dd", "#999") + l(12, 18, 52, 18, "#999", 1) + l(12, 28, 52, 28, "#999", 1) + p("M14 10 q9 -3 18 0 t18 0", "none", "#b5893f", .8) + t(32, 36, "korpus", 6, "#333"),
     // podešavanja
     formatMasine: v => r(14, 4, 26, 34, "#fff", "#777") + p("M32 4 v8 h8", "#eee", "#777") + [16, 22, 28].map(y => l(18, y, 36, y, "#999", 1.2)).join("") + t(27, 35, v === "opsti" ? "CSV" : v === "optiplanning" ? "OP" : v === "bnest" ? "bN" : "TAB", 7, "#2f6fd0") + r(44, 18, 16, 14, APARAT, "#333") + l(52, 32, 52, 38, "#333", 1.5),
     uvecanje: v => p("M10 22 L26 6 H52 V38 H26 Z", "#fff3d6", "#b5893f") + c(20, 22, 2.5, "#fff", "#b5893f") + t(40, 26, Number(v) ? "+" + v + "%" : "0%", 9),

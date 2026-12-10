@@ -790,16 +790,19 @@ Nova verzija je učitana (restart nije potreban).")
         lice = df.entities.add_face([0, 0, 0], [dim[0].cm, 0, 0], [dim[0].cm, dim[1].cm, 0], [0, dim[1].cm, 0])
         lice.reverse! if lice.normal.z > 0
         lice.pushpull(-dim[2].cm)
-        mat = mats[d["mat"]]
-        df.entities.grep(Sketchup::Face).each { |f| f.material = mat } if mat
+        # dezen ploče ide na komponentu (instancu), ne na površine – tako ga OpenCutList i Paint Bucket menjaju; površine kanta nose kant
         kant(df, d, dim, [1, 0], [0, 1], mats)                 # kant u osama komponente
         df.set_attribute("mist", "mat", d["mat"].to_s)
         df.set_attribute("mist", "kljuc_def", kljuc)
+        df.set_attribute("mist", "ocl", 1)                    # dezen na komponenti (novi način)
         df
       end
       pocetak = Geom::Point3d.new((po[0] + pr[0] * (ex + x0) + no[0] * y0).cm, (po[1] + pr[1] * (ex + x0) + no[1] * y0).cm, z0.cm)
       tr = Geom::Transformation.axes(pocetak, Geom::Vector3d.new(pr[0], pr[1], 0), Geom::Vector3d.new(no[0], no[1], 0), Z_AXIS)
-      ents.add_instance(defn, tr)
+      inst = ents.add_instance(defn, tr)
+      mat = mats[d["mat"]]
+      inst.material = mat if mat
+      inst
     end
 
     # kant: d1/d2 = ivice duž dužine ploče, s1/s2 = ivice duž širine (isto pravilo kao krojna lista u aplikaciji)
@@ -823,6 +826,30 @@ Nova verzija je učitana (restart nije potreban).")
         end
         f.material = mats[ime] if ime && mats[ime]
       end
+    end
+
+    # Popravka starih modela: dezen sa površina ploče prebacuje na komponentu, da ga OpenCutList (i kanta za boju) može promeniti.
+    # Dve najveće površine nose dezen ploče; površine u tom dezenu ostaju bez boje, kant ostaje na ivicama.
+    def popravi_dezene_ocl
+      model = Sketchup.active_model
+      defs = model.definitions.select { |d| d.get_attribute("mist", "mat") && !d.image? }
+      return UI.messagebox("U modelu nema ploča iz MiSt aplikacije.") if defs.empty?
+      model.start_operation("MiSt: dezeni za OpenCutList", true)
+      n = 0
+      defs.each do |df|
+        lica = df.entities.grep(Sketchup::Face)
+        mat = lica.sort_by { |f| -f.area }.first(2).map(&:material).compact.first
+        next unless mat
+        lica.each { |f| f.material = nil if f.material == mat }
+        df.instances.each { |i| i.material ||= mat }
+        df.set_attribute("mist", "ocl", 1)
+        n += 1
+      end
+      model.commit_operation
+      UI.messagebox("Popravljeno ploča (vrsta): #{n}.\nSada OpenCutList menja dezen i teksturu se vidi u modelu.")
+    rescue => e
+      model.abort_operation if model
+      UI.messagebox("Popravka nije uspela: #{e.message}")
     end
 
     # ---------- slanje na GitHub (projekat uvezen u ovaj model) ----------
@@ -978,7 +1005,7 @@ Nova verzija je učitana (restart nije potreban).")
     def postojece_definicije(model)
       out = {}
       model.definitions.each do |d|
-        next unless d.valid? && !d.group? && !d.image?
+        next unless d.valid? && !d.group? && !d.image? && d.get_attribute("mist", "ocl")   # stare ploče (dezen na površinama) se ne koriste ponovo
         k = d.get_attribute("mist", "kljuc_def").to_s
         out[k] ||= d unless k.empty?
       end
@@ -1086,6 +1113,7 @@ Nova verzija je učitana (restart nije potreban).")
       meni.add_item("Prepoznaj ručno nacrtanu kuhinju (ponuda)…") { MiSt::Kuhinja.prepoznaj_rucni_model }
       meni.add_item("Izvezi model za aplikaciju (.json – telefon, Windows)…") { MiSt::Kuhinja.izvezi_delove_json }
       meni.add_item("Izvezi materijale (OpenCutList)…") { MiSt::Kuhinja.izvezi_opencutlist }
+      meni.add_item("Popravi dezene za OpenCutList (stari modeli)") { MiSt::Kuhinja.popravi_dezene_ocl }
       meni.add_item("Proveri ažuriranje dodatka") { MiSt::Kuhinja.proveri_azuriranje(true) }
       UI.start_timer(10, false) { MiSt::Kuhinja.proveri_azuriranje(false) }   # pri pokretanju SketchUp-a: nova verzija sa GitHub-a se instalira sama
       file_loaded(__FILE__)
