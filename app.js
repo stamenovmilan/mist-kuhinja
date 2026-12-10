@@ -19,7 +19,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.20.0";
+const VERZIJA = "1.20.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -259,7 +259,7 @@ function pregledKorpusa(delovi, kote = false) {                                 
             const [a1, b1] = P(x, y, 0), [, b2] = P(x, y, zk), n = document.createElementNS(NS, "rect");
             [["x", a1 - 1.2], ["y", b2], ["width", 2.4], ["height", b1 - b2], ["fill", "#555"]].forEach(([k2, v2]) => n.setAttribute(k2, v2)); svg.append(n);
         });
-        if (zk > 0.5 && zk < 40) kota([g[1] + o, g[3], 0], [g[1] + o, g[3], zk], "nogice " + mmT(zk), fs * 0.5, 0, "start");
+        if (zk > 0.5 && zk < 40) kota([g[0] - o * 2.6, g[3], 0], [g[0] - o * 2.6, g[3], zk], "nogice " + mmT(zk), -fs * 0.4, 0, "end");   // levo, ispod kote visine: ne preklapa dubinu
     }
     const m = 4; svg.setAttribute("viewBox", `${mx[0] - m} ${mx[1] - m} ${mx[2] - mx[0] + 2 * m} ${mx[3] - mx[1] + 2 * m}`);
     svg.setAttribute("style", "width:100%;max-height:52vh;background:#fff;border-radius:8px"); return svg;
@@ -306,7 +306,7 @@ async function ekranKorpus() {
         if (s.grupa === "garderober") {
             // upisane mere su konačne mere prostora: bočne deko maske i gornja lajsna ulaze u njih (korpus je uži / niži za njih)
             const nMaski = brojMaski(s);
-            const W = Math.round(((Number(s.sirina) || 60) - nMaski * 1.8) * 100) / 100, Hp = Number(s.visina) || 262, Dub = dub || G.dubina;   // gornja lajsna staje u 18 mm koje garderober ostavlja iznad korpusa
+            const W = Math.round(((Number(s.sirina) || 60) - nMaski * 1.8) * 100) / 100, Hp = (Number(s.visina) || 260) + G.visinaOduzmi + (s.dekoGore ? 0 : G.D), Dub = dub || G.dubina;   // upisana visina = ukupna visina elementa (vrh korpusa ili gornje lajsne), bez zazora do plafona
             const o = { oblik: "prav", duzina: W + 2 * (G.zazorZid + G.D), levo: "zid", desno: "zid", dubina: Dub, gornji: !!s.gornjiG, rucice: s.rucice !== false,
                 broj: { A: 1 }, korpusi: { A: [{ vrsta: s.gVrsta, sirina: W, fioke: Number(s.gFioke) || G.fioke, sipka: s.sipka !== false }] } };
             // nogice (podnožje) i visina gornjeg korpusa: privremeno za ovaj korpus, posle se vraća standard
@@ -370,8 +370,8 @@ async function ekranKorpus() {
         const red2 = e && podni(s) ? `Visina: nogice ${mm(r.nogice)} + korpus ${mm(e.visina)} = ${mm(r.nogice + e.visina)} mm` + (["donji", "fiokar", "sudopera", "rerna", "zica", "masina", "donjiUgao"].includes(s.vrsta) ? ` (+ radna ${mm(pl.STANDARD.radnaDebljina)} = ${mm(r.nogice + e.visina + pl.STANDARD.radnaDebljina)} mm)` : "") : "";
         const red3 = e ? `Dubina: korpus ${mm(e.dubina)} mm` + (dod ? ` + ${s.dubinaMeri === "lesonit" ? "lesonit 3 + " : ""}front 20 = ${mm(e.dubina + dod)} mm` : " (bez lesonita i fronta)") : "";
         const korG = svi.filter(d => d.mat === "korpus"), kg = korG.length ? granice(korG) : bx;
-        const redG = s.grupa === "garderober" ? `Prostor (konačne mere): širina ${mm(bx[1] - bx[0])} = korpus ${mm(kg[1] - kg[0])}` + (bx[1] - bx[0] - (kg[1] - kg[0]) > 0.1 ? ` + deko maske ${mm(bx[1] - bx[0] - (kg[1] - kg[0]))}` : "")
-            + ` · visina ${mm(Number(s.visina) || 262)} = nogice ${mm(kg[4])} + korpus ${mm(kg[5] - kg[4])}` + (bx[5] - kg[5] > 0.1 ? ` + lajsna ${mm(bx[5] - kg[5])}` : "") + ` + ${mm((Number(s.visina) || 262) - bx[5])} do plafona` : "";
+        const redG = s.grupa === "garderober" ? `Konačne mere: širina ${mm(bx[1] - bx[0])} = korpus ${mm(kg[1] - kg[0])}` + (bx[1] - bx[0] - (kg[1] - kg[0]) > 0.1 ? ` + deko maske ${mm(bx[1] - bx[0] - (kg[1] - kg[0]))}` : "")
+            + ` · visina ${mm(bx[5])} = nogice ${mm(kg[4])} + korpus ${mm(kg[5] - kg[4])}` + (bx[5] - kg[5] > 0.1 ? ` + lajsna ${mm(bx[5] - kg[5])}` : "") : "";
         const redK = s.grupa === "kuhinja" && (bx[1] - bx[0] - (kg[1] - kg[0]) > 0.1 || bx[5] - kg[5] > 0.1) ? `Konačne mere: širina ${mm(bx[1] - bx[0])} = korpus ${mm(kg[1] - kg[0])}` + (bx[1] - bx[0] - (kg[1] - kg[0]) > 0.1 ? ` + deko maske ${mm(bx[1] - bx[0] - (kg[1] - kg[0]))}` : "") + (bx[5] - kg[5] > 0.1 ? ` · visina ${mm(bx[5] - kg[4])} = korpus ${mm(kg[5] - kg[4])} + lajsna ${mm(bx[5] - kg[5])}` : "") : "";
         info.replaceChildren(...[red1, redG, redK, red2, red3].filter(Boolean).flatMap((t, i) => i ? [h("br"), t] : [t]));
         return r;
@@ -396,7 +396,7 @@ async function ekranKorpus() {
     };
     function crtajFormu() {
         const kuh = s.grupa === "kuhinja", v = s.vrsta;
-        const pod = kuh ? saNogicama(s, () => pl.mereJednog(v)) : { sirina: 60, visina: 262, dubina: G.dubina };
+        const pod = kuh ? saNogicama(s, () => pl.mereJednog(v)) : { sirina: 60, visina: 260, dubina: G.dubina };
         pod.dubina += DUB_DODATAK[s.dubinaMeri] || 0;
         if (kuh) { pod.sirina += brojMaski(s) * 1.8; if (s.dekoGore && imaLajsnu(s)) pod.visina += pl.DEKO_LAJSNA_DEB; }   // prazna polja = konačne mere sa maskama i lajsnom
         const imaVrata = kuh && ["donji", "sudopera", "gornji", "aspirator", "iznadFriz", "visokar", "frizVisokar"].includes(v);
@@ -405,7 +405,7 @@ async function ekranKorpus() {
         forma.replaceChildren(...bez(
             izbor("Nameštaj", "grupa", [["kuhinja", "Kuhinja"], ["garderober", "Garderober"]], novaVrsta),
             kuh ? plocice("Korpus", "kuhinja", "vrsta", pl.VRSTE_JEDNOG, novaVrsta) : plocice("Korpus", "garderober", "gVrsta", VRSTE_KORPUSA),
-            h("div", { class: "red-jedan" }, mmPolje("Širina", "sirina", pod.sirina), mmPolje(kuh ? (podni(s) ? "Visina korpusa" : GORNJE.includes(v) ? "Visina gornjeg korpusa" : "Visina") : "Visina prostora", "visina", pod.visina), mmPolje("Dubina", "dubina", pod.dubina)),
+            h("div", { class: "red-jedan" }, mmPolje("Širina", "sirina", pod.sirina), mmPolje(kuh ? (podni(s) ? "Visina korpusa" : GORNJE.includes(v) ? "Visina gornjeg korpusa" : "Visina") : "Visina (ukupna)", "visina", pod.visina), mmPolje("Dubina", "dubina", pod.dubina)),
             izbor("Dubina se meri", "dubinaMeri", [["korpus", "samo korpus"], ["front", "+ front (20)"], ["lesonit", "+ lesonit + front (23)"]]),
             izbor("Šarke (frontovi)", "sarke", [["ravne", "ravne – front preko korpusa"], ["koleno", "puno koleno – front u korpusu"]]),
             naPodu(s) ? izbor("Nogice", "nogice", [[8, "80 mm"], [10, "100 mm"], [12, "120 mm"], [15, "150 mm"]], () => { if (kuh) s.visina = ""; }) : null,
