@@ -19,7 +19,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.20.1";
+const VERZIJA = "1.21.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -271,6 +271,7 @@ async function ekranKorpus() {
     const baza = await dezeni(), fronti = baza.dezeni.filter(zaFront).sort((a, b) => String(a.n || a.s).localeCompare(String(b.n || b.s)));
     let s; try { s = JSON.parse(localStorage.getItem(JEDAN_KLJUC)) || {}; } catch (e) { s = {}; }
     s = { grupa: "kuhinja", vrsta: "donji", gVrsta: "sipka", vrata: "", police: "", fioke: "A", gFioke: G.fioke, led: false, rucice: true, rerna: true, mikro: false, gornjiG: true, sipka: true, kolicina: 1, front: "W908 SM|F", korpus: "W908 SM|F", kantKorpusa: "w908", nogice: 10, cokla: false, deko: "ne", dekoVisina: "nogice", dekoGore: false, sarke: "ravne", dubinaMeri: "korpus", ...s };
+    if (!s.gornjiNacin) s.gornjiNacin = s.gornjiG === false ? "ne" : "odvojen";
     const stanje = s, sacuvaj = () => localStorage.setItem(JEDAN_KLJUC, JSON.stringify(s));
     // pločice korpusa: svaki korpus ima svoju sliku (pogled kao u pregledu, podrazumevane mere, izabrani dezen)
     const slicice = new Map();
@@ -317,6 +318,15 @@ async function ekranKorpus() {
                 const plan = planGarderobera(o, Hp), mat = { ...materijalGarderobera({ dezeni: { front: fr ? { s: fr.s, m: fr.m } : null } }, baza), korpus: kor, kantKorpusa: kk };
                 model = modelGarderobera(plan, mat, obracunIzPodesavanja().kant || {});
             } finally { Object.assign(G, stari); }
+            // dva korpusa (donji + gornji), jedna vrata: vrata donjeg se produže do vrha vrata gornjeg, vrata gornjeg se uklanjaju
+            if (s.gornjiNacin === "jednaVrata") {
+                const vrata = model.elementi.flatMap(e => e.delovi.filter(d => d.naziv === "vrata")), ukloni = new Set();
+                for (const g of vrata) {
+                    const ispod = vrata.filter(d => d !== g && !ukloni.has(d) && Math.abs(d.box[0] - g.box[0]) < 0.5 && Math.abs(d.box[1] - g.box[1]) < 0.5 && d.box[5] <= g.box[4] + 0.01).sort((a, b) => b.box[5] - a.box[5])[0];
+                    if (ispod && !ukloni.has(g)) { ispod.box = [...ispod.box.slice(0, 5), g.box[5]]; ispod.naziv = "vrata (preko oba korpusa)"; ukloni.add(g); }
+                }
+                model.elementi = model.elementi.map(e => ({ ...e, delovi: e.delovi.filter(d => !ukloni.has(d)) }));
+            }
             const jeKorpus = e => e.kljuc && e.kljuc.startsWith("A:g:");
             r = { model, elementi: model.elementi.filter(jeKorpus), ostali: model.elementi.filter(e => !jeKorpus(e)).flatMap(e => e.delovi), nogice: Number(s.nogice) || 10, naziv: (VRSTE_KORPUSA.find(v => v[0] === s.gVrsta) || [, "Korpus"])[1] + " " + W };
         } else r = saNogicama(s, () => {
@@ -408,7 +418,6 @@ async function ekranKorpus() {
             h("div", { class: "red-jedan" }, mmPolje("Širina", "sirina", pod.sirina), mmPolje(kuh ? (podni(s) ? "Visina korpusa" : GORNJE.includes(v) ? "Visina gornjeg korpusa" : "Visina") : "Visina (ukupna)", "visina", pod.visina), mmPolje("Dubina", "dubina", pod.dubina)),
             izbor("Dubina se meri", "dubinaMeri", [["korpus", "samo korpus"], ["front", "+ front (20)"], ["lesonit", "+ lesonit + front (23)"]]),
             izbor("Šarke (frontovi)", "sarke", [["ravne", "ravne – front preko korpusa"], ["koleno", "puno koleno – front u korpusu"]]),
-            naPodu(s) ? izbor("Nogice", "nogice", [[8, "80 mm"], [10, "100 mm"], [12, "120 mm"], [15, "150 mm"]], () => { if (kuh) s.visina = ""; }) : null,
             naPodu(s) ? h("div", { class: "red-jedan" }, h("label", { class: "polje-jedan" }, h("span", { class: "sitno naslov-ilu" }, ilu("nogice", s.nogice, { klasa: "ilu-mala" }), "Nogice – upiši visinu (mm)"),
                 h("input", { type: "number", inputmode: "decimal", min: 20, max: 300, value: Math.round((Number(s.nogice) || 10) * 10), onchange: e => { const n = Number(e.target.value); if (n >= 20 && n <= 300) { s.nogice = n / 10; if (kuh) s.visina = ""; } crtajFormu(); } }))) : null,
             naPodu(s) ? izbor("Cokla", "cokla", [[false, "bez cokle"], [true, "sa coklom"]]) : null,
@@ -422,7 +431,7 @@ async function ekranKorpus() {
             kuh && v === "stub" ? izbor("Mikrotalasna", "mikro", [[false, "ne"], [true, "da"]]) : null,
             kuh && ["gornji", "gornjiUgao"].includes(v) ? izbor("LED ispod", "led", [[false, "ne"], [true, "da"]]) : null,
             !kuh && /fioke/.test(s.gVrsta) ? izbor("Broj fioka", "gFioke", [[2, "2"], [3, "3"], [4, "4"], [5, "5"]]) : null,
-            !kuh ? izbor("Gornji korpus", "gornjiG", [[true, "da"], [false, "ne"]]) : null,
+            !kuh ? izbor("Gornji korpus", "gornjiNacin", [["ne", "bez gornjeg"], ["odvojen", "odvojen – posebna vrata"], ["jednaVrata", "odvojen – jedna vrata preko oba"]], () => { s.gornjiG = s.gornjiNacin !== "ne"; }) : null,
             !kuh && s.gornjiG ? h("div", { class: "red-jedan" }, mmPolje("Visina gornjeg korpusa", "gVisGornji", G.gornji)) : null,
             !kuh ? izbor("Otvaranje vrata", "rucice", [[true, "ručice"], [false, "push (bez ručica)"]]) : null,
             dezenBiraj("Dezen fronta", "front", "dezen"),

@@ -109,6 +109,7 @@ const SLIKE = {
     vrata: v => v === "klizna" ? garderoberSpreda({ klizna: true }) : v === "obicna" ? garderoberSpreda({ delovi: 1 }) : v === "" ? r(20, 4, 24, 36) + t(32, 25, "auto", 7) : r(20, 4, 24, 36) + (Number(v) === 2 ? l(32, 4, 32, 40) + l(30, 19, 30, 25, "#3d2b14", 1.4) + l(34, 19, 34, 25, "#3d2b14", 1.4) : l(40, 19, 40, 25, "#3d2b14", 1.4)),
     jednaVrata: v => garderoberSpreda({ delovi: da(v) ? 1 : 2 }),
     gornjiG: v => garderoberSpreda({ gornji: da(v), delovi: 2 }),
+    gornjiNacin: v => v === "ne" ? garderoberSpreda({ gornji: false }) : v === "jednaVrata" ? garderoberSpreda({ gornji: false }) + l(10, 12.5, 54, 12.5, "#3d2b14", 1, 'stroke-dasharray="2 1.5"') : garderoberSpreda({ gornji: true, delovi: 2 }),
     dubina: v => r(8, 6, 48, 2, ZID, ZID) + r(10, 8, 44, Number(v) === 58 ? 26 : 28, BELO) + r(10, Number(v) === 58 ? 34 : 36, 44, 2.5) + kota(58, 8, 58, Number(v) === 58 ? 34 : 36) + t(46, 24, mm(v), 7),
     levo: v => r(4, 2, 4, 40, ZID, ZID) + (v === "zid" ? r(8.5, 3, 3, 36, "#e9c77f") + t(30, 24, "lajsna", 6) : r(8.5, 3, 3, 36, "#c39650") + t(30, 24, "maska", 6)) + r(12, 3, 44, 36, BELO),
     desno: v => r(56, 2, 4, 40, ZID, ZID) + (v === "zid" ? r(52.5, 3, 3, 36, "#e9c77f") + t(32, 24, "lajsna", 6) : r(52.5, 3, 3, 36, "#c39650") + t(32, 24, "maska", 6)) + r(8, 3, 44, 36, BELO),
