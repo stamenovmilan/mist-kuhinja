@@ -19,7 +19,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.23.0";
+const VERZIJA = "1.24.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -221,7 +221,7 @@ window.addEventListener("resize", () => document.querySelectorAll(".crtez svg").
 
 // ===== Jedan korpus: izbor bilo kog postojećeg korpusa (kuhinja i garderober), sva podešavanja, pregled i ubacivanje u SketchUp =====
 const JEDAN_KLJUC = "mist_jedan_korpus";
-function pregledKorpusa(delovi, kote = false) {                                     // kosa projekcija: spreda, malo sa desne strane i odozgo
+function pregledKorpusa(delovi, kote = false, dubinaPrikaz = null) {                                     // kosa projekcija: spreda, malo sa desne strane i odozgo
     const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
     if (!delovi.length) return svg;
     const Ym = Math.max(...delovi.map(d => d.box[3])), k = 0.5, P = (x, y, z) => [x + (Ym - y) * k * 0.8, -z - (Ym - y) * k * 0.55];
@@ -253,7 +253,7 @@ function pregledKorpusa(delovi, kote = false) {                                 
         svg.prepend(defs);
         kota([g[0], g[3], g[4] - o], [g[1], g[3], g[4] - o], "Š " + mmT(g[1] - g[0]), 0, fs * 1.1);
         kota([g[0] - o, g[3], g[4]], [g[0] - o, g[3], g[5]], "V " + mmT(g[5] - g[4]), -fs * 0.4, 0, "end");
-        kota([g[1] + o, g[3], g[4]], [g[1] + o, g[2], g[4]], "D " + mmT(g[3] - g[2]), fs * 0.5, fs * 0.9, "start");
+        kota([g[1] + o, g[3], g[4]], [g[1] + o, g[2], g[4]], "D " + mmT(dubinaPrikaz ?? g[3] - g[2]), fs * 0.5, fs * 0.9, "start");
         const korpus = delovi.filter(d => d.mat === "korpus"), zk = korpus.length ? Math.min(...korpus.map(d => d.box[4])) : 0;
         if (zk > 0.5 && zk < 40 && !delovi.some(d => /cokla/i.test(d.naziv))) [[g[0] + 4, g[3] - 4], [g[1] - 4, g[3] - 4], [g[1] - 4, g[2] + 6]].forEach(([x, y]) => {   // nogice (siva) do poda
             const [a1, b1] = P(x, y, 0), [, b2] = P(x, y, zk), n = document.createElementNS(NS, "rect");
@@ -303,7 +303,7 @@ async function ekranKorpus() {
     function napravi(s = stanje) {
         const w908 = izaberiDezen("W908 SM|F"), fr = izaberiDezen(s.front) || w908, kor = izaberiDezen(s.korpus) || w908;
         const kk = s.kantKorpusa === "front" ? fr : s.kantKorpusa === "korpus" ? kor : w908;
-        const dub = Number(s.dubina) > 0 ? Math.round((Number(s.dubina) - (DUB_DODATAK[s.dubinaMeri] || 0)) * 10) / 10 : "";
+        const dub = Number(s.dubina) > 0 ? Math.round(Number(s.dubina) * 10) / 10 : "";   // upisana dubina = prava dubina korpusa (front i lesonit se samo dodaju u ukupnu meru)
         let r;
         if (s.grupa === "garderober") {
             // upisane mere su konačne mere prostora: bočne deko maske i gornja lajsna ulaze u njih (korpus je uži / niži za njih)
@@ -375,9 +375,10 @@ async function ekranKorpus() {
         sacuvaj();
         let r; try { r = napravi(); } catch (er) { console.error(er); pregled.replaceChildren(h("p", {}, "Greška: " + er.message)); return null; }
         const svi = r.elementi.flatMap(e => e.delovi);
-        pregled.replaceChildren(pregledKorpusa(svi, true));
+        const korD = svi.filter(d => d.mat === "korpus" && !d.fioka), dPrikaz = korD.length ? Math.max(...korD.map(d => d.box[3])) - Math.min(...korD.map(d => d.box[2])) + (DUB_DODATAK[s.dubinaMeri] || 0) : null;   // dubina kao u izboru: korpus, + front, + lesonit + front
+        pregled.replaceChildren(pregledKorpusa(svi, true, dPrikaz));
         const bx = granice(svi), mm = v => Math.round(v * 10);
-        const red1 = `${r.naziv} · ${svi.length} ploča · gabarit ${mm(bx[1] - bx[0])} × ${mm(bx[5] - bx[4])} × ${mm(bx[3] - bx[2])} mm (š × v × d)` + (bx[4] > 0.5 ? ` · od poda ${mm(bx[4])} mm` : "");
+        const red1 = `${r.naziv} · ${svi.length} ploča · gabarit ${mm(bx[1] - bx[0])} × ${mm(bx[5] - bx[4])} × ${mm(dPrikaz ?? bx[3] - bx[2])} mm (š × v × d)` + (bx[4] > 0.5 ? ` · od poda ${mm(bx[4])} mm` : "");
         const e = r.e, dod = DUB_DODATAK[s.dubinaMeri] || 0;
         const red2 = e && podni(s) ? `Visina: nogice ${mm(r.nogice)} + korpus ${mm(e.visina)} = ${mm(r.nogice + e.visina)} mm` + (["donji", "fiokar", "sudopera", "rerna", "zica", "masina", "donjiUgao"].includes(s.vrsta) ? ` (+ radna ${mm(pl.STANDARD.radnaDebljina)} = ${mm(r.nogice + e.visina + pl.STANDARD.radnaDebljina)} mm)` : "") : "";
         const red3 = e ? `Dubina: korpus ${mm(e.dubina)} mm` + (dod ? ` + ${s.dubinaMeri === "lesonit" ? "lesonit 3 + " : ""}front 20 = ${mm(e.dubina + dod)} mm` : " (bez lesonita i fronta)") : "";
@@ -409,7 +410,7 @@ async function ekranKorpus() {
     function crtajFormu() {
         const kuh = s.grupa === "kuhinja", v = s.vrsta;
         const pod = kuh ? saNogicama(s, () => pl.mereJednog(v)) : { sirina: 60, visina: 260, dubina: G.dubina };
-        pod.dubina += DUB_DODATAK[s.dubinaMeri] || 0;
+
         if (kuh) { pod.sirina += brojMaski(s) * 1.8; if (s.dekoGore && imaLajsnu(s)) pod.visina += pl.DEKO_LAJSNA_DEB; }   // prazna polja = konačne mere sa maskama i lajsnom
         const imaVrata = kuh && ["donji", "sudopera", "gornji", "aspirator", "iznadFriz", "visokar", "frizVisokar"].includes(v);
         const imaPolice = kuh && ["donji", "donjiUgao", "gornji", "aspirator", "gornjiUgao", "iznadFriz", "visokar", "frizVisokar"].includes(v);
@@ -418,7 +419,7 @@ async function ekranKorpus() {
             izbor("Nameštaj", "grupa", [["kuhinja", "Kuhinja"], ["garderober", "Garderober"]], novaVrsta),
             kuh ? plocice("Korpus", "kuhinja", "vrsta", pl.VRSTE_JEDNOG, novaVrsta) : plocice("Korpus", "garderober", "gVrsta", VRSTE_KORPUSA),
             h("div", { class: "red-jedan" }, mmPolje("Širina", "sirina", pod.sirina), mmPolje(kuh ? (podni(s) ? "Visina korpusa" : GORNJE.includes(v) ? "Visina gornjeg korpusa" : "Visina") : "Visina (ukupna)", "visina", pod.visina), mmPolje("Dubina", "dubina", pod.dubina)),
-            izbor("Dubina se meri", "dubinaMeri", [["korpus", "samo korpus"], ["front", "+ front (20)"], ["lesonit", "+ lesonit + front (23)"]]),
+            izbor("Ukupna dubina (korpus +)", "dubinaMeri", [["korpus", "samo korpus"], ["front", "+ front (20)"], ["lesonit", "+ lesonit + front (23)"]]),
             izbor("Šarke (frontovi)", "sarke", [["ravne", "ravne – front preko korpusa"], ["koleno", "puno koleno – front u korpusu"]]),
             naPodu(s) ? h("div", { class: "red-jedan" }, h("label", { class: "polje-jedan" }, h("span", { class: "sitno naslov-ilu" }, ilu("nogice", s.nogice, { klasa: "ilu-mala" }), "Nogice – upiši visinu (mm)"),
                 h("input", { type: "number", inputmode: "decimal", min: 20, max: 300, value: Math.round((Number(s.nogice) || 10) * 10), onchange: e => { const n = Number(e.target.value); if (n >= 20 && n <= 300) { s.nogice = n / 10; if (kuh) s.visina = ""; } crtajFormu(); } }))) : null,

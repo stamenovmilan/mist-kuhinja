@@ -581,6 +581,7 @@ Nova verzija je učitana (restart nije potreban).")
       postojao = !koren.nil?
       model.start_operation(postojao ? "MiSt: izmena kuhinje" : "MiSt: uvoz kuhinje", true)
       begin model.active_path = nil rescue nil end unless postojao   # nov uvoz uvek u model; izmena ne dira otvorenu grupu ni kameru
+      @bez_teksture = []
       mats = materijali(model, m)
       broj = 0
       definicije = postojece_definicije(model)       # isti delovi = ista komponenta (kopije), i sa delovima koji su već u modelu
@@ -679,6 +680,7 @@ Nova verzija je učitana (restart nije potreban).")
       koren.set_attribute("mist", "paket", JSON.generate(bez_slika))
       model.set_attribute("mist", "ponuda", JSON.generate(paket["ponuda"])) if paket["ponuda"]
       model.set_attribute("mist", "projekat_id", (paket["projekat"] || {})["id"].to_s)
+      javi_bez_teksture
       postavi_na_zidove(koren, paket) unless postojao      # samo pri prvom uvozu: kuhinja tačno uz nacrtane zidove (izmena ne pomera kuhinju)
       model.commit_operation
       if postojao
@@ -753,23 +755,45 @@ Nova verzija je učitana (restart nije potreban).")
       mat
     end
 
+    # posle uvoza: materijali čija slika dezena nije mogla da se skine (bez teksture se dezen ne vidi, ni posle kantice OpenCutList-a)
+    def javi_bez_teksture
+      lista = (@bez_teksture || []).uniq
+      return if lista.empty?
+      UI.messagebox("Slika dezena nije skinuta za:\n#{lista.join("\n")}\n\nMaterijal je napravljen, ali bez teksture. Proverite internet i ubacite ponovo (slika se tada skida opet).")
+    end
+
+    # slika dezena → tekstura materijala. Slika se skida (sa zaglavljem pregledača – neki sajtovi odbijaju zahteve bez njega),
+    # proverava da je zaista slika (JPG/PNG) i čuva u kešu; ako ne uspe, materijal se pamti u @bez_teksture (poruka posle uvoza).
     def tekstura(mat, url)
       return unless url =~ %r{\Ahttps?://}
       put = File.join(Dir.tmpdir, "mist_#{Digest::MD5.hexdigest(url)}#{File.extname(URI(url).path)[0, 5]}")   # isti fajl za istu sliku (keš)
+      slika_ok = ->(p) { File.exist?(p) && File.size(p) > 200 && (File.binread(p, 4).bytes.first(2) == [0xFF, 0xD8] || File.binread(p, 4).bytes == [0x89, 0x50, 0x4E, 0x47]) }
+      File.delete(put) if File.exist?(put) && !slika_ok.(put)          # oštećen keš (npr. stranica greške umesto slike)
       unless File.exist?(put)
         adresa = url
         odg = nil
-        4.times do                                       # prati preusmerenja (301/302) do slike
-          odg = Net::HTTP.get_response(URI(adresa))
+        5.times do                                       # prati preusmerenja (301/302) do slike
+          u = URI(adresa)
+          http = Net::HTTP.new(u.host, u.port)
+          http.use_ssl = u.scheme == "https"
+          http.open_timeout = 10
+          http.read_timeout = 20
+          zahtev = Net::HTTP::Get.new(u.request_uri, "User-Agent" => "Mozilla/5.0 (Windows NT 10.0; Win64; x64) SketchUp", "Accept" => "image/avif,image/webp,image/png,image/jpeg,*/*")
+          odg = http.request(zahtev)
           break unless odg.is_a?(Net::HTTPRedirection) && odg["location"]
           adresa = URI.join(adresa, odg["location"]).to_s
         end
-        return unless odg && odg.code == "200"
-        File.binwrite(put, odg.body)
+        File.binwrite(put, odg.body) if odg && odg.code == "200"
+        unless slika_ok.(put)
+          File.delete(put) if File.exist?(put)
+          (@bez_teksture ||= []) << "#{mat.name} (#{odg ? odg.code : 'bez odgovora'})"
+          return
+        end
       end
       mat.texture = put
       mat.texture.size = 100.cm
-    rescue StandardError
+    rescue StandardError => e
+      (@bez_teksture ||= []) << "#{mat.name} (#{e.message[0, 60]})"
       nil
     end
 
@@ -777,15 +801,15 @@ Nova verzija je učitana (restart nije potreban).")
     # jedna ploča = KOMPONENTA (OpenCutList prepoznaje delove za krojnu listu po komponentama).
     # Isti delovi (isti naziv, mere, materijal i kant) su ista komponenta – kopije, pa OpenCutList broji količinu.
     # Komponenta je nacrtana u svojim osama (x duž zida, y od zida, z gore), a kopija se postavlja na mesto u zidu.
-    # aplikacija crta spreda (x udesno, y od zida ka napred) – to je ogledalo SketchUp osa; y koordinata se obrće
+    # aplikacija crta spreda (x udesno, y od zida ka napred) – to je ogledalo SketchUp osa; x koordinata se obrće
     def ogledalo(v)
-      [v[0].to_f, -v[1].to_f, *(v[2..] || [])]
+      [-v[0].to_f, v[1].to_f, *(v[2..] || [])]   # x se obrće: front ostaje ka +Y (kao ranije), a „desno“ iz aplikacije je desno gledano spreda
     end
 
     def ploca(ents, d, ex, z, mats, definicije = {})
       x0, x1, y0, y1, z0, z1 = d["box"].map(&:to_f)
       po, pr, no = z["pocetak"].map(&:to_f), z["pravac"].map(&:to_f), z["normala"].map(&:to_f)
-      po, pr, no = ogledalo(po), ogledalo(pr), ogledalo(no)   # aplikacija: x udesno gledano spreda, y ka napred → u SketchUp-u y ide u −Y, pa je „desno“ i u modelu desno
+      po, pr, no = ogledalo(po), ogledalo(pr), ogledalo(no)   # aplikacija: x udesno gledano spreda, y ka napred → u SketchUp-u x se obrće, pa je „desno“ i u modelu desno
       dim = [x1 - x0, y1 - y0, z1 - z0].map { |v| v.round(2) }
       naziv = d["naziv"].to_s.strip
       naziv = "ploča" if naziv.empty?
@@ -920,6 +944,7 @@ Nova verzija je učitana (restart nije potreban).")
       raise "Korpus nije napravljen." unless m && m["elementi"] && !m["elementi"].empty?
       model = Sketchup.active_model
       model.start_operation("MiSt: jedan korpus", true)
+      @bez_teksture = []
       mats = materijali(model, m)
       definicije = postojece_definicije(model)
       zid = { "pocetak" => [0, 0], "pravac" => [1, 0], "normala" => [0, 1] }
@@ -951,6 +976,7 @@ Nova verzija je učitana (restart nije potreban).")
       # korpus prati miš (tačka miša = zadnji levi donji ugao, kod zida i na podu); klik ga spušta; više komada – klik za svaki, Esc završava
       model.place_component(defn, paket["kolicina"].to_i > 1)
       puts "MiSt Nameštaj: jedan korpus „#{naziv}“ – #{broj} ploča"
+      javi_bez_teksture
     rescue StandardError => e
       begin model.abort_operation rescue nil end if model
       UI.messagebox("Ubacivanje korpusa nije uspelo:\n#{e.message}")
@@ -1029,12 +1055,13 @@ Nova verzija je učitana (restart nije potreban).")
       desno = Z_AXIS * Geom::Vector3d.new(osn["normala"][0], osn["normala"][1], 0)
       if desno.dot(Geom::Vector3d.new(osn["pravac"][0], osn["pravac"][1], 0)) > 0
         # nova analiza prostora (pravac udesno, kao u aplikaciji): zid modela (ogledan kao ploče) ↔ nacrtani zid
-        tm = Geom::Transformation.axes(cmv.(ogledalo(zm["pocetak"])), Geom::Vector3d.new(zm["pravac"][0], -zm["pravac"][1], 0), Geom::Vector3d.new(zm["normala"][0], -zm["normala"][1], 0), Z_AXIS)
+        zp, zn = ogledalo(zm["pravac"]), ogledalo(zm["normala"])
+        tm = Geom::Transformation.axes(cmv.(ogledalo(zm["pocetak"])), Geom::Vector3d.new(zp[0], zp[1], 0), Geom::Vector3d.new(zn[0], zn[1], 0), Z_AXIS)
         koren.transformation = tw * tm.inverse
       else
         # stara analiza (pre 1.27.0): kuhinja ostaje postavljena kao ranije
         tm = Geom::Transformation.axes(cmv.(zm["pocetak"]), Geom::Vector3d.new(zm["pravac"][0], zm["pravac"][1], 0), Geom::Vector3d.new(zm["normala"][0], zm["normala"][1], 0), Z_AXIS)
-        koren.transformation = tw * tm.inverse * Geom::Transformation.scaling(1, -1, 1)
+        koren.transformation = tw * tm.inverse * Geom::Transformation.scaling(-1, 1, 1)
       end
     rescue StandardError
       nil
