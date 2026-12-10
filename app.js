@@ -19,7 +19,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.21.0";
+const VERZIJA = "1.22.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -272,6 +272,7 @@ async function ekranKorpus() {
     let s; try { s = JSON.parse(localStorage.getItem(JEDAN_KLJUC)) || {}; } catch (e) { s = {}; }
     s = { grupa: "kuhinja", vrsta: "donji", gVrsta: "sipka", vrata: "", police: "", fioke: "A", gFioke: G.fioke, led: false, rucice: true, rerna: true, mikro: false, gornjiG: true, sipka: true, kolicina: 1, front: "W908 SM|F", korpus: "W908 SM|F", kantKorpusa: "w908", nogice: 10, cokla: false, deko: "ne", dekoVisina: "nogice", dekoGore: false, sarke: "ravne", dubinaMeri: "korpus", ...s };
     if (!s.gornjiNacin) s.gornjiNacin = s.gornjiG === false ? "ne" : "odvojen";
+    if (!s.fiokeR) { s.fiokeR = /^J/.test(s.fioke) ? "J" : s.fioke || "A"; s.fiokeBroj = Number(String(s.fioke).slice(1)) || 4; }
     const stanje = s, sacuvaj = () => localStorage.setItem(JEDAN_KLJUC, JSON.stringify(s));
     // pločice korpusa: svaki korpus ima svoju sliku (pogled kao u pregledu, podrazumevane mere, izabrani dezen)
     const slicice = new Map();
@@ -426,11 +427,12 @@ async function ekranKorpus() {
             imaLajsnu(s) ? izbor("Gornja deko lajsna", "dekoGore", [[false, "bez"], [true, "sa lajsnom (kao u kuhinji)"]]) : null,
             imaVrata ? izbor("Vrata", "vrata", [["", "auto"], [1, "1 krilo"], [2, "2 krila"]]) : null,
             imaPolice ? izbor("Police", "police", [["", "auto"], [0, "0"], [1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]]) : null,
-            kuh && (v === "fiokar" || v === "stub") ? izbor("Fioke", "fioke", [["A", "A: 150+150+150+duboka"], ["B", "B: 150+150+duboka"], ["C", "C: 150+150+2 duboke"]]) : null,
+            kuh && (v === "fiokar" || v === "stub") ? izbor("Fioke", "fiokeR", [["A", "A: 150+150+150+duboka"], ["B", "B: 150+150+duboka"], ["C", "C: 150+150+2 duboke"], ["J", "sve jednake"]], () => { s.fioke = s.fiokeR === "J" ? "J" + (s.fiokeBroj || 4) : s.fiokeR; }) : null,
+            kuh && (v === "fiokar" || v === "stub") && s.fiokeR === "J" ? izbor("Broj fioka", "fiokeBroj", [[2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"]], () => { s.fioke = "J" + s.fiokeBroj; }) : null,
             kuh && v === "stub" ? izbor("Niše", "rerna", [[true, "rerna"], [false, "bez rerne"]]) : null,
             kuh && v === "stub" ? izbor("Mikrotalasna", "mikro", [[false, "ne"], [true, "da"]]) : null,
             kuh && ["gornji", "gornjiUgao"].includes(v) ? izbor("LED ispod", "led", [[false, "ne"], [true, "da"]]) : null,
-            !kuh && /fioke/.test(s.gVrsta) ? izbor("Broj fioka", "gFioke", [[2, "2"], [3, "3"], [4, "4"], [5, "5"]]) : null,
+            !kuh && /fioke/.test(s.gVrsta) ? izbor("Broj fioka (sve jednake)", "gFioke", [[2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"]]) : null,
             !kuh ? izbor("Gornji korpus", "gornjiNacin", [["ne", "bez gornjeg"], ["odvojen", "odvojen – posebna vrata"], ["jednaVrata", "odvojen – jedna vrata preko oba"]], () => { s.gornjiG = s.gornjiNacin !== "ne"; }) : null,
             !kuh && s.gornjiG ? h("div", { class: "red-jedan" }, mmPolje("Visina gornjeg korpusa", "gVisGornji", G.gornji)) : null,
             !kuh ? izbor("Otvaranje vrata", "rucice", [[true, "ručice"], [false, "push (bez ručica)"]]) : null,
@@ -1776,7 +1778,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
             deo === "donji" ? h("div", {},
                 h("div", { class: "red" }, poljeMm("Visina fiokara (mm)", d1.visina, 300, 1400, cm => meraKorpusa(plan, zi, ei, "stubDonjiH", cm)),
                     h("span", { class: "sitno", style: "flex:1" }, "niše se pomeraju, gornji korpus se smanjuje / povećava")),
-                h("div", { class: "cipovi" }, ...[["A", "150+150+150+duboka"], ["B", "150+150+duboka"], ["C", "150+150+2 duboke"]].map(([v, t]) =>
+                h("div", { class: "cipovi" }, ...[["A", "150+150+150+duboka"], ["B", "150+150+duboka"], ["C", "150+150+2 duboke"], ["J2", "2 jednake"], ["J3", "3 jednake"], ["J4", "4 jednake"], ["J5", "5 jednakih"], ["J6", "6 jednakih"]].map(([v, t]) =>
                     h("button", { class: "cip" + (fk === v ? " aktivan" : ""), onclick: () => meraKorpusa(plan, zi, ei, "stubFiokar", v) }, t))))
             : deo === "nise" ? h("div", { class: "red" },
                 h("span", { class: "sitno", style: "flex:1" }, `od ${mmTxt(d2.z0)}: ${d2.rerna ? "rerna 595mm" : ""}${d2.rerna && d2.mikrotalasna ? " + " : ""}${d2.mikrotalasna ? "mikrotalasna" : ""}`),
@@ -1902,12 +1904,14 @@ async function korakPredlog(p, sl, deo = "raspored") {
                 cip("1 vrata", vr === "vrata" && e.frontCount === 1, () => promeniVrstuKorpusa(plan, zi, ei, "vrata", 1), "v1"),
                 cip("2 vrata", vr === "vrata" && e.frontCount === 2, () => promeniVrstuKorpusa(plan, zi, ei, "vrata", 2), "v2"),
                 ...(uzSlepiUgao(z, ei) ? [] : [                                                     // fiokar nikada uz slepi ugao
-                cip("Fiokar 150+150+150", vr === "fiokar" && !e.dveDuboke && e.drawerCount >= 4, () => promeniVrstuKorpusa(plan, zi, ei, "fiokar", "A"), "fA"),
-                cip("Fiokar 150+150 + duboka", vr === "fiokar" && e.drawerCount === 3, () => promeniVrstuKorpusa(plan, zi, ei, "fiokar", "B"), "fB"),
+                cip("Fiokar 150+150+150", vr === "fiokar" && !e.dveDuboke && !e.jednakeFioke && e.drawerCount >= 4, () => promeniVrstuKorpusa(plan, zi, ei, "fiokar", "A"), "fA"),
+                cip("Fiokar 150+150 + duboka", vr === "fiokar" && !e.jednakeFioke && e.drawerCount === 3, () => promeniVrstuKorpusa(plan, zi, ei, "fiokar", "B"), "fB"),
                 cip("Fiokar 150+150 + 2 duboke", vr === "fiokar" && !!e.dveDuboke, () => promeniVrstuKorpusa(plan, zi, ei, "fiokar", "C"), "fC")]),
+                ...(uzSlepiUgao(z, ei) ? [] : [cip("Fiokar – sve jednake fioke", vr === "fiokar" && !!e.jednakeFioke, () => promeniVrstuKorpusa(plan, zi, ei, "fiokar", "J" + (e.jednakeFioke ? e.drawerCount : 4)), "fJ")]),
                 cip("Žica", vr === "zica", () => promeniVrstuKorpusa(plan, zi, ei, "zica"), "zica"),
                 cip("Sudopera", vr === "sudopera", () => promeniVrstuKorpusa(plan, zi, ei, "sudopera"), "sud"),
                 cip("Rerna", vr === "rerna", () => promeniVrstuKorpusa(plan, zi, ei, "rerna"), "rerna")) : null,
+            vr === "fiokar" && e.jednakeFioke && menjaVrstu ? h("div", { class: "cipovi" }, h("span", { class: "sitno" }, "Broj fioka (sve jednake):"), ...[2, 3, 4, 5, 6].map(n => h("button", { class: "cip" + (e.drawerCount === n ? " aktivan" : ""), onclick: () => promeniVrstuKorpusa(plan, zi, ei, "fiokar", "J" + n) }, ilu("fiokeBroj", n), String(n)))) : null,
             vr === "sudopera" && menjaVrstu || (e.tip === "PLAKAR" && !e.kolona && !e.vrataPoVisini) ? h("div", { class: "cipovi" }, h("span", { class: "sitno" }, e.hasSink ? "Vrata sudopere:" : "Vrata visokog:"),
                 h("button", { class: "cip" + (e.frontCount === 1 ? " aktivan" : ""), onclick: () => brojVrata(plan, zi, ei, 1) }, "1 vrata"),
                 h("button", { class: "cip" + (e.frontCount === 2 ? " aktivan" : ""), onclick: () => brojVrata(plan, zi, ei, 2) }, "2 vrata")) : null,
@@ -2535,7 +2539,7 @@ async function ekranGarderober(p, korak) {
                         h("div", { class: "deko-red" }, h("span", { class: "sitno" }, "Vrata"), ...[["obicna", "obična (šarke)"], ["klizna", "klizna"]].map(([v, t]) => h("button", { class: "cip" + (k.vrata === v ? " aktivan" : ""), onclick: () => {
                             if (v === (g.vrata === "klizna" ? "klizna" : "obicna")) delete k0(j).vrata; else k0(j).vrata = v; osvezi(); } }, t)),
                             k.klizna ? h("span", { class: "sitno" }, ` · korpus ${G.kliznoPlice * 10} mm plići`) : null),
-                        /fioke/.test(k.vrsta) ? h("div", { class: "deko-red" }, h("span", { class: "sitno" }, "Fioka"), ...[2, 3, 4].map(n => h("button", { class: "cip" + (k.fioke === n ? " aktivan" : ""), onclick: () => { k0(j).fioke = n; osvezi(); } }, String(n)))) : null,
+                        /fioke/.test(k.vrsta) ? h("div", { class: "deko-red" }, h("span", { class: "sitno" }, "Fioka (sve jednake)"), ...[2, 3, 4, 5, 6].map(n => h("button", { class: "cip" + (k.fioke === n ? " aktivan" : ""), onclick: () => { k0(j).fioke = n; osvezi(); } }, String(n)))) : null,
                         k.vrsta === "sipka-fioke" ? h("div", { class: "deko-red" }, h("span", { class: "sitno" }, "Šipka iznad"), ...[[true, "da"], [false, "ne (police)"]].map(([v, t]) => h("button", { class: "cip" + (k.sipka === v ? " aktivan" : ""), onclick: () => { k0(j).sipka = v; osvezi(); } }, t))) : null,
                         k.vrsta === "tv" ? h("div", { class: "dve" }, mmPolje("Donji korpus (visina)", k0(j), "tvDonja", { placeholder: String(G.tvDonja * 10) }), mmPolje("Otvor za TV (visina)", k0(j), "tvOtvor", { placeholder: String(G.tvOtvor * 10) })) : null)));
             };
@@ -3110,6 +3114,7 @@ function ikonaKorpusa(v) {
     else if (v === "v2") { r(7, 11, 22.5, 44); r(30.5, 11, 22.5, 44); el("rect", { x: 25, y: 15, width: 2.2, height: 10, fill: "#2a2018" }); el("rect", { x: 32.8, y: 15, width: 2.2, height: 10, fill: "#2a2018" }); }
     else if (v === "fA") { [[11, 9], [20, 9], [29, 9], [38, 17]].forEach(([y, hh]) => { r(7, y, 46, hh - 1); ruc(25, y + 2); }); }       // 150 + 150 + 150 + duboka
     else if (v === "fB") { [[11, 9], [20, 9], [29, 26]].forEach(([y, hh]) => { r(7, y, 46, hh - 1); ruc(25, y + 2); }); }                // 150 + 150 + duboka
+    else if (v === "fJ") { [11, 22, 33, 44].forEach(y => { r(7, y, 46, 10); ruc(25, y + 3); }); }                                     // sve jednake fioke
     else if (v === "fC") { [[11, 9], [20, 9], [29, 13], [42, 13]].forEach(([y, hh]) => { r(7, y, 46, hh - 1); ruc(25, y + 2); }); }     // 150 + 150 + dve duboke
     else if (v === "zica") { r(7, 11, 46, 44); ruc(25, 32); [20, 30, 40].forEach(y => el("line", { x1: 12, y1: y, x2: 48, y2: y, stroke: "#6b5b4a", "stroke-width": 1, "stroke-dasharray": "2 2" })); }
     else if (v === "sud") { r(7, 11, 22.5, 44); r(30.5, 11, 22.5, 44); el("ellipse", { cx: 30, cy: 7, rx: 11, ry: 2.2, fill: "#d8dde2", stroke: "#2a2018" }); el("path", { d: "M30 5 v-4 h5", stroke: "#2a2018", fill: "none", "stroke-width": 1.4 }); }

@@ -118,7 +118,9 @@ const SLIKE = {
     grupa: v => v === "garderober" ? korpusGarderobera(18, 28, "sipka") : pod + radnaSpreda(14, 36) + donjiSpreda(14, 36) + gornjiSpreda(14, 36),
     gVrsta: v => korpusGarderobera(18, 28, v),
     fioke: v => r(16, 4, 32, 36) + (v === "B" ? [[4, 9], [13, 9], [22, 18]] : v === "C" ? [[4, 9], [13, 9], [22, 8.8], [31, 8.8]] : [[4, 9], [13, 9], [22, 9], [31, 9]]).map(([y, h]) => r(17, y + .3, 30, h - .6) + l(28, y + 2.5, 36, y + 2.5, "#3d2b14", 1.2)).join(""),
-    gFioke: v => r(18, 3, 28, 36, BELO) + Array.from({ length: Number(v) || 3 }, (_, i) => r(19, 39 - (i + 1) * 5, 26, 4.6)).join(""),
+    gFioke: v => r(18, 3, 28, 36, BELO) + Array.from({ length: Number(v) || 3 }, (_, i) => r(19, 39 - (i + 1) * 5.6, 26, 5)).join(""),
+    fiokeR: v => v === "J" ? r(16, 4, 32, 36) + [0, 1, 2, 3].map(i => r(17, 4.3 + i * 9, 30, 8.4) + l(28, 6.8 + i * 9, 36, 6.8 + i * 9, "#3d2b14", 1.2)).join("") + t(32, 44, "=", 6, "#333") : SLIKE.fioke(v),
+    fiokeBroj: v => { const n = Number(v) || 4, hh = 36 / n; return r(16, 4, 32, 36) + Array.from({ length: n }, (_, i) => r(17, 4.3 + i * hh, 30, hh - .6) + l(28, 4 + i * hh + hh / 2, 36, 4 + i * hh + hh / 2, "#3d2b14", 1.2)).join(""); },
     kantKorpusa: v => r(12, 6, 40, 30, v === "front" ? DRVO : v === "korpus" ? "#efe9dd" : BELO, "#999") + r(12, 6, 40, 3, v === "front" ? "#b5893f" : v === "korpus" ? "#cfc3ad" : "#fff", "#666") + t(32, 26, v === "front" ? "dezen" : v === "korpus" ? "korpus" : "W908", 7, "#333"),
     // dužine zidova (osnova, istaknut zid koji se meri)
     duzina: (v, o = {}) => osnova(o.oblik === "L" || o.oblik === "U" ? o.oblik : "ravna", "A") + (o.oblik === "L" || o.oblik === "U" ? "" : kota(6, 30, 58, 30) + t(32, 40, mm(v), 7)),

@@ -228,7 +228,7 @@ export function stubElement(vVis, rerna, mikro, sirina = 60, izmene = null) {
         ...(iz.dubinaRucna > 20 ? { dubina: iz.dubinaRucna } : {}),
         rerna: !!rerna, mikrotalasna: !!mikro,
         delovi: [
-            { deo: "donji", naziv: "Stub – donji korpus (fiokar)", z0: 0, visina: h1, frontCount: 0, drawerCount: fk === "B" ? 3 : 4, dveDuboke: fk === "C", shelfCount: 0 },
+            { deo: "donji", naziv: "Stub – donji korpus (fiokar)", z0: 0, visina: h1, frontCount: 0, ...fiokarOpcije(fk), shelfCount: 0 },
             { deo: "nise", naziv: `Stub – korpus za ${rerna && mikro ? "ugradnu rernu i mikrotalasnu" : rerna ? "ugradnu rernu" : "ugradnu mikrotalasnu"}`, z0: h1, visina: h2, frontCount: 0, drawerCount: 0, shelfCount: 0, rerna: !!rerna, mikrotalasna: !!mikro, nisaMikro: nisaM },
             { deo: "gornji", naziv: "Stub – gornji korpus (2 vrata, 3 police)", z0: r(h1 + h2), visina: h3, frontCount: 2, shelfCount: 3 }] });
 }
@@ -621,6 +621,9 @@ export function policeGornjih(o = {}) {
 // Vrsta donjeg korpusa (izbor korisnika dodirom u nacrtu):
 // "vrata" (n = 1 ili 2), "fiokar" (n = 3 ili 4), "sudopera", "rerna".
 // Uvek je jedna sudopera i jedna rerna: stara postaje korpus sa vratima. Ploča za kuvanje uvek ide iznad ugradne rerne.
+// raspored fioka: "A" 150+150+150+duboka, "B" 150+150+duboka, "C" 150+150+dve duboke, "J2"–"J6" sve jednake (dele visinu korpusa)
+export const FIOKE_KOD = /^([ABC]|J[2-6])$/;
+export const fiokarOpcije = k => { const m = /^J([2-6])$/.exec(String(k)); return m ? { drawerCount: Number(m[1]), dveDuboke: false, jednakeFioke: true } : { drawerCount: k === "B" ? 3 : 4, dveDuboke: k === "C", jednakeFioke: false }; };
 export function promeniVrstu(zidovi, e, vrsta, n) {
     const svi = zidovi.flatMap(z => z.donjiRed);
     const uVrata = (x, br) => {
@@ -635,7 +638,7 @@ export function promeniVrstu(zidovi, e, vrsta, n) {
         e.vrsta = "Element za žicu"; e.naziv = `Element za žicu ${e.sirina}`;
     }
     else if (vrsta === "fiokar") {                                    // n = "A" 150+150+150+duboka, "B" 150+150+duboka (3 fioke), "C" 150+150+dve duboke
-        Object.assign(e, { hasSink: false, rerna: false, frontCount: 0, drawerCount: n === "B" ? 3 : 4, dveDuboke: n === "C", shelfCount: 0 });
+        Object.assign(e, { hasSink: false, rerna: false, frontCount: 0, ...fiokarOpcije(n), shelfCount: 0 });
         e.vrsta = "Fiokar"; e.naziv = `Fiokar ${e.sirina}`;
     } else if (vrsta === "sudopera") {
         svi.filter(x => x !== e && x.hasSink).forEach(x => uVrata(x));
@@ -700,8 +703,8 @@ export function jedanKorpus(vrsta, o = {}) {
     const S = STANDARD, gDno = S.nogice + S.donjiVisina + S.radnaDebljina + S.razmak;
     let e;
     if (vrsta === "donji") e = element({ ...base, naziv: `Donji element ${W}`, vrsta: vr > 1 ? "Donji dvokrilni" : "Donji jednokrilni", frontCount: vr, shelfCount: pol ?? 1 });
-    else if (vrsta === "fiokar") { const f = ["A", "B", "C"].includes(o.fioke) ? o.fioke : "A";
-        e = element({ ...base, naziv: `Fiokar ${W}`, vrsta: "Fiokar", frontCount: 0, drawerCount: f === "B" ? 3 : 4, dveDuboke: f === "C", shelfCount: 0 }); }
+    else if (vrsta === "fiokar") { const f = FIOKE_KOD.test(o.fioke) ? o.fioke : "A";
+        e = element({ ...base, naziv: `Fiokar ${W}`, vrsta: "Fiokar", frontCount: 0, ...fiokarOpcije(f), shelfCount: 0 }); }
     else if (vrsta === "sudopera") e = element({ ...base, naziv: `Element sudopere ${W}`, vrsta: "Element sudopere", frontCount: vr, shelfCount: 0, hasSink: true });
     else if (vrsta === "rerna") e = element({ ...base, naziv: `Element za rernu ${W}`, vrsta: "Element za ugradnu rernu", frontCount: 0, drawerCount: 1, shelfCount: 0, rerna: true, ploca: true });
     else if (vrsta === "zica") e = element({ ...base, naziv: `Element za žicu ${W}`, vrsta: "Element za žicu", frontCount: 1, shelfCount: 0, zica: true, rucnoVrata: true });
@@ -715,7 +718,7 @@ export function jedanKorpus(vrsta, o = {}) {
     else if (vrsta === "visokar") e = element({ ...base, naziv: `Visokar ${W}`, vrsta: "Visokar (ostava)", tip: "PLAKAR", frontCount: vr, shelfCount: pol ?? 4 });
     else if (vrsta === "frizVisokar") e = element({ ...base, naziv: `Visokar za frižider ${W}`, vrsta: "Visokar za ugradni frižider", tip: "PLAKAR", frontCount: vr, vrataPoVisini: true, shelfCount: pol ?? 1 });
     else if (vrsta === "stub") { const rer = o.rerna !== false, mik = !!o.mikro || !rer;
-        e = stubElement(m.visina, rer, mik, W, { dubinaRucna: m.dubina, stubFiokar: ["A", "B", "C"].includes(o.fioke) ? o.fioke : "C" }); e.x = 0; e.jedan = true; }
+        e = stubElement(m.visina, rer, mik, W, { dubinaRucna: m.dubina, stubFiokar: FIOKE_KOD.test(o.fioke) ? o.fioke : "C" }); e.x = 0; e.jedan = true; }
     else throw new Error("Nepoznata vrsta korpusa: " + vrsta);
     return e;
 }

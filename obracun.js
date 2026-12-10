@@ -49,6 +49,7 @@ export const visinaStraniceFioke = hf => Math.max(3, hf - KONSTR.fiokaNiza - (KO
 export function visineFrontovaFioka(e) {                        // cm, odozgo nadole
     const n = Math.round(e.drawerCount || 0), H = e.visina;
     if (!n) return [];
+    if (e.jednakeFioke) { const d = Math.floor((H - n * FUGA) / n * 20) / 20; return Array(n).fill(d); }   // sve fioke jednake (na 0,5 mm): dele visinu korpusa
     // fiokar (pravilo korisnika 03.12.): prva i druga fioka uvek 150 mm
     // A = 150 + 150 + 150 + duboka (4 fioke); B = 150 + 150 + duboka (3 fioke); C (dveDuboke) = 150 + 150 + dve jednake duboke (4 fioke)
     if (n >= 4 && e.dveDuboke) {
