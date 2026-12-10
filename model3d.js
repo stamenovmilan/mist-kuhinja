@@ -1,7 +1,7 @@
 // Model kuhinje po pločama (svaka ploča = kvadar sa materijalom i kantom po ivicama) – za SketchUp (OpenCutList) i krojnu listu.
 // Jedinice: cm. Koordinate ploče su u okviru zida: x duž zida (od levog kraja), y od zida ka prostoriji, z od poda.
 import { STANDARD, DEKO_LAJSNA_DEB, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, deloviStuba, NISA_MIKRO, RAZMAK_UGLA, odmakDoMaske, oblogaZida, OBLOGA_DEB, OBLOGA_KOMAD, vrhKuhinje, MASKA_BOKSA, pocetakBokseva } from "./plan.js";
-import { delovi, frontovi, visineFrontovaFioka, COKLA, RASPONKA_UGLA, KONSTR } from "./obracun.js";
+import { delovi, frontovi, visineFrontovaFioka, klizacFioke, COKLA, RASPONKA_UGLA, KONSTR } from "./obracun.js";
 
 const D = 1.8, NISA = 59.5;
 let LES = 0.3, FUGA = 0.3, RASP = 10;                    // menja se u Podešavanjima izrade
@@ -90,7 +90,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 else if (/^fioka/.test(naziv)) {                                // kutije fioka: složene odozgo, prema visinama frontova
                     const i = Math.max(0, (Number((naziv.match(/fioka (\d+)/) || [])[1]) || 1) - 1);
                     const vis = visineFrontovaFioka(e), zf = e.rerna || i === vis.length - 1 ? z0 + D + DONJA_FIOKA + LES : vrh - vis.slice(0, i + 1).reduce((s, h) => s + h + FUGA, 0) + 2;   // donja fioka: dno 10 mm iznad podnice
-                    const sir = W - 2 * D - 2.6, xL = D + 1.3, dub = (Number(e.klizac) || 500) / 10, yP = yF;   // kutija fioke odmah iza fronta (bez razmaka)
+                    const sir = W - 2 * D - 2.6, xL = D + 1.3, dub = klizacFioke(e) / 10, yP = yF;   // kutija fioke odmah iza fronta (bez razmaka)
                     const kg = vidne("+z"), xa = (W - a) / 2, yc = yP - dub / 2;   // kutija fioke: gornja ivica; delovi centrirani (sklapanje po Podešavanjima izrade)
                     if (/prednja\/zadnja/.test(naziv)) { dodaj(naziv, "korpus", xa, xa + a, yP - D, yP, zf, zf + b, kg); dodaj(naziv, "korpus", xa, xa + a, yP - dub, yP - dub + D, zf, zf + b, kg); }
                     else if (/bočna/.test(naziv)) { dodaj(naziv, "korpus", xL, xL + D, yc - a / 2, yc + a / 2, zf, zf + b, kg); dodaj(naziv, "korpus", xL + sir - D, xL + sir, yc - a / 2, yc + a / 2, zf, zf + b, kg); }
@@ -101,7 +101,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 else {                                                          // dno fioke (lesonit): ispod kutije svoje fioke, 2 mm manje u krug
                     const i = Math.max(0, (Number((naziv.match(/fioka (\d+)/) || [])[1]) || 1) - 1);
                     const vis = visineFrontovaFioka(e), zf = e.rerna || i === vis.length - 1 ? z0 + D + DONJA_FIOKA + LES : vrh - vis.slice(0, i + 1).reduce((s, h) => s + h + FUGA, 0) + 2;   // donja fioka: dno 10 mm iznad podnice
-                    const dub = (Number(e.klizac) || 500) / 10, yc = yF - dub / 2, zd = KONSTR.dnoFioke === "utor" ? zf + KONSTR.utorOd : zf - LES;   // odozdo ispod kutije, ili u utoru iznad donje ivice
+                    const dub = klizacFioke(e) / 10, yc = yF - dub / 2, zd = KONSTR.dnoFioke === "utor" ? zf + KONSTR.utorOd : zf - LES;   // odozdo ispod kutije, ili u utoru iznad donje ivice
                     dodaj(naziv, "hdf", (W - a) / 2, (W + a) / 2, yc - b / 2, yc + b / 2, zd, zd + LES, {});
                 }
             }

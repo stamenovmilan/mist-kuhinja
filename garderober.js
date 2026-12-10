@@ -160,7 +160,7 @@ function korpusPloce(W, Dub, zOd, h, opc = {}) {
             dodaj("plafon fiokara", "korpus", [fpa, fpb, y0, yf, zDno + Hf - D, zDno + Hf], kpf);
             dodaj("bočna fiokara", "korpus", [fa, fa + D, y0, yf, sa ? zDno : zDno + D, sa ? zDno + Hf : zDno + Hf - D], vidne("+y"));
             dodaj("bočna fiokara", "korpus", [fb - D, fb, y0, yf, sa ? zDno : zDno + D, sa ? zDno + Hf : zDno + Hf - D], vidne("+y"));
-            const wi = fb - fa - 2 * D, sirK = wi - 2.6, kl = [50, 45, 40, 35, 30, 25].find(m => m <= Df - D - 2) || 25;
+            const wi = fb - fa - 2 * D, sirK = wi - 2.6, kl = [55, 50, 45, 40, 35, 30, 25].find(m => m <= Df - D - 1) || 25;   // najduži klizač, iza ostaje bar 10 mm
             for (let i = 0; i < n; i++) {
                 const zf = zDno + D + G.fiokaZazor + i * (G.fiokaFront + G.fiokaRazmak), br = n - i;   // fioke se broje odozgo; front 2 mm iznad dna fiokara, 30 mm između frontova
                 dodaj("front fioke", "front", [fa + D + G.fiokaZazor, fb - D - G.fiokaZazor, yf - D, yf, zf, zf + G.fiokaFront], svi4(KANTOVI.abs), br);   // front u fiokaru, u ravni sa njegovom prednjom ivicom, 2 mm zazor sa strane

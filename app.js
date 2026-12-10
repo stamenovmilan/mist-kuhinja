@@ -19,7 +19,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.22.0";
+const VERZIJA = "1.23.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -333,6 +333,7 @@ async function ekranKorpus() {
         } else r = saNogicama(s, () => {
             const sirK = Number(s.sirina) > 0 ? Math.round((Number(s.sirina) - brojMaski(s) * 1.8) * 100) / 100 : "", visK = Number(s.visina) > 0 && s.dekoGore && imaLajsnu(s) ? Number(s.visina) - pl.DEKO_LAJSNA_DEB : s.visina;   // upisane mere su konačne: deko maske i gornja lajsna ulaze u njih
             const e = pl.jedanKorpus(s.vrsta, { sirina: sirK, visina: visK, dubina: dub, vrata: s.vrata, police: s.police, fioke: s.fioke, led: s.led, rerna: s.rerna, mikro: s.mikro });
+            if (s.sarke === "koleno") e.uvucenFront = 1.8;                    // front u korpusu: fioke kraće za debljinu fronta (klizač)
             const plan = { zidovi: [{ kljuc: "A", naziv: "Jedan korpus", duzina: e.sirina + 2, pocetak: 0, donjiRed: e.tip === "GORNJI" ? [] : [e], gornjiRed: e.tip === "GORNJI" ? [e] : [] }], opcije: {} };
             const mat = { ...materijal({ dezeni: { front: fr ? { s: fr.s, m: fr.m } : null } }, baza), korpus: kor, kantKorpusa: kk };
             const model = m3.modelKuhinje(plan, mat, obracunIzPodesavanja().kant || {});

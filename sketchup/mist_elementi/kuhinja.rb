@@ -466,7 +466,7 @@ Nova verzija je učitana (restart nije potreban).")
       end
       zidovi = grupe.values.map do |gl|
         n = gl[0][:n]
-        p = n * Z_AXIS; p.normalize!                        # pravac zida (kao u modelu kuhinje)
+        p = Z_AXIS * n; p.normalize!                        # pravac zida: udesno kad se gleda zid iz prostorije (kao nacrt u aplikaciji)
         tacke = gl.flat_map { |k| k[:pts] }
         sx = tacke.map { |q| q.x * p.x + q.y * p.y }
         a, b = sx.minmax
@@ -777,13 +777,19 @@ Nova verzija je učitana (restart nije potreban).")
     # jedna ploča = KOMPONENTA (OpenCutList prepoznaje delove za krojnu listu po komponentama).
     # Isti delovi (isti naziv, mere, materijal i kant) su ista komponenta – kopije, pa OpenCutList broji količinu.
     # Komponenta je nacrtana u svojim osama (x duž zida, y od zida, z gore), a kopija se postavlja na mesto u zidu.
+    # aplikacija crta spreda (x udesno, y od zida ka napred) – to je ogledalo SketchUp osa; y koordinata se obrće
+    def ogledalo(v)
+      [v[0].to_f, -v[1].to_f, *(v[2..] || [])]
+    end
+
     def ploca(ents, d, ex, z, mats, definicije = {})
       x0, x1, y0, y1, z0, z1 = d["box"].map(&:to_f)
       po, pr, no = z["pocetak"].map(&:to_f), z["pravac"].map(&:to_f), z["normala"].map(&:to_f)
+      po, pr, no = ogledalo(po), ogledalo(pr), ogledalo(no)   # aplikacija: x udesno gledano spreda, y ka napred → u SketchUp-u y ide u −Y, pa je „desno“ i u modelu desno
       dim = [x1 - x0, y1 - y0, z1 - z0].map { |v| v.round(2) }
       naziv = d["naziv"].to_s.strip
       naziv = "ploča" if naziv.empty?
-      kljuc = [naziv, dim, d["mat"], (d["kant"] || {}).values_at("d1", "d2", "s1", "s2")].to_s
+      kljuc = [naziv, dim, d["mat"], (d["kant"] || {}).values_at("d1", "d2", "s1", "s2"), "v2"].to_s
       defn = definicije[kljuc] ||= begin
         model = Sketchup.active_model
         df = model.definitions.add(naziv)
@@ -791,14 +797,14 @@ Nova verzija je učitana (restart nije potreban).")
         lice.reverse! if lice.normal.z > 0
         lice.pushpull(-dim[2].cm)
         # dezen ploče ide na komponentu (instancu), ne na površine – tako ga OpenCutList i Paint Bucket menjaju; površine kanta nose kant
-        kant(df, d, dim, [1, 0], [0, 1], mats)                 # kant u osama komponente
+        kant(df, d, dim, [1, 0], [0, -1], mats)                # kant u osama komponente (lokalna y ide od prednje ivice ka zidu)
         df.set_attribute("mist", "mat", d["mat"].to_s)
         df.set_attribute("mist", "kljuc_def", kljuc)
         df.set_attribute("mist", "ocl", 1)                    # dezen na komponenti (novi način)
         df
       end
-      pocetak = Geom::Point3d.new((po[0] + pr[0] * (ex + x0) + no[0] * y0).cm, (po[1] + pr[1] * (ex + x0) + no[1] * y0).cm, z0.cm)
-      tr = Geom::Transformation.axes(pocetak, Geom::Vector3d.new(pr[0], pr[1], 0), Geom::Vector3d.new(no[0], no[1], 0), Z_AXIS)
+      pocetak = Geom::Point3d.new((po[0] + pr[0] * (ex + x0) + no[0] * y1).cm, (po[1] + pr[1] * (ex + x0) + no[1] * y1).cm, z0.cm)   # prednji levi donji ugao ploče
+      tr = Geom::Transformation.axes(pocetak, Geom::Vector3d.new(pr[0], pr[1], 0), Geom::Vector3d.new(-no[0], -no[1], 0), Z_AXIS)   # desna orijentacija (bez ogledanja komponente)
       inst = ents.add_instance(defn, tr)
       mat = mats[d["mat"]]
       inst.material = mat if mat
@@ -996,6 +1002,7 @@ Nova verzija je učitana (restart nije potreban).")
       end
       po, pr, no, x = niz.is_a?(Array) ? niz : []
       po ||= [0, 0]; pr ||= [1, 0]; no ||= [0, 1]
+      po, pr, no = ogledalo(po), ogledalo(pr), ogledalo(no)   # isto kao ploca
       x = x.to_f
       Geom::Transformation.axes(Geom::Point3d.new((po[0].to_f + pr[0].to_f * x).cm, (po[1].to_f + pr[1].to_f * x).cm, 0),
                                 Geom::Vector3d.new(pr[0].to_f, pr[1].to_f, 0), Geom::Vector3d.new(no[0].to_f, no[1].to_f, 0), Z_AXIS)
@@ -1018,9 +1025,17 @@ Nova verzija je učitana (restart nije potreban).")
       zm = (paket["model"]["zidovi"] || []).find { |z| z["kljuc"] == (osn || {})["zid"] }
       return unless osn && zm
       cmv = ->(a) { Geom::Point3d.new(a[0].to_f.cm, a[1].to_f.cm, (a[2] || 0).to_f.cm) }
-      tm = Geom::Transformation.axes(cmv.(zm["pocetak"]), Geom::Vector3d.new(zm["pravac"][0], zm["pravac"][1], 0), Geom::Vector3d.new(zm["normala"][0], zm["normala"][1], 0), Z_AXIS)
       tw = Geom::Transformation.axes(cmv.(osn["pocetak"]), Geom::Vector3d.new(osn["pravac"][0], osn["pravac"][1], 0), Geom::Vector3d.new(osn["normala"][0], osn["normala"][1], 0), Z_AXIS)
-      koren.transformation = tw * tm.inverse
+      desno = Z_AXIS * Geom::Vector3d.new(osn["normala"][0], osn["normala"][1], 0)
+      if desno.dot(Geom::Vector3d.new(osn["pravac"][0], osn["pravac"][1], 0)) > 0
+        # nova analiza prostora (pravac udesno, kao u aplikaciji): zid modela (ogledan kao ploče) ↔ nacrtani zid
+        tm = Geom::Transformation.axes(cmv.(ogledalo(zm["pocetak"])), Geom::Vector3d.new(zm["pravac"][0], -zm["pravac"][1], 0), Geom::Vector3d.new(zm["normala"][0], -zm["normala"][1], 0), Z_AXIS)
+        koren.transformation = tw * tm.inverse
+      else
+        # stara analiza (pre 1.27.0): kuhinja ostaje postavljena kao ranije
+        tm = Geom::Transformation.axes(cmv.(zm["pocetak"]), Geom::Vector3d.new(zm["pravac"][0], zm["pravac"][1], 0), Geom::Vector3d.new(zm["normala"][0], zm["normala"][1], 0), Z_AXIS)
+        koren.transformation = tw * tm.inverse * Geom::Transformation.scaling(1, -1, 1)
+      end
     rescue StandardError
       nil
     end

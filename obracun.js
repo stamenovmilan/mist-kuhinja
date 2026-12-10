@@ -24,6 +24,9 @@ export const COKLA = 9.5;        // cm, visina cokle ispod donjih korpusa
 let LESONIT = 0.3;               // debljina lesonita (HDF) na dnu fioke, cm
 let POLICA_SIRE = 0.1, POLICA_DUB = 1;   // polica: 1 mm uža od raspona između stranica, 10 mm kraća od slobodne dubine
 const FIOKA_RERNE = 50;          // cm, dubina fioke ispod rerne (klizač 500 mm)
+// dužina klizača (= dubina kutije fioke) prati dubinu korpusa: najduži standardni klizač iza koga ostaje bar 10 mm slobodno (front upušten – puno koleno – oduzima svoju debljinu)
+export const KLIZACI = [550, 500, 450, 400, 350, 300, 250];   // mm
+export const klizacFioke = e => { const slobodno = ((Number(e.dubina) || 56) - (Number(e.uvucenFront) || 0) - 1) * 10; return KLIZACI.find(k => k <= slobodno + 1e-6) || 250; };
 let KLIZAC_ZAZOR = 2.6;          // kutija fioke je uža od unutrašnjosti korpusa za klizače (2 × 13 mm)
 // Podešavanja izrade (zupčanik → Podešavanja izrade): način sklapanja i zazori; važe za sve projekte (kuhinja i garderober)
 // korpus: "naPodnici" (bočne stoje na podnici cele širine) | "saStrane" (bočne do dna, podnica između njih)
@@ -91,7 +94,7 @@ function delovi(e) {
         if (!e.rerna && e.drawerCount && !e.frontCount) visineFrontovaFioka(e).forEach((hf, i) => {
             // širina kutije = korpus − 36 mm (stranice) − 26 mm (klizači 2 × 13); dubina = dužina klizača;
             // prednja i zadnja idu celom širinom kutije, bočne stranice su između njih
-            const kf = kutijaFioke(i + 1, unutra - KLIZAC_ZAZOR, (Number(e.klizac) || 500) / 10, visinaStraniceFioke(hf));   // način sklapanja i dno: Podešavanja izrade
+            const kf = kutijaFioke(i + 1, unutra - KLIZAC_ZAZOR, klizacFioke(e) / 10, visinaStraniceFioke(hf));   // način sklapanja i dno: Podešavanja izrade
             k.push(...kf.delovi); ledja.push(kf.dno);
         });
     }
@@ -231,7 +234,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
 
     // Okov po pravilima iz SketchUp dodatka i aplikacije
     const okov = new Map();
-    for (const e of razlozi(plan.elementi).filter(x => !x.deko)) for (const s of okovOsnovni(e)) {
+    for (const e of razlozi(plan.elementi).filter(x => !x.deko)) for (const s of okovOsnovni({ ...e, klizac: klizacFioke(e) })) {   // klizač po dubini korpusa
         const kljuc = s.artikal;
         const r = okov.get(kljuc) || { naziv: s.naziv, kol: 0, jed: s.jedinica };
         r.kol += s.kol; okov.set(kljuc, r);
