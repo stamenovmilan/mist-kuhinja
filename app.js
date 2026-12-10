@@ -19,7 +19,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.19.0";
+const VERZIJA = "1.20.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -292,6 +292,7 @@ async function ekranKorpus() {
     const DUB_DODATAK = { korpus: 0, front: 2, lesonit: 2.3 };
     const GORNJE = ["gornji", "aspirator", "gornjiUgao", "boks", "iznadFriz"];
     const podni = st => st.grupa === "kuhinja" && !GORNJE.includes(st.vrsta);
+    const brojMaski = st => st.deko === "obe" ? 2 : st.deko === "levo" || st.deko === "desno" ? 1 : 0;
     const naPodu = st => st.grupa === "garderober" || podni(st);                       // ima nogice / coklu
     const imaLajsnu = st => st.grupa !== "kuhinja" || [...GORNJE, "visokar", "frizVisokar", "stub"].includes(st.vrsta);   // gornja deko lajsna: gornji i visoki (donji imaju radnu ploču)
     const granice = L => L.reduce((a, d) => [Math.min(a[0], d.box[0]), Math.max(a[1], d.box[1]), Math.min(a[2], d.box[2]), Math.max(a[3], d.box[3]), Math.min(a[4], d.box[4]), Math.max(a[5], d.box[5])], [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]);
@@ -304,7 +305,7 @@ async function ekranKorpus() {
         let r;
         if (s.grupa === "garderober") {
             // upisane mere su konačne mere prostora: bočne deko maske i gornja lajsna ulaze u njih (korpus je uži / niži za njih)
-            const nMaski = s.deko === "obe" ? 2 : s.deko === "levo" || s.deko === "desno" ? 1 : 0;
+            const nMaski = brojMaski(s);
             const W = Math.round(((Number(s.sirina) || 60) - nMaski * 1.8) * 100) / 100, Hp = Number(s.visina) || 262, Dub = dub || G.dubina;   // gornja lajsna staje u 18 mm koje garderober ostavlja iznad korpusa
             const o = { oblik: "prav", duzina: W + 2 * (G.zazorZid + G.D), levo: "zid", desno: "zid", dubina: Dub, gornji: !!s.gornjiG, rucice: s.rucice !== false,
                 broj: { A: 1 }, korpusi: { A: [{ vrsta: s.gVrsta, sirina: W, fioke: Number(s.gFioke) || G.fioke, sipka: s.sipka !== false }] } };
@@ -319,7 +320,8 @@ async function ekranKorpus() {
             const jeKorpus = e => e.kljuc && e.kljuc.startsWith("A:g:");
             r = { model, elementi: model.elementi.filter(jeKorpus), ostali: model.elementi.filter(e => !jeKorpus(e)).flatMap(e => e.delovi), nogice: Number(s.nogice) || 10, naziv: (VRSTE_KORPUSA.find(v => v[0] === s.gVrsta) || [, "Korpus"])[1] + " " + W };
         } else r = saNogicama(s, () => {
-            const e = pl.jedanKorpus(s.vrsta, { sirina: s.sirina, visina: s.visina, dubina: dub, vrata: s.vrata, police: s.police, fioke: s.fioke, led: s.led, rerna: s.rerna, mikro: s.mikro });
+            const sirK = Number(s.sirina) > 0 ? Math.round((Number(s.sirina) - brojMaski(s) * 1.8) * 100) / 100 : "", visK = Number(s.visina) > 0 && s.dekoGore && imaLajsnu(s) ? Number(s.visina) - pl.DEKO_LAJSNA_DEB : s.visina;   // upisane mere su konačne: deko maske i gornja lajsna ulaze u njih
+            const e = pl.jedanKorpus(s.vrsta, { sirina: sirK, visina: visK, dubina: dub, vrata: s.vrata, police: s.police, fioke: s.fioke, led: s.led, rerna: s.rerna, mikro: s.mikro });
             const plan = { zidovi: [{ kljuc: "A", naziv: "Jedan korpus", duzina: e.sirina + 2, pocetak: 0, donjiRed: e.tip === "GORNJI" ? [] : [e], gornjiRed: e.tip === "GORNJI" ? [e] : [] }], opcije: {} };
             const mat = { ...materijal({ dezeni: { front: fr ? { s: fr.s, m: fr.m } : null } }, baza), korpus: kor, kantKorpusa: kk };
             const model = m3.modelKuhinje(plan, mat, obracunIzPodesavanja().kant || {});
@@ -370,7 +372,8 @@ async function ekranKorpus() {
         const korG = svi.filter(d => d.mat === "korpus"), kg = korG.length ? granice(korG) : bx;
         const redG = s.grupa === "garderober" ? `Prostor (konačne mere): širina ${mm(bx[1] - bx[0])} = korpus ${mm(kg[1] - kg[0])}` + (bx[1] - bx[0] - (kg[1] - kg[0]) > 0.1 ? ` + deko maske ${mm(bx[1] - bx[0] - (kg[1] - kg[0]))}` : "")
             + ` · visina ${mm(Number(s.visina) || 262)} = nogice ${mm(kg[4])} + korpus ${mm(kg[5] - kg[4])}` + (bx[5] - kg[5] > 0.1 ? ` + lajsna ${mm(bx[5] - kg[5])}` : "") + ` + ${mm((Number(s.visina) || 262) - bx[5])} do plafona` : "";
-        info.replaceChildren(...[red1, redG, red2, red3].filter(Boolean).flatMap((t, i) => i ? [h("br"), t] : [t]));
+        const redK = s.grupa === "kuhinja" && (bx[1] - bx[0] - (kg[1] - kg[0]) > 0.1 || bx[5] - kg[5] > 0.1) ? `Konačne mere: širina ${mm(bx[1] - bx[0])} = korpus ${mm(kg[1] - kg[0])}` + (bx[1] - bx[0] - (kg[1] - kg[0]) > 0.1 ? ` + deko maske ${mm(bx[1] - bx[0] - (kg[1] - kg[0]))}` : "") + (bx[5] - kg[5] > 0.1 ? ` · visina ${mm(bx[5] - kg[4])} = korpus ${mm(kg[5] - kg[4])} + lajsna ${mm(bx[5] - kg[5])}` : "") : "";
+        info.replaceChildren(...[red1, redG, redK, red2, red3].filter(Boolean).flatMap((t, i) => i ? [h("br"), t] : [t]));
         return r;
     }
     const polje = (naslov, kljuc, skala = 1, attrs = {}) => { const sl = iluMesto({ dubina: "dubina3d" }[kljuc] || kljuc, s[kljuc], { klasa: "ilu-mala" }); return h("label", { class: "polje-jedan" }, h("span", { class: "sitno naslov-ilu" }, sl, naslov),
@@ -395,6 +398,7 @@ async function ekranKorpus() {
         const kuh = s.grupa === "kuhinja", v = s.vrsta;
         const pod = kuh ? saNogicama(s, () => pl.mereJednog(v)) : { sirina: 60, visina: 262, dubina: G.dubina };
         pod.dubina += DUB_DODATAK[s.dubinaMeri] || 0;
+        if (kuh) { pod.sirina += brojMaski(s) * 1.8; if (s.dekoGore && imaLajsnu(s)) pod.visina += pl.DEKO_LAJSNA_DEB; }   // prazna polja = konačne mere sa maskama i lajsnom
         const imaVrata = kuh && ["donji", "sudopera", "gornji", "aspirator", "iznadFriz", "visokar", "frizVisokar"].includes(v);
         const imaPolice = kuh && ["donji", "donjiUgao", "gornji", "aspirator", "gornjiUgao", "iznadFriz", "visokar", "frizVisokar"].includes(v);
         const novaVrsta = () => { s.sirina = ""; s.visina = ""; s.dubina = ""; s.vrata = ""; s.police = ""; };
