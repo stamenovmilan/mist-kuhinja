@@ -152,6 +152,23 @@ const SLIKE = {
     stubDeo: v => r(20, 3, 24, 37) + l(20, 16, 44, 16) + l(20, 26, 44, 26) + r(20, v === "gornji" ? 3 : v === "nise" ? 16 : 26, 24, v === "gornji" ? 13 : 10, "none", ISTAK, 'stroke-width="2"')
 };
 // sinonimi ključeva (isto pitanje na više mesta)
+// mere frižidera (crvena kota na meri koja se upisuje), niša mikrotalasne, boksevi samo na jednom zidu
+const frizMera = (koja, v) => { let s = l(2, 42, 62, 42, ZID, 1.2) + r(16, 6, 3, 36, DRVO) + r(45, 6, 3, 36, DRVO) + r(16, 3, 32, 3, DRVO) + r(20, 9, 24, 33, METAL, "#6d7178", 'rx="2"') + l(20, 20, 44, 20, "#6d7178");
+    if (koja === "sirina") s += kota(20, 7.5, 44, 7.5) + t(32, 5.5, mm(v) || "600", 5.5);
+    if (koja === "visina") s += kota(53, 9, 53, 42) + t(58, 27, mm(v) || "1860", 5, ISTAK, "middle");
+    if (koja === "dubina") s = l(2, 42, 62, 42, ZID, 1.2) + r(2, 2, 3, 40, ZID, ZID) + r(8, 9, 30, 33, METAL, "#6d7178", 'rx="2"') + kota(8, 6, 38, 6) + t(23, 4.5, mm(v) || "650", 5.5);
+    return s; };
+Object.assign(SLIKE, {
+    frizSirina: v => frizMera("sirina", v), frizVisina: v => frizMera("visina", v), frizDubina: v => frizMera("dubina", v),
+    mikroNisa: v => pod + r(18, 3, 22, 36) + r(21, 8, 16, Number(v) === 45 ? 11 : 9, "#2b2b2b", "#111") + kota(44, 8, 44, Number(v) === 45 ? 19 : 17) + t(53, 15, (Number(v) || 38) * 10, 5.5) + r(21, 22, 16, 9, "#2b2b2b", "#111"),
+    bokseviZid: (v, o) => osnova(o && o.oblik === "U" ? "U" : "L", v === "svi" ? null : v) + t(32, 42, v === "svi" ? "boksevi: svi zidovi" : "boksevi: samo ovaj zid", 5.5)
+});
+// boks iznad aspiratora (presek sa strane): zid levo, plafon gore; plići boks odmaknut od zida, crevo prolazi iza
+SLIKE.boksCrevo = v => { const c = Number(v) || 0, k = c ? 1 + c * 0.55 : 0;
+    return r(2, 2, 3, 40, ZID, ZID) + l(5, 3, 62, 3, ZID, 1.2) + r(5 + k, 5, 26 - k, 11, DRVO) + r(31, 5, 1.6, 11, DRVO) + r(5, 18, 20, 13, DRVO) + r(25, 18, 1.6, 13, DRVO)
+        + r(12, 31, 14, 3, METAL, "#6d7178") + r(15, 34, 8, 3, "#3a3d42", "#2a2c30")
+        + (c ? r(5.8, 3.5, k - 1.6, 24, "#9aa0a8", "#6d7178", 'rx="1"') + kota(5, 2.2, 5 + k, 2.2) + t(5 + k + 2, 10, c * 10 + " mm", 5, ISTAK) : t(47, 12, "pun boks", 5))
+        + t(44, 26, c ? "crevo iza boksa" : "crevo kroz boks", 4.6); };
 const ALIAS = { rernaJedan: "rerna" };
 export function ilu(kljuc, vrednost, opts = {}) {
     const f = SLIKE[ALIAS[kljuc] || kljuc];

@@ -200,7 +200,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     // Samostojeći frižider: samo dve deko maske sa strana (bez W908 stranica) i deko lajsna preko vrha
     const vrhK = vrhKuhinje();
     (plan.praznine || []).filter(p => p.frizRam).forEach(p => {
-        const dekoStr = [[DEKO_MASKA_DUB, vrhK + 1.8, 2]];
+        const dekoStr = [[DEKO_MASKA_DUB, vrhK + 1.8, 2], [DEKO_MASKA_DUB, p.sirina - 2 * 1.8, 1]];   // + vodoravna maska između frižidera i korpusa iznad
         dekoM2 += m2f(dekoStr); dekoKant += obimFrontova(dekoStr);
     });
     // Obloga zida (nema pločica): iverica 18 mm od radne ploče do dna gornjih, duž radne ploče; kant PVC u dezenu na gornjoj ivici i krajevima
@@ -278,7 +278,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     if (asp) uredjaji.push(`Aspirator ${asp.sirina * 10}mm`);
     // Sudopera nije u napomeni: računa se u ceni (kao okov u GitHub aplikaciji).
     const fz = (plan.praznine || []).find(p => p.frizider || /frižider/i.test(p.naziv));
-    if (ima(e => /frižider/i.test(e.naziv))) uredjaji.push("Frižider ugradni, niša 1780mm");
+    if (ima(e => /frižider/i.test(e.naziv))) uredjaji.push(`Frižider ugradni, niša ${Math.round((Number((plan.opcije || {}).frizVisina) || 178) * 10)}mm`);
     else if (fz) uredjaji.push(`Frižider samostojeći ${Math.round((fz.frizSirina || 60) * 10)} × ${Math.round((fz.frizVisina || 186) * 10)} × ${Math.round((fz.frizDubina || 65) * 10)} mm (š × v × d), niša ${Math.round(fz.sirina * 10)}mm, iznad 30mm slobodno`);
     // uređaji uneti po šifri (mere pronađene po modelu), mere u mm
     const d = cm => cm ? String(Math.round(cm * 10)) : "?";
