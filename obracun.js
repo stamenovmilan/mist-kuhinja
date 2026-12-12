@@ -1,3 +1,4 @@
+import { primeniTable } from "./tabla.js";
 // Obračun kuhinje iz plana: ploče (m²), kant (m), okov, radna ploča, LED, izrada i montaža, prevoz.
 // Pravila korisnika: korpus W908 18 mm + PVC kant samo na vidnim ivicama (100 din/m); frontovi izabrani dezen + ABS (200 din/m);
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
@@ -261,6 +262,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     if ((plan.opcije || {}).popupSuko) dodaj("Okov", "Pop-up šuko utičnica u radnoj ploči", 1, "kom", cene["Pop up šuko utičnica"] || 0);
     if (donjaDuz > 0) dodaj("Okov", "Al diht lajsna za radnu ploču 4 m", Math.ceil(donjaDuz / 400), "kom", cene["Ugaona lajsna za radnu ploču 4m"] || 0);
 
+    if (o.tableZa && o.krojnaKuhinje && !o.table) try { o = { ...o, table: o.tableZa(o.krojnaKuhinje(plan, mat), [...Object.values(mat), ...Object.values(mat.dz || {})].filter(x => x && x.s)) }; } catch (e) { console.error(e); }
     const { materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, uv, fin } = zavrsiObracun(st, o);
     // Uređaji: samo napomena sa merama (ne ulaze u cenu)
     const ima = f => plan.elementi.some(f);
@@ -294,7 +296,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
         napomeneIzrade.push(`Prozor (${z.naziv}): gornji korpusi pored prozora staju 20mm od bočne strane prozora; iznad prozora ${g.length > 1 ? g.length + " korpusa" : "korpus"} ${g.map(x => `${Math.round(x.sirina * 10)}×${Math.round(x.visina * 10)}mm`).join(" + ")}, 20mm iznad prozora.`
             + (g.some(x => x.bezAspiratora) ? " Ploča za kuvanje je ispod prozora – nema mesta za gornji aspirator (predlog: aspirator u ploči ili zidni pored prozora)." : "")); });
     plan.elementi.filter(e => e.aspirator && e.tip === "GORNJI").forEach(e => napomeneIzrade.push(`Gornji za aspirator ${Math.round(e.sirina * 10)}mm: otvor Ø130mm za crevo aspiratora F120 kroz policu i gornju horizontalu (iznad motora aspiratora).`));
-    return {
+    return { table: o.table || [],
         stavke: st, nemaCene, uredjaji, napomeneIzrade,
         cokla: coklaM, lajsna: { m: Math.round(lajsnaM) / 100, komada: lajsnaKom }, povrsine: { korpusM2, frontDonjiM2, frontGornjiM2, ledjaM2, korpusKant, frontKant, dekoKant, radnaM, ledM },
         materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, ukupnoEur: kurs ? ukupno / kurs : null, uvecanje: uv * 100, fin,
@@ -308,6 +310,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
 // Ručni iznos važi svuda (ekran, ponuda, PDF-ovi): stavke grupe se srazmerno preračunaju da im zbir bude upisani iznos.
 export const PROCENTI_ZARADE = [20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100];
 export function zavrsiObracun(st, o = {}) {
+    if (o.table) primeniTable(st, o.table);                         // ploče po broju tabli 2800 × 2070 (višak > pola table se ne naplaćuje)
     dodajFinansije(st, o);                                          // uvećanje okova i ostali materijali (staklo, metal, …)
     // Uvećanje cene (podešavanja): na ukupnu cenu ili samo na materijal; kupac vidi samo konačne iznose
     const uv = Math.min(100, Math.max(0, Number(o.uvecanje) || 0)) / 100, naMat = o.uvecanjeNa === "materijal";

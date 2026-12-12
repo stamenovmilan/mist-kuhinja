@@ -473,3 +473,10 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
   .jedan-korpus .deko-red.jedan-izbor { grid-template-columns: 84px repeat(var(--n), minmax(0, 1fr)); }
   .jedan-korpus .deko-red.jedan-izbor > .sitno { grid-column: auto; align-self: center; }
 }
+.cek-red { display: flex; align-items: center; gap: 8px; padding: 8px 2px; font-weight: 600; cursor: pointer; }
+.cek-red input { width: 22px; height: 22px; accent-color: var(--hrast); }
+.znacka { display: inline-block; padding: 1px 7px; margin: 2px 4px 0 0; border-radius: 999px; font-size: .72rem; font-weight: 700; background: var(--karta2); }
+.znacka.zelena { background: #2e8b57; color: #fff; } .znacka.plava { background: #185FA5; color: #fff; }
+.pdf-pregled { display: flex; flex-direction: column; gap: 14px; align-items: center; margin: 8px 0 14px; }
+.pdf-pregled figure { margin: 0; width: 100%; max-width: 820px; text-align: center; }
+.pdf-pregled img { width: 100%; height: auto; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.35); border-radius: 4px; }

@@ -13,11 +13,11 @@ const lokalni = () => { try { return JSON.parse(localStorage.getItem(KLJUC) || "
 // { cene: { artikal: cena }, nazivi: { artikal: naziv za PDF }, jedinice: { artikal: "kom" | "m" | … }, izmenjeno: ISO }
 export async function cenovnik() {
     const l = lokalni() || {};
-    return { cene: { ...(await podrazumevani()), ...(l.cene || {}) }, nazivi: l.nazivi || {}, jedinice: l.jedinice || {}, izmenjeno: l.izmenjeno || null };
+    return { cene: { ...(await podrazumevani()), ...(l.cene || {}) }, nazivi: l.nazivi || {}, jedinice: l.jedinice || {}, samoOvde: l.samoOvde || [], izmenjeno: l.izmenjeno || null };
 }
 export async function ceneArtikala() { return (await cenovnik()).cene; }
 export async function sacuvajCenovnik(c, { naGithub = true } = {}) {
-    const l = { cene: c.cene, nazivi: c.nazivi || {}, jedinice: c.jedinice || {}, izmenjeno: new Date().toISOString() };
+    const l = { cene: c.cene, nazivi: c.nazivi || {}, jedinice: c.jedinice || {}, samoOvde: c.samoOvde || [], izmenjeno: new Date().toISOString() };
     localStorage.setItem(KLJUC, JSON.stringify(l));
     if (naGithub) await posaljiNaGithub(l).catch(() => { });
     return l;
@@ -33,6 +33,8 @@ function veza() {
 const b64 = t => { const b = new TextEncoder().encode(t); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
 async function posaljiNaGithub(l) {
     const v = veza(); if (!v) return;
+    const samo = new Set(l.samoOvde || []);                          // novi artikli koje korisnik nije poslao na GitHub ostaju samo na ovom uređaju
+    if (samo.size) l = { ...l, cene: Object.fromEntries(Object.entries(l.cene).filter(([k]) => !samo.has(k))), samoOvde: [] };
     const url = `https://api.github.com/repos/${v.repo}/contents/cene.json`;
     const staro = await fetch(url, { headers: v.z }).then(r => r.ok ? r.json() : null).catch(() => null);
     await fetch(url, { method: "PUT", headers: v.z, body: JSON.stringify({ message: "MiSt: cenovnik", content: b64(JSON.stringify(l, null, 1)), ...(staro && staro.sha ? { sha: staro.sha } : {}) }) });
@@ -43,7 +45,12 @@ export async function sinhronizujCenovnik() {
     const r = await fetch(`https://api.github.com/repos/${v.repo}/contents/cene.json`, { headers: { ...v.z, Accept: "application/vnd.github.raw+json" } });
     if (!r.ok) return false;
     const g = await r.json(), l = lokalni();
-    if (g && g.cene && (!l || !l.izmenjeno || (g.izmenjeno && g.izmenjeno > l.izmenjeno))) { localStorage.setItem(KLJUC, JSON.stringify(g)); return true; }
+    if (g && g.cene && (!l || !l.izmenjeno || (g.izmenjeno && g.izmenjeno > l.izmenjeno))) {
+        const samo = (l && l.samoOvde) || [];                         // artikli samo sa ovog uređaja ostaju posle preuzimanja
+        for (const k of samo) if (l.cene && k in l.cene) g.cene[k] = l.cene[k];
+        localStorage.setItem(KLJUC, JSON.stringify({ ...g, samoOvde: samo })); return true;
+    }
     if (l && l.izmenjeno && (!g.izmenjeno || l.izmenjeno > g.izmenjeno)) await posaljiNaGithub(l).catch(() => { });
     return false;
 }
+export async function posaljiArtikalNaGithub(c, art) { c.samoOvde = (c.samoOvde || []).filter(k => k !== art); return sacuvajCenovnik(c); }

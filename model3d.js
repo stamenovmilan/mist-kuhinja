@@ -33,6 +33,14 @@ const kratkoIme = d => { let n = String(d.n || "").replace(/^(Univer|Radna ploč
     if (d.s && n.toLowerCase().endsWith(String(d.s).toLowerCase())) n = n.slice(0, -String(d.s).length).trim();   // šifra je već na početku naziva
     return n; };
 const imeKanta = (vrsta, d) => d ? `${vrsta} ${d.s} ${kratkoIme(d)}`.replace(/\s+/g, " ").trim() : null;
+// trake iz baze dezena (podaci/dezeni.json, d.trake): PVC 0,5×22, ABS 2×22, ABS 2×42 u dezenu – tačan naziv, cena i dužina rolne iz tvojih .skm traka
+const trakaIzBaze = (d, vrsta, sirina) => {
+    const l = (d && d.trake || []).filter(t => t.v === vrsta);
+    if (!l.length) return null;
+    const blizu = t => Math.abs((t.sir || 22) - sirina) + (vrsta === "ABS" ? Math.abs((t.deb || 2) - 2) / 10 : 0);
+    const t = [...l].sort((a, b) => blizu(a) - blizu(b))[0];
+    return Math.abs((t.sir || 22) - sirina) <= 2 ? t : null;
+};
 export function modelKuhinje(plan, mat, ceneKanta = {}) {
     const NOG = STANDARD.nogice, GDNO = NOG + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak;
     const elementi = [], dzEl = {};
@@ -222,21 +230,31 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
 // Zajedničko za kuhinju i garderober (menja d.kant u imena kant traka).
 export function materijaliIKantovi(elementi, mat, ceneKanta = {}) {
     const slikaUrl = u => { if (!u) return null; try { return new URL(u, typeof location !== "undefined" ? location.href : "https://stamenovmilan.github.io/mist-kuhinja/").href; } catch (e) { return u; } };   // SketchUp dodatak skida sliku sa pune adrese (i za uzorke iz aplikacije)
-    const m = (k, d, deb, tip) => d ? { sifra: d.s, naziv: d.n, debljina: deb ?? (d.d || 18) / 10, cena: d.c, jedinica: d.j, slika: slikaUrl(d.img), tip: tip || "ploca", vrstaDezena: d.v || "", grain: imaPravac(d) ? 1 : 0 } : null;
+    const slikaD = d => slikaUrl(d && (d.slika || d.img));                  // slika dezena sa GitHub-a (1024 px), a ako je nema – sa Pinoles-a
+    const ocl = d => d && d.tabla ? { tabla: d.tabla, gustina: d.gust || 0, opis: d.opis || "", url: d.u || "" } : {};
+    const m = (k, d, deb, tip) => d ? { sifra: d.s, naziv: d.n, debljina: deb ?? (d.d || 18) / 10, cena: d.c, jedinica: d.j, slika: slikaD(d), tip: tip || "ploca", vrstaDezena: d.v || "", grain: imaPravac(d) ? 1 : 0, ...ocl(d) } : null;
     const materijali = { korpus: m("korpus", mat.korpus, 1.8), front: m("front", mat.front, 1.8), frontGornji: m("frontGornji", mat.gornji || mat.front, 1.8), deko: m("deko", mat.deko || mat.front, 1.8),
         dekoGornji: m("dekoGornji", mat.dekoGornji || mat.gornji || mat.front, 1.8), radna: m("radna", mat.radna, STANDARD.radnaDebljina), hdf: m("hdf", mat.hdf, 0.3), ...(mat.obloga ? { obloga: m("obloga", mat.obloga, 1.8) } : {}),
         ...Object.fromEntries(Object.entries(mat.dz || {}).map(([s, d]) => ["dz:" + s, m("dz", d, 1.8)])) };   // dezen izabran za pojedinačni element (klik u nacrtu)
     // kantovi u dezenu: svaka ploča dobija kant u dezenu svog materijala (front, gornji front, deko), korpus PVC, radna ploča ABS 2/42
     const cK = { pvc: Number(ceneKanta.pvc) || 100, abs: Number(ceneKanta.abs) || 200, abs242: Number(ceneKanta.abs242) || 400 };
     const kantovi = {}, dodajKant = (ime, o) => { if (ime && !kantovi[ime]) kantovi[ime] = o; return ime; };
+    // traka iz baze (tačan naziv iz .skm), a ako dezen u bazi nema takvu traku – stari naziv „PVC <šifra> <dezen>“
+    const kantU = (d, vrsta, sirina, cena, rezerva) => {
+        const t = trakaIzBaze(d, vrsta, sirina);
+        if (t) return dodajKant(t.n, { vrsta, debljina: t.deb, sirina: t.sir, rolna: t.rolna || 50, cena: t.c || cena, sifra: d.s, slika: slikaD(d) });
+        return dodajKant(imeKanta(vrsta === "ABS" && sirina > 30 ? "ABS 2/42" : vrsta, d) || rezerva, { vrsta, debljina: vrsta === "PVC" ? 0.5 : 2, sirina, rolna: 75, cena, sifra: d && d.s, slika: slikaD(d) });
+    };
     const kk = mat.kantKorpusa || mat.korpus;                                // kant korpusa: W908, u dezenu korpusa ili u dezenu fronta
-    const pvc = dodajKant(imeKanta("PVC", kk) || "PVC W908", { vrsta: "PVC", debljina: 0.5, sirina: 22, rolna: 75, cena: cK.pvc, sifra: kk && kk.s, slika: slikaUrl(kk && kk.img) });   // i PVC W908 dobija sliku svog dezena
-    const absZa = k => { const d = (/^dz:/.test(k) && (mat.dz || {})[k.slice(3)]) || { front: mat.front, frontGornji: mat.gornji || mat.front, deko: mat.deko || mat.front, dekoGornji: mat.dekoGornji || mat.gornji || mat.front }[k] || mat.front;
-        return dodajKant(imeKanta("ABS", d) || "ABS", { vrsta: "ABS", debljina: 2, sirina: 22, rolna: 75, cena: cK.abs, sifra: d && d.s, slika: slikaUrl(d && d.img) }); };
-    const pvcZa = k => { const d = (/^dz:/.test(k) && (mat.dz || {})[k.slice(3)]) || { front: mat.front, frontGornji: mat.gornji || mat.front, deko: mat.deko || mat.front, dekoGornji: mat.dekoGornji || mat.gornji || mat.front, obloga: mat.obloga || mat.front }[k] || mat.front;
-        return dodajKant(imeKanta("PVC", d) || "PVC", { vrsta: "PVC", debljina: 0.5, sirina: 22, rolna: 75, cena: cK.pvc, sifra: d && d.s, slika: slikaUrl(d && d.img) }); };
+    const pvc = kantU(kk, "PVC", 22, cK.pvc, "PVC W908");
+    const dezenZa = k => (/^dz:/.test(k) && (mat.dz || {})[k.slice(3)]) || { front: mat.front, frontGornji: mat.gornji || mat.front, deko: mat.deko || mat.front, dekoGornji: mat.dekoGornji || mat.gornji || mat.front, obloga: mat.obloga || mat.front }[k] || mat.front;
+    const absZa = k => kantU(dezenZa(k), "ABS", 22, cK.abs, "ABS");
+    const pvcZa = k => kantU(dezenZa(k), "PVC", 22, cK.pvc, "PVC");
     const jeDeko = d => /^deko|^obloga/.test(d.mat) || /maska|lajsna|cokla/i.test(d.naziv);      // deko obloge: PVC 0,5 u dezenu; frontovi: ABS 2 u dezenu
-    const absRadna = () => dodajKant(imeKanta("ABS 2/42", mat.radna) || "ABS 2/42", { vrsta: "ABS", debljina: 2, sirina: 42, rolna: 75, cena: cK.abs242, sifra: mat.radna && mat.radna.s, slika: slikaUrl(mat.radna && mat.radna.img) });
+    const absRadna = () => kantU(mat.radna, "ABS", 42, cK.abs242, "ABS 2/42");
+    // uz svaki dezen projekta u SketchUp idu SVE njegove trake iz baze – OpenCutList ih ima na listi materijala
+    for (const d of new Set([mat.korpus, mat.kantKorpusa, mat.front, mat.gornji, mat.deko, mat.dekoGornji, mat.radna, mat.obloga, ...Object.values(mat.dz || {})].filter(Boolean)))
+        for (const t of d.trake || []) dodajKant(t.n, { vrsta: t.v, debljina: t.deb, sirina: t.sir, rolna: t.rolna || 50, cena: t.c, sifra: d.s, slika: slikaD(d) });
     for (const el of elementi) for (const d of el.delovi) for (const s of ["d1", "d2", "s1", "s2"]) {
         const v = d.kant && d.kant[s]; if (!v) continue;
         d.kant[s] = v === KANTOVI.pvc ? pvc : v === KANTOVI.absRadna ? absRadna() : v === KANTOVI.abs ? (jeDeko(d) ? pvcZa(d.mat) : absZa(d.mat)) : v;
@@ -260,16 +278,16 @@ export function nazivDela(deo, element, sirina) {
 }
 // Pravac dezena (Grain): dezen sa vidljivim pravcem – drvo (D), kamen i metalik (K), tekstil i platno (T) – dobija Grain 1, jednobojni (J) 0.
 // Grain 1: prva mera (dužina) ide u pravcu goda. Podrazumevano: frontovi, maske i bočne lajsne od poda ka plafonu; ležeći delovi
-// (gornja lajsna, maska iznad prozora, police, dno, vrh) od zida ka prostoru; cokla duž zida. d.pravac = "v" / "h" menja pravac (klik u nacrtu).
+// (maska iznad prozora, police, dno, vrh) od zida ka prostoru; ležeća deko lajsna po dužoj strani; cokla naviše (po kraćoj strani). d.pravac = "v" / "h" menja pravac (klik u nacrtu).
 export const imaPravac = d => !!d && ["D", "K", "T"].includes(d.v || d.vrstaDezena);
 export const TABLA = [280, 207];                                        // cm: ploča za krojenje 2800 × 2070, god duž 2800
 export function osaGoda(d, dim) {
     const deb = dim.indexOf(Math.min(...dim));
     if (d.mat === "radna") return dim[0] >= dim[1] ? 0 : 1;             // radna ploča: duž zida
     const h = d.pravac === "h";
+    if (deb === 2 && /lajsna/i.test(d.naziv) && d.pravac !== "v") return dim[0] >= dim[1] ? 0 : 1;   // ležeća deko lajsna: god po dužoj strani
     if (deb === 2) return h ? 0 : 1;                                   // ležeći: od zida ka prostoru (h: duž zida)
     if (deb === 0) return h ? 1 : 2;                                   // bočni (u ravni bočne strane): naviše (h: po dubini)
-    if (/cokla/i.test(d.naziv) && d.pravac !== "v") return 0;           // cokla: duž zida
     return h ? 0 : 2;                                                  // okrenut napred (front, maska): naviše (h: duž zida)
 }
 // Kratka oznaka elementa za nalepnicu: zid + red (D donji, G gornji) + redni broj, npr. „AD4“, „BG2“

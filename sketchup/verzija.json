@@ -1,11 +1,5 @@
 {
-    "verzija":  "1.27.3",
-    "objavljeno":  "2026-12-10T21:47:00",
-    "fajlovi":  [
-                    "mist_elementi.rb",
-                    "mist_elementi/kuhinja.rb",
-                    "mist_elementi/main.rb",
-                    "mist_elementi/ikone/kuhinja.svg",
-                    "mist_elementi/ikone/korpus.svg"
-                ]
+    "verzija": "1.28.0",
+    "objavljeno": "2026-12-12T22:28:15",
+    "fajlovi": [ "mist_elementi.rb", "mist_elementi/kuhinja.rb", "mist_elementi/main.rb", "mist_elementi/ikone/kuhinja.svg", "mist_elementi/ikone/korpus.svg", "mist_elementi/ikone/dezen.svg" ]
 }

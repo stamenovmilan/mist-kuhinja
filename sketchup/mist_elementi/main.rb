@@ -6,7 +6,7 @@ require File.join(File.dirname(__FILE__), 'kuhinja')
 
 module MiSt
   module Elementi
-    VERZIJA = "1.27.3".freeze
+    VERZIJA = "1.28.0".freeze
     FASCIKLA = File.dirname(__FILE__)
     FAJLOVI_KODA = %w[kuhinja main].freeze
 
@@ -77,6 +77,25 @@ module MiSt
         traka.add_item(cmd)
         @traka_kuhinja = traka
         @traka_nova = true
+      end
+      # dugme „Ubaci dezen“: dezen sa svim njegovim trakama u materijale modela (OpenCutList ih prepoznaje)
+      unless @dugme_dezen
+        dz = UI::Command.new("Ubaci dezen") { MiSt::Kuhinja.otvori_dezene }
+        ikona_d = File.join(FASCIKLA, "ikone", "dezen.svg")
+        dz.small_icon = ikona_d
+        dz.large_icon = ikona_d
+        dz.tooltip = "Ubaci dezen"
+        dz.status_bar_text = "Izaberite dezen (pretraga, slike, debljina) – ulazi u model sa svim svojim trakama, spreman za OpenCutList."
+        @traka_kuhinja.add_item(dz)
+        @dugme_dezen = dz
+        begin
+          if !@traka_nova && @traka_kuhinja.visible?
+            @traka_kuhinja.hide
+            @traka_kuhinja.show
+          end
+        rescue StandardError
+          nil
+        end
       end
       # dugme „Jedan korpus“ (dodaje se i posle ažuriranja dodatka, bez restarta SketchUp-a)
       unless @dugme_korpus

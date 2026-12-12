@@ -704,19 +704,7 @@ Nova verzija je učitana (restart nije potreban).")
       out = {}
       (m["materijali"] || {}).each do |kljuc, d|
         next unless d
-        ime = "#{d['sifra']} #{d['naziv']}".strip[0, 80]
-        mat = model.materials[ime] || model.materials.add(ime)
-        # samo tekstura izabranog dezena, bez boje (boja preko slike bi je obojila); ranije obojen materijal se vraća na čistu sliku
-        tekstura(mat, d["slika"]) if d["slika"]          # samo tekstura (ponovo dodeljena = bez ranijeg bojenja); boja se ne postavlja
-        deb = (d["debljina"].to_f * 10).round(1)
-        mat.set_attribute(OCL, "type", OCL_PLOCA)
-        mat.set_attribute(OCL, "thickness", "#{deb}mm")
-        mat.set_attribute(OCL, "std_thicknesses", "#{deb}mm")
-        mat.set_attribute(OCL, "grained", !%w[korpus hdf].include?(kljuc))
-        mat.set_attribute("mist", "sifra", d["sifra"].to_s)
-        mat.set_attribute("mist", "cena", d["cena"].to_f)
-        mat.set_attribute("mist", "jedinica", d["jedinica"].to_s)
-        out[kljuc] = mat
+        out[kljuc] = ploca_materijal(model, d, kljuc)
       end
       # kantovi: novi format { ime => { vrsta, debljina, sirina, rolna, cena, slika } }, stari: { kljuc => ime }
       (m["kantovi"] || {}).each do |kljuc, v|
@@ -729,6 +717,37 @@ Nova verzija je učitana (restart nije potreban).")
     # Kant traka kao OpenCutList materijal – isti zapis kao korisnikov uzor „ABS Drvo dezen“ (.skm):
     # tip 4 (edge), debljina i širina „2 mm“ / „22 mm“, dužina rolne „75 m“, cena po metru, bez smera dezena i dodataka.
     def broj_mm(v) f = v.to_f; f == f.round ? f.round.to_s : f.round(2).to_s end
+
+    # Dezen kao OpenCutList materijal – isti zapis kao tvoji .skm (folder SKM_Dezeni): ime „šifra - naziv“, tip 2 (ploča),
+    # debljina, format table, cena po m², gustina, opis i link; tekstura = slika dezena (GitHub, 1024 px).
+    def ploca_materijal(model, d, kljuc = nil)
+      ime = "#{d['sifra']} - #{d['naziv']}".sub(/\A - /, "").strip[0, 120]
+      mat = model.materials[ime] || model.materials.add(ime)
+      tekstura(mat, d["slika"]) if d["slika"]
+      deb = (d["debljina"].to_f * 10).round(1)
+      tabla = d["tabla"].is_a?(Array) && d["tabla"].size == 2 ? "#{d['tabla'][0].to_i} mm x #{d['tabla'][1].to_i} mm" : ""
+      grain = d.key?("grain") ? d["grain"].to_i == 1 : !%w[korpus hdf].include?(kljuc.to_s)
+      cena = d["cena"].to_f
+      {
+        "type" => OCL_PLOCA,
+        "thickness" => "0", "std_thicknesses" => "#{broj_mm(deb)} mm", "std_sizes" => tabla,
+        "std_prices" => JSON.generate([{ "val" => cena > 0 ? "#{broj_mm(cena)} #{d['jedinica'].to_s == "m" ? "$_m" : "$_m2"}" : "", "dim" => nil }]),   # kao tvoji .skm: radna ploča po metru, ostalo po m²
+        "std_volumic_masses" => JSON.generate([{ "val" => d["gustina"].to_f > 0 ? broj_mm(d["gustina"]) : "", "dim" => nil }]),
+        "std_cut_prices" => JSON.generate([{ "val" => "", "dim" => nil }]),
+        "std_lengths" => "", "std_widths" => "", "std_sections" => "",
+        "grained" => grain, "edge_decremented" => false, "raw_estimated" => true,
+        "length_increase" => "0", "width_increase" => "0", "thickness_increase" => "0", "multiplier_coefficient" => 1.0,
+        "description" => d["opis"].to_s.empty? ? "#{d['naziv']} (#{d['sifra']}) – #{broj_mm(deb)} mm" : d["opis"].to_s,
+        "url" => d["url"].to_s
+      }.each { |a, v| mat.set_attribute(OCL, a, v) }
+      mat.set_attribute(OCL, "uuid", SecureRandom.uuid) if mat.get_attribute(OCL, "uuid").to_s.empty?
+      mat.set_attribute("mist", "vrsta", "ploca")
+      mat.set_attribute("mist", "sifra", d["sifra"].to_s)
+      mat.set_attribute("mist", "cena", cena)
+      mat.set_attribute("mist", "jedinica", d["jedinica"].to_s)
+      mat.set_attribute("mist", "debljina", deb)
+      mat
+    end
 
     def kant_materijal(model, ime, k)
       mat = model.materials[ime] || model.materials.add(ime)
@@ -921,12 +940,86 @@ Nova verzija je učitana (restart nije potreban).")
       @dlg.add_action_callback("analiziraj_prostor") { |_c, pid| prostor_za_projekat(pid) }
       @dlg.add_action_callback("spreman") { |_c, _| javi_projekte_u_modelu; posalji_na_cekanju }
       @dlg.add_action_callback("prepoznaj_model") { |_c, _| prepoznaj_rucni_model }
+      @dlg.add_action_callback("zameni_dezen") { |_c, json| zameni_dezen(JSON.parse(json)) }
+      @dlg.add_action_callback("ubaci_dezen") { |_c, json| ubaci_dezen(JSON.parse(json)) }
+      @dlg.add_action_callback("materijali_modela") { |_c, _j| @dlg.execute_script("window.mistMaterijaliModela && window.mistMaterijaliModela(#{JSON.generate(materijali_modela)})") }
       @dlg.set_on_closed { ukloni_posmatraca }
       @dlg.set_url(url)
       @dlg.show
       dodaj_posmatraca
     end
 
+
+    # ---------- Dezeni: dugme „Ubaci dezen“ na traci – prozor aplikacije (#/dezeni) sa pretragom i slikama ----------
+    # Izabrani dezen ulazi u materijale modela sa SVIM svojim trakama (PVC 0,5×22, ABS 2×22, ABS 2×42…), sve sa OpenCutList podacima.
+    def otvori_dezene
+      url = adresa_aplikacije(citaj("app_url")).sub(/#.*\z/, "")
+      if @dlg_dezeni && @dlg_dezeni.visible? then @dlg_dezeni.bring_to_front; return end
+      @dlg_dezeni = UI::HtmlDialog.new(dialog_title: "MiSt – Dezeni", preferences_key: "MiSt_Dezeni", width: 1100, height: 780,
+                                       min_width: 400, min_height: 500, resizable: true, style: UI::HtmlDialog::STYLE_WINDOW)
+      @dlg_dezeni.add_action_callback("ubaci_dezen") { |_c, json| ubaci_dezen(JSON.parse(json)) }
+      @dlg_dezeni.add_action_callback("materijali_modela") { |_c, _j| @dlg_dezeni.execute_script("window.mistMaterijaliModela && window.mistMaterijaliModela(#{JSON.generate(materijali_modela)})") }
+      @dlg_dezeni.set_url(url + "#/dezeni")
+      @dlg_dezeni.show
+    end
+
+    def ubaci_dezen(paket)
+      model = Sketchup.active_model
+      d = paket["materijal"] || {}
+      model.start_operation("MiSt: dezen #{d['sifra']}", true)
+      @bez_teksture = []
+      mat = ploca_materijal(model, d)
+      trake = (paket["kantovi"] || {}).map { |ime, k| kant_materijal(model, ime, k).name }
+      model.commit_operation
+      model.materials.current = mat
+      UI.messagebox("Ubačen dezen:\n#{mat.name}\n\nTrake (#{trake.size}):\n#{trake.join("\n")}\n\nIzabran je u kantici za boju i u OpenCutList materijalima.")
+      javi_bez_teksture
+    rescue StandardError => e
+      begin model.abort_operation rescue nil end if model
+      UI.messagebox("Ubacivanje dezena nije uspelo:\n#{e.message}")
+    end
+
+    # spisak materijala u modelu (za zamenu dezena u aplikaciji): ime, vrsta (ploca/kant), šifra
+    def materijali_modela
+      Sketchup.active_model.materials.map do |m|
+        { "ime" => m.name, "vrsta" => (m.get_attribute("mist", "vrsta") || (m.get_attribute(OCL, "type").to_i == OCL_KANT ? "kant" : "ploca")).to_s,
+          "sifra" => m.get_attribute("mist", "sifra").to_s }
+      end
+    end
+
+    # Zamena dezena u celom modelu: { zamene: [{ staro, novo: {dezen}, trake: { staroIme => novoIme } }], kantovi: { novoIme => {...} } }
+    # Novi dezen i trake se naprave (OCL podaci), pa se na svim pločama, površinama i grupama stari materijal menja novim.
+    def zameni_dezen(paket)
+      model = Sketchup.active_model
+      model.start_operation("MiSt: zamena dezena", true)
+      @bez_teksture = []
+      mapa = {}
+      kantovi = paket["kantovi"] || {}
+      (paket["zamene"] || []).each do |z|
+        staro = model.materials[z["staro"].to_s]
+        next unless staro
+        mapa[staro] = ploca_materijal(model, z["novo"])
+        (z["trake"] || {}).each do |st, nv|
+          sm = model.materials[st.to_s]
+          next unless sm && nv
+          mapa[sm] = kant_materijal(model, nv, kantovi[nv] || { "vrsta" => nv =~ /PVC/ ? "PVC" : "ABS" })
+        end
+      end
+      n = 0
+      zameni = lambda do |e|
+        if e.respond_to?(:material) && e.material && mapa[e.material] then e.material = mapa[e.material]; n += 1 end
+        e.back_material = mapa[e.back_material] if e.is_a?(Sketchup::Face) && e.back_material && mapa[e.back_material]
+      end
+      model.entities.each { |e| zameni.call(e) }
+      model.definitions.each { |df| df.entities.each { |e| zameni.call(e) } unless df.image? }
+      model.commit_operation
+      UI.messagebox("Zamena dezena: promenjeno #{n} mesta u modelu.\n" + mapa.map { |a, b| "#{a.name} → #{b.name}" }.join("\n"))
+      javi_bez_teksture
+      n
+    rescue StandardError => e
+      begin model.abort_operation rescue nil end if model
+      UI.messagebox("Zamena dezena nije uspela:\n#{e.message}")
+    end
 
     # ---------- Jedan korpus: prozor aplikacije (#/korpus) sa svim podešavanjima; korpus prati miš, klik ga spušta ----------
     def otvori_jedan_korpus
