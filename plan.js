@@ -327,7 +327,7 @@ function zavrsi(zidovi, o) {
         z.gornjiRed.forEach(g => { const v = (o.vrataGornjih || {})[z.kljuc + ":" + (g.x0 ?? Math.round(g.x))]; if (v && !g.ugao && !g.deko) { g.frontCount = v; if (g.aspirator) return; g.naziv = `Gornji ${v > 1 ? "dvokrilni" : "jednokrilni"} ${g.sirina}`; g.vrsta = v > 1 ? "Gornji dvokrilni" : "Gornji jednokrilni"; } });
         const bz = Array.isArray(o.bokseviZidovi) && o.bokseviZidovi.length ? o.bokseviZidovi : o.bokseviZid && o.bokseviZid !== "svi" ? [o.bokseviZid] : null;
     const bokseviZida = !bz || bz.includes(z.kljuc);   // boksevi samo na izabranim zidovima
-        if (STANDARD.boksevi && bokseviZida) dodajBokseve(z); else if (STANDARD.boksevi) z.bezBokseva = true;
+        if (STANDARD.boksevi && bokseviZida) dodajBokseve(z); else if (STANDARD.boksevi) { z.bezBokseva = true; gornjiDoVrha(z); }
     }
     const sve = zidovi.flatMap(z => z.donjiRed), gornjiSvi = zidovi.flatMap(z => z.gornjiRed);
     return {
@@ -345,6 +345,15 @@ function zavrsi(zidovi, o) {
 // Zid koji počinje od ugla: prvi boks počinje 50 mm od fronta bokseva susednog zida (razmak pokriva deko maska).
 export const MASKA_BOKSA = 1.8;
 export const pocetakBokseva = z => (z.pocetakGornji || 0) > 0 ? Math.round((0.3 + STANDARD.boksDubina + 1.8 + RAZMAK_UGLA) * 10) / 10 : 0;
+// zid bez bokseva (boksevi samo na drugom zidu): viseći idu do vrha – do linije vrha bokseva (+ maska), lajsna preko njih
+function gornjiDoVrha(z) {
+    const r = v => Math.round(v * 10) / 10, vrh = gornjiDno() + STANDARD.gornjiVisina, dod = r(MASKA_BOKSA + STANDARD.boksVisina);
+    for (const g of z.gornjiRed) {
+        const top = (g.zOd ?? gornjiDno()) + g.visina;
+        if (g.visinaRucna) continue;
+        if (Math.abs(top - vrh) < 0.5 || (g.gornjiDeko && Math.abs(top - vrh - DEKO_LAJSNA_DEB) < 0.5)) { g.visina = r(g.visina + dod); g.doVrha = true; }
+    }
+}
 function dodajBokseve(z) {
     const r = v => Math.round(v * 10) / 10, zB = r(gornjiDno() + STANDARD.gornjiVisina + MASKA_BOKSA), od = pocetakBokseva(z);
     let pocni = null;                                              // preuski boks uz ugao: sledeći boks se produžava do početka (red bokseva ide do ugla, bez rupe)

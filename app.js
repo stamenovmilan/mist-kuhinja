@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.28.1";
+const VERZIJA = "1.28.2";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -1509,8 +1509,8 @@ function proveraMera(m) {
         if (m.plociceOdPoda !== "da" && radna < m.plocice - 5) dod("plocice", `Između radne ploče (${mmTxt(radna)}) i pločica (${mmTxt(m.plocice)}) ostaje ${mmTxt(m.plocice - radna)} gologa zida.`);
     }
     if (m.boksevi === "da") {
-        if (vis.gornji < 40) dod("radnaVisina", `Za viseće ostaje samo ${mmTxt(vis.gornji)} – smanjite visinu boksa.`);
-        if (vis.boks < 35 || vis.boks > 50) dod("radnaVisina", `Visina boksa ${mmTxt(vis.boks)} je van preporuke 350–500 mm.`);
+        if (vis.gornji < 40) dod("boksevi", `Za viseće ostaje samo ${mmTxt(vis.gornji)} – smanjite visinu boksa.`);
+        if (vis.boks < 35 || vis.boks > 50) dod("boksevi", `Visina boksa ${mmTxt(vis.boks)} je van preporuke 350–500 mm.`);
     } else if (H && vis.dno + (m.gornjiVisina ?? 72) > H - 3.8) dod("radnaVisina", `Viseći (${mmTxt(m.gornjiVisina ?? 72)}) ne staju do plafona – ostaje ${mmTxt(H - 3.8 - vis.dno)}.`);
     for (const [k, polje, zid, naziv] of [["voda", "voda", "vodaZid", "Voda"], ["struja", "struja", "strujaZid", "Struja"], ["led", "ledOd", "ledZid", "LED dovod"], ["aspirator", "aspirator", "aspiratorZid", "Aspirator"], ["stubOd", "stubOd", "stubZid", "Stub"], ["stub2Od", "stub2Od", "stub2Zid", "Drugi stub"], ["prozorOd", "prozorOd", "prozorZid", "Prozor"]]) {
         const v = m[polje]; if (v == null || (k === "prozorOd" && !m.prozorSirina) || (k.startsWith("stub") && !(m[k.replace("Od", "Sirina")] > 0)) || (k === "led" && m.led === "nema")) continue;
@@ -1560,14 +1560,15 @@ function koraciMera(m) {
         { k: "aspirator", naslov: "Izvod za aspirator", opis: "Od levog kraja zida do sredine otvora (odvoda) za aspirator i visina sredine otvora od poda (obično 2000–2300mm).", polja: [["aspirator", "Udaljenost", 0, 800], ["aspiratorVisina", "Visina od poda", 100, 400]], zid: L ? "aspiratorZid" : null, nema: "nema / ne znam" },
         { k: "prozorOd", naslov: "Prozor", opis: "Od levog kraja zida, širina, parapet (od poda do donje ivice) i visina prozora. Gornji korpusi staju 20mm od prozora, iznad prozora idu korpusi 20mm iznad njega.",
             polja: [["prozorOd", "Od levog kraja", 0, 800], ["prozorSirina", "Širina", 30, 400], ["prozorParapet", "Parapet", 0, 250], ["prozorVisina", "Visina", 30, 250]], zid: L ? "prozorZid" : null, nema: "nema prozora" },
-        { k: "boksevi", naslov: "Boksevi iznad visećih", opis: "Korpusi sa klapnom nagore od visećih do plafona. Visinu boksa računam sam: 1/3 slobodnog prostora iznad pločica (350–500 mm), viseći dobijaju ostatak – menja se u sledećem koraku ili kasnije u ⚙ Raspored. " + (m.visina > 260 ? "Plafon je viši od 2600mm – preporuka: da." : "Preporuka kad je plafon viši od 2600mm, ili po želji kupca."),
-            izbor: [["da", "Da"], ["ne", "Ne"]], polja: boks ? [["boksDubina", "Dubina boksa", 30, 60]] : [] },
+        { k: "boksevi", naslov: "Boksevi iznad visećih", opis: "Korpusi sa klapnom nagore od visećih do plafona. " + (boks
+                ? `Slobodno iznad pločica (minus 20 mm montaža, 18 mm lajsna i 18 mm maska): ${mmTxt(vis.slob)}. Boks 1/3 = ${mmTxt(vis.boksAuto)} (350–500 mm), viseći = ostatak (${mmTxt(vis.gornji)}). Upišite drugu visinu boksa ako kupac želi; menja se i kasnije u ⚙ Raspored.`
+                : (m.visina > 260 ? "Plafon je viši od 2600mm – preporuka: da." : "Preporuka kad je plafon viši od 2600mm, ili po želji kupca.")),
+            izbor: [["da", "Da"], ["ne", "Ne"]], polja: boks ? [["boksVisina", "Visina boksa", 15, 80], ["boksDubina", "Dubina boksa", 30, 60]] : [],
+            izbori: boks ? [...(L ? [["bokseviZid", "Na zidovima:", [["svi", "Na svim zidovima"], ...ZIDOVI_MERA(m).map(([v, t]) => [v, "Samo " + t])], "svi"]] : []),
+                ["boksCrevo", "Iznad aspiratora (crevo iza boksa):", [["0", "Pun boks"], ["10", "Plići 100 mm"], ["15", "Plići 150 mm"]], "0"]] : [] },
         { k: "radnaVisina", naslov: "Visine elemenata", opis: (m.plocice ? `Radna ploča: predlog = donja ivica pločica (${mmTxt(m.plocice)}). ` : "Radna ploča: standardno 850mm (za više osobe 900–950mm). ")
-            + (boks ? `Slobodno iznad pločica (minus 20 mm montaža, 18 mm lajsna i 18 mm maska): ${mmTxt(vis.slob)}. Boks 1/3 = ${mmTxt(vis.boksAuto)} (350–500 mm), viseći = ostatak (${mmTxt(vis.gornji)}). Upišite drugu visinu boksa ako kupac želi.`
-                : "Viseći: standardno 720mm, ili do plafona po želji kupca."),
-            polja: [["radnaVisina", "Visina radne", 80, 100], boks ? ["boksVisina", "Visina boksa", 15, 80] : ["gornjiVisina", "Visina visećih", 40, 130]] },
-        ...(boks && L ? [{ k: "bokseviZid", naslov: "Boksevi – na kojim zidovima", opis: "Boksevi mogu da idu na sve zidove ili samo na jedan; na zidu bez bokseva deko lajsna ide odmah preko visećih.", izbor: [["svi", "Na svim zidovima"], ...ZIDOVI_MERA(m).map(([v, t]) => [v, "Samo " + t])] }] : []),
-        ...(boks ? [{ k: "boksCrevo", naslov: "Boks iznad aspiratora – crevo", opis: "Da bi crevo aspiratora prošlo iza boksa do otvora u zidu/plafonu, boks iznad aspiratora se pravi plići i odmakne od zida; front ostaje u ravni sa ostalim boksevima.", izbor: [["0", "Pun boks (crevo ne ide iza)"], ["10", "Plići 100 mm"], ["15", "Plići 150 mm"]] }] : []),
+            + (boks ? `Viseći dobijaju ostatak do boksa (${mmTxt(vis.gornji)}).` : "Viseći: standardno 720mm, ili do plafona po želji kupca."),
+            polja: [["radnaVisina", "Visina radne", 80, 100], ...(boks ? [] : [["gornjiVisina", "Visina visećih", 40, 130]])] },
     ];
 }
 // Slike prostora sa ucrtanom merom (AI vraća položaj mere na svakoj slici gde se vidi)
@@ -1650,7 +1651,7 @@ function karticaMera(p, sl = []) {
                     x.k === "struja" ? (m.struja == null ? "ne znam" : mmTxt(m.struja) + zidTxt(m.strujaZid)) + " · " + ({ mono: "monofazna 230 V", tro: "trofazna 400 V" }[m.strujaFaza] || "faza: ne znam") :
                     x.k === "frizider" ? (m.frizider === "samostojeci" ? "samostojeći " + (m.frizSirina ? `${mmTxt(m.frizSirina)} × ${mmTxt(m.frizVisina || 186)} × ${mmTxt(m.frizDubina || 65)}` : "600 × 1860 × 650 (standard)") : m.frizider === "ugradni" ? `ugradni, niša ${mmTxt(m.frizVisina || 178)}` : "nema") :
                     x.k === "mikrotalasna" ? (m.mikrotalasna === "ugradna" ? `ugradna, niša ${mmTxt(Number(m.mikroNisa) || 38)}` : "nema / samostojeća") :
-                    x.k === "boksevi" ? (m.boksevi === "da" ? `da, dubina ${mmTxt(m.boksDubina || 45)}` : "ne") :
+                    x.k === "boksevi" ? (m.boksevi === "da" ? `da, visina ${mmTxt(visineIzMera(m).boks)}, dubina ${mmTxt(m.boksDubina || 45)}${m.bokseviZid && m.bokseviZid !== "svi" ? `, samo zid ${m.bokseviZid}` : ""}${Number(m.boksCrevo) ? `, iznad aspiratora plići ${Number(m.boksCrevo) * 10}mm` : ""}` : "ne") :
                     x.k === "led" ? ((m.led === "prekidac" ? "sa prekidačem" : m.led === "bez" ? "bez prekidača" : "nema") + (m.led && m.led !== "nema" && m.ledOd != null ? `, od ${mmTxt(m.ledOd)}` : "")) :
                     x.k === "stubOd" || x.k === "stub2Od" ? (() => { const q = x.k === "stubOd" ? "stub" : "stub2"; return m[q + "Sirina"] > 0 ? `od ${mmTxt(m[q + "Od"] || 0)}, ${dim(m[q + "Sirina"])}×${dim(m[q + "Dubina"])}mm${zidTxt(m[q + "Zid"])}` : "nema"; })() :
                     x.k === "frizSirina" ? (m.frizSirina ? `${mmTxt(m.frizSirina)} × ${mmTxt(m.frizVisina || 186)} × ${mmTxt(m.frizDubina || 65)} (š × v × d)` : "ne znam") :
@@ -1710,13 +1711,15 @@ function karticaMera(p, sl = []) {
             const kIzb = kk.izborKljuc || kk.k;                                  // izbor može da ide u posebno polje (npr. pločice od poda uz mere pločica)
             const izbor = kk.izbor ? h("div", { class: "cipovi" }, ...bez(kk.izborNaslov ? h("span", { class: "sitno" }, kk.izborNaslov) : null), ...kk.izbor.map(([v, t]) =>
                 h("button", { class: "cip" + ((m[kIzb] ?? kk.izborPod) === v ? " aktivan" : ""), onclick: () => { m[kIzb] = v; m.potvrdjeno = false; sacuvaj(); crtaj(); } }, ilu(kIzb, v, { oblik: m.oblik }), t))) : null;
+            const izbori = (kk.izbori || []).map(([kl, naslov, opcije, pod]) => h("div", { class: "cipovi" }, h("span", { class: "sitno" }, naslov), ...opcije.map(([v, t]) =>
+                h("button", { class: "cip" + (String(m[kl] ?? pod) === v ? " aktivan" : ""), onclick: () => { m[kl] = v; m.potvrdjeno = false; sacuvaj(); crtaj(); } }, ilu(kl, v, { oblik: m.oblik }), t))));
             const nijeUneto = (kk.polja || []).some(([kl]) => m[kl] == null);
             if (kk.k === "prozorOd" && m.prozorOd == null && m.prozorSirina) m.prozorOd = 0;
             deo = h("div", { class: "mera-forma" },
                 h("p", { class: "sitno", style: "margin:0" }, `Mera ${m.korak + 1} od ${koraci.length}` + (m.potvrdjeneMere.includes(kk.k) ? " · ✓ potvrđena" : m.procena ? " · procena sa slika – proverite metrom" : "")),
                 h("h2", {}, kk.naslov), h("p", { class: "opis" }, kk.opis),
                 zid, izbor, ...(kk.k === "prozorOd" && !m.prozorSirina ? [h("p", { class: "opis" }, "Na slikama nije viđen prozor. Ako ga ima, upišite udaljenost.")] : []),
-                polja.length > 1 ? h("div", { class: "tri" }, ...polja) : polja[0] || null,
+                polja.length > 1 ? h("div", { class: "tri" }, ...polja) : polja[0] || null, ...izbori,
                 h("div", { class: "red" }, laserDugme,
                     m.korak > 0 ? h("button", { onclick: () => { m.korak--; sacuvaj(); crtaj(); } }, "‹ Prethodna") : null,
                     kk.nema ? h("button", { onclick: () => { (kk.polja || []).forEach(([kl]) => m[kl] = kl === "prozorSirina" ? 0 : null); dalje(); } }, kk.nema) : null,
