@@ -187,12 +187,12 @@ Object.assign(SLIKE, {
     gRucice: v => garderoberSpreda({ delovi: 2, ruc: da(v) }) + (da(v) ? "" : t(32, 25, "push", 7))
 });
 // ===== Crteži u razmeri (pitanja u merama): presek zida i frižider po upisanim merama =====
-// visine iz mera: radna, dno visećih (gornja ivica pločica), boks = 1/3 slobodnog prostora iznad pločica (350–500 mm), viseći = ostatak
+// visine iz mera: radna, dno visećih (gornja ivica pločica), boks = 1/3 slobodnog prostora iznad pločica (300–500 mm), viseći = ostatak
 export function visineIzMera(m = {}) {
     const r = v => Math.round(v * 10) / 10, H = Number(m.visina) || 260, radna = m.radnaVisina ?? m.plocice ?? 85;
     const dno = m.plocice ? m.plocice + (m.plociceVisina || 60) : radna + 60;
     const slob = H - 2 - 1.8 - dno;                                                  // plafon − 20 mm montaža − 18 mm deko lajsna
-    if (m.boksevi === "da") { const s = slob - 1.8, auto = r(Math.min(50, Math.max(35, s / 3))), boks = m.boksVisina > 0 ? m.boksVisina : auto; return { H, radna, dno, boks, boksAuto: auto, gornji: r(s - boks), slob: r(s) }; }
+    if (m.boksevi === "da") { const s = slob - 1.8, auto = r(Math.min(50, Math.max(30, s / 3))), boks = m.boksVisina > 0 ? Math.min(50, Math.max(30, m.boksVisina)) : auto; return { H, radna, dno, boks, boksAuto: auto, gornji: r(s - boks), slob: r(s) }; }
     return { H, radna, dno, boks: 0, boksAuto: 0, gornji: m.gornjiVisina ?? 72, slob: r(slob) };
 }
 const RAZMERA = new Set(["visina", "radnaVisina", "gornjiVisina", "boksVisina", "boksDubina", "boksevi", "plocice", "plociceVisina", "plociceVrh", "plociceDebljina", "frizSirina", "frizVisina", "frizDubina", "frizider"]);
@@ -296,3 +296,6 @@ SLIKE.boksBoja = v => r(6, 3, 52, 8, v === "donji" ? TAMNO : BELO, IVICA) + r(6,
 SLIKE.kantKorpusa = v => { const G = "#c9a06a", w = v === "front";   // viseći (front svetao drvo) gore, donji (tamni front) dole; debela ivica = kant korpusa
     const k = (x, y, W, H, f) => `<rect x="${x}" y="${y}" width="${W}" height="${H}" fill="${BELO}" stroke="${w ? f : "#d8d4ca"}" stroke-width="2.4"/>` + r(x + W + 1.5, y, 2.5, H, f, IVICA);
     return k(10, 4, 34, 15, G) + t(27, 13, "viseći", 4.5, IVICA) + l(2, 27, 62, 27, ZID, .8) + k(10, 28, 34, 13, TAMNO) + t(27, 36, "donji", 4.5, IVICA) + l(2, 42, 62, 42, ZID, 1.2); };
+// stub: donji korpus – fiokar ili 2 vrata (1 polica)
+SLIKE.stubDonji = v => { let o = l(2, 42, 62, 42, ZID, 1.2) + r(20, 3, 24, 12, BELO, IVICA) + r(20, 15, 24, 10, APARAT, APARAT) + r(20, 25, 24, 15, DRVO, IVICA) + r(20, 40, 24, 2, "#444441", "#444441");
+    return o + (v === "vrata" ? l(32, 25, 32, 40, IVICA, .8) + l(30, 27, 30, 31, IVICA, .9) + l(34, 27, 34, 31, IVICA, .9) : l(20, 29, 44, 29, IVICA, .6) + l(20, 33, 44, 33, IVICA, .6) + l(20, 37, 44, 37, IVICA, .6)); };

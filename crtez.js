@@ -185,8 +185,9 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
                 const sk = e.vfSklop, sfw = sk ? fw - sk.W * S : fw, sfx = sk && sk.strana === "levo" ? fx + sk.W * S : fx;   // sklop sa vertikalnom fiokom: niše i gornji samo u širini stuba
                 s.el("line", { x1: fx, x2: fx + fw, y1: zz(d2.z0), y2: zz(d2.z0), stroke: B.linija, "stroke-width": 2 }); s.el("line", { x1: sfx, x2: sfx + sfw, y1: zz(d3.z0), y2: zz(d3.z0), stroke: B.linija, "stroke-width": 2 });
                 const y1 = zz(d1.visina), { g, vrh } = graniceFioka({ ...e, ...d1 });
-                g.forEach(cm => s.el("line", { x1: fx, x2: fx + fw, y1: y1 + cm * S, y2: y1 + cm * S, stroke: B.linija, "stroke-width": 1.2 }));
-                vrh.forEach(cm => rucica(fx + fw / 2, y1 + (cm + 4) * S, Math.min(60, fw * .45), 0, true));
+                if (d1.frontCount === 2) { s.el("line", { x1: fx + fw / 2, x2: fx + fw / 2, y1, y2: zz(0), stroke: B.linija, "stroke-width": 1.2 }); rucica(fx + fw / 2 - 8, y1 + 4, 0, 26, false); rucica(fx + fw / 2 + 8, y1 + 4, 0, 26, false); }   // donji korpus stuba sa 2 vrata
+                else g.forEach(cm => s.el("line", { x1: fx, x2: fx + fw, y1: y1 + cm * S, y2: y1 + cm * S, stroke: B.linija, "stroke-width": 1.2 }));
+                if (d1.frontCount !== 2) vrh.forEach(cm => rucica(fx + fw / 2, y1 + (cm + 4) * S, Math.min(60, fw * .45), 0, true));
                 let zc = d2.z0 + 1.8;
                 for (const [ima, vis, t] of [[d2.rerna, 59.5, "rerna"], [d2.mikrotalasna, d2.nisaMikro || 38, "mikrotalasna"]]) if (ima) {
                     s.el("rect", { x: sfx + 3, y: zz(zc + vis), width: sfw - 6, height: vis * S, fill: B.korpus, stroke: B.tanka, "stroke-dasharray": "4 4" });

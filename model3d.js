@@ -298,7 +298,7 @@ export function materijaliIKantovi(elementi, mat, ceneKanta = {}) {
 
 // Krojna lista iz modela: iste ploče se spajaju; dužina = duža strana (frontovi i deko: visina = smer dezena), kant po ivicama
 // Naziv dela u krojnoj listi: deo + kome pripada + širina korpusa (npr. „bočna sudopere 80“, „dno fiokara 60“, „bočna fioke – fiokar 60“)
-const KOME = [[/sudoper/i, "sudopere"], [/^Stub – donji/i, "fiokara stuba"], [/^Stub – korpus za/i, "niša stuba"], [/^Stub – gornji/i, "gornjeg stuba"], [/fiokar/i, "fiokara"],
+const KOME = [[/sudoper/i, "sudopere"], [/^Stub – donji korpus \(fiokar/i, "fiokara stuba"], [/^Stub – donji/i, "donjeg stuba"], [/^Stub – korpus za/i, "niša stuba"], [/^Stub – gornji/i, "gornjeg stuba"], [/fiokar/i, "fiokara"],
     [/rernu|rerne/i, "rerne"], [/Gornji ugaoni|gornji.*slep/i, "gornjeg slepog"], [/Ugaoni|slep/i, "slepog"], [/aspirator/i, "aspiratora"], [/iznad frižidera/i, "iznad frižidera"],
     [/iznad prozora/i, "iznad prozora"], [/^Gornji/i, "gornjeg"], [/Visokar za frižider/i, "visokara frižidera"], [/Visokar/i, "visokara"], [/Mašina/i, "mašine"], [/^Donji/i, "donjeg"]];
 const DEO = [[/^fioka (\d+|ispod rerne) – prednja\/zadnja/i, "prednja/zadnja fioke"], [/^fioka (\d+|ispod rerne) – bočna/i, "bočna fioke"], [/^fioka (\d+|ispod rerne) – dno/i, "dno fioke"],
