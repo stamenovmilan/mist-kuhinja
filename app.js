@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.28.0";
+const VERZIJA = "1.28.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -880,9 +880,6 @@ async function primeniNovaPravila() {
     if (!bilo) return;                                                         // prvo pokretanje: nema starih projekata za poruku
     const svi = await projekti.sve(), zavrseni = new Set(svi.filter(x => x.vrsta === "kupac" && x.zavrsen).map(x => x.id));
     let n = 0;
-    // stari uvozi iz SketchUp-a: kupac i projekat nazvani po imenu fajla (7bd8d6fd-…) → „Kupac bez imena“ / „Kuhinja“
-    for (const k of svi.filter(x => x.vrsta === "kupac" && jeOznakaFajla(x.naziv))) { k.naziv = "Kupac bez imena (preimenujte)"; await projekti.sacuvaj(k); for (const x of svi.filter(x => x.kupacId === k.id)) x.kupacNaziv = k.naziv; }
-    for (const x of svi.filter(x => x.vrsta !== "kupac" && jeOznakaFajla(x.naziv))) { x.naziv = x.vrsta === "spoljni" ? "Kuhinja iz SketchUp-a" : "Kuhinja"; await projekti.sacuvaj(x); }
     for (const p of svi) { if (p.vrsta === "kupac" || p.zakljucano || zavrseni.has(p.kupacId)) continue; p.pravilaVerzija = VERZIJA; await projekti.sacuvaj(p); n++; }
     if (n) poruka(`🔄 Nova pravila (v${VERZIJA}) su primenjena na ${n} ${n === 1 ? "nezavršen projekat" : "nezavršenih projekata"} – završeni ostaju zaključani.`);
 }
@@ -954,6 +951,43 @@ async function kupacZaUvoz(p) {
     if (!k) { const s = podesavanja(); k = { id: noviId(), vrsta: "kupac", naziv: bezImena ? "Novi kupac" : p.naziv, telefon: "", rok: ROK_TEKST, lokacija: null, napravljen: new Date().toISOString(), ceneOpcije: { spratCena: s.spratCena } }; await projekti.sacuvaj(k); }
     if (bezImena) p.naziv = await sledeciNaziv(k, osnova);           // naziv: „Kupac“ + „Kuhinja“, „Kuhinja 2“… (ne ime fajla)
     podaciKupcaUStavku(k, p);
+}
+// ime koje je samo oznaka fajla (507ee5b5-dd71-…, untitled): za svako se pita pravo ime (jedno po jedno, sa sličicom)
+const jeImeFajla = s => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(s || "").trim()) || /^(untitled|bez naslova|model)\d*$/i.test(String(s || "").trim());
+const SLIKA_IME = '<svg viewBox="0 0 64 44" class="ilu ilu-velika" aria-hidden="true"><rect x="3" y="8" width="26" height="28" rx="2" fill="#f4f1ea" stroke="#6b4f2a" stroke-width=".8"/><text x="16" y="20" font-size="4.2" text-anchor="middle" fill="#d2322d" font-family="Consolas,monospace">507ee5b5</text><text x="16" y="26" font-size="4.2" text-anchor="middle" fill="#d2322d" font-family="Consolas,monospace">-dd71-…</text><path d="M32 22h9" stroke="#d2a964" stroke-width="1.6"/><path d="M39 18l4 4-4 4" fill="none" stroke="#d2a964" stroke-width="1.6"/><rect x="45" y="8" width="16" height="28" rx="2" fill="#f4f1ea" stroke="#6b4f2a" stroke-width=".8"/><text x="53" y="21" font-size="4.6" text-anchor="middle" fill="#3a3d42" font-family="Segoe UI,Arial">Tanja</text><text x="53" y="28" font-size="4.2" text-anchor="middle" fill="#3a3d42" font-family="Segoe UI,Arial">Kuhinja</text><path d="M50 38l8-8 2 2-8 8h-2z" fill="#d2a964" stroke="#6b4f2a" stroke-width=".5"/></svg>';
+const preskocenaImena = new Set();
+let pitamImena = false;
+async function pitajZaImena() {
+    if (pitamImena || document.querySelector(".list")) return;
+    const svi = await projekti.sve(), zavrseni = new Set(svi.filter(x => x.vrsta === "kupac" && x.zavrsen).map(x => x.id));
+    const red = svi.filter(x => jeImeFajla(x.naziv) && !preskocenaImena.has(x.id) && !x.zakljucano && !zavrseni.has(x.id) && !zavrseni.has(x.kupacId));
+    if (!red.length) return;
+    pitamImena = true;
+    try {
+        for (const [i, x] of red.entries()) {
+            const kupac = x.vrsta === "kupac", vlasnik = kupac ? null : svi.find(k => k.id === x.kupacId);
+            const predlozi = kupac ? [] : ["Kuhinja", "Kuhinja iz SketchUp-a", "Garderober", "Element iz SketchUp-a"];
+            const novo = await new Promise(ok => {
+                let gotovo = false; const kraj = v => { if (gotovo) return; gotovo = true; l.remove(); ok(v); };
+                const ime = h("input", { type: "text", value: "", placeholder: kupac ? "npr. Petrović" : "npr. Kuhinja", autocomplete: "off" });
+                const slika = h("div", { class: "crtez" }); slika.innerHTML = SLIKA_IME;
+                const l = otvoriList(`✏️ Pravo ime (${i + 1} od ${red.length})`, slika,
+                    h("p", { class: "opis" }, kupac ? `Kupac se zove po fajlu iz SketchUp-a: „${x.naziv}“. Upišite ime i prezime kupca.`
+                        : `Projekat${vlasnik ? ` kupca „${vlasnik.naziv || "bez imena"}“` : ""} se zove po fajlu iz SketchUp-a: „${x.naziv}“. Upišite pravo ime projekta.`),
+                    h("label", { class: "polje" }, kupac ? "Ime kupca" : "Ime projekta", ime),
+                    predlozi.length ? h("div", { class: "red" }, ...predlozi.map(v => h("button", { onclick: () => { ime.value = v; ime.focus(); } }, v))) : null,
+                    h("div", { class: "red" },
+                        h("button", { class: "glavno", onclick: () => { const v = ime.value.trim(); if (!v) { poruka("Upišite ime ili kliknite „Preskoči“."); ime.focus(); return; } kraj(v); } }, "✓ Sačuvaj ime"),
+                        h("button", { onclick: () => kraj(null) }, "Preskoči")));
+                l.zatvori = () => kraj(null);
+                setTimeout(() => ime.focus(), 50);
+            });
+            if (!novo) { preskocenaImena.add(x.id); continue; }
+            x.naziv = novo; await projekti.sacuvaj(x);
+            if (kupac) for (const s of svi.filter(s => s.kupacId === x.id)) { s.kupacNaziv = novo; await projekti.sacuvaj(s); }
+        }
+    } finally { pitamImena = false; }
+    if (!location.hash || location.hash === "#/" || location.hash.startsWith("#/k/")) prikazi();
 }
 async function sledeciNaziv(k, osnova) { const n = (await stavkeKupca(k.id)).filter(x => (x.naziv || "").startsWith(osnova)).length; return n ? `${osnova} ${n + 1}` : osnova; }
 async function noviProjekat(k) {
@@ -3461,6 +3495,7 @@ async function autoSinhronizacija({ tiho = true, javi = () => { } } = {}) {
             await posalji(l);
         }
         if (preuzeto) await pretvoriUKupce().catch(() => { });          // projekti sa uređaja sa starom verzijom → kupac sa stavkom
+        if (preuzeto) setTimeout(() => pitajZaImena().catch(() => { }), 300);   // imena po fajlu (507ee5b5-…) → pitaj pravo ime
         if (preuzeto && (!location.hash || location.hash === "#/")) prikazi();
         else if (preuzeto && tiho) poruka(`☁ Stigli su projekti sa drugih uređaja (${preuzeto}).`);
         return { preuzeto, poslato };
@@ -3474,7 +3509,7 @@ osveziKurs().catch(() => {});                       // prodajni kurs evra (NBS) 
 pretvoriUKupce().catch(e => console.error(e)).finally(() => prikazi());   // stari projekti → kupac sa stavkom
 // automatska sinhronizacija: pri pokretanju, svakog minuta dok je aplikacija otvorena i kad se napušta (prelazak na drugu aplikaciju)
 setTimeout(() => autoSinhronizacija(), 1500);
-setTimeout(() => primeniNovaPravila().catch(() => { }), 1500);              // 🔄 posle update-a: nova pravila na nezavršene projekte
+setTimeout(() => primeniNovaPravila().catch(() => { }).finally(() => pitajZaImena().catch(() => { })), 1500);              // 🔄 posle update-a: nova pravila na nezavršene projekte
 setTimeout(() => sinhronizujCenovnik().catch(() => { }), 2500);             // 💲 cenovnik sa GitHub-a (isti na svim uređajima)
 let cenovnikProveren = Date.now();
 window.addEventListener("focus", () => { if (Date.now() - cenovnikProveren > 5 * 60000) { cenovnikProveren = Date.now(); sinhronizujCenovnik().catch(() => { }); } });   // 💲 i kad se aplikacija ponovo otvori (novi artikli sa drugih uređaja)

@@ -871,10 +871,15 @@ export function crtajProstor(m, aktivna = null, potvrdjene = new Set()) {
         }
         // pločice: od donje ivice (mera) 60 cm naviše, i kota od poda
         if (m.plocice) {
-            const pv = m.plociceVisina || 60;
-            s.el("rect", { x: X(0), y: y(m.plocice + pv), width: z.duzina * S, height: pv * S, fill: "#e4ecef", stroke: "#a9b8bf", "stroke-width": .8 });
-            for (let c = 0; c < z.duzina; c += 20) s.el("line", { x1: X(c), x2: X(c), y1: y(m.plocice + pv), y2: y(m.plocice), stroke: "#c3cfd4", "stroke-width": .6 });
-            if (z.k === "A") { kotaV(X(0) + 14, 0, m.plocice, "plocice", m.plocice); kotaV(X(0) + 34, m.plocice, m.plocice + pv, "plociceVisina", pv); }
+            const odPoda = m.plociceOdPoda === "da", vrh = m.plocice + (m.plociceVisina || 60), dno = odPoda ? 0 : m.plocice, pv = vrh - dno;
+            s.el("rect", { x: X(0), y: y(vrh), width: z.duzina * S, height: pv * S, fill: "#e4ecef", stroke: "#a9b8bf", "stroke-width": .8 });
+            for (let c = 0; c < z.duzina; c += 20) s.el("line", { x1: X(c), x2: X(c), y1: y(vrh), y2: y(dno), stroke: "#c3cfd4", "stroke-width": .6 });
+            if (z.k === "A") { if (odPoda) kotaV(X(0) + 14, 0, vrh, "plocice", vrh); else { kotaV(X(0) + 14, 0, m.plocice, "plocice", m.plocice); kotaV(X(0) + 34, m.plocice, vrh, "plociceVisina", pv); } }
+            if (m.prozorSirina > 0 && naZidu(m.prozorZid)) {                       // prozor ostaje preko pločica (u otvoru nema pločica)
+                const p0 = m.prozorParapet || 90, p1 = Math.min(H - 25, p0 + (m.prozorVisina || 140)), o = m.prozorOd || 0;
+                s.el("rect", { x: X(o), y: y(p1), width: m.prozorSirina * S, height: (p1 - p0) * S, fill: "#dcecf7", stroke: "#5b8db3", "stroke-width": 1.5 });
+                s.el("line", { x1: X(o + m.prozorSirina / 2), x2: X(o + m.prozorSirina / 2), y1: y(p1), y2: y(p0), stroke: "#5b8db3" });
+            }
         }
         // izvod za aspirator (na upisanoj visini od poda, inače pri vrhu zida)
         if (m.aspirator != null && naZidu(m.aspiratorZid)) {
@@ -973,10 +978,14 @@ export function crtajProstor3D(m, aktivna = null, potvrdjene = new Set()) {
         s.el("text", { x: cx, y: cy - 11, "text-anchor": "middle", "font-size": 11, fill, "font-family": "system-ui, sans-serif" }, natpis);
     };
     if (m.plocice) zidovi.forEach((z, i) => {                                       // pločice: traka od donje ivice 60 cm naviše
-        const pv = m.plociceVisina || 60;
-        s.el("polygon", { points: tp([z.t(0, m.plocice), z.t(z.duz, m.plocice), z.t(z.duz, m.plocice + pv), z.t(0, m.plocice + pv)]), fill: "#e4ecef", stroke: "#a9b8bf", "stroke-width": .8 });
-        if (i === 0) { kota(z.t(z.duz / 2, 0), z.t(z.duz / 2, m.plocice), "plocice", m.plocice); kota(z.t(z.duz / 2 + 25, m.plocice), z.t(z.duz / 2 + 25, m.plocice + pv), "plociceVisina", pv); }
+        const odPoda = m.plociceOdPoda === "da", vrh = m.plocice + (m.plociceVisina || 60), dno = odPoda ? 0 : m.plocice, pv = vrh - dno;
+        s.el("polygon", { points: tp([z.t(0, dno), z.t(z.duz, dno), z.t(z.duz, vrh), z.t(0, vrh)]), fill: "#e4ecef", stroke: "#a9b8bf", "stroke-width": .8 });
+        if (i === 0) { if (odPoda) kota(z.t(z.duz / 2, 0), z.t(z.duz / 2, vrh), "plocice", vrh); else { kota(z.t(z.duz / 2, 0), z.t(z.duz / 2, m.plocice), "plocice", m.plocice); kota(z.t(z.duz / 2 + 25, m.plocice), z.t(z.duz / 2 + 25, vrh), "plociceVisina", pv); } }
     });
+    if (m.plocice && m.prozorSirina > 0) {                                           // prozor ostaje preko pločica (u otvoru nema pločica)
+        const z = naZidu(m.prozorZid), o = m.prozorOd || 0, p0 = m.prozorParapet || 90, p1 = Math.min(H - 25, p0 + (m.prozorVisina || 140));
+        s.el("polygon", { points: tp([z.t(o, p0), z.t(o + m.prozorSirina, p0), z.t(o + m.prozorSirina, p1), z.t(o, p1)]), fill: "#dcecf7", stroke: "#5b8db3", "stroke-width": 1.5 });
+    }
     if (m.voda != null) { const z = naZidu(m.vodaZid); tacka(z, m.voda, 50, "#2b7bd1", "voda"); kota(z.t(0, 25), z.t(m.voda, 25), "voda", m.voda, 16); }
     if (m.struja != null) { const z = naZidu(m.strujaZid); tacka(z, m.struja, 80, "#e8912d", "struja"); kota(z.t(0, 100), z.t(m.struja, 100), "struja", m.struja); }
     if (m.aspirator != null) { const z = naZidu(m.aspiratorZid), za = m.aspiratorVisina > 0 ? Math.min(m.aspiratorVisina, H - 5) : H - 45; tacka(z, m.aspirator, za, "#6d6f73", "aspirator"); kota(z.t(0, za - 20), z.t(m.aspirator, za - 20), "aspirator", m.aspirator, 16); }
