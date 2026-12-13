@@ -1,7 +1,7 @@
 // MiSt Enterijer – nameštaj po meri (probna verzija, korak 1)
 // Projekti, slike, visina prostora, lokacija i izbor dezena. Sve ostaje u telefonu.
 import { projekti, slike, noviId, smanji } from "./baza.js";
-import { napraviPlan, planIzRasporeda, rasporedIzPlana, promeniSirinu, uskladiZid, promeniVrstu, vrstaKorpusa, policeGornjih, uzSlepiUgao, STANDARD, korisnoZida, vrhKuhinje, IZNAD_FRIZIDERA, DEKO_MASKA_DUB, menjaSirinuGornjeg, GORNJI_MIN, GORNJI_MAX, BOKS_MIN, BOKS_MAX, jedanKorpus } from "./plan.js";
+import { napraviPlan, planIzRasporeda, rasporedIzPlana, promeniSirinu, uskladiZid, promeniVrstu, vrstaKorpusa, policeGornjih, uzSlepiUgao, STANDARD, korisnoZida, vrhKuhinje, IZNAD_FRIZIDERA, DEKO_MASKA_DUB, menjaSirinuGornjeg, GORNJI_MIN, GORNJI_MAX, BOKS_MIN, BOKS_MAX, jedanKorpus, mereJednog, VRSTE_JEDNOG } from "./plan.js";
 import { crtajSpreda, crtajBocno, crtajPerspektiva, crtajProstor, crtajProstor3D } from "./crtez.js";
 import { obracunaj, kmPutem, OTPAD, PROCENTI_ZARADE } from "./obracun.js";
 import { engleski } from "./ai-besplatno.js";
@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.28.7";
+const VERZIJA = "1.28.8";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -2222,6 +2222,42 @@ async function korakPredlog(p, sl, deo = "raspored") {
         } else if (ostalo !== 0) { postavi(staro.vf); e.sirina = staro.sirina; uskladiZid(z.donjiRed, korisnoZida(z), e); poruka("Nema mesta za tu širinu fioke: ostali korpusi ne mogu toliko da se suze."); }
         sacuvaj(); preracunaj();
     }
+    // Dodaj element levo / desno: bira se bilo koja vrsta (slika) i upisuju mere; ostali korpusi se prilagode (zid ostaje tačan)
+    const VRSTE_U_RED = ["donji", "fiokar", "sudopera", "rerna", "zica", "masina", "donjiUgao", "visokar", "frizVisokar", "stub", "otvorenaD", "otvorenaV"];
+    function dodajElement(plan, zi, ei, smer) {
+        let vrsta = "donji", mere = {};
+        const visok = v => ["visokar", "frizVisokar", "stub", "otvorenaV"].includes(v);
+        const slika = v => { try { const e = jedanKorpus(v, {}); delete e.jedan; const pp = { zidovi: [{ kljuc: "A", naziv: "", duzina: e.sirina + 2, pocetak: 0, donjiRed: [e], gornjiRed: [] }], opcije: {} };
+            return pregledKorpusa(modelKuhinjeT(pp, m, {}).elementi.flatMap(x => x.delovi)); } catch (er) { return null; } };
+        const slike = new Map(VRSTE_U_RED.map(v => { const s = slika(v); if (s) s.style.cssText = "width:100%;height:90px;background:#fff;border-radius:6px"; return [v, s]; }));
+        const telo = h("div", {});
+        const crtaj = () => {
+            const pod = mereJednog(vrsta), polja = [["sirina", "Širina (mm)", 150, 1500], ...(visok(vrsta) ? [] : [["visina", "Visina korpusa (mm)", 300, 1000]]), ["dubina", "Dubina (mm)", 300, 700]].filter(([k]) => !(vrsta === "stub" && k === "sirina"));
+            telo.replaceChildren(
+                h("div", { class: "red" }, ...polja.map(([k, t, mi, ma]) => h("label", { class: "polje", style: "flex:1;margin:0" }, t,
+                    h("input", { type: "number", inputmode: "numeric", min: mi, max: ma, step: 1, value: Math.round((mere[k] ?? pod[k]) * 10),
+                        onchange: ev => { const mm = Math.round(Number(ev.target.value)); if (!(mm >= mi && mm <= ma)) { poruka(`${t}: od ${mi} do ${ma}`); ev.target.value = Math.round((mere[k] ?? pod[k]) * 10); return; } mere[k] = mm / 10; } })))),
+                h("p", { class: "sitno" }, vrsta === "stub" ? "Stub je uvek 600 mm + maske 18 mm sa strane." : "Upišite mere, pa „Ubaci“ – ostali korpusi se prilagode."),
+                h("button", { class: "glavno", onclick: () => ubaci() }, smer < 0 ? "＋ Ubaci levo" : "＋ Ubaci desno"),
+                h("div", { class: "korpus-plocice" }, ...VRSTE_JEDNOG.filter(([v]) => VRSTE_U_RED.includes(v)).map(([v, t]) => h("button", { type: "button", class: "korpus-plocica" + (v === vrsta ? " aktivan" : ""), title: t,
+                    onclick: () => { vrsta = v; mere = {}; crtaj(); } }, slike.get(v) ? slike.get(v).cloneNode(true) : null, h("span", {}, t)))));
+        };
+        const ubaci = () => {
+            p.rucniRaspored = p.rucniRaspored || rasporedIzPlana(plan);
+            const z = p.rucniRaspored.zidovi[zi], red = z.donjiRed, pod = mereJednog(vrsta), kopija = JSON.stringify(red);
+            const novi = jedanKorpus(vrsta, { sirina: vrsta === "stub" ? 60 : mere.sirina || pod.sirina, visina: mere.visina, dubina: mere.dubina }); delete novi.jedan; delete novi.x;
+            if (mere.visina && Math.abs(mere.visina - pod.visina) > 0.05) novi.visinaRucna = mere.visina;
+            if (mere.dubina && Math.abs(mere.dubina - pod.dubina) > 0.05) novi.dubinaRucna = mere.dubina;
+            let j = smer < 0 ? ei : ei + 1;
+            if (smer > 0) while (red[j] && red[j].deko) j++; else while (j > 0 && red[j - 1].deko) j--;   // preko maske izabranog elementa
+            red.splice(j, 0, novi);
+            if (Math.abs(uskladiZid(red, korisnoZida(z), novi)) > 0.05) { z.donjiRed = JSON.parse(kopija); poruka("Nema mesta: ostali korpusi ne mogu toliko da se suze. Smanjite širinu novog elementa."); return; }
+            novi._pomeren = true;
+            try { const nz = planProjekta(p).zidovi[zi], ni = nz.donjiRed.findIndex(x => x._pomeren || (novi.kolona && x.kolona && x.naziv === novi.naziv)); preracunaj.izabran = ni >= 0 ? nz.kljuc + ":" + ni : null; } catch (er) { preracunaj.izabran = null; }
+            delete novi._pomeren; list.remove(); sacuvaj(); preracunaj();
+        };
+        crtaj(); const list = otvoriList(smer < 0 ? "Dodaj element levo" : "Dodaj element desno", telo);
+    }
     // Pomeri levo / desno: element menja mesto sa susednim korpusom (maske se ponovo postave), ostaje izabran
     function pomeri(plan, zi, ei, smer) {
         p.rucniRaspored = p.rucniRaspored || rasporedIzPlana(plan);
@@ -2383,6 +2419,8 @@ async function korakPredlog(p, sl, deo = "raspored") {
                 razlika && !zica && !e.kolona ? h("button", { onclick: () => promeni(plan, zi, ei, e.sirina + razlika) }, razlika > 0 ? `popuni ${mmTxt(razlika)}` : `skrati ${mmTxt(-razlika)}`) : null,
                 e.deko ? null : h("button", { title: "Pomeri element ulevo (zameni mesto sa susednim)", onclick: () => pomeri(plan, zi, ei, -1) }, "◀ Pomeri levo"),
                 e.deko ? null : h("button", { title: "Pomeri element udesno (zameni mesto sa susednim)", onclick: () => pomeri(plan, zi, ei, 1) }, "Pomeri desno ▶"),
+                e.deko ? null : h("button", { title: "Dodaj novi element levo – ostali se prilagode", onclick: () => dodajElement(plan, zi, ei, -1) }, "＋ Dodaj levo"),
+                e.deko ? null : h("button", { title: "Dodaj novi element desno – ostali se prilagode", onclick: () => dodajElement(plan, zi, ei, 1) }, "Dodaj desno ＋"),
                 h("button", { onclick: () => { preracunaj.izabran = null; preracunaj(); } }, "✓ Gotovo"),
                 !e.ugao && !e.deko ? h("button", { class: "opasno", title: "Ukloni korpus – susedni se proširi do njega", onclick: () => ukloniKorpus(plan, zi, ei) }, "🗑 Ukloni") : null),
             e.kolona ? editorStuba(plan, zi, ei, e)
