@@ -161,7 +161,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         const g = z.gornjiRed.filter(e => (!e.deko || e.prozorMaska) && !(frizRam && e.iznadFrizidera) && !e.podBoksom).sort((a, b) => a.x - b.x), seg = [];   // ispod bokseva umesto lajsne ide deko maska
         const dubL = STANDARD.boksevi && !z.bezBokseva ? STANDARD.boksDubina : STANDARD.gornjiDubina;   // zid bez bokseva: lajsna u ravni gornjih
         for (const e of g) { const p = seg[seg.length - 1], top = (e.zOd ?? GDNO) + e.visina; if (p && e.x - p[1] < 0.5) { p[1] = Math.max(p[1], e.x + e.sirina); p[2] = Math.max(p[2], top); } else seg.push([e.x, e.x + e.sirina, top]); }
-        if (seg.length && (z.pocetakGornji || 0) > 0 && (Math.abs(seg[0][0] - z.pocetakGornji) < 0.5 || (STANDARD.boksevi && Math.abs(seg[0][0] - pocetakBokseva(z)) < 0.5))) seg[0][0] = LES + dubL + D;   // preko maske ugla, do lajsne susednog zida
+        if (seg.length && (z.pocetakGornji || 0) > 0 && (Math.abs(seg[0][0] - z.pocetakGornji) < 0.5 || (STANDARD.boksevi && Math.abs(seg[0][0] - pocetakBokseva(z)) < 0.5))) seg[0][0] = LES + (z.ugaoBezBokseva ? STANDARD.gornjiDubina : dubL) + D;   // preko maske ugla, do lajsne susednog zida
         // duža od 2700 mm: potrebna dužina se deli na jednake komade (npr. 3200 → 2 × 1600)
         for (const [a, b, top] of seg) { const n = Math.max(1, Math.ceil((b - a) / DEKO_LAJSNA_KOMAD - 1e-9)), k = (b - a) / n;
             for (let i = 0; i < n; i++) {
@@ -175,7 +175,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
             for (let i = 0; i < n; i++) { const box = [a + i * k, i === n - 1 ? b : a + (i + 1) * k, 5, LES + STANDARD.boksDubina + D, zB - MASKA_BOKSA, zB].map(v => Math.round(v * 100) / 100);
                 dod("deko maska ispod bokseva", "dekoGornji", box, kantStrane(box, "deko maska", ["+y", ...(i === 0 ? ["-x"] : []), ...(i === n - 1 ? ["+x"] : [])], KANTOVI.abs)); } }
         // boksevi u uglu: razmak 50 mm do fronta bokseva susednog zida, napred deko maska (dezen gornjih)
-        if (bk.length && (z.pocetakGornji || 0) > 0 && Math.abs(bk[0].x - pocetakBokseva(z)) < 0.5) {
+        if (bk.length && (z.pocetakGornji || 0) > 0 && !z.ugaoBezBokseva && Math.abs(bk[0].x - pocetakBokseva(z)) < 0.5) {
             const xb = bk[0].x, yF = LES + STANDARD.boksDubina, zB = bk[0].zOd;
             elementi.push({ naziv: `Deko maska bokseva u uglu (${z.naziv})`, zid: z.kljuc, x: 0, sirina: RAZMAK_UGLA, delovi: [
                 { naziv: "deko maska bokseva u uglu", mat: "dekoGornji", box: [xb - RAZMAK_UGLA, xb, yF, yF + D, zB - MASKA_BOKSA, zB + STANDARD.boksVisina].map(v => Math.round(v * 100) / 100), kant: svi4(KANTOVI.abs) }] });
@@ -195,7 +195,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         }
         // gornji ugao: deko maska 18 mm između gornjeg slepog (susedni zid) i prvog gornjeg ovog zida – dubina korpusa + 20, visina gornjeg + lajsna
         if ((z.pocetakGornji || 0) > 0 && z.gornjiRed.some(g => !g.deko)) {
-            const xb = z.pocetakGornji, gh = STANDARD.gornjiVisina;                // do vrha korpusa – deko lajsna ide preko maske
+            const xb = z.pocetakGornji, gh = STANDARD.gornjiVisina + (z.bezBokseva ? MASKA_BOKSA + STANDARD.boksVisina : 0);                // do vrha korpusa – deko lajsna ide preko maske
             elementi.push({ naziv: `Deko maska gornjeg ugla (${z.naziv})`, zid: z.kljuc, x: 0, sirina: D, delovi: [
                 { naziv: "deko maska gornjeg ugla", mat: "dekoGornji", box: [xb - D, xb, 0, LES + STANDARD.gornjiDubina + D, GDNO, GDNO + gh].map(v => Math.round(v * 100) / 100), kant: svi4(KANTOVI.abs) }] });
         }
@@ -241,7 +241,7 @@ export function materijaliIKantovi(elementi, mat, ceneKanta = {}) {
     // traka iz baze (tačan naziv iz .skm), a ako dezen u bazi nema takvu traku – stari naziv „PVC <šifra> <dezen>“
     const kantU = (d, vrsta, sirina, cena, rezerva) => {                 // samo tri trake po dezenu (trakeDezena), bez dezena – rezervni naziv
         const t = trakeDezena(d, cK).find(x => x.vrsta === vrsta && x.sirina === sirina);
-        if (t) return dodajKant(t.ime, { vrsta, debljina: t.debljina, sirina, rolna: t.rolna, cena: t.cena, sifra: t.sifra, slika: slikaD(d) });
+        if (t) return dodajKant(t.ime, { vrsta, debljina: t.debljina, sirina, rolna: t.rolna, cena: t.cena, sifra: t.sifra, dezen: d && (d.s || d.sifra), slika: slikaD(d) });
         return dodajKant(rezerva, { vrsta, debljina: vrsta === "PVC" ? 0.5 : 2, sirina, rolna: 50, cena });
     };
     const kk = mat.kantKorpusa || mat.korpus;                                // kant korpusa: W908, u dezenu korpusa ili u dezenu fronta

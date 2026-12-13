@@ -233,10 +233,11 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
         });
         // dodir na gornji element: izbor (vrata 1 ili 2)
         z.gornjiRed.forEach((e, i) => {
-            if (e.deko || e.boks) return;
+            if (e.deko) return;                                              // i boks: dodir otvara širinu boksa
             const x = X(e.x), w = e.sirina * S, z0 = e.zOd ?? GORNJI_DNO, gy = y(z0 + e.visina), gh = e.visina * S;
             if (opts.izabranGornji === z.kljuc + ":" + i) {
                 s.el("rect", { x: x - 2, y: gy - 2, width: w + 4, height: gh + 4, fill: "rgba(210,50,45,.10)", stroke: B.kota, "stroke-width": 3, "pointer-events": "none" });   // širina: u koti iznad (veća)
+                if (e.boks) s.el("text", { x: x + w / 2, y: gy + gh / 2 + 5, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: B.kota, "pointer-events": "none" }, mm(e.sirina));
             }
             if (opts.naKlikGornji) {
                 const r = s.el("rect", { x, y: gy, width: w, height: gh, fill: "transparent", style: "cursor:pointer" });

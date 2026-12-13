@@ -237,3 +237,7 @@ export function iluURazmeri(kljuc, m, klasa = "ilu-velika") {
     svg.setAttribute("viewBox", c.vb); svg.setAttribute("class", "ilu " + klasa); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
     svg.innerHTML = c.telo; return svg;
 }
+// crevo aspiratora iza bokseva (spreda): plići boks iznad aspiratora i svi boksevi od njega ka izabranom kraju zida
+SLIKE.boksCrevoStrana = v => { const s = v === "levo" ? -1 : 1, b = [4, 18, 32, 46];
+    return b.map(x => r(x, 4, 14, 9, ((s < 0 && x <= 18) || (s > 0 && x >= 18)) ? "#f0997b" : DRVO)).join("") + b.map(x => r(x, 15, 14, 12, DRVO)).join("")
+        + r(18, 27, 14, 3, METAL, "#6d7178") + l(25, 27, 25, 9, ISTAK, 1.4) + l(25, 9, s < 0 ? 2 : 62, 9, ISTAK, 1.4) + t(32, 40, v === "levo" ? "← ka levom kraju" : v === "desno" ? "ka desnom kraju →" : "ka bližem kraju", 5.5); };

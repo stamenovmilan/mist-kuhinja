@@ -31,6 +31,7 @@ export function postaviMere(o = {}) {
     STANDARD.boksVisina = STANDARD.boksevi ? bv : 0;
     STANDARD.boksDubina = ogranici(o.boksDubina, 30, 60, 45);
     STANDARD.boksCrevo = Math.min(ogranici(o.boksCrevo, 5, 25, 0), STANDARD.boksDubina - 20);   // boks iznad aspiratora: plići za prolaz creva iza (0 = pun boks)
+    STANDARD.boksCrevoStrana = ["levo", "desno"].includes(o.boksCrevoStrana) ? o.boksCrevoStrana : "kraj";   // plići boksevi od aspiratora ka levom / desnom kraju zida (kraj = bliži kraj)
     STANDARD.gornjiDubina = ogranici(o.gornjiDubina, 30, 40, ERGONOMIJA.gornjiDubina);
     STANDARD.donjiDubina = ogranici(o.donjiDubina, 30, 70, 56);              // dubina donjeg reda (ceo red), standard 560 mm
     // pločice od poda: donji red (korpusi, radna, cokla, donje maske) odmaknut od zida za debljinu pločica; gornji i visoki uz goli zid
@@ -305,6 +306,11 @@ function plocaOdVisokog(z) {
 }
 function zavrsi(zidovi, o) {
     const L = zidovi.length > 1;
+    const bz = Array.isArray(o.bokseviZidovi) && o.bokseviZidovi.length ? o.bokseviZidovi : o.bokseviZid && o.bokseviZid !== "svi" ? [o.bokseviZid] : null;
+    const imaBoks = z => !!z && STANDARD.boksevi && (!bz || bz.includes(z.kljuc));   // boksevi samo na izabranim zidovima
+    zidovi.forEach((z, i) => { const sled = zidovi[i + 1];                          // ugao sa zidom bez bokseva: boksevi idu do fronta visećih tog zida (bez preklapanja)
+        z.ugaoBezBokseva = imaBoks(z) && (z.pocetakGornji || 0) > 0 && i > 0 && !imaBoks(zidovi[i - 1]);
+        z.krajBezBokseva = imaBoks(z) && !!sled && (sled.pocetakGornji || 0) > 0 && !imaBoks(sled); });
     for (const z of zidovi) {
         plocaOdVisokog(z);
         let x = startZida(z);                                         // 7 mm od zida (ili iza spoja ugla)
@@ -325,15 +331,13 @@ function zavrsi(zidovi, o) {
         z.gornjiRed.forEach(g => { const m = (o.gornjiMere || {})[z.kljuc + ":" + (g.x0 ?? Math.round(g.x))];   // ručna visina / dubina jednog gornjeg (vrh ostaje u liniji gornjih)
             if (m && !g.deko) { if (m.visina > 20) { const vrh = (g.zOd ?? gornjiDno()) + g.visina; g.visina = m.visina; g.zOd = Math.round((vrh - m.visina) * 10) / 10; g.visinaRucna = m.visina; } if (m.dubina > 15) { g.dubina = m.dubina; g.dubinaRucna = m.dubina; } } });
         z.gornjiRed.forEach(g => { const v = (o.vrataGornjih || {})[z.kljuc + ":" + (g.x0 ?? Math.round(g.x))]; if (v && !g.ugao && !g.deko) { g.frontCount = v; if (g.aspirator) return; g.naziv = `Gornji ${v > 1 ? "dvokrilni" : "jednokrilni"} ${g.sirina}`; g.vrsta = v > 1 ? "Gornji dvokrilni" : "Gornji jednokrilni"; } });
-        const bz = Array.isArray(o.bokseviZidovi) && o.bokseviZidovi.length ? o.bokseviZidovi : o.bokseviZid && o.bokseviZid !== "svi" ? [o.bokseviZid] : null;
-    const bokseviZida = !bz || bz.includes(z.kljuc);   // boksevi samo na izabranim zidovima
-        if (STANDARD.boksevi && bokseviZida) dodajBokseve(z); else if (STANDARD.boksevi) { z.bezBokseva = true; gornjiDoVrha(z); }
+        if (imaBoks(z)) dodajBokseve(z, o); else if (STANDARD.boksevi) { z.bezBokseva = true; gornjiDoVrha(z); }
     }
     const sve = zidovi.flatMap(z => z.donjiRed), gornjiSvi = zidovi.flatMap(z => z.gornjiRed);
     return {
         uloge: Array.isArray(o.ulogeZidova) && o.ulogeZidova.length === zidovi.length ? Object.fromEntries(zidovi.map((z, i) => [z.kljuc, o.ulogeZidova[i]])) : null,
         oblik: zidovi.length > 2 ? "U" : L ? "L" : "ravna", duzina: zidovi[0].duzina, duzina2: L ? zidovi[1].duzina : null, duzina3: zidovi.length > 2 ? zidovi[2].duzina : null, visinaProstora: o.visinaProstora || null, opcije: o,
-        zidovi: zidovi.map(z => ({ kljuc: z.kljuc, naziv: z.naziv, duzina: z.duzina, pocetak: z.pocetak || 0, pocetakGornji: z.pocetakGornji, zauzeto: z.zauzeto, donjiRed: z.donjiRed, gornjiRed: z.gornjiRed, ...(z.bezBokseva ? { bezBokseva: true } : {}) })),
+        zidovi: zidovi.map(z => ({ kljuc: z.kljuc, naziv: z.naziv, duzina: z.duzina, pocetak: z.pocetak || 0, pocetakGornji: z.pocetakGornji, zauzeto: z.zauzeto, donjiRed: z.donjiRed, gornjiRed: z.gornjiRed, ...(z.bezBokseva ? { bezBokseva: true } : {}), ...(z.ugaoBezBokseva ? { ugaoBezBokseva: true } : {}), ...(z.krajBezBokseva ? { krajBezBokseva: true } : {}) })),
         elementi: [...sve.filter(e => !e.prazno), ...gornjiSvi],
         praznine: sve.filter(e => e.prazno),
         donjiRed: sve, gornjiRed: gornjiSvi
@@ -343,8 +347,8 @@ function zavrsi(zidovi, o) {
 // Boksevi iznad gornjih (specifikacija): širina prati gornji ispod, bez polica, klapna nagore (2 šarke + 2 amortizera),
 // dubina korpusa 400–500 mm + front, pa izlaze ispred gornjih. Ispod njih horizontalna deko maska 18 mm (model3d).
 // Zid koji počinje od ugla: prvi boks počinje 50 mm od fronta bokseva susednog zida (razmak pokriva deko maska).
-export const MASKA_BOKSA = 1.8;
-export const pocetakBokseva = z => (z.pocetakGornji || 0) > 0 ? Math.round((0.3 + STANDARD.boksDubina + 1.8 + RAZMAK_UGLA) * 10) / 10 : 0;
+export const MASKA_BOKSA = 1.8, BOKS_MIN = 30, BOKS_MAX = 120;   // ručna širina boksa: 300–1200 mm
+export const pocetakBokseva = z => (z.pocetakGornji || 0) > 0 ? Math.round((0.3 + (z.ugaoBezBokseva ? STANDARD.gornjiDubina : STANDARD.boksDubina + RAZMAK_UGLA) + 1.8) * 10) / 10 : 0;   // susedni zid bez bokseva: od fronta njegovih visećih (do vrha)
 // zid bez bokseva (boksevi samo na drugom zidu): viseći idu do vrha – do linije vrha bokseva (+ maska), lajsna preko njih
 function gornjiDoVrha(z) {
     const r = v => Math.round(v * 10) / 10, vrh = gornjiDno() + STANDARD.gornjiVisina, dod = r(MASKA_BOKSA + STANDARD.boksVisina);
@@ -354,18 +358,43 @@ function gornjiDoVrha(z) {
         if (Math.abs(top - vrh) < 0.5 || (g.gornjiDeko && Math.abs(top - vrh - DEKO_LAJSNA_DEB) < 0.5)) { g.visina = r(g.visina + dod); g.doVrha = true; }
     }
 }
-function dodajBokseve(z) {
+function dodajBokseve(z, o = {}) {
     const r = v => Math.round(v * 10) / 10, zB = r(gornjiDno() + STANDARD.gornjiVisina + MASKA_BOKSA), od = pocetakBokseva(z);
-    let pocni = null;                                              // preuski boks uz ugao: sledeći boks se produžava do početka (red bokseva ide do ugla, bez rupe)
-    for (const g of z.gornjiRed.filter(g => !g.deko && !g.iznadFrizidera).sort((a, b) => a.x - b.x)) {
+    const kraj = z.krajBezBokseva ? r(z.duzina - (0.3 + STANDARD.gornjiDubina + 1.8)) : Infinity;   // sledeći zid bez bokseva: boksevi staju na frontu njegovih visećih (do vrha)
+    const lista = [];
+    let usk = null;                                                // preuzak boks (< 400 mm): spaja se sa susednim boksom (pre ili posle); bez suseda ostaje uzak – bez rupe u redu
+    const spoji = () => { if (!usk) return; const p = lista[lista.length - 1];
+        if (p && Math.abs(p.x + p.w - usk.x) < 0.5) p.w = r(p.w + usk.w); else if (usk.w >= 15) lista.push(usk); usk = null; };
+    for (const g of z.gornjiRed.filter(g => !g.deko && !g.iznadFrizidera && (g.zOd ?? gornjiDno()) + g.visina <= gornjiDno() + STANDARD.gornjiVisina + 0.5).sort((a, b) => a.x - b.x)) {   // korpus iznad visokog prozora već ide do vrha – bez boksa
         let x = g.x, w = g.sirina;
-        if (pocni != null && x > pocni) { w = r(w + (x - pocni)); x = pocni; pocni = null; }
-        if (x < od) { w = r(w - (od - x)); x = od; }
-        if (w < GORNJI_MIN) { g.podBoksom = true; pocni = x; continue; }
         g.podBoksom = true;
-        const crevo = g.aspirator && STANDARD.boksCrevo > 0 ? STANDARD.boksCrevo : 0;   // iznad aspiratora: korpus plići, odmaknut od zida (crevo prolazi iza), front u ravni
-        z.gornjiRed.push(element({ naziv: `Boks ${w}${crevo ? " (iza crevo aspiratora)" : ""}`, vrsta: "Boks (klapna nagore)", tip: "GORNJI", boks: true, sirina: w, visina: STANDARD.boksVisina, dubina: Math.round((STANDARD.boksDubina - crevo) * 10) / 10, ...(crevo ? { crevo } : {}),
-            zOd: zB, frontCount: 1, shelfCount: 0, amortizer: true, x, x0: (g.x0 ?? Math.round(g.x)) + 10000, zid: z.kljuc }));
+        if (x < od || (z.ugaoBezBokseva && !lista.length && !usk && x > od && x - od < 5)) { w = r(w - (od - x)); x = od; }   // uz ugao: od fronta bokseva / visećih susednog zida
+        if (x + w > kraj) w = r(kraj - x);
+        if (w <= 0) continue;
+        if (usk && Math.abs(usk.x + usk.w - x) < 0.5) { if (w < GORNJI_MIN || usk.w < GORNJI_MIN) { x = usk.x; w = r(w + usk.w); usk = null; } else spoji(); } else spoji();
+        if (w < GORNJI_MIN) { usk = { x, w, g }; continue; }
+        lista.push({ x, w, g });
+    }
+    spoji();
+    // ručna širina boksa (izbor korisnika): o.boksSirine = { "A:0": 60 } (zid + redni broj boksa); razliku preuzima susedni boks (desni, pa levi), red ostaje iste dužine
+    const ruc = o.boksSirine || {}, uz = (a, b) => a && b && Math.abs(a.x + a.w - b.x) < 0.5;
+    lista.forEach((b, i) => {
+        const zeli = Number(ruc[z.kljuc + ":" + i]); if (!(zeli > 0)) return;
+        const des = uz(b, lista[i + 1]) ? lista[i + 1] : null, lev = !des && uz(lista[i - 1], b) ? lista[i - 1] : null, s = des || lev;
+        if (!s) return;
+        const d = r(Math.max(-(BOKS_MAX - s.w), BOKS_MIN - b.w, Math.min(s.w - BOKS_MIN, BOKS_MAX - b.w, zeli - b.w)));
+        b.w = r(b.w + d); s.w = r(s.w - d);
+        if (des) des.x = r(des.x + d); else b.x = r(b.x - d);
+    });
+    // crevo aspiratora iza bokseva: plići boks iznad aspiratora i svi boksevi od njega do kraja zida (ka otvoru)
+    const asp = STANDARD.boksCrevo > 0 ? z.gornjiRed.find(g => g.aspirator) : null;
+    let strana = STANDARD.boksCrevoStrana || "kraj";
+    if (asp && strana === "kraj") strana = asp.x + asp.sirina / 2 < z.duzina / 2 ? "levo" : "desno";
+    for (const b of lista) {
+        const ispod = asp && b.x < asp.x + asp.sirina - 0.5 && b.x + b.w > asp.x + 0.5;
+        const crevo = asp && (ispod || (strana === "levo" && b.x + b.w <= asp.x + 0.5) || (strana === "desno" && b.x >= asp.x + asp.sirina - 0.5)) ? STANDARD.boksCrevo : 0;   // front u ravni, korpus odmaknut od zida
+        z.gornjiRed.push(element({ naziv: `Boks ${b.w}${crevo ? " (iza crevo aspiratora)" : ""}`, vrsta: "Boks (klapna nagore)", tip: "GORNJI", boks: true, sirina: b.w, visina: STANDARD.boksVisina, dubina: r(STANDARD.boksDubina - crevo), ...(crevo ? { crevo } : {}),
+            zOd: zB, frontCount: 1, shelfCount: 0, amortizer: true, x: b.x, x0: (b.g.x0 ?? Math.round(b.g.x)) + 10000, bi: lista.indexOf(b), zid: z.kljuc }));
     }
 }
 // Samostojeći frižider: mere frižidera (od korisnika ili po šifri uređaja); niša = širina frižidera + 1 cm sa svake strane
@@ -524,7 +553,7 @@ function podeliSirokeGornje(z, o) {
 // Prozor na zidu: gornji korpusi koji idu do prozora staju 20 mm od bočne strane prozora (skraćuju se, najmanje 150 mm, inače otpadaju),
 // a iznad prozora (ako ima mesta) idu korpusi od 20 mm iznad prozora do linije gornjih, celom širinom između korpusa pored prozora.
 function okoProzora(z, o) {
-    const gDno = gornjiDno(), vrh = gDno + STANDARD.gornjiVisina;
+    const gDno = gornjiDno(), vrhG = gDno + STANDARD.gornjiVisina, vrhSve = STANDARD.boksevi ? vrhG + MASKA_BOKSA + STANDARD.boksVisina : vrhG;   // visok prozor: korpus iznad ide do vrha kuhinje (linija vrha bokseva)
     for (const p of (o.prozori || []).filter(p => p && p.zid === z.kljuc && p.sirina > 0)) {
         const top = (Number(p.parapet) || 90) + (Number(p.visina) || 140);
         if (top + PROZOR_RAZMAK <= gDno) continue;                                 // prozor je ispod gornjih – ne smeta im
@@ -541,7 +570,7 @@ function okoProzora(z, o) {
         }
         // korpusi do prozora (najbliži sa obe strane): deko maska 18 mm na strani prozora – prozor ostaje slobodan
         // maske prozora: ako iznad prozora ima korpusa – samo do njih (korpusi iznad prozora prelaze preko maski); inače do deko lajsne
-        const od = Math.round((top + PROZOR_RAZMAK) * 10) / 10, h = Math.round((vrh - od - DEKO - PROZOR_LAJSNA) * 10) / 10, iznad = h >= 15 && b - a >= 15;
+        const od = Math.round((top + PROZOR_RAZMAK) * 10) / 10, vrh = od + DEKO + PROZOR_LAJSNA + 15 > vrhG ? vrhSve : vrhG, h = Math.round((vrh - od - DEKO - PROZOR_LAJSNA) * 10) / 10, iznad = h >= 15 && b - a >= 15;
         const maska = x => ({ deko: true, gornjiDeko: true, prozorMaska: true, tip: "DEKO", naziv: "Bočna deko maska (do prozora)", vrsta: "Bočna deko maska", sirina: DEKO, x: Math.round(x * 10) / 10, zid: z.kljuc,
             zOd: gornjiDno(), visina: iznad ? Math.round((od - gornjiDno()) * 10) / 10 : STANDARD.gornjiVisina, dubina: STANDARD.gornjiDubina, frontCount: 0, drawerCount: 0, shelfCount: 0, kol: 1 });
         const korpusi = novi.filter(g => !g.deko && !g.iznadProzora && !g.iznadFrizidera && !g.ugao);

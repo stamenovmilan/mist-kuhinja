@@ -501,3 +501,7 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .upozorenje-mera { border: 1px solid #d2322d; background: rgba(210, 50, 45, .12); border-radius: 10px; padding: 8px; margin: 6px 0; display: flex; flex-direction: column; gap: 4px; }
 .upozorenje-mera .mera-red.greska span { white-space: normal; text-align: left; }
 .upozorenje-mera .mera-red.greska b { color: #ff8a80; }
+
+.odobri-trake { margin: -2px 0 6px 28px; }
+.odobri-trake[hidden] { display: none; }
+.odobri-red.odobri-traka img { width: 34px; height: 14px; object-fit: cover; border-radius: 2px; }
