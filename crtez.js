@@ -228,9 +228,9 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             const x = X(e.x), w = e.sirina * S, slepo = (e.slepoCm || 0) * S, ugaoDesno = e.slepoDesno ?? e.zid === "A";
             const fy = y((e.zOd ?? GORNJI_DNO) + e.visina), fh = e.visina * S;
             const sf = slepo ? slepo + 2 * S : 0;                       // gornji slepi: fiksni front 20 mm širi od slepog dela (u dezenu gornjih)
-            if (sf) s.el("rect", { x: ugaoDesno ? x + w - sf : x, y: fy, width: sf, height: fh, fill: bezV ? B.unutra : fE(e, gornji || front, fG), stroke: B.linija, "stroke-width": 1.4 });
+            if (sf) s.el("rect", { x: ugaoDesno ? x + w - sf : x, y: fy, width: sf, height: fh, fill: bezV ? B.unutra : e.boksDonji ? fE(e, front, fD) : fE(e, gornji || front, fG), stroke: B.linija, "stroke-width": 1.4 });
             const fx = ugaoDesno ? x : x + sf, fw = w - sf;
-            s.el("rect", { x: fx, y: fy, width: fw, height: fh, fill: bezV ? B.unutra : fE(e, gornji || front, fG), stroke: B.linija, "stroke-width": 1.4 });
+            s.el("rect", { x: fx, y: fy, width: fw, height: fh, fill: bezV ? B.unutra : e.boksDonji ? fE(e, front, fD) : fE(e, gornji || front, fG), stroke: B.linija, "stroke-width": 1.4 });
             if (fw > 20) natpis(fx + fw / 2, fy + fh * .45, gornji || front);
             const n = e.aspirator ? 1 : Math.max(1, e.frontCount || 1);
             if (!bezV) for (let i = 1; i < n; i++) s.el("line", { x1: fx + fw * i / n, x2: fx + fw * i / n, y1: fy, y2: fy + fh, stroke: B.linija, "stroke-width": 1.2 });
@@ -716,7 +716,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
             return;
         }
         const dzE = (d0, f0) => { const d = e.dezenLica || d0; return (e.dezenLica || e.pravacLica === "h") && d && d.img ? { dezen: d, rezerva: "#c9b48f", h: e.pravacLica === "h" } : f0; };   // dezen / pravac izabran klikom na element
-        const f = b.gore ? dzE(gornji || front, fG) : dzE(front, fD);
+        const f = b.gore && !e.boksDonji ? dzE(gornji || front, fG) : dzE(front, fD);
         if (e.lajsna) { for (const [pts] of lica(b)) poli(pts, (b.gore || e.gornjiDeko) && !e.donji ? fKG : fK); return; }      // deko lajsna (dezen deko obloga): i gornja strana se vidi
         if (e.ramFrizidera) { for (const [pts] of lica(b)) poli(pts, B.korpus); return; }   // ram samostojećeg frižidera (W908)
         if (e.maskaPloca || e.deko) {                                             // maske: sve vidljive strane u dezenu fronta

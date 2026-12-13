@@ -841,15 +841,16 @@ export const VRSTE_JEDNOG = [
     ["donji", "Donji sa vratima"], ["fiokar", "Fiokar"], ["sudopera", "Element sudopere"], ["rerna", "Element za ugradnu rernu"], ["zica", "Element za žicu"],
     ["masina", "Front mašine za sudove"], ["donjiUgao", "Donji ugaoni – slepi ugao"], ["gornji", "Gornji sa vratima"], ["aspirator", "Gornji za aspirator"],
     ["gornjiUgao", "Gornji ugaoni – slepi ugao"], ["boks", "Boks (klapna nagore)"], ["iznadFriz", "Gornji iznad frižidera"], ["visokar", "Visokar (ostava)"],
-    ["frizVisokar", "Visokar za ugradni frižider"], ["stub", "Stub (rerna / mikrotalasna)"]];
+    ["frizVisokar", "Visokar za ugradni frižider"], ["stub", "Stub (rerna / mikrotalasna)"],
+    ["otvorenaG", "Otvorena polica – gornja"], ["otvorenaD", "Otvorena polica – donja"], ["otvorenaV", "Otvorena polica – visoka"]];   // otvorene: bez vrata, ceo korpus u dezenu fronta
 // podrazumevane mere po vrsti (cm): širina, visina, dubina
 export function mereJednog(vrsta) {
-    const S = STANDARD, gornji = ["gornji", "aspirator", "gornjiUgao"].includes(vrsta);
+    const S = STANDARD, gornji = ["gornji", "aspirator", "gornjiUgao", "otvorenaG"].includes(vrsta);
     if (vrsta === "donjiUgao") return { sirina: UGAO.donjiSirina, visina: S.donjiVisina, dubina: S.donjiDubina };
     if (vrsta === "gornjiUgao") return { sirina: UGAO.gornjiSirina, visina: S.gornjiVisina, dubina: S.gornjiDubina };
     if (vrsta === "boks") return { sirina: 60, visina: 35, dubina: 45 };
     if (vrsta === "iznadFriz") return { sirina: 60, visina: 40, dubina: FRIZIDER.korpusIznadDubina };
-    if (["visokar", "frizVisokar", "stub"].includes(vrsta)) return { sirina: 60, visina: 210, dubina: S.visokarDubina };
+    if (["visokar", "frizVisokar", "stub", "otvorenaV"].includes(vrsta)) return { sirina: 60, visina: 210, dubina: S.visokarDubina };
     if (vrsta === "sudopera") return { sirina: 80, visina: S.donjiVisina, dubina: S.donjiDubina };
     return { sirina: 60, visina: gornji ? S.gornjiVisina : S.donjiVisina, dubina: gornji ? S.gornjiDubina : S.donjiDubina };
 }
@@ -879,6 +880,9 @@ export function jedanKorpus(vrsta, o = {}) {
     else if (vrsta === "frizVisokar") e = element({ ...base, naziv: `Visokar za frižider ${W}`, vrsta: "Visokar za ugradni frižider", tip: "PLAKAR", frontCount: vr, vrataPoVisini: true, shelfCount: pol ?? 1 });
     else if (vrsta === "stub") { const rer = o.rerna !== false, mik = !!o.mikro || !rer;
         e = stubElement(m.visina, rer, mik, W, { dubinaRucna: m.dubina, stubFiokar: FIOKE_KOD.test(o.fioke) ? o.fioke : "C" }); e.x = 0; e.jedan = true; }
+    else if (vrsta === "otvorenaG") e = element({ ...base, naziv: `Otvorena polica gornja ${W}`, vrsta: "Otvorena polica – gornja", tip: "GORNJI", otvoren: true, frontCount: 0, shelfCount: pol ?? policeGornjih() });
+    else if (vrsta === "otvorenaD") e = element({ ...base, naziv: `Otvorena polica donja ${W}`, vrsta: "Otvorena polica – donja", otvoren: true, frontCount: 0, shelfCount: pol ?? 1 });
+    else if (vrsta === "otvorenaV") e = element({ ...base, naziv: `Otvorena polica visoka ${W}`, vrsta: "Otvorena polica – visoka", tip: "PLAKAR", otvoren: true, frontCount: 0, shelfCount: pol ?? 4 });
     else throw new Error("Nepoznata vrsta korpusa: " + vrsta);
     return e;
 }

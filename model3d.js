@@ -48,13 +48,13 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         const T = STANDARD.plociceIza || 0, TF = STANDARD.plociceFrizider || 0;   // TF: maske frižidera naležu na pločice
         const pomeri = (lista, t) => t && lista.forEach(d => { d.box[2] = Math.round((d.box[2] + t) * 100) / 100; d.box[3] = Math.round((d.box[3] + t) * 100) / 100; });
         const uzPlocice = e => T > 0 && !e.uStubu && !e.vertFioka && e.tip !== "PLAKAR" && e.tip !== "GORNJI" && !(e.deko && (e.visoki || e.gornjiDeko));
-        const ploce = (e, lista) => (uzPlocice(e) && lista.forEach(d => { d.box[2] = Math.round((d.box[2] + T) * 100) / 100; d.box[3] = Math.round((d.box[3] + T) * 100) / 100; }), elementi.push({ naziv: e.naziv || e.vrsta || "Element", zid: z.kljuc, x: e.x || 0, sirina: e.sirina, delovi: lista, kljuc: e.__kljuc || null, ...(e.uStubu ? { grupa: e.stubNaziv || "Stub", deoStuba: e.stubDeo } : {}) }));
+        const ploce = (e, lista) => (uzPlocice(e) && lista.forEach(d => { d.box[2] = Math.round((d.box[2] + T) * 100) / 100; d.box[3] = Math.round((d.box[3] + T) * 100) / 100; }), elementi.push({ naziv: e.naziv || e.vrsta || "Element", zid: z.kljuc, x: e.x || 0, sirina: e.sirina, delovi: lista, kf: e.tip === "GORNJI" && !e.uStubu && mat.gornji && !e.boksDonji ? "frontGornji" : "front", kljuc: e.__kljuc || null, ...(e.uStubu ? { grupa: e.stubNaziv || "Stub", deoStuba: e.stubDeo } : {}) }));
         // oznaka korpusa (zid:red:indeks) – po njoj se korpus prepoznaje u SketchUp-u i bira u aplikaciji (d = donji red, g = gornji red)
         const svi = [...z.donjiRed.map((x, i) => [x, `${z.kljuc}:d:${i}`]), ...z.gornjiRed.map((x, i) => [x, `${z.kljuc}:g:${i}`])]
             .flatMap(([x, kl]) => (x.kolona ? deloviStuba(x) : [x]).map(y => { y.__kljuc = kl; return y; }));
         for (const e of svi) {
             if (e.prazno && !e.maska) continue;
-            const L = [], gornji = e.tip === "GORNJI" && !e.uStubu, dekoMat = gornji || e.gornjiDeko ? "dekoGornji" : "deko", frontMat = gornji && mat.gornji ? "frontGornji" : "front";
+            const L = [], gornji = e.tip === "GORNJI" && !e.uStubu, dekoMat = (gornji && !e.boksDonji) || e.gornjiDeko ? "dekoGornji" : "deko", frontMat = gornji && mat.gornji && !e.boksDonji ? "frontGornji" : "front";
             // fioka: delovi jedne fioke (kutija + dno + front) nose oznaku fioke → u SketchUp-u jedna grupa „Fioka N“ u grupi korpusa
             const oznakaFioke = naziv => { if (/^fioka ispod rerne/.test(naziv)) return "ispod rerne"; const m = String(naziv).match(/^fioka (\d+)/); return m ? m[1] : null; };
             // dezen i pravac izabrani klikom na element: lice (front, deko maska) u dezenu elementa; pravac korpusa važi za korpus bez fioka
@@ -139,6 +139,13 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                     dodaj(naziv, "hdf", (W - a) / 2, (W + a) / 2, yc - b / 2, yc + b / 2, zd, zd + LES, {});
                 }
             }
+            if (e.otvoren) for (const d of L) {                             // otvorena polica: ceo korpus u dezenu fronta (ABS kant), leđa 18 mm između stranica, police kraće za leđa
+                const r2 = v => Math.round(v * 100) / 100;
+                if (d.mat === "korpus") { d.mat = frontMat; d.kant = Object.fromEntries(Object.entries(d.kant || {}).map(([s, v]) => [s, v === KANTOVI.pvc ? KANTOVI.abs : v])); if (/^polica/.test(d.naziv)) d.box[2] = r2(d.box[2] + D); }
+                else if (/^leđa/.test(d.naziv)) { d.naziv = "leđa (dezen fronta)"; d.mat = frontMat; d.box = [D, W - D, y0, y0 + D, z0 + D, vrh - D].map(r2); d.kant = {}; }
+                if (e.tip === "PLAKAR" && /^rasponka prednja/.test(d.naziv)) { d.naziv = "vrh"; d.box[2] = r2(y0); }   // visoka otvorena: pun vrh umesto rasponki (vidi se)
+            }
+            if (e.otvoren && e.tip === "PLAKAR") L.splice(0, L.length, ...L.filter(d => !/^rasponka zadnja/.test(d.naziv)));
             // frontovi u ravni ispred korpusa
             const f = frontovi(e), yf0 = yF, yf1 = yF + D, kf = svi4(KANTOVI.abs);
             const vrata = f.length && f.every(([, b]) => Math.abs(b - (H - FUGA)) < 0.6);
@@ -202,12 +209,12 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         for (const e of bk) { const p = segB[segB.length - 1]; if (p && e.x - p[1] < 0.5) p[1] = e.x + e.sirina; else segB.push([e.x, e.x + e.sirina]); }
         for (const [a, b] of segB) { const n = Math.max(1, Math.ceil((b - a) / DEKO_LAJSNA_KOMAD - 1e-9)), k = (b - a) / n, zB = bk[0].zOd;
             for (let i = 0; i < n; i++) { const box = [a + i * k, i === n - 1 ? b : a + (i + 1) * k, 5, LES + STANDARD.boksDubina + D, zB - MASKA_BOKSA, zB].map(v => Math.round(v * 100) / 100);
-                dod("deko maska ispod bokseva", "dekoGornji", box, kantStrane(box, "deko maska", ["+y", ...(i === 0 ? ["-x"] : []), ...(i === n - 1 ? ["+x"] : [])], KANTOVI.abs)); } }
+                dod("deko maska ispod bokseva", bk.some(e => e.boksDonji) ? "deko" : "dekoGornji", box, kantStrane(box, "deko maska", ["+y", ...(i === 0 ? ["-x"] : []), ...(i === n - 1 ? ["+x"] : [])], KANTOVI.abs)); } }
         // boksevi u uglu: razmak 50 mm do fronta bokseva susednog zida, napred deko maska (dezen gornjih)
         if (bk.length && (z.pocetakGornji || 0) > 0 && !z.ugaoBezBokseva && Math.abs(bk[0].x - pocetakBokseva(z)) < 0.5) {
             const xb = bk[0].x, yF = LES + STANDARD.boksDubina, zB = bk[0].zOd;
             elementi.push({ naziv: `Deko maska bokseva u uglu (${z.naziv})`, zid: z.kljuc, x: 0, sirina: RAZMAK_UGLA, delovi: [
-                { naziv: "deko maska bokseva u uglu", mat: "dekoGornji", box: [xb - RAZMAK_UGLA, xb, yF, yF + D, zB - MASKA_BOKSA, zB + STANDARD.boksVisina].map(v => Math.round(v * 100) / 100), kant: svi4(KANTOVI.abs) }] });
+                { naziv: "deko maska bokseva u uglu", mat: bk.some(e => e.boksDonji) ? "deko" : "dekoGornji", box: [xb - RAZMAK_UGLA, xb, yF, yF + D, zB - MASKA_BOKSA, zB + STANDARD.boksVisina].map(v => Math.round(v * 100) / 100), kant: svi4(KANTOVI.abs) }] });
         }
         // samostojeći frižider: samo dve deko maske sa strana do vrha lajsne (bez W908 stranica); između njih korpus iznad frižidera (širina frižidera + 10 mm)
         for (const e of z.donjiRed.filter(x => x.prazno && x.frizRam)) {
@@ -282,7 +289,7 @@ export function materijaliIKantovi(elementi, mat, ceneKanta = {}) {
     const absRadna = () => kantU(mat.radna, "ABS", 42, cK.abs242, "ABS 2/42");
     for (const el of elementi) for (const d of el.delovi) for (const s of ["d1", "d2", "s1", "s2"]) {
         const v = d.kant && d.kant[s]; if (!v) continue;
-        d.kant[s] = v === KANTOVI.pvc ? pvc : v === KANTOVI.absRadna ? absRadna() : v === KANTOVI.abs ? (jeDeko(d) ? pvcZa(d.mat) : absZa(d.mat)) : v;
+        d.kant[s] = v === KANTOVI.pvc ? (mat.kantPoFrontu && el.kf ? pvcZa(el.kf) : pvc) : v === KANTOVI.absRadna ? absRadna() : v === KANTOVI.abs ? (jeDeko(d) ? pvcZa(d.mat) : absZa(d.mat)) : v;
     }
     const koriscen = new Set(elementi.flatMap(el => el.delovi.map(d => d.mat)));      // u SketchUp idu samo dezeni koji su stvarno u modelu
     for (const k of Object.keys(materijali)) if (!materijali[k] || !koriscen.has(k)) delete materijali[k];
