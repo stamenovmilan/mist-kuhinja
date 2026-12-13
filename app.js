@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.27.0";
+const VERZIJA = "1.28.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -689,6 +689,23 @@ async function ekranProjekti() {
         h("p", { class: "opis", style: "text-align:center" }, "🔒 Slike i podaci se čuvaju samo u ovom telefonu.")));
 }
 // ⬇ projekat iz SketchUp-a: u SketchUp-u dodatak odmah čita otvoreni model (ili izbor); na telefonu/računaru se bira fajl koji je dodatak izvezao
+// ＋ Drugo (kod kupca): element koji nije kuhinja ni garderober – korpus sastavljen u SketchUp-u od MiSt komponenti → stavka ovog kupca
+let UVOZ_ZA = null;                                                         // { kupacId, naziv } – sledeći uvoz iz SketchUp-a ide ovom kupcu, bez pitanja
+const SLIKA_DRUGO = '<svg viewBox="0 0 64 44" class="ilu ilu-velika" aria-hidden="true"><rect x="4" y="6" width="22" height="30" fill="#d2a964" stroke="#6b4f2a" stroke-width=".8"/><line x1="15" y1="6" x2="15" y2="36" stroke="#6b4f2a" stroke-width=".8"/><line x1="12" y1="18" x2="12" y2="24" stroke="#3a3d42" stroke-width="1.2"/><line x1="18" y1="18" x2="18" y2="24" stroke="#3a3d42" stroke-width="1.2"/><text x="15" y="42" font-size="5" text-anchor="middle" fill="#8a8780" font-family="Segoe UI,Arial">SketchUp</text><path d="M29 21h10" stroke="#d2322d" stroke-width="1.6"/><path d="M37 17l4 4-4 4" fill="none" stroke="#d2322d" stroke-width="1.6"/><rect x="44" y="8" width="16" height="26" rx="2" fill="#f4f1ea" stroke="#6b4f2a" stroke-width=".8"/><line x1="47" y1="14" x2="57" y2="14" stroke="#8a8780"/><line x1="47" y1="18" x2="57" y2="18" stroke="#8a8780"/><line x1="47" y1="22" x2="54" y2="22" stroke="#8a8780"/><text x="52" y="42" font-size="5" text-anchor="middle" fill="#8a8780" font-family="Segoe UI,Arial">kupac</text></svg>';
+function dodajDrugo(k) {
+    const ime = h("input", { type: "text", placeholder: "npr. Komoda, TV element, Kupatilo, Polica", autocomplete: "off" });
+    const slika = h("div", { class: "crtez" }); slika.innerHTML = SLIKA_DRUGO;
+    const pripremi = async () => { await projekti.sacuvaj(k); UVOZ_ZA = { kupacId: k.id, naziv: ime.value.trim() }; };
+    const fajl = h("input", { type: "file", accept: ".json,.csv,application/json", onchange: async e => { await pripremi(); l.remove(); uveziFajl(e.target.files[0]); } });
+    const uSketchupu = !!(window.sketchup && typeof window.sketchup.prepoznaj_model === "function");
+    const l = otvoriList("＋ Drugo – iz SketchUp-a", slika,
+        h("p", { class: "opis" }, `Za kupca „${k.naziv || "Bez naziva"}“: nameštaj koji nije kuhinja ni garderober. U SketchUp-u sastavite korpus od MiSt komponenti, izaberite ga (ili ništa – ceo model), pa ga uvucite ovde. Dobija se krojna lista, okov, ponuda i skica.`),
+        h("label", { class: "polje" }, "Naziv stavke", ime),
+        uSketchupu ? h("button", { class: "glavno", onclick: async () => { await pripremi(); l.remove(); poruka("⬇ Čitam izabrani korpus iz SketchUp-a…"); window.sketchup.prepoznaj_model(""); } }, "⬇ Uvuci izabrano iz SketchUp-a")
+            : h("label", { class: "dugme glavno" }, "📂 Izaberi fajl iz SketchUp-a (.json / .csv)", fajl),
+        uSketchupu ? null : h("p", { class: "sitno" }, "U SketchUp-u: Extensions → MiSt Nameštaj → „Izvezi model za aplikaciju“, pa ovde izaberite taj fajl."));
+    setTimeout(() => ime.focus(), 50);
+}
 function uvuciIzSketchupa() {
     if (window.sketchup && typeof window.sketchup.prepoznaj_model === "function") { poruka("⬇ Čitam model iz SketchUp-a (ploče, skica, mere)…"); window.sketchup.prepoznaj_model(""); return; }
     const fajl = h("input", { type: "file", accept: ".json,application/json", onchange: e => { const l = document.querySelector(".list"); if (l) l.remove(); uveziFajl(e.target.files[0]); } });
@@ -929,6 +946,8 @@ function izaberiKupca(predlog, trenutni = null) {
 // ime iz SketchUp-a je ime fajla modela – često samo oznaka (npr. 7bd8d6fd-7e98-…): tada se ne koristi ni za kupca ni za projekat
 const jeOznakaFajla = s => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(s || "").trim()) || /^(untitled|bez naslova|model)\d*$|^Kuhinja( – prostor| iz SketchUp-a)$/i.test(String(s || "").trim());
 async function kupacZaUvoz(p) {
+    const za = UVOZ_ZA; UVOZ_ZA = null;
+    if (za) { const k = await projekti.uzmi(za.kupacId); if (k) { p.naziv = za.naziv || await sledeciNaziv(k, "Element iz SketchUp-a"); podaciKupcaUStavku(k, p); return; } }   // ＋ Drugo kod kupca: bez pitanja za kupca
     const bezImena = !p.naziv || jeOznakaFajla(p.naziv);
     const osnova = p.vrsta === "spoljni" ? "Kuhinja iz SketchUp-a" : "Kuhinja";
     let k = await izaberiKupca(bezImena ? osnova + " iz SketchUp-a" : p.naziv);
@@ -1048,8 +1067,9 @@ async function ekranKupac(id) {
         h("section", { class: "karta" }, h("h2", {}, "Šta radimo"),
             h("div", { class: "red" },
                 h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviProjekat(k); } }, "＋ Kuhinja"),
-                h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviGarderober(k); } }, "＋ Garderober")),
-            stavke.length ? listaEl : h("p", { class: "opis" }, "Dodajte kuhinju ili garderober (može više puta, npr. dva garderobera i kuhinja).")),
+                h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviGarderober(k); } }, "＋ Garderober"),
+                h("button", { class: "glavno", onclick: () => dodajDrugo(k) }, "＋ Drugo (iz SketchUp-a)")),
+            stavke.length ? listaEl : h("p", { class: "opis" }, "Dodajte kuhinju, garderober ili nešto drugo iz SketchUp-a (može više puta, npr. dva garderobera i kuhinja).")),
         cenaEl),
         h("div", { class: "dno-omot" }, h("div", { class: "donji-red" }, h("a", { class: "dugme", href: "#/" }, "‹ Projekti"), h("span"))));
     if (stavke.length) crtajCenu();
@@ -1079,7 +1099,7 @@ const UPUTSTVO_KORAKA = {
     raspored: "Izaberite jedan od predloženih rasporeda.", dezeni: "Izaberite dezen frontova i radnu ploču.", ponuda: ""
 };
 function gotov(p, k, brSlika) {
-    if (k === "podaci") return !!p.visina;
+    if (k === "podaci") return true;                                    // visina se pita u koraku Mere
     if (k === "slike") { const o = oblikIzZidova(p.zidoviKuhinje); return (brSlika > 0 || !!p.prostor) && !!o && !o.greska; }   // prostor iz SketchUp-a: slike nisu potrebne
     if (k === "mere") return !!(p.mere && p.mere.potvrdjeno);
     if (k === "raspored") return !!(p.ai && p.ai.izabran);
@@ -1165,8 +1185,8 @@ function korakPodaci(p) {
                 h("p", { class: "opis" }, `👤 Kupac: ${p.kupacNaziv || "–"} · telefon: ${p.telefon || "–"} · ${opisLokacije(p.lokacija)}`, " ", h("a", { href: `#/k/${p.kupacId}` }, "izmeni kod kupca")),
                 h("button", { onclick: async () => { const k = await izaberiKupca(p.naziv || ikonaStavke(p), p.kupacId); if (!k || k.id === p.kupacId) return; podaciKupcaUStavku(k, p); await projekti.sacuvaj(p); poruka(`👤 Stavka je prebačena kod kupca „${k.naziv}“.`); prikazi(); } }, "👤 Promeni kupca (izaberi sa liste)"),
                 h("label", { class: "polje" }, p.vrsta === "garderober" ? "Naziv garderobera" : "Naziv stavke", naziv),
-                h("label", { class: "polje jedinica" }, p.vrsta === "garderober" ? "Visina prostora za garderober (od poda do plafona)" : "Visina prostora (od poda do plafona), izmerena metrom", visina, h("span", {}, "mm")),
-                h("p", { class: "opis" }, p.vrsta === "garderober" ? "Garderober je visok kao prostor − 20 mm (gornja deko lajsna je položena na vrhu)." : "Ostale mere aplikacija procenjuje iz slika i ove visine. Što je visina tačnija, tačnija je i cena.")));
+                p.vrsta === "garderober" ? h("label", { class: "polje jedinica" }, "Visina prostora za garderober (od poda do plafona)", visina, h("span", {}, "mm")) : null,   // kuhinja: visina se pita u koraku Mere
+                h("p", { class: "opis" }, p.vrsta === "garderober" ? "Garderober je visok kao prostor − 20 mm (gornja deko lajsna je položena na vrhu)." : "Visinu prostora i ostale mere upisujete u koraku 3 – Mere (metrom ili laserom).")));
     }
     return h("div", {},
         h("section", { class: "karta" },
@@ -1174,8 +1194,7 @@ function korakPodaci(p) {
             h("div", { class: "dve" },
                 h("label", { class: "polje" }, "Telefon kupca", h("input", { type: "tel", value: p.telefon || "", placeholder: "npr. 064 123 4567", autocomplete: "off", oninput: e => { p.telefon = e.target.value; sacuvaj(); } })),
                 h("label", { class: "polje" }, "Rok isporuke / izrade", h("input", { type: "text", value: p.rok || "", placeholder: "npr. 60 dana ili 15.02.2027.", oninput: e => { p.rok = e.target.value; sacuvaj(); } }))),
-            h("label", { class: "polje jedinica" }, "Visina prostora (od poda do plafona), izmerena metrom", visina, h("span", {}, "mm")),
-            h("p", { class: "opis" }, "Ostale mere aplikacija procenjuje iz slika i ove visine. Što je visina tačnija, tačnija je i cena.")),
+            h("p", { class: "opis" }, "Visinu prostora i ostale mere upisujete u koraku 3 – Mere (metrom ili laserom).")),
         h("section", { class: "karta" },
             h("h2", {}, "Lokacija za prevoz"),
             h("p", { class: "opis" }, "Prevoz se računa od Kragujevca do mesta izrade. Lokacija ostaje u telefonu."),
@@ -1315,7 +1334,7 @@ function karticaAnalize(p, lista) {
     const status = h("p", { class: "opis" });
     const dodatno = h("span");
     const dugme = h("button", { class: "glavno rasiri", onclick: async () => {
-        if (!p.visina) { poruka("Prvo unesite visinu prostora (korak 1)."); return; }
+        if (!p.visina) p.visina = 260;                                    // visina još nije izmerena: procena uz standardnih 2600 mm (tačna se upisuje u koraku Mere)
         dugme.disabled = true;
         const kraj = brojac(dugme, "🤖 AI procenjuje mere");
         status.textContent = "Ne zatvarajte aplikaciju – obično traje 1–3 minuta.";
