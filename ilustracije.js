@@ -203,24 +203,41 @@ const kotaH = (x1, x2, y, tekst, crvena, vel) => { const c = crvena ? ISTAK : "#
 const mmR = v => Math.round(v * 10) + "";
 function presekURazmeri(kljuc, m) {
     const v = visineIzMera(m), H = v.H, Y = z => H - z, vel = H / 17, s = vel / 10;
-    const pl = m.plocice ? (m.plociceOdPoda === "da" ? [0, v.dno] : [m.plocice, v.dno]) : null;
+    const odPoda = m.plociceOdPoda === "da", pl = m.plocice ? (odPoda ? [0, v.dno] : [m.plocice, v.dno]) : null;
     const gD = 35, bD = (m.boksDubina || 45) + 2, zG = v.dno, zB = zG + v.gornji + 1.8;
-    let o = r(-8, 0, 8, H, ZID, ZID) + l(-8, H, 130, H, ZID, s * 4) + l(-8, 0, 130, 0, ZID, s * 4);                 // zid, pod, plafon
-    if (pl) o += r(0, Y(pl[1]), 1.2, pl[1] - pl[0], "#9ec3d8", "#5b8aa3");
-    o += r(0, Y(v.radna - 4), 58, v.radna - 14, BELO, IVICA) + r(0, Y(v.radna), 62, 4, RADNA, "#5f646b") + r(4, Y(10), 50, 10, "#3a3d42", "#2a2c30");   // donji, radna, cokla
-    if (m.gornji !== false) o += r(0, Y(zG + v.gornji), gD, v.gornji, BELO, IVICA);
-    if (v.boks) o += r(0, Y(zB - 1.8), gD, 1.8, DRVO, IVICA) + r(0, Y(zB + v.boks), bD, v.boks, BELO, IVICA);
+    let o = r(-8, 0, 8, H, ZID, ZID) + l(-8, H, 385, H, ZID, s * 4) + l(-8, 0, 385, 0, ZID, s * 4);                 // zid, pod, plafon
+    if (pl) o += r(0, Y(pl[1]), 1.6, pl[1] - pl[0], "#9ec3d8", "#5b8aa3");
+    o += r(0, Y(v.radna - 4), 58, v.radna - 14, DRVO, IVICA) + r(0, Y(v.radna), 62, 4, RADNA, "#5f646b") + r(4, Y(10), 50, 10, "#3a3d42", "#2a2c30");   // donji, radna, cokla
+    if (m.gornji !== false) o += r(0, Y(zG + v.gornji), gD, v.gornji, DRVO, IVICA);
+    if (v.boks) o += r(0, Y(zB - 1.8), gD, 1.8, DRVO, IVICA) + r(0, Y(zB + v.boks), bD, v.boks, DRVO, IVICA);
     o += r(0, Y((v.boks ? zB + v.boks : zG + v.gornji) + 1.8), (v.boks ? bD : gD) + 2, 1.8, DRVO, IVICA);       // deko lajsna
-    const x = 70, kote = [
-        ["radnaVisina", 0, v.radna, mmR(v.radna)],
-        ...(pl ? [["plocice", pl[0], pl[1], mmR(pl[1] - pl[0])]] : []),
-        ["gornjiVisina", zG, zG + v.gornji, mmR(v.gornji)],
-        ...(v.boks ? [["boksVisina", zB, zB + v.boks, mmR(v.boks)]] : []),
-        ["visina", 0, H, mmR(H)]];
     const akt = { plociceVisina: "plocice", plociceVrh: "plocice", plociceDebljina: "plocice", boksevi: "boksVisina", boksDubina: "boksDub" }[kljuc] || kljuc;
-    kote.forEach(([k, z1, z2, tx], i) => { o += kotaV(k === "visina" ? 112 : x + (i % 2) * 18, Y(z2), Y(z1), tx, k === akt, vel); });
-    if (v.boks) o += kotaH(0, bD, Y(zB + v.boks) + vel * 1.6, mmR(bD - 2), akt === "boksDub", vel);
-    return { vb: `-12 -${vel * 2} 150 ${H + vel * 3}`, telo: o };
+    // kota sa nazivom (npr. „viseći 779“): izabrana mera crvena, deblja i veća
+    const kota = (x, z1, z2, naziv, k) => { const a = k === akt, c = a ? ISTAK : "#8a8780", w = a ? vel / 4 : vel / 10, ym = (Y(z1) + Y(z2)) / 2;
+        return l(x, Y(z2), x, Y(z1), c, w) + l(x - vel / 3, Y(z2), x + vel / 3, Y(z2), c, w) + l(x - vel / 3, Y(z1), x + vel / 3, Y(z1), c, w)
+            + (naziv ? t(x + vel * 0.7, ym + vel * (a ? 0.42 : 0.3), naziv + " " + mmR(z2 - z1), a ? vel * 1.15 : vel * 0.8, c, "start") : ""); };
+    const x = 74;
+    o += kota(x, 0, v.radna, "radna ploča", "radnaVisina");
+    if (pl && !odPoda) o += kota(x, pl[0], pl[1], "razmak (pločice)", "plocice"); else o += kota(x, v.radna, zG, "razmak", "razmak");
+    if (m.gornji !== false) o += kota(x, zG, zG + v.gornji, "viseći", "gornjiVisina");
+    if (v.boks) o += kota(x, zB, zB + v.boks, "boks", "boksVisina");
+    if (pl && odPoda) o += kota(x + 176, pl[0], pl[1], "pločice", "plocice");
+    const pp = Number(m.prozorParapet), pv = Number(m.prozorVisina);
+    if (m.prozorSirina > 0 && pp >= 0 && pv > 0) {                                                    // prozor na zidu: od poda do prozora i visina prozora
+        o += r(-8, Y(Math.min(H, pp + pv)), 8, Math.min(pv, H - pp), "#cfe6f3", "#5b8aa3");
+        const xp = pl && odPoda ? x + 236 : x + 176;
+        o += kota(xp, 0, pp, "do prozora", "prozorParapet") + kota(xp, pp, Math.min(H, pp + pv), "prozor", "prozorVisina");
+    }
+    // dubine korpusa (bez fronta): donji ispod poda, viseći i boks unutar korpusa
+    const kotaD = (y, d, naziv, k) => { const a = k === akt, c = a ? ISTAK : "#8a8780", w = a ? vel / 4 : vel / 10;
+        return l(0, y, d, y, c, w) + l(0, y - vel / 3, 0, y + vel / 3, c, w) + l(d, y - vel / 3, d, y + vel / 3, c, w) + t(d + vel * 0.4, y + vel * 0.3, naziv + " " + mmR(d), a ? vel * 1.15 : vel * 0.8, c, "start"); };
+    o += kotaD(H + vel * 1.1, m.donjiDubina || 56, "dubina donjih", "donjiDubina");
+    const kotaU = (y, d, k) => { const a = k === akt, c = a ? ISTAK : "#5d4520", w = a ? vel / 4 : vel / 10;   // dubina unutar korpusa (viseći, boks): linija i mera iznad nje
+        return l(0.5, y, d - 0.5, y, c, w) + t(d / 2, y - vel * 0.35, mmR(d), a ? vel * 1.05 : vel * 0.75, c); };
+    if (m.gornji !== false) o += kotaU(Y(zG) - vel * 0.5, m.gornjiDubina || 30, "gornjiDubina");
+    o += kota(382, 0, H, "", "visina") + t(372, Y(H) - vel * 0.5, "plafon " + mmR(H), akt === "visina" ? vel * 1.15 : vel * 0.8, akt === "visina" ? ISTAK : "#8a8780", "middle");
+    if (v.boks) o += kotaU(Y(zB) - vel * 0.5, bD - 2, "boksDub");                              // dubina boksa (bez fronta)
+    return { vb: `-12 -${vel * 1.8} 410 ${H + vel * 3.6}`, telo: o };
 }
 function frizURazmeri(kljuc, m) {
     const w = m.frizSirina || 60, h = m.frizVisina || 186, d = m.frizDubina || 65, vel = h / 15, Y = z => h - z, x2 = w + vel * 5.5;
@@ -241,3 +258,9 @@ export function iluURazmeri(kljuc, m, klasa = "ilu-velika") {
 SLIKE.boksCrevoStrana = v => { const s = v === "levo" ? -1 : 1, b = [4, 18, 32, 46];
     return b.map(x => r(x, 4, 14, 9, ((s < 0 && x <= 18) || (s > 0 && x >= 18)) ? "#f0997b" : DRVO)).join("") + b.map(x => r(x, 15, 14, 12, DRVO)).join("")
         + r(18, 27, 14, 3, METAL, "#6d7178") + l(25, 27, 25, 9, ISTAK, 1.4) + l(25, 9, s < 0 ? 2 : 62, 9, ISTAK, 1.4) + t(32, 40, v === "levo" ? "← ka levom kraju" : v === "desno" ? "ka desnom kraju →" : "ka bližem kraju", 5.5); };
+// mašina za sudove: ugradna (front u dezenu, cokla) ili samostojeća (aparat ispod radne ploče, bez fronta i cokle)
+SLIKE.masinaTip = v => { const sam = v === "samostojeca";
+    return pod + radnaSpreda(4, 56) + donjiSpreda(4, 18) + donjiSpreda(42, 18)
+        + (sam ? r(22.3, 24, 19.4, 17.5, "#e9e6e1", "#8a8780") + r(22.3, 24, 19.4, 3.5, "#cfcac2", "#8a8780") + l(27, 25.8, 37, 25.8, "#6d7178", 1.2) + t(32, 35, "aparat", 4.6, "#555")
+            : donjiSpreda(22, 20, false) + l(27, 26.5, 37, 26.5, "#3d2b14", 1.4) + t(32, 35, "front", 4.6, "#3d2b14"))
+        + t(32, 14, sam ? "samostojeća" : "ugradna", 6); };

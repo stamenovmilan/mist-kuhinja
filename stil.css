@@ -505,3 +505,17 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .odobri-trake { margin: -2px 0 6px 28px; }
 .odobri-trake[hidden] { display: none; }
 .odobri-red.odobri-traka img { width: 34px; height: 14px; object-fit: cover; border-radius: 2px; }
+/* birač dezena: veličina slike i broj kolona (bira korisnik), crveno kad nema radne ploče u dezenu */
+.dezeni-skrol.slika-mala .dezen img { aspect-ratio: auto; height: 70px; width: 100%; object-fit: contain; }
+.dezeni-skrol.slika-srednja .dezen img { aspect-ratio: auto; height: 120px; width: 100%; object-fit: contain; }
+.dezeni-skrol .dezen .tekst { overflow-wrap: anywhere; }
+.dezeni-skrol .nema-radne, .dezen .nema-radne { color: #ff6b6b; font-weight: 600; }
+.prikaz-dezena { gap: 4px; align-items: center; }
+.prikaz-dezena .cip { padding: 3px 9px; font-size: .78rem; min-height: 0; }
+.prikaz-izbor { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.prikaz-izbor select { width: auto; padding: 3px 8px; min-height: 0; font-size: .8rem; background: var(--karta2); color: inherit; border: 1px solid #5a4a3a; border-radius: 999px; }
+.prikaz-dezena .cip { white-space: nowrap; }
+/* mera sa standardnom vrednošću: dugme „Standardno …“ i pored polje za drugu meru */
+.standard-red { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.standard-red > .cip { min-height: 46px; padding: 8px 16px; font-size: 1rem; }
+.standard-red > .polje { flex: 1 1 160px; margin: 0; }

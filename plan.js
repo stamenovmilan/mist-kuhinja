@@ -118,7 +118,8 @@ export function napraviPlan(o) {
     const zidSudopere = L && o.sudoperaZid === "B" ? zidB : U && o.sudoperaZid === "C" ? zidC : zidA;
     const zidPloce = U ? (zidSudopere === zidB ? zidA : zidB) : L ? (zidSudopere === zidA ? zidB : zidA) : zidA;
     const sudopera = element({ naziv: "Element sudopere 80", vrsta: "Element sudopere", sirina: 80, frontCount: 2, shelfCount: 0, hasSink: true });
-    const masina = o.masina ? element({ naziv: `Mašina za sudove ${o.masina}`, vrsta: "Front mašine za sudove", sirina: o.masina, frontCount: 1, shelfCount: 0, masina: true }) : null;
+    const samostojeca = o.masinaTip === "samostojeca";                       // samostojeća mašina: bez fronta i bez cokle, radna ploča ide preko nje
+    const masina = o.masina ? element({ naziv: samostojeca ? `Samostojeća mašina za sudove ${o.masina}` : `Mašina za sudove ${o.masina}`, vrsta: samostojeca ? "Mesto za samostojeću mašinu za sudove" : "Front mašine za sudove", sirina: o.masina, frontCount: samostojeca ? 0 : 1, shelfCount: 0, masina: true, ...(samostojeca ? { samostojeca: true } : {}) }) : null;
     const ploca = o.rerna === "sporet"
         ? { prazno: true, sporet: true, ploca: true, naziv: "Mesto za samostojeći šporet 61", vrsta: "Samostojeći šporet", sirina: 61 }   // šporet 600 mm + po 5 mm zazora sa strane = niša 610 mm, bez radne ploče; aspirator iznad
         : o.rerna === "donji"

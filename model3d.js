@@ -31,7 +31,7 @@ const vidne = (...strane) => ({ __strane: strane });
 // ABS 2/22 u dezenu svakog fronta, PVC 0.5/22 u dezenu deko obloga (maske, lajsne, cokla) i korpusa, ABS 2/42 za radnu ploču. Naziv: „<šifra> ABS 2/22“.
 // trake dezena – ISKLJUČIVO tri, naziv „<šifra> PVC 0.5/22“, „<šifra> ABS 2/22“, „<šifra> ABS 2/42“; cena po metru iz baze (d.trake), inače iz ⚙ podešavanja
 export function trakeDezena(d, cene = {}) {
-    if (!d || !d.s) return [];
+    if (!d || !d.s || d.m === "H" || /\bHDF\b/i.test(d.n || "") || (d.d && d.d <= 5)) return [];   // HDF 3 mm (leđa) nema traka
     const iz = (v, sir, deb, rez) => { const l = (d.trake || []).filter(t => t.v === v && Math.abs((t.sir || 22) - sir) <= 2);
         return (l.find(t => Math.abs((t.deb ?? deb) - deb) < 0.3) || l[0] || {}).c || rez; };
     return [["PVC", 0.5, 22, Number(cene.pvc) || 100], ["ABS", 2, 22, Number(cene.abs) || 200], ["ABS", 2, 42, Number(cene.abs242) || 400]]
@@ -72,6 +72,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 if (e.frizMaska) pomeri(L, TF);                                 // maske ugradnog frižidera naležu na pločice
                 ploce(e, L); continue;
             }
+            if (e.masina && e.samostojeca) continue;                          // samostojeća mašina: nema delova (samo mesto ispod radne ploče)
             if (e.masina) { dodaj("front mašine za sudove", frontMat, FUGA / 2, W - FUGA / 2, STANDARD.donjiDubina + LES, STANDARD.donjiDubina + LES + D, NOG + FUGA / 2, NOG + STANDARD.donjiVisina - FUGA / 2, svi4(KANTOVI.abs)); ploce(e, L); continue; }
             // visoki između deko maski: front u ravni sa maskom; frižider (visokar i korpus iznad samostojećeg) – maske naležu na pločice
             const odmak = e.uStubu ? (e.odmak || 0) : e.tip === "PLAKAR" ? odmakDoMaske(Dub) + (e.vrataPoVisini ? TF : 0) : e.iznadFrizidera && Dub <= 58.5 ? odmakDoMaske(Dub) + TF
@@ -142,7 +143,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
             for (const [xa, xb] of delRadne) dod("radna ploča", "radna", [xa, xb, T, (STANDARD.radnaSirina || 60) + T, zr, zr + STANDARD.radnaDebljina], { d1: KANTOVI.absRadna });   // uz lice pločica (pločice od poda)
             const delCokle = []; let tek = null;
             for (const e of z.donjiRed) {
-                if ((e.tip === "DONJI" && !e.prazno) || e.maska) { if (tek && Math.abs(tek[1] - e.x) < 0.5) tek[1] = e.x + e.sirina; else delCokle.push(tek = [e.x, e.x + e.sirina]); }
+                if ((e.tip === "DONJI" && !e.prazno && !e.samostojeca) || e.maska) { if (tek && Math.abs(tek[1] - e.x) < 0.5) tek[1] = e.x + e.sirina; else delCokle.push(tek = [e.x, e.x + e.sirina]); }
                 else { tek = null; if (e.tip === "PLAKAR") delCokle.push([e.x, e.x + e.sirina, odmakDoMaske(e.dubina || STANDARD.visokarDubina) - T + (e.vrataPoVisini ? TF : 0)]); }     // visoki (stub, frižider, ostava): svoja cokla, pomerena sa korpusom
             }
             const yC = STANDARD.donjiDubina - 4 + T, zi = plan.zidovi.indexOf(z), sledeci = plan.zidovi[zi + 1];

@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.28.3";
+const VERZIJA = "1.28.4";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -503,7 +503,8 @@ function karticaDezenaKratka(d, izabran, naKlik, oznaka, svi = null) {
         h("img", { src: d.img || d.slika || "ikone/logo.png", alt: d.n, loading: "lazy" }),
         h("div", { class: "tekst" }, h("b", {}, d.s), kratakNaziv(d),
             h("span", { class: "sitno", style: "display:block" }, [VRSTA_PLOCE[tipPloce(d)], debljinaTekst(d)].filter(Boolean).join(" · ")),
-            par.length ? h("span", { class: "sitno", style: "display:block;color:#7fd4a0", title: par.map(x => `${x.s} – ${x.n}`).join("\n") }, radna ? `🔗 ima i iverica (${par.map(x => VRSTA_PLOCE[tipPloce(x)] + " " + debljinaTekst(x)).join(", ")})` : `🔗 ima i radna ploča (${par.map(x => debljinaTekst(x)).join(", ")})`) : null,
+            par.length ? h("span", { class: "sitno", style: "display:block;color:#7fd4a0", title: par.map(x => `${x.s} – ${x.n}`).join("\n") }, radna ? `🔗 ima i iverica (${par.map(x => VRSTA_PLOCE[tipPloce(x)] + " " + debljinaTekst(x)).join(", ")})` : `🔗 ima i radna ploča (${par.map(x => debljinaTekst(x)).join(", ")})`)
+                : svi && !radna && ["U", "M"].includes(tipPloce(d)) ? h("span", { class: "sitno nema-radne", style: "display:block" }, "✖ nema radnu ploču") : null,
             cenaDezena(d)));
 }
 // biracDezena({ svi, tipovi: ["U","M"], izabran: d, naIzbor: d => …, predlog: [d…] }) → element sa karticama, pretragom i filterima
@@ -512,26 +513,38 @@ function biracDezena({ svi, tipovi = TIPOVI_PLOCE.map(([k]) => k), izabran = nul
     const koren = h("div", { class: "birac-dezena" }), red1 = h("div", { class: "cipovi" }), red2 = h("div", { class: "cipovi" }), mreza = h("div");
     const ulaz = h("input", { type: "search", placeholder: "🔎 šifra ili naziv (npr. K545, hrast, antracit)", oninput: e => { st.q = e.target.value.trim().toLowerCase(); crtaj(); } });
     const cip = (tekst, aktivan, klik) => h("button", { class: "cip" + (aktivan ? " aktivan" : ""), onclick: klik }, tekst);
+    // prikaz (pamti se u ovom uređaju): broj kolona, veličina slike, samo dezeni koji imaju i radnu ploču
+    const PR = (() => { try { return JSON.parse(localStorage.getItem("mistPrikazDezena")) || {}; } catch (e) { return {}; } })();
+    const sacuvajPrikaz = () => { try { localStorage.setItem("mistPrikazDezena", JSON.stringify(PR)); } catch (e) { } };
+    const imaRadnu = d => ["R", "C"].includes(tipPloce(d)) || parDezena(d, svi).some(x => ["R", "C"].includes(tipPloce(x)));
+    const red0 = h("div", { class: "cipovi prikaz-dezena" });
     function crtaj() {
         const uTipu = svi.filter(d => tipovi.includes(tipPloce(d)));
         red1.replaceChildren(...bez(predlog.length ? cip("⭐ " + naslovPredloga, st.tip === "predlog", () => { st.tip = "predlog"; crtaj(); }) : null,
             ...TIPOVI_PLOCE.filter(([k]) => tipovi.includes(k)).map(([k, t]) => cip(`${t} (${uTipu.filter(d => tipPloce(d) === k).length})`, st.tip === k, () => { st.tip = k; st.vrsta = ""; st.deb = ""; crtaj(); }))));
         let l = st.q ? uTipu.filter(d => `${d.s} ${d.n}`.toLowerCase().includes(st.q)) : st.tip === "predlog" ? predlog : uTipu.filter(d => tipPloce(d) === st.tip);
+        const izb = (naslov, vr, opc, klik) => h("label", { class: "sitno prikaz-izbor" }, naslov, h("select", { onchange: e => klik(e.target.value) }, ...opc.map(([v, t]) => h("option", { value: v, selected: String(v) === String(vr) }, t))));
+        let filt = [];
         if (!st.q && st.tip !== "predlog") {
             const vrste = Object.keys(VRSTE).filter(v => l.some(d => vrstaDezena(d) === v));
             const debljine = [...new Set(l.map(d => d.d).filter(Boolean))].sort((a, b) => a - b);
-            red2.replaceChildren(...bez(vrste.length > 1 ? cip("Sve", !st.vrsta, () => { st.vrsta = ""; crtaj(); }) : null, ...(vrste.length > 1 ? vrste.map(v => cip(VRSTE[v], st.vrsta === v, () => { st.vrsta = v; crtaj(); })) : []),
-                debljine.length > 1 ? h("span", { class: "sitno", style: "margin:0 4px 0 10px" }, "debljina:") : null,
-                ...(debljine.length > 1 ? debljine.map(b => cip(`${String(b).replace(".", ",")} mm`, st.deb === b, () => { st.deb = st.deb === b ? "" : b; crtaj(); })) : [])));
+            filt = [vrste.length > 1 ? izb("vrsta", st.vrsta, [["", "sve"], ...vrste.map(v => [v, VRSTE[v]])], v => { st.vrsta = v; crtaj(); }) : null,
+                debljine.length > 1 ? izb("debljina", st.deb, [["", "sve"], ...debljine.map(b => [b, `${String(b).replace(".", ",")} mm`])], v => { st.deb = v === "" ? "" : Number(v); crtaj(); }) : null];
             if (st.vrsta) l = l.filter(d => vrstaDezena(d) === st.vrsta);
             if (st.deb) l = l.filter(d => d.d === st.deb);
             l = [...l].sort((a, b) => a.s.localeCompare(b.s, "sr", { numeric: true }));
-        } else red2.replaceChildren();
-        mreza.replaceChildren(l.length ? h("div", { class: "dezeni-skrol" }, ...l.slice(0, 300).map(d => karticaDezenaKratka(d, izabran && izabran.s === d.s && izabran.n === d.n, naIzbor, null, svi)))
-            : h("p", { class: "opis" }, "Nema dezena za ovaj izbor."));
+        }
+        red2.replaceChildren();
+        const kol = PR.kolone || "auto", vel = PR.slika || "velika", ivericaUListi = tipovi.some(t => ["U", "M"].includes(t));
+        red0.replaceChildren(...bez(...filt), izb("▦ kolone", kol, [["auto", "auto"], ...[2, 3, 4, 5, 6].map(v => [v, String(v)])], v => { PR.kolone = v === "auto" ? "auto" : Number(v); sacuvajPrikaz(); crtaj(); }),
+            izb("🖼 slika", vel, [["mala", "mala"], ["srednja", "srednja"], ["velika", "velika"]], v => { PR.slika = v; sacuvajPrikaz(); crtaj(); }),
+            ivericaUListi ? cip("🔗 samo sa radnom pločom", !!PR.saRadnom, () => { PR.saRadnom = !PR.saRadnom; sacuvajPrikaz(); crtaj(); }) : null);
+        if (ivericaUListi && PR.saRadnom) l = l.filter(imaRadnu);
+        mreza.replaceChildren(l.length ? h("div", { class: "dezeni-skrol slika-" + vel, style: kol === "auto" ? "" : `grid-template-columns:repeat(${kol}, minmax(0, 1fr))` }, ...l.slice(0, 1000).map(d => karticaDezenaKratka(d, izabran && izabran.s === d.s && izabran.n === d.n, naIzbor, null, svi)))
+            : h("p", { class: "opis" }, PR.saRadnom ? "Nema dezena sa radnom pločom za ovaj izbor (isključite „🔗 samo sa radnom pločom“)." : "Nema dezena za ovaj izbor."));
     }
     crtaj();
-    koren.append(h("label", { class: "polje" }, ulaz), red1, red2, mreza);
+    koren.append(h("label", { class: "polje" }, ulaz), red1, red0, mreza);
     return koren;
 }
 // dezen + sve njegove trake u obliku koji SketchUp dodatak razume (isti zapis kao .skm)
@@ -554,7 +567,7 @@ async function ekranDezeni() {
                 h("div", { style: "flex:1;min-width:200px" }, h("b", {}, `${d.s} – ${d.n}`),
                     h("p", { class: "sitno" }, [TIPOVI_PLOCE.find(([k]) => k === tipPloce(d))?.[1], debljinaTekst(d), d.tabla ? `tabla ${d.tabla[0]} × ${d.tabla[1]} mm` : "", cenaDezenaTekst(d)].filter(Boolean).join(" · ")),
                     h("p", { class: "sitno" }, d.opis || ""))),
-            h("h3", {}, "Trake uz ovaj dezen (3) – čekirajte koje ulaze u SketchUp"),
+            h("h3", {}, trakeD.length ? `Trake uz ovaj dezen (${trakeD.length}) – čekirajte koje ulaze u SketchUp` : "Ovaj dezen nema trake (HDF leđa)"),
             h("table", { class: "stavke" }, h("tbody", {}, ...trakeD.map((t, i) => h("tr", {}, h("td", {}, h("label", { class: "cek-red" }, cekT[i], " " + t.ime)), h("td", {}, `${t.cena} Din/m`))))),
             uSketchupu ? h("button", { class: "glavno", onclick: () => { const pk = dezenZaSketchup(d); trakeD.forEach((t, i) => { if (!cekT[i].checked) delete pk.kantovi[t.ime]; }); window.sketchup.ubaci_dezen(JSON.stringify(pk)); poruka(`🎨 ${d.s} i ${Object.keys(pk.kantovi).length} trake poslato u SketchUp`); } }, "🎨 Ubaci u SketchUp (dezen + čekirane trake)")
                 : h("p", { class: "sitno" }, "Dugme „Ubaci u SketchUp“ radi u prozoru dodatka (ikonica „Ubaci dezen“ na traci MiSt Nameštaj).")));
@@ -595,7 +608,7 @@ function dopuniTrake(m) {
     m.kantovi = m.kantovi || {};
     const cene = obracunIzPodesavanja().kant || {};
     for (const d of Object.values(m.materijali || {})) {
-        if (!d || !d.sifra) continue;
+        if (!d || !d.sifra || (d.debljina && d.debljina <= 0.5) || /\bHDF\b/i.test(d.naziv || "")) continue;   // HDF 3 mm (leđa): bez traka
         for (const t of trakeDezena({ s: d.sifra }, cene)) if (!m.kantovi[t.ime]) m.kantovi[t.ime] = { vrsta: t.vrsta, debljina: t.debljina, sirina: t.sirina, rolna: t.rolna, cena: t.cena, sifra: t.sifra, dezen: d.sifra, slika: d.slika };
             else if (!m.kantovi[t.ime].dezen) m.kantovi[t.ime].dezen = d.sifra;
     }
@@ -1570,7 +1583,8 @@ function koraciMera(m) {
         { k: "kuvanje", naslov: "Rerna i ploča", opis: "Ugradna rerna ispod ploče (niša 595 mm, korpus dubok 510 mm zbog vazduha), u stubu od poda do plafona uz ugradnu ploču, ili samostojeći šporet (niša 600 mm + po 5 mm sa strane).", izbor: [["donji", "Ugradna rerna ispod ploče"], ["stub", "Ugradna rerna u stubu + ploča"], ["sporet", "Samostojeći šporet"], ["ne", "Samo ploča, bez rerne"]] },
         { k: "mikrotalasna", naslov: "Mikrotalasna", opis: m.mikrotalasna === "ugradna" ? "Ugradna ide u stub (iznad rerne ili sama), korpus dubok 510 mm. Visina niše iz uputstva: 380 mm (obična) ili 450 mm. Ne znate → 380 mm." : "Ugradna mikrotalasna ide u stub (iznad rerne ili sama).",
             izbor: [["ugradna", "Ugradna (u stubu)"], ["ne", "Nema / samostojeća"]], polja: m.mikrotalasna === "ugradna" ? [["mikroNisa", "Visina niše", 36, 46]] : [] },
-        { k: "masina", naslov: "Mašina za sudove (ugradna)", opis: "Ugradna mašina za sudove ide pored sudopere, front u dezenu kuhinje.", izbor: [["60", "Ugradna 600 mm"], ["45", "Ugradna 450 mm"], ["ne", "Nema"]] },
+        { k: "masina", naslov: "Mašina za sudove", opis: "Mašina za sudove ide pored sudopere. Ugradna dobija front u dezenu kuhinje; samostojeća stoji ispod radne ploče bez fronta i cokle (vidi se aparat).", izbor: [["60", "600 mm"], ["45", "450 mm"], ["ne", "Nema"]],
+            izbori: m.masina && m.masina !== "ne" ? [["masinaTip", "Vrsta mašine:", [["ugradna", "Ugradna (front u dezenu)"], ["samostojeca", "Samostojeća (bez fronta)"]], "ugradna"]] : [] },
         { k: "popupSuko", naslov: "Ugradni pop-up šuko", opis: "Utičnica koja se izvlači iz radne ploče.", izbor: [["da", "Da"], ["ne", "Ne"]] },
         { k: "led", naslov: "Dovod struje za LED trake", opis: "Iznad pločica, ispod gornjih: postoji li dovod i prekidač. Udaljenost od levog kraja zida.", izbor: [["prekidac", "Sa prekidačem"], ["bez", "Bez prekidača"], ["nema", "Nema dovoda"]], polja: [["ledOd", "Od levog kraja", 0, 800]], zid: L ? "ledZid" : null },
         { k: "stubOd", naslov: "Stub u zidu (izbočina)" + (m.stubAi ? " – AI ga je video na slikama" : ""), opis: "Od levog kraja zida, širina uz zid i dubina (koliko izlazi iz zida).",
@@ -1587,9 +1601,10 @@ function koraciMera(m) {
             izbori: boks ? [...(L ? [["bokseviZid", "Na zidovima:", [["svi", "Na svim zidovima"], ...ZIDOVI_MERA(m).map(([v, t]) => [v, "Samo " + t])], "svi"]] : []),
                 ["boksCrevo", "Iznad aspiratora (crevo iza boksa):", [["0", "Pun boks"], ["10", "Plići 100 mm"], ["15", "Plići 150 mm"]], "0"],
                 ["boksCrevoStrana", "Crevo ide od aspiratora ka (plići su i boksevi do kraja zida):", [["kraj", "Bližem kraju zida"], ["levo", "Levom kraju"], ["desno", "Desnom kraju"]], "kraj"]] : [] },
-        { k: "radnaVisina", naslov: "Visine elemenata", opis: (m.plocice ? `Radna ploča: predlog = donja ivica pločica (${mmTxt(m.plocice)}). ` : "Radna ploča: standardno 850mm (za više osobe 900–950mm). ")
-            + (boks ? `Viseći dobijaju ostatak do boksa (${mmTxt(vis.gornji)}).` : "Viseći: standardno 720mm, ili do plafona po želji kupca."),
-            polja: [["radnaVisina", "Visina radne", 80, 100], ...(boks ? [] : [["gornjiVisina", "Visina visećih", 40, 130]])] },
+        { k: "radnaVisina", naslov: "Visina radne ploče", opis: "Standardno 850 mm – ili upišite drugu meru pored" + (m.plocice ? ` (donja ivica pločica je na ${mmTxt(m.plocice)}).` : " (za više osobe 900–950 mm).")
+            + (boks ? ` Viseći dobijaju ostatak do boksa (${mmTxt(vis.gornji)}).` : ""),
+            standard: ["radnaVisina", 85, "Standardno 850 mm"],
+            polja: [["radnaVisina", "Druga mera", 80, 100], ...(boks ? [] : [["gornjiVisina", "Visina visećih (standardno 720 mm)", 40, 130]])] },
     ];
 }
 // Slike prostora sa ucrtanom merom (AI vraća položaj mere na svakoj slici gde se vidi)
@@ -1640,6 +1655,7 @@ function karticaMera(p, sl = []) {
     const nacrt = aktivna => (PRESEK_MERE.includes(aktivna) && iluURazmeri(aktivna, m)) || (m.pogled === "3d" ? crtajProstor3D(m, aktivna, potvrdjeneSet()) : crtajProstor(m, aktivna, potvrdjeneSet()));
     function crtaj() {
         const koraci = koraciMera(m);
+        if (!Number.isInteger(m.korak) || m.korak < 0) m.korak = m.potvrdjeno ? koraci.length : 0;   // bez zapamćenog koraka: pregled (potvrđene mere) ili prvo pitanje
         if (m.korak > koraci.length) m.korak = koraci.length;
         const kraj = m.korak >= koraci.length;
         const kk = kraj ? null : koraci[m.korak];
@@ -1656,10 +1672,10 @@ function karticaMera(p, sl = []) {
             h("button", { class: "cip", onclick: () => otvoriList("📐 Mere prostora", h("p", { class: "opis" }, "Ovo je zamišljeni prostor sa merama " + (m.procena ? "koje je AI procenio sa slika" : "koje treba da proverite") + ". Izmerite metrom i ispravite mere jednu po jednu – predlozi rasporeda se rade tek po potvrđenim merama."), h("p", { class: "opis" }, "Crveno: mera koju sada unosite · zeleno: potvrđene · ≈ procena. Na slikama je mera ucrtana crvenom linijom (posle AI analize).")) }, "ℹ"));
         const slikeDeo = h("div");
         const osveziSlike = kl => slikeDeo.replaceChildren(...bez(kk ? slikeSaMerom(p, sl, kl, m[kl]) : null));
-        const dalje = () => { for (const k of [kk.k, ...(kk.polja || []).map(([kl]) => kl)]) if (!m.potvrdjeneMere.includes(k)) m.potvrdjeneMere.push(k); m.korak++; m.potvrdjeno = false; sacuvaj(); crtaj(); };
+        const dalje = () => { for (const k of [kk.k, ...(kk.polja || []).map(([kl]) => kl)]) if (!m.potvrdjeneMere.includes(k)) m.potvrdjeneMere.push(k); if (m.izPregleda) { m.korak = koraci.length; delete m.izPregleda; } else m.korak++; m.potvrdjeno = false; sacuvaj(); crtaj(); };   // izmena jedne mere iz pregleda: posle „Tačno“ nazad na pregled, ostale mere ostaju
         let deo;
         if (kraj) {
-            const red = (t, v, i) => h("button", { class: "mera-red", onclick: () => { m.korak = i; m.potvrdjeno = false; sacuvaj(); crtaj(); } }, h("span", {}, t.replace(/^Dužina – /, "").replace(/ \(za ploču za kuvanje\)/, "")), h("b", {}, v));
+            const red = (t, v, i) => h("button", { class: "mera-red", onclick: () => { m.korak = i; m.izPregleda = true; m.potvrdjeno = false; sacuvaj(); crtaj(); } }, h("span", {}, t.replace(/^Dužina – /, "").replace(/ \(za ploču za kuvanje\)/, "")), h("b", {}, v));
             const zidTxt = z => viseZidova(m) ? " (" + (ZIDOVI_MERA(m).find(([k]) => k === (z || "A")) || ["", "levi zid"])[1] + ")" : "";
             const greske = proveraMera(m);
             deo = h("div", { class: "mera-forma" },
@@ -1672,6 +1688,7 @@ function karticaMera(p, sl = []) {
                     x.k === "struja" ? (m.struja == null ? "ne znam" : mmTxt(m.struja) + zidTxt(m.strujaZid)) + " · " + ({ mono: "monofazna 230 V", tro: "trofazna 400 V" }[m.strujaFaza] || "faza: ne znam") :
                     x.k === "frizider" ? (m.frizider === "samostojeci" ? "samostojeći " + (m.frizSirina ? `${mmTxt(m.frizSirina)} × ${mmTxt(m.frizVisina || 186)} × ${mmTxt(m.frizDubina || 65)}` : "600 × 1860 × 650 (standard)") : m.frizider === "ugradni" ? `ugradni, niša ${mmTxt(m.frizVisina || 178)}` : "nema") :
                     x.k === "mikrotalasna" ? (m.mikrotalasna === "ugradna" ? `ugradna, niša ${mmTxt(Number(m.mikroNisa) || 38)}` : "nema / samostojeća") :
+                    x.k === "masina" && m.masina && m.masina !== "ne" ? `${Number(m.masina) * 10} mm, ${m.masinaTip === "samostojeca" ? "samostojeća" : "ugradna"}` :
                     x.k === "boksevi" ? (m.boksevi === "da" ? `da, visina ${mmTxt(visineIzMera(m).boks)}, dubina ${mmTxt(m.boksDubina || 45)}${m.bokseviZid && m.bokseviZid !== "svi" ? `, samo zid ${m.bokseviZid}` : ""}${Number(m.boksCrevo) ? `, plići ${Number(m.boksCrevo) * 10}mm od aspiratora ka ${m.boksCrevoStrana === "levo" ? "levom" : m.boksCrevoStrana === "desno" ? "desnom" : "bližem"} kraju` : ""}` : "ne") :
                     x.k === "led" ? ((m.led === "prekidac" ? "sa prekidačem" : m.led === "bez" ? "bez prekidača" : "nema") + (m.led && m.led !== "nema" && m.ledOd != null ? `, od ${mmTxt(m.ledOd)}` : "")) :
                     x.k === "stubOd" || x.k === "stub2Od" ? (() => { const q = x.k === "stubOd" ? "stub" : "stub2"; return m[q + "Sirina"] > 0 ? `od ${mmTxt(m[q + "Od"] || 0)}, ${dim(m[q + "Sirina"])}×${dim(m[q + "Dubina"])}mm${zidTxt(m[q + "Zid"])}` : "nema"; })() :
@@ -1681,7 +1698,7 @@ function karticaMera(p, sl = []) {
                     m[x.k] == null ? "ne znam" : mmTxt(m[x.k]) + (x.zid ? zidTxt(m[x.zid]) : ""), i))),
                 upozorenjeProlaza(m),
                 greske.length ? h("div", { class: "upozorenje-mera" }, h("b", {}, `⚠️ ${greske.length === 1 ? "Jedna mera nije" : greske.length + " mere nisu"} u redu – ispravite:`),
-                    ...greske.map(gr => h("button", { class: "mera-red greska", onclick: () => { const i = koraci.findIndex(x => x.k === gr.k); m.korak = i < 0 ? 0 : i; m.potvrdjeno = false; sacuvaj(); crtaj(); } }, h("span", {}, gr.tekst), h("b", {}, "Ispravi ›")))) : null,
+                    ...greske.map(gr => h("button", { class: "mera-red greska", onclick: () => { const i = koraci.findIndex(x => x.k === gr.k); m.korak = i < 0 ? 0 : i; m.izPregleda = true; m.potvrdjeno = false; sacuvaj(); crtaj(); } }, h("span", {}, gr.tekst), h("b", {}, "Ispravi ›")))) : null,
                 m.potvrdjeno ? h("p", { class: "napomena" }, "✅ Mere su potvrđene. Predlozi rasporeda se rade po ovim merama (korak 4).") : null,
                 h("div", { class: "red" },
                     h("button", { onclick: () => { m.korak = koraci.length - 1; sacuvaj(); crtaj(); } }, "‹"),
@@ -1705,13 +1722,16 @@ function karticaMera(p, sl = []) {
                         if (m.bokseviZid) o.bokseviZid = m.boksevi === "da" ? m.bokseviZid : "svi";   // boksevi samo na jednom zidu
                         for (const k of ["frizSirina", "frizVisina", "frizDubina"]) if (m[k] != null) o[k] = m[k];   // mere frižidera i ugradnih uređaja
                         if (m.masina) o.masina = m.masina === "ne" ? 0 : Number(m.masina);
+                        o.masinaTip = m.masinaTip === "samostojeca" && m.masina !== "ne" ? "samostojeca" : "ugradna";   // mašina za sudove: ugradna (front) ili samostojeća
                         if (m.mikroNisa) o.mikroNisa = Number(m.mikroNisa);
                         const duzVode = { A: m.duzina, B: m.duzina2, C: m.duzina3 }[viseZidova(m) ? (m.vodaZid || "A") : "A"];
                         if (m.voda != null) { const u = m.voda / duzVode; o.sudopera = u < .35 ? "levo" : u > .65 ? "desno" : "sredina"; if (viseZidova(m)) o.sudoperaZid = m.vodaZid || "A"; }
-                        p.rucniRaspored = null;
-                        if (p.ai) { p.ai.predlozi = []; p.ai.izabran = null; p.ai.analizaMere = null; }   // stari predlozi i analiza su bili po starim merama
+                        const brZ = m.oblik === "U" ? 3 : m.oblik === "L" ? 2 : 1, zadrzi = p.rucniRaspored ? (p.rucniRaspored.zidovi || []).length === brZ : !!(p.ai && p.ai.izabran && (p.ai.brojZidova || brZ) === brZ);   // izmena mere: raspored ostaje, zidovi dobijaju nove dužine
+                        if (p.ai) p.ai.brojZidova = brZ;
+                        if (zadrzi) { if (p.rucniRaspored) p.rucniRaspored.zidovi.forEach((z, i) => { const d = [m.duzina, m.duzina2, m.duzina3][i]; if (d > 0) z.duzina = d; }); }
+                        else { p.rucniRaspored = null; if (p.ai) { p.ai.predlozi = []; p.ai.izabran = null; p.ai.analizaMere = null; } }   // novi oblik prostora: novi predlozi
                         await sacuvaj();
-                        poruka("Mere su potvrđene – sada AI pravi predloge po njima.");
+                        poruka(zadrzi ? "Mere su potvrđene – raspored je zadržan i prilagođen novim merama." : "Mere su potvrđene – sada AI pravi predloge po njima.");
                         location.hash = `#/p/${p.id}/raspored`;
                     } }, m.potvrdjeno ? "✅ Potvrđeno – predlozi ›" : greske.length ? (m.ipakPotvrdi ? "⚠️ Potvrdi ipak ›" : "⚠️ Proveri mere ›") : "✅ Potvrdi mere ›")));
         } else {
@@ -1741,11 +1761,12 @@ function karticaMera(p, sl = []) {
                 h("p", { class: "sitno", style: "margin:0" }, `Mera ${m.korak + 1} od ${koraci.length}` + (m.potvrdjeneMere.includes(kk.k) ? " · ✓ potvrđena" : m.procena ? " · procena sa slika – proverite metrom" : "")),
                 h("h2", {}, kk.naslov), h("p", { class: "opis" }, kk.opis),
                 zid, izbor, ...(kk.k === "prozorOd" && !m.prozorSirina ? [h("p", { class: "opis" }, "Na slikama nije viđen prozor. Ako ga ima, upišite udaljenost.")] : []),
-                polja.length > 1 ? h("div", { class: "tri" }, ...polja) : polja[0] || null, ...izbori,
+                ...(kk.standard && polja.length ? [h("div", { class: "standard-red" }, h("button", { class: "cip" + (m[kk.standard[0]] === kk.standard[1] ? " aktivan" : ""), onclick: () => { m[kk.standard[0]] = kk.standard[1]; m.potvrdjeno = false; sacuvaj(); crtaj(); } }, kk.standard[2]), polja[0]), ...polja.slice(1)]   // standardna mera jednim dodirom, pored polje za drugu meru
+                    : [polja.length > 1 ? h("div", { class: "tri" }, ...polja) : polja[0] || null]), ...izbori,
                 h("div", { class: "red" }, laserDugme,
                     m.korak > 0 ? h("button", { onclick: () => { m.korak--; sacuvaj(); crtaj(); } }, "‹ Prethodna") : null,
                     kk.nema ? h("button", { onclick: () => { (kk.polja || []).forEach(([kl]) => m[kl] = kl === "prozorSirina" ? 0 : null); dalje(); } }, kk.nema) : null,
-                    h("button", { class: "glavno rasiri", onclick: () => { const fali = (kk.polja || []).find(([kl]) => m[kl] == null); if (fali && !kk.nema && !kk.izbor) { poruka("Upišite meru: " + fali[1].toLowerCase() + "."); return; } dalje(); } }, "✓ Tačno ›")));
+                    h("button", { class: "glavno rasiri", onclick: () => { const fali = (kk.polja || []).find(([kl]) => m[kl] == null); if (fali && !kk.nema && !kk.izbor) { poruka("Upišite meru: " + fali[1].toLowerCase() + "."); return; } dalje(); } }, m.izPregleda ? "✓ Tačno – nazad na pregled" : "✓ Tačno ›")));
             osveziSlike(aktivna);
         }
         telo.replaceChildren(pogledi, crtez, ...bez(kraj || !sl.length ? null : slikeDeo), deo);
@@ -1780,7 +1801,7 @@ function uredjajiKuhinje(po) {
         po.frizider === "ugradni" ? ["frizider", "Frižider – ugradni"] : po.frizider === "samostojeci" ? ["frizider", "Frižider – samostojeći (za meru niše)"] : null,
         po.rerna === "donji" ? ["rerna", "Rerna – ugradna, ispod ploče"] : po.rerna === "stub" || po.rerna === "visokar" ? ["rerna", "Rerna – ugradna, u stubu"] : null,
         po.rerna === "sporet" ? ["sporet", "Šporet – samostojeći (za meru niše)"] : ["ploca", `Ploča za kuvanje – ugradna (${po.ploca === "mala" ? "2 ringle" : "4 ringle"}, ${po.plocaTip === "obicna" ? "staklokeramička" : "indukciona"})`],
-        po.masina ? ["masina", `Mašina za sudove – ugradna ${po.masina * 10}mm`] : null,
+        po.masina ? ["masina", `Mašina za sudove – ${po.masinaTip === "samostojeca" ? "samostojeća" : "ugradna"} ${po.masina * 10}mm`] : null,
         po.mikrotalasna === "ugradna" ? ["mikrotalasna", "Mikrotalasna – ugradna, u stubu"] : null,
         po.aspirator !== false ? ["aspirator", "Aspirator – ugradni u gornji korpus"] : null,
         po.popupSuko ? ["popupSuko", "Pop-up šuko – u radnoj ploči"] : null,
@@ -1846,11 +1867,11 @@ async function korakDezeni(p) {
             redIzbora("front", tip === "dvobojna" ? "Frontovi – donji" : "Frontovi"),
             tip === "dvobojna" ? redIzbora("gornji", "Frontovi – gornji") : null,
             redIzbora("radna", "Radna ploča"),
-            redDeko(),
+            polje && !SIROKO.matches ? null : redDeko(),                       // dok se bira dezen na uskom ekranu: mesto za listu
             imaOblogu ? redIzbora("obloga", "Obloga zida (nema pločica)") : null,
             imaOblogu && p.dezeni.obloga ? h("div", { class: "deko-red" }, h("span", { class: "sitno" }, "Obloga zida"),
                 h("button", { class: "cip", onclick: () => { p.dezeni.obloga = null; if (polje === "obloga") polje = null; sacuvaj(); crtaj(); } }, "↺ kao radna ploča")) : null,
-            h("div", { class: "deko-red" }, h("span", { class: "sitno" }, "Kant korpusa (PVC 0,5)"),
+            polje && !SIROKO.matches ? null : h("div", { class: "deko-red" }, h("span", { class: "sitno" }, "Kant korpusa (PVC 0,5)"),
                 ...[["w908", "W908"], ["front", "u dezenu fronta"]].map(([v, t]) => h("button", { class: "cip" + ((p.dezeni.kantKorpusa || "w908") === v ? " aktivan" : ""), onclick: () => { p.dezeni.kantKorpusa = v; sacuvaj(); crtaj(); } }, t)))));
         pregled.style.display = polje && !SIROKO.matches ? "none" : "";          // dok se bira dezen: mesto za listu (na širokom ekranu nacrt ostaje levo)
         mreza.style.cssText = polje ? "flex:1 1 auto;min-height:0;display:flex;flex-direction:column" : "flex:0 0 auto";
@@ -1909,7 +1930,7 @@ async function izracunajPut(p) {
     return true;
 }
 // Opcije koje menjaju raspored elemenata: posle njih ručne širine se poništavaju
-const STRUKTURNE = ["mikrotalasna", "frizSirina", "frizVisina", "frizDubina", "frizVrata", "oblik", "duzina", "duzina2", "duzina3", "sudoperaZid", "sudopera", "masina", "rerna", "frizider", "visokar"];
+const STRUKTURNE = ["mikrotalasna", "masinaTip", "frizSirina", "frizVisina", "frizDubina", "frizVrata", "oblik", "duzina", "duzina2", "duzina3", "sudoperaZid", "sudopera", "masina", "rerna", "frizider", "visokar"];
 const SIRINE_IZBOR = [15, 20, 30, 40, 45, 50, 60, 70, 80, 90, 100, 110, 120];
 // Standardne širine korpusa za izvlačnu žičanu korpu (cm); najmanja 15 cm
 const ZICA_SIRINE = [15, 20, 25, 30, 35, 40, 45];
@@ -2392,6 +2413,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
             h("div", { class: "dve" },
                 izbor("Sudopera (na svom zidu)", "sudopera", [["levo", "levo"], ["sredina", "u sredini"], ["desno", "desno"]]),
                 izbor("Mašina za sudove", "masina", [[60, "600mm"], [45, "450mm"], [0, "bez mašine"]]),
+                po.masina ? izbor("Vrsta mašine za sudove", "masinaTip", [["ugradna", "ugradna (front u dezenu)"], ["samostojeca", "samostojeća (bez fronta)"]]) : null,
                 izbor("Rerna i ploča", "rerna", [["donji", "ugradna rerna ispod ploče"], ["stub", "ugradna rerna u stubu"], ["sporet", "samostojeći šporet"], ["ne", "samo ploča, bez rerne"]]),
                 izbor("Mikrotalasna", "mikrotalasna", [["ugradna", "ugradna (u stubu)"], ["ne", "nema / samostojeća"]]),
                 izbor("Pop-up šuko u radnoj ploči", "popupSuko", [[false, "ne"], [true, "da"]]),
@@ -2571,7 +2593,7 @@ function opisPlana(o) {
     o = { ...OPCIJE_PLANA, ...o };
     return [o.oblik === "U" ? `П: ${mmTxt(o.duzina)} + ${mmTxt(o.duzina2)} + ${mmTxt(o.duzina3)}` : o.oblik === "L" ? `L: ${mmTxt(o.duzina)} + ${mmTxt(o.duzina2)}` : `ravna ${mmTxt(o.duzina)}`,
         `sudopera ${o.oblik !== "ravna" ? ({ A: "na levom", B: "na čeonom", C: "na desnom" }[o.sudoperaZid] || "na levom") + " zidu, " : ""}${o.sudopera}`,
-        o.masina ? `mašina ${mmTxt(o.masina)}` : "bez mašine", o.rerna === "visokar" ? "rerna u visokaru" : o.rerna === "donji" ? "rerna ispod ploče" : "bez rerne",
+        o.masina ? `mašina ${mmTxt(o.masina)}${o.masinaTip === "samostojeca" ? " samostojeća" : ""}` : "bez mašine", o.rerna === "visokar" ? "rerna u visokaru" : o.rerna === "donji" ? "rerna ispod ploče" : "bez rerne",
         o.frizider === "ugradni" ? "ugradni frižider" : o.frizider === "samostojeci" ? "samostojeći frižider" : ""].filter(Boolean).join(" · ");
 }
 // Korak 4 – drugi prolaz: analiza slika + POTVRĐENIH mera (+ prostor iz SketchUp-a) → priključci, preporuke, pitanja za raspored
@@ -3258,7 +3280,7 @@ async function stampaPonude(p, m, zadnji, interno) {
     const { pdfDokument } = await import("./izvestaj.js");
     const { plan, r, logo, s, datum } = await podaciStampe(p, m, zadnji);
     const b = [];
-    if (!interno) b.push({ tekst: ["Ponuđač: MiSt Enterijer – nameštaj po meri", (s.firmaPDF || "").trim(), s.kontaktPDF ? "Telefon: " + s.kontaktPDF : ""].filter(Boolean).join("\n"), okvir: true, vel: 19 });
+    if (!interno) b.push({ tekst: ["Izvođač: MiSt Enterijer – nameštaj po meri", (s.firmaPDF || "").trim(), s.kontaktPDF ? "Telefon: " + s.kontaktPDF : ""].filter(Boolean).join("\n"), okvir: true, vel: 19 });
     b.push(metaKupca(p, datum));
     if (!interno) b.push(...await crteziZaKupca(p, m, plan));
     else b.push(...blokoviNabavke(r));
