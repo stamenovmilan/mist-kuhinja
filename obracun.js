@@ -271,7 +271,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     if (mas) uredjaji.push(`Mašina za sudove ugradna ${mas.sirina * 10}mm`);
     if (ima(e => e.rerna)) uredjaji.push("Ugradna rerna standardne mere");
     const sporet = (plan.praznine || []).find(p => p.sporet);
-    if (sporet) uredjaji.push(`Samostojeći šporet ${Math.round(sporet.sirina * 10)}mm (niša ${Math.round(sporet.sirina * 10)}mm, bez radne ploče iznad)`);
+    if (sporet) uredjaji.push(`Samostojeći šporet 600mm (niša ${Math.round(sporet.sirina * 10)}mm – po 5mm zazora sa strane, bez radne ploče iznad)`);
     else uredjaji.push("Ugradna ploča za kuvanje " + (o.plocaTip === "obicna" ? "obična (staklokeramička)" : "indukciona") + ", " + (o.ploca === "mala" ? "2 ringle, 300mm" : "4 ringle, 600mm") + (ima(e => e.rerna && e.tip !== "PLAKAR") ? " (iznad ugradne rerne)" : ""));
     if (ima(e => e.mikrotalasna)) uredjaji.push(`Ugradna mikrotalasna (niša ${NISA_MIKRO * 10}mm)` + (ima(e => e.kolona && e.mikrotalasna) ? " u stubu" : ""));
     const asp = plan.elementi.find(e => e.aspirator);

@@ -493,3 +493,11 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .list .birac-dezena .dezeni-skrol { max-height: 58vh; }
 .info-par { background: rgba(80, 160, 110, .14); border: 1px solid rgba(80, 160, 110, .5); border-radius: 10px; padding: 6px 9px; margin: 4px 0 6px; font-size: .78rem; line-height: 1.35; }
 .info-par button { margin-left: 6px; }
+/* odobrenje za SketchUp: dezen / traka sa kvačicom */
+.odobri-red { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-bottom: 1px solid var(--ivica); }
+.odobri-red img, .odobri-red .traka-uzorak { width: 54px; height: 38px; object-fit: cover; border-radius: 6px; flex: 0 0 auto; background: #444; }
+.odobri-red .traka-uzorak { height: 10px; background: linear-gradient(90deg, #8a8f96, #c9ccd1); }
+.odobri-red input { width: 22px; height: 22px; flex: 0 0 auto; }
+.upozorenje-mera { border: 1px solid #d2322d; background: rgba(210, 50, 45, .12); border-radius: 10px; padding: 8px; margin: 6px 0; display: flex; flex-direction: column; gap: 4px; }
+.upozorenje-mera .mera-red.greska span { white-space: normal; text-align: left; }
+.upozorenje-mera .mera-red.greska b { color: #ff8a80; }

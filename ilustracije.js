@@ -186,3 +186,54 @@ Object.assign(SLIKE, {
     stubRerna: v => SLIKE.rerna(da(v) ? "stub" : "ne"),
     gRucice: v => garderoberSpreda({ delovi: 2, ruc: da(v) }) + (da(v) ? "" : t(32, 25, "push", 7))
 });
+// ===== Crteži u razmeri (pitanja u merama): presek zida i frižider po upisanim merama =====
+// visine iz mera: radna, dno visećih (gornja ivica pločica), boks = 1/3 slobodnog prostora iznad pločica (350–500 mm), viseći = ostatak
+export function visineIzMera(m = {}) {
+    const r = v => Math.round(v * 10) / 10, H = Number(m.visina) || 260, radna = m.radnaVisina ?? m.plocice ?? 85;
+    const dno = m.plocice ? m.plocice + (m.plociceVisina || 60) : radna + 60;
+    const slob = H - 2 - 1.8 - dno;                                                  // plafon − 20 mm montaža − 18 mm deko lajsna
+    if (m.boksevi === "da") { const s = slob - 1.8, auto = r(Math.min(50, Math.max(35, s / 3))), boks = m.boksVisina > 0 ? m.boksVisina : auto; return { H, radna, dno, boks, boksAuto: auto, gornji: r(s - boks), slob: r(s) }; }
+    return { H, radna, dno, boks: 0, boksAuto: 0, gornji: m.gornjiVisina ?? 72, slob: r(slob) };
+}
+const RAZMERA = new Set(["visina", "radnaVisina", "gornjiVisina", "boksVisina", "boksDubina", "boksevi", "plocice", "plociceVisina", "plociceVrh", "plociceDebljina", "frizSirina", "frizVisina", "frizDubina", "frizider"]);
+const kotaV = (x, z1, z2, tekst, crvena, vel) => { const c = crvena ? ISTAK : "#8a8780", w = crvena ? vel / 6 : vel / 10;
+    return l(x, z1, x, z2, c, w) + l(x - vel / 3, z1, x + vel / 3, z1, c, w) + l(x - vel / 3, z2, x + vel / 3, z2, c, w) + t(x + vel * 0.5, (z1 + z2) / 2 + vel * 0.35, tekst, crvena ? vel * 1.25 : vel * 0.85, c, "start"); };
+const kotaH = (x1, x2, y, tekst, crvena, vel) => { const c = crvena ? ISTAK : "#8a8780", w = crvena ? vel / 6 : vel / 10;
+    return l(x1, y, x2, y, c, w) + l(x1, y - vel / 3, x1, y + vel / 3, c, w) + l(x2, y - vel / 3, x2, y + vel / 3, c, w) + t((x1 + x2) / 2, y - vel * 0.5, tekst, crvena ? vel * 1.25 : vel * 0.85, c); };
+const mmR = v => Math.round(v * 10) + "";
+function presekURazmeri(kljuc, m) {
+    const v = visineIzMera(m), H = v.H, Y = z => H - z, vel = H / 17, s = vel / 10;
+    const pl = m.plocice ? (m.plociceOdPoda === "da" ? [0, v.dno] : [m.plocice, v.dno]) : null;
+    const gD = 35, bD = (m.boksDubina || 45) + 2, zG = v.dno, zB = zG + v.gornji + 1.8;
+    let o = r(-8, 0, 8, H, ZID, ZID) + l(-8, H, 130, H, ZID, s * 4) + l(-8, 0, 130, 0, ZID, s * 4);                 // zid, pod, plafon
+    if (pl) o += r(0, Y(pl[1]), 1.2, pl[1] - pl[0], "#9ec3d8", "#5b8aa3");
+    o += r(0, Y(v.radna - 4), 58, v.radna - 14, BELO, IVICA) + r(0, Y(v.radna), 62, 4, RADNA, "#5f646b") + r(4, Y(10), 50, 10, "#3a3d42", "#2a2c30");   // donji, radna, cokla
+    if (m.gornji !== false) o += r(0, Y(zG + v.gornji), gD, v.gornji, BELO, IVICA);
+    if (v.boks) o += r(0, Y(zB - 1.8), gD, 1.8, DRVO, IVICA) + r(0, Y(zB + v.boks), bD, v.boks, BELO, IVICA);
+    o += r(0, Y((v.boks ? zB + v.boks : zG + v.gornji) + 1.8), (v.boks ? bD : gD) + 2, 1.8, DRVO, IVICA);       // deko lajsna
+    const x = 70, kote = [
+        ["radnaVisina", 0, v.radna, mmR(v.radna)],
+        ...(pl ? [["plocice", pl[0], pl[1], mmR(pl[1] - pl[0])]] : []),
+        ["gornjiVisina", zG, zG + v.gornji, mmR(v.gornji)],
+        ...(v.boks ? [["boksVisina", zB, zB + v.boks, mmR(v.boks)]] : []),
+        ["visina", 0, H, mmR(H)]];
+    const akt = { plociceVisina: "plocice", plociceVrh: "plocice", plociceDebljina: "plocice", boksevi: "boksVisina", boksDubina: "boksDub" }[kljuc] || kljuc;
+    kote.forEach(([k, z1, z2, tx], i) => { o += kotaV(k === "visina" ? 112 : x + (i % 2) * 18, Y(z2), Y(z1), tx, k === akt, vel); });
+    if (v.boks) o += kotaH(0, bD, Y(zB + v.boks) + vel * 1.6, mmR(bD - 2), akt === "boksDub", vel);
+    return { vb: `-12 -${vel * 2} 150 ${H + vel * 3}`, telo: o };
+}
+function frizURazmeri(kljuc, m) {
+    const w = m.frizSirina || 60, h = m.frizVisina || 186, d = m.frizDubina || 65, vel = h / 15, Y = z => h - z, x2 = w + vel * 5.5;
+    let o = l(-6, h, x2 + d + 10, h, ZID, vel / 6) + r(0, 0, w, h, METAL, "#6d7178", `rx="${w / 20}"`) + l(0, Y(h * 0.62), w, Y(h * 0.62), "#6d7178", vel / 8)
+        + r(x2, 0, d, h, METAL, "#6d7178", `rx="${w / 25}"`) + r(x2 - 6, 0, 3, h, ZID, ZID)
+        + t(w / 2, h + vel * 1.6, "spreda", vel * 0.8, "#8a8780") + t(x2 + d / 2, h + vel * 1.6, "sa strane", vel * 0.8, "#8a8780");
+    o += kotaH(0, w, -vel * 0.8, mmR(w), kljuc === "frizSirina", vel) + kotaV(w + 6, Y(h), Y(0), mmR(h), kljuc === "frizVisina", vel) + kotaH(x2, x2 + d, -vel * 0.8, mmR(d), kljuc === "frizDubina", vel);
+    return { vb: `-10 -${vel * 2.6} ${x2 + d + 24} ${h + vel * 5}`, telo: o };
+}
+export function iluURazmeri(kljuc, m, klasa = "ilu-velika") {
+    if (!RAZMERA.has(kljuc) || !m) return null;
+    let c; try { c = /^friz/.test(kljuc) ? frizURazmeri(kljuc, m) : presekURazmeri(kljuc, m); } catch (e) { console.error(e); return null; }
+    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", c.vb); svg.setAttribute("class", "ilu " + klasa); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    svg.innerHTML = c.telo; return svg;
+}

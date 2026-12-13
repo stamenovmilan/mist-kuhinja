@@ -23,6 +23,7 @@ export function postaviMere(o = {}) {
     // boksevi iznad gornjih (izbor korisnika): gornji ostaju 720 mm (ili upisana visina), boks popunjava do plafona − 20 − 18 lajsna, između njih deko maska 18 mm
     const boks = !!o.boksevi && o.gornji !== false;
     let gv = (o.gornjiVisina ?? "plafon") === "plafon" ? (boks ? ERGONOMIJA.gornjiVisina : vrhMax > 0 ? vrhMax - dno : 90) : ogranici(o.gornjiVisina, 40, 130, ERGONOMIJA.gornjiVisina);
+    if (boks && vrhMax > 0) { const slob = vrhMax - dno - MASKA_BOKSA, bh = Number(o.boksVisina) > 0 ? Math.min(80, Math.max(15, Number(o.boksVisina))) : Math.min(50, Math.max(35, slob / 3)); gv = slob - bh; }   // boks 1/3 prostora iznad pločica (350–500 mm), viseći ostatak
     if (vrhMax > 0) gv = Math.min(gv, vrhMax - dno);
     STANDARD.gornjiVisina = Math.round(Math.max(30, gv) * 10) / 10;
     const bv = Math.round(((vrhMax > 0 ? vrhMax : dno + STANDARD.gornjiVisina + MASKA_BOKSA + 35) - dno - STANDARD.gornjiVisina - MASKA_BOKSA) * 10) / 10;
@@ -118,7 +119,7 @@ export function napraviPlan(o) {
     const sudopera = element({ naziv: "Element sudopere 80", vrsta: "Element sudopere", sirina: 80, frontCount: 2, shelfCount: 0, hasSink: true });
     const masina = o.masina ? element({ naziv: `Mašina za sudove ${o.masina}`, vrsta: "Front mašine za sudove", sirina: o.masina, frontCount: 1, shelfCount: 0, masina: true }) : null;
     const ploca = o.rerna === "sporet"
-        ? { prazno: true, sporet: true, ploca: true, naziv: "Mesto za samostojeći šporet 60", vrsta: "Samostojeći šporet", sirina: 60 }   // niša 600 mm, bez radne ploče; aspirator iznad
+        ? { prazno: true, sporet: true, ploca: true, naziv: "Mesto za samostojeći šporet 61", vrsta: "Samostojeći šporet", sirina: 61 }   // šporet 600 mm + po 5 mm zazora sa strane = niša 610 mm, bez radne ploče; aspirator iznad
         : o.rerna === "donji"
         ? element({ naziv: "Element za rernu 60 (ploča iznad)", vrsta: "Element za ugradnu rernu", sirina: 60, dubina: DUBINA_UREDJAJA, frontCount: 0, drawerCount: 1, shelfCount: 0, rerna: true, ploca: true })
         : element({ naziv: "Fiokar ispod ploče 60", vrsta: "Fiokar", sirina: 60, frontCount: 0, drawerCount: 4, shelfCount: 0, ploca: true });
