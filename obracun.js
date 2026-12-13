@@ -4,7 +4,7 @@ import { primeniTable } from "./tabla.js";
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
 import { okovOsnovni, postaviRucice } from "./okov.js";
-import { STANDARD, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva } from "./plan.js";
+import { STANDARD, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, vfMere } from "./plan.js";
 
 export const KANT = { pvc: 100, abs: 200, abs242: 400 };       // din po metru (kant + kantovanje)
 export const PREVOZ_DIN_KM = 60;
@@ -68,6 +68,13 @@ export function visineFrontovaFioka(e) {                        // cm, odozgo na
 function delovi(e) {
     const W = e.sirina, H = e.visina, Dub = e.dubina, unutra = W - 2 * D;
     if (e.masina || e.deko) return { korpus: [], ledja: [] };
+    if (e.vertFioka) {                                                // vertikalna fioka: korpus + fioka (police, ogradice), sve u dezenu korpusa
+        const v = vfMere(e);
+        return { korpus: [["VF gornja/donja ploča", v.D, v.W, 2], ["VF stranica", v.H - 2 * D, v.D, 2],
+            ["VF fioka – gornja/donja ploča", v.Df, v.Wf, 2], ["VF fioka – prednja ploča (nosač fronta)", v.Hf - 2 * D, v.Wf, 1], ["VF fioka – zadnja ploča", v.Hf - 2 * D, v.Wf, 1],
+            ["VF fioka – bočna stranica", v.Hf - 2 * D, v.Df - 2 * D, 1], ["VF polica", v.Df - 2 * D, v.Wf - D, v.n], ["VF ogradica", v.Df - 2 * D, 5, v.n + 1]],
+            ledja: [["VF leđa (HDF)", v.W - 0.4, v.H - 0.4, 1]] };
+    }
     const k = [];
     // Stub – korpus sa nišama: podnica cele širine, stranice na njoj, pregrada iznad svake niše (rerna 595 mm, mikrotalasna 380 mm); bez leđa (vazduh)
     if (e.tip === "NISE") { k.push(...podnicaIStranice(W, H, Dub), ["pregrada niše", unutra, Dub, (e.rerna ? 1 : 0) + (e.mikrotalasna ? 1 : 0)]); return { korpus: k, ledja: [] }; }
@@ -111,6 +118,8 @@ export let SLEPI_ZAZOR = 5;      // cm: vidljiva vrata slepog korpusa uža (otva
 const ASP_JEDNA_VRATA_MAX = 60;
 function frontovi(e) {
     // bočna deko maska: u dezenu fronta, visina korpusa + cokla, širina bočne stranice + 3 mm lesonit + 20 mm vrata
+    if (e.vertFioka) { const v = vfMere(e), nm = (e.vfMaskaL ? 1 : 0) + (e.vfMaskaD ? 1 : 0);   // front (fuga 1,5 mm u krug) + vertikalne deko maske (visina H, do ravni fronta)
+        return [[v.W - FUGA, v.H - FUGA, 1], ...(nm ? [[DEKO_MASKA_DUB, v.H, nm]] : [])]; }
     if (e.prozorDno) return [[e.sirina, e.dubina + 0.3 + 2, 1]];          // donja deko maska iznad prozora: širina × dubina bočnih maski
     if (e.deko) return [[e.gornjiDeko ? e.dubina + 0.3 + 2 : DEKO_MASKA_DUB, e.gornjiDeko ? e.visina : e.visina + COKLA, 1]];   // donja i visoka: 603 mm   // gornja: visina gornjeg + lajsna
     const slepo = e.slepoCm ? e.slepoCm + (e.tip === "DONJI" ? SLEPI_ZAZOR : 0) : 0;

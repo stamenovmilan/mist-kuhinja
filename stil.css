@@ -519,3 +519,5 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .standard-red { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
 .standard-red > .cip { min-height: 46px; padding: 8px 16px; font-size: 1rem; }
 .standard-red > .polje { flex: 1 1 160px; margin: 0; }
+/* uređaj bez GitHub veze: upozorenje na početnom ekranu */
+.upozorenje-github { border: 2px solid #e8912d; background: rgba(232,145,45,.12); padding: 10px 12px; margin: 8px 0; }

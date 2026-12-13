@@ -108,7 +108,22 @@ export function napraviPlan(o) {
     // Stub (od poda do plafona): ugradna rerna u stubu i/ili ugradna mikrotalasna; ostava (visokar) može pored njega
     const rernaUStubu = o.rerna === "stub" || o.rerna === "visokar", mikroUStubu = o.mikrotalasna === "ugradna" || (o.rerna === "visokar" && o.mikrotalasna == null);
     if (rernaUStubu || mikroUStubu) zidA.levo.push(stubElement(vVis, rernaUStubu, mikroUStubu, 60, o.mikroNisa > 20 ? { stubMikroNisa: o.mikroNisa } : null));   // niša mikrotalasne iz mera (380 / 450)
+    if (o.vf === "samostalno" && o.vfVar === "B") { const zv = zidovi.find(x => x.kljuc === (o.vfZid || "A")) || zidA; if (o.vfKraj === "desno") zv.desno.push(vfOdPoda(o)); else zv.levo.unshift(vfOdPoda(o)); }   // vertikalna fioka od dna do vrha na kraju zida
     if (o.visokar) zidA.levo.push(element({ naziv: "Visokar 60", vrsta: "Visokar (ostava)", tip: "PLAKAR", sirina: 60, visina: vVis, frontCount: 2, shelfCount: 4 }));
+    if (o.vf === "visokar") {                                         // vertikalna fioka u sklopu sa visokarom
+        const W = vfSirinaIz(o), desno = o.vfStrana !== "levo", stubE = zidA.levo.find(e => e.kolona), frizE = kraj.desno.find(e => e.vrataPoVisini);
+        const uzStub = o.vfUz !== "friz" && stubE, vis = uzStub ? stubE : frizE;
+        if (uzStub && o.vfPod !== "da") {                              // ne od poda: zajednički donji korpus stuba ispod stuba i fioke, bez maske između
+            const Wf = Number(o.vfVisina) > 20 || Number(o.vfDubina) > 20 ? W : W;
+            stubE.vfSklop = { W: Wf, strana: desno ? "desno" : "levo", visina: Number(o.vfVisina) > 20 ? Number(o.vfVisina) : null, dubina: Number(o.vfDubina) > 20 ? Number(o.vfDubina) : null };
+            stubE.sirina = Math.round((stubE.sirina + Wf) * 10) / 10; stubE.naziv = stubE.naziv + ` + vertikalna fioka ${Math.round(Wf * 10)}`;
+        } else if (vis) {                                              // od poda: sopstvene nogice, naslonjena na visokar (bez maske između), maska spolja
+            const e = vfElement(o, W, vVis, STANDARD.nogice, !desno, desno, desno ? "desno" : "levo", `Vertikalna fioka ${Math.round(W * 10)} (od poda)`, vis.dubinaRucna > 20 ? vis.dubinaRucna : vis.dubina || STANDARD.visokarDubina);
+            e.vfSklop = true; e.odPoda = true;
+            const niz = uzStub ? zidA.levo : kraj.desno, i = niz.indexOf(vis);
+            niz.splice(desno ? i + 1 : i, 0, e);
+        }
+    }
     if (L) zidA.desno.push(element({ naziv: `Ugaoni element (slepi ugao) ${UGAO.donjiSirina}`, vrsta: "Donji ugaoni – slepi ugao", sirina: UGAO.donjiSirina,
         frontCount: 1, slepiUgao: 1, slepoCm: UGAO.donjiSlepo, shelfCount: 1, ugao: true, slepoDesno: true }));
     if (U) zidB.desno.push(element({ naziv: `Ugaoni element (slepi ugao) ${UGAO.donjiSirina}`, vrsta: "Donji ugaoni – slepi ugao", sirina: UGAO.donjiSirina,
@@ -248,13 +263,20 @@ export const VAZDUH_RERNE = 5;
 export const DUBINA_UREDJAJA = 51;                                    // korpus za ugradnu rernu i mikrotalasnu: 510 mm (vazduh iza), front u ravni sa ostalima
 export function deloviStuba(e) {
     const dub0 = e.dubina || STANDARD.visokarDubina, odmak0 = odmakDoMaske(dub0);
-    return (e.delovi || []).map(d => {
+    const sk = e.vfSklop, vfW = sk ? sk.W : 0, sW = e.sirina - vfW, xS = e.x + (sk && sk.strana === "levo" ? vfW : 0);   // sklop sa vertikalnom fiokom: donji korpus cele širine
+    const delovi = (e.delovi || []).map(d => {
         const uredjaj = d.deo === "nise" && (d.rerna || d.mikrotalasna);
         const vazduh = uredjaj ? Math.max(0, dub0 - DUBINA_UREDJAJA) : e.rerna && (d.deo === "donji" || d.deo === "gornji") ? VAZDUH_RERNE : 0;
         return { ...e, ...d, tip: TIP_DELA[d.deo], kolona: false, delovi: null, stubDeo: d.deo, uStubu: true, stubNaziv: e.naziv,
+            ...(sk && d.deo !== "donji" ? { sirina: sW, x: xS } : {}),
             dubina: dub0 - vazduh, odmak: odmak0 + vazduh, vazduhRerne: vazduh || 0,
             rerna: d.deo === "nise" && !!d.rerna, mikrotalasna: d.deo === "nise" && !!d.mikrotalasna, led: false, ledM: 0 };
     });
+    if (sk) { const d1 = (e.delovi || []).find(d => d.deo === "donji"), z0 = STANDARD.nogice + (d1 ? d1.visina : 0);   // fioka na zajedničkom korpusu, do vrha stuba, bez maske prema stubu
+        delovi.push({ ...e, naziv: `Vertikalna fioka ${Math.round(vfW * 10)} (uz stub)`, vrsta: "Vertikalna fioka", tip: "VFIOKA", vertFioka: true, kolona: false, delovi: null, stubDeo: "vf", uStubu: true, stubNaziv: e.naziv,
+            sirina: vfW, vfSirina: vfW, x: e.x + (sk.strana === "levo" ? 0 : sW), zOd: z0, visina: sk.visina || Math.round((STANDARD.nogice + e.visina - z0) * 10) / 10, dubina: sk.dubina || dub0, odmak: odmak0,
+            vfMaskaL: false, vfMaskaD: false, vfOtvor: sk.strana, frontCount: 0, drawerCount: 0, shelfCount: 0, rerna: false, mikrotalasna: false, led: false, ledM: 0 }); }
+    return delovi;
 }
 export const razlozi = lista => lista.flatMap(e => e && e.kolona ? deloviStuba(e) : [e]);
 
@@ -278,7 +300,9 @@ function saDekoMaskama(red, z) {
         const slobodanLevo = jeDonji(e) && !e.ugao && ((i === 0 && !(z.pocetak > 0)) || (pre && pre.prazno && !pre.maska && !pre.frizRam));
         const slobodanDesno = jeDonji(e) && !e.ugao && ((i === r.length - 1) || (posle && posle.prazno && !posle.maska && !posle.frizRam));
         if (slobodanLevo) out.push(dekoMaska());
-        if (visokiSaMaskama(e)) { out.push(dekoMaska(e), e, dekoMaska(e)); return; }   // frižider i ostava: maske sa obe strane
+        if (e.vertFioka) { out.push(e); return; }                    // vertikalna fioka: deko maske su deo elementa (po izboru)
+        if (visokiSaMaskama(e)) { const bezL = pre && pre.vertFioka && pre.vfSklop, bezD = posle && posle.vertFioka && posle.vfSklop;   // fioka od poda uz visokar: bez maske između
+            out.push(...(bezL ? [] : [dekoMaska(e)]), e, ...(bezD ? [] : [dekoMaska(e)])); return; }   // frižider i ostava: maske sa obe strane
         out.push(e);
         if (slobodanDesno) out.push(dekoMaska());
     });
@@ -334,6 +358,7 @@ function zavrsi(zidovi, o) {
         z.gornjiRed.forEach(g => { const v = (o.vrataGornjih || {})[z.kljuc + ":" + (g.x0 ?? Math.round(g.x))]; if (v && !g.ugao && !g.deko) { g.frontCount = v; if (g.aspirator) return; g.naziv = `Gornji ${v > 1 ? "dvokrilni" : "jednokrilni"} ${g.sirina}`; g.vrsta = v > 1 ? "Gornji dvokrilni" : "Gornji jednokrilni"; } });
         if (imaBoks(z)) dodajBokseve(z, o); else if (STANDARD.boksevi) { z.bezBokseva = true; gornjiDoVrha(z); }
     }
+    dodajVertFioku(zidovi, o);                                         // vertikalna fioka na radnoj ploči (uz visokar ili samostalno)
     const sve = zidovi.flatMap(z => z.donjiRed), gornjiSvi = zidovi.flatMap(z => z.gornjiRed);
     return {
         uloge: Array.isArray(o.ulogeZidova) && o.ulogeZidova.length === zidovi.length ? Object.fromEntries(zidovi.map((z, i) => [z.kljuc, o.ulogeZidova[i]])) : null,
@@ -437,7 +462,7 @@ function korpusIznadFrizidera(e) {
 function napraviGornji(z, o) {
     z.gornjiRed = [];
     for (const e of z.donjiRed) {
-        if (e.deko) continue;                                        // iznad bočne deko maske nema gornjeg
+        if (e.deko || e.vertFioka) continue;                         // iznad bočne deko maske i vertikalne fioke (od poda) nema gornjeg
         if (o.gornji === false && !e.frizider) continue;            // bez gornjih: ostaje samo korpus iznad frižidera
         if (e.frizider || (e.prazno && /frižider/i.test(e.naziv || ""))) { const k = korpusIznadFrizidera(e); if (k) { k.zid = z.kljuc; z.gornjiRed.push(k); } continue; }
         if ((e.prazno && !e.maska && !e.sporet) || e.tip === "PLAKAR" || e.maska) continue;   // iznad samostojećeg šporeta ide aspirator
@@ -654,6 +679,84 @@ export function promeniSirinu(e, sirina) {
 export const MASKA_ASPIRATORA = 4;
 const ASPIRATOR_SIRINA = () => 60;                                   // pravilo korisnika: korpus za aspirator je uvek 600 mm spoljne mere
 const gornjiDno = () => STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak;
+// ===== Vertikalna fioka (izvlačna polica za tegle i flaše) – pravila korisnika (prompt_vertikalna_fioka.md) =====
+// Korpus 18 mm: gornja i donja ploča preko stranica (D × W), stranice (H − 36) × D, HDF (H − 4) × (W − 4), front naležući (H − 3) × (W − 3) ide sa fiokom.
+// Fioka: 13 mm od unutrašnjosti korpusa svuda (klizači): Wf = W − 62, Hf = H − 62, Df = D − 10; police tako da je svetla visina pregrade 280–320 mm.
+// Uz visokar (stub ili frižider) fioka stoji na radnoj ploči do vrha visećih, ispod je običan donji element; samostalno: na radnoj ploči ili od dna donjih do vrha visećih.
+// Deko maska (dezen fronta) na slobodnoj strani – uz visokar uvek, samostalno od poda po izboru (obe, leva, desna).
+export const VF = { min: 25, max: 40, pod: 30, dubina: 51, zazor: 1.3, hMin: 28, hMax: 32 };
+export function vfPolice(Hu) {                                       // Hu = Hf − 36 mm (cm) → broj polica n i svetla visina pregrade h
+    const h = n => (Hu - D18 * n) / (n + 1);
+    let best = null;
+    for (let n = 0; n <= 12; n++) { const v = h(n); if (v >= VF.hMin && v <= VF.hMax) return { n, h: Math.round(v * 100) / 100, uOpsegu: true };
+        const d = v < VF.hMin ? VF.hMin - v : v - VF.hMax; if (!best || d < best.d) best = { n, h: Math.round(v * 100) / 100, d }; }
+    return { n: best.n, h: best.h, uOpsegu: false };
+}
+const D18 = 1.8;
+export function vfMere(e) {                                         // mere korpusa i fioke (cm)
+    const W = e.vfSirina, H = e.visina, Dk = e.dubina || VF.dubina, Wf = W - 2 * D18 - 2 * VF.zazor, Hf = H - 2 * D18 - 2 * VF.zazor, Df = Dk - 1, Hu = Hf - 2 * D18;
+    const p = vfPolice(Hu);
+    const police = Array.from({ length: p.n }, (_, i) => Math.round((VF.zazor + 3 * D18 + (i + 1) * p.h + i * D18) * 100) / 100);   // donja ivica police od dna korpusa: 13 + 18 + 18 + i·h + (i − 1)·18
+    const klizaci = []; for (let z = 10; z <= Hf - 5; z += 40) klizaci.push(z);   // bočni klizači od dna fioke: 100, 500, 900 … mm
+    return { W, H, D: Dk, Wf, Hf, Df, Hu, n: p.n, h: p.h, uOpsegu: p.uOpsegu, police, klizaci };
+}
+function vfElement(o, W, H, z0, maskaL, maskaD, otvor, naziv, dubina = STANDARD.visokarDubina) {   // dubina kao visokar, front u ravni sa visokarom; ručno upisana visina i dubina imaju prednost
+    if (Number(o.vfVisina) > 20) H = Number(o.vfVisina); if (Number(o.vfDubina) > 20) dubina = Number(o.vfDubina);
+    const sir = Math.round((W + (maskaL ? D18 : 0) + (maskaD ? D18 : 0)) * 10) / 10;
+    return element({ naziv: naziv || `Vertikalna fioka ${Math.round(W * 10)}`, vrsta: "Vertikalna fioka", tip: "VFIOKA", vertFioka: true, sirina: sir, vfSirina: W, visina: Math.round(H * 10) / 10, zOd: z0,
+        dubina, frontCount: 0, drawerCount: 0, shelfCount: 0, vfMaskaL: !!maskaL, vfMaskaD: !!maskaD, vfOtvor: otvor });
+}
+const vfSirinaIz = o => Math.min(VF.max, Math.max(VF.min, Number(o.vfSirina) || VF.pod));
+const vrhVisecih = () => gornjiDno() + STANDARD.gornjiVisina + (STANDARD.boksevi ? MASKA_BOKSA + STANDARD.boksVisina : 0);   // ima bokseva: do vrha bokseva (i zid bez bokseva – viseći idu do te linije)
+// fioka na radnoj ploči (u gornjem redu): od x0 do x1 zauzima mesto, gornji koji se preklapaju se skraćuju (ili uklanjaju ako ostanu uži od 15 cm)
+function vfNaRadnoj(z, e, x0) {
+    e.x = Math.round(x0 * 10) / 10; e.zid = z.kljuc;
+    const x1 = e.x + e.sirina, ostaju = [];
+    for (const g of z.gornjiRed) {
+        const a = g.x, b = g.x + g.sirina;
+        if (b <= e.x + 0.05 || a >= x1 - 0.05) { ostaju.push(g); continue; }
+        const levo = Math.max(0, e.x - a), desno = Math.max(0, b - x1);
+        if (g.deko || g.ugao || Math.max(levo, desno) < 15) continue;     // i boks iznad fioke: skraćuje se (fioka ide do vrha bokseva)
+        const w = Math.round(Math.max(levo, desno) * 10) / 10;
+        if (levo >= desno) g.sirina = w; else { g.x = Math.round(x1 * 10) / 10; g.sirina = w; }
+        g.naziv = g.boks ? String(g.naziv || "").replace(/^Boks [\d.]+/, "Boks " + w) : String(g.naziv || "").replace(/\d+(\.\d+)?\s*$/, String(w)); ostaju.push(g);
+    }
+    z.gornjiRed = [...ostaju, e].sort((p, q) => p.x - q.x);
+}
+// postavljanje posle gornjeg reda (zavrsi): uz visokar ili samostalno na radnoj ploči
+function dodajVertFioku(zidovi, o) {
+    if (!o.vf || o.vf === "ne") return;
+    const W = vfSirinaIz(o), z0 = STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina;
+    if (o.vf === "visokar") return;                                   // uz visokar: sklop sa stubom ili od poda (napraviPlan)
+    if (o.vf === "visokar_staro") {
+        const jeVisokar = e => o.vfUz === "friz" ? (e.vrataPoVisini || e.frizRam || (e.prazno && /frižider/i.test(e.naziv || ""))) : e.kolona;
+        for (const z of zidovi) {
+            const i = z.donjiRed.findIndex(jeVisokar); if (i < 0) continue;
+            let a = i, b = i;                                             // visokar sa svojim deko maskama
+            while (a > 0 && z.donjiRed[a - 1].deko && z.donjiRed[a - 1].visoki) a--;
+            while (b < z.donjiRed.length - 1 && z.donjiRed[b + 1].deko && z.donjiRed[b + 1].visoki) b++;
+            const desno = o.vfStrana !== "levo", H = vrhVisecih(z) - z0;
+            const vis = z.donjiRed[i], e = vfElement(o, W, H, z0, !desno, desno, desno ? "desno" : "levo", null, vis.dubinaRucna > 20 ? vis.dubinaRucna : vis.dubina || STANDARD.visokarDubina);   // maska na slobodnoj strani, otvor suprotno od visokara; dubina kao visokar
+            e.uzVisokar = true;
+            const x0 = desno ? z.donjiRed[b].x + z.donjiRed[b].sirina : z.donjiRed[a].x - e.sirina;
+            vfNaRadnoj(z, e, x0); return;
+        }
+        return;
+    }
+    const z = zidovi.find(x => x.kljuc === (o.vfZid || "A")) || zidovi[0];
+    if (o.vfVar === "B") return;                                      // od dna do vrha: već u donjem redu (napraviPlan)
+    const desniKraj = o.vfKraj === "desno", H = vrhVisecih(z) - z0;
+    const e = vfElement(o, W, H, z0, !desniKraj, desniKraj, desniKraj ? "levo" : "desno");   // maska na kraju zida, otvor ka kuhinji
+    const red = z.donjiRed.filter(x => !x.prazno || x.maska);
+    if (!red.length) return;
+    vfNaRadnoj(z, e, desniKraj ? red[red.length - 1].x + red[red.length - 1].sirina - e.sirina : red[0].x);
+}
+// od dna donjih do vrha visećih (samostalno, varijanta B): element u donjem redu na kraju zida, maske po izboru
+function vfOdPoda(o) {
+    const W = vfSirinaIz(o), z0 = STANDARD.nogice, H = vrhVisecih() - z0;
+    const m = o.vfMaske || "obe", desniKraj = o.vfKraj === "desno";
+    const e = vfElement(o, W, H, z0, m === "obe" || m === "levo", m === "obe" || m === "desno", desniKraj ? "levo" : "desno"); e.odPoda = true; return e;   // od poda: sopstvene nogice
+}
 function gornjiEl(o, sirina, x, asp) {
     sirina = Math.round(sirina * 10) / 10;                         // bez ostataka zaokruživanja u nazivu (npr. 29.2000000001)
     return element({

@@ -27,7 +27,8 @@ const ARTIKLI = {
     ledM: ["LED traka (po m)", "LED traka 12 V, cena po metru (navesti boju i snagu W/m)", "m"],
     ledProfil: ["LED profil (po m)", "Aluminijumski LED profil za nameštaj, cena po metru", "m"],
     ledNapajanje: ["LED napajanje 12V", "LED napajanje 12 V, proveriti snagu u W", "kom"],
-    ledDaljinski: ["Daljinska kontrola LED", "LED dimer DC12–24 V", "kom"]
+    ledDaljinski: ["Daljinska kontrola LED", "LED dimer DC12–24 V", "kom"],
+    vfKlizac: ["Klizač vertikalne fioke", "Klizač za vertikalnu izvlačnu fioku (2 na dnu + bočni na 100, 500, 900 … mm)", "kom"]
 };
 let rucice = true; // „Frontovi imaju ručice“ (pamti se u modelu, ide u fajl, aplikacija ga preuzima)
 
@@ -63,6 +64,15 @@ function okovOsnovni(e) {
     // Mašina za sudove: samo front (bez elementa) – ručica sa 2 šrafa, ako kuhinja ima ručice.
     if (e.masina) {
         if (rucice) { dodaj("rucice", fr * k); dodaj("srucica", fr * 2 * k); }
+        return L;
+    }
+    // Vertikalna fioka: 2 klizača na dnu + bočni na 100, 500, 900 … mm od dna fioke (Hf = H − 62 mm); front ide sa fiokom (1 ručica)
+    if (e.vertFioka) {
+        const Hf = (Number(e.visina) || 0) - 6.2, bocni = Hf > 15 ? Math.floor((Hf - 15) / 40) + 1 : 0;
+        dodaj("vfKlizac", (2 + bocni) * k);
+        if (rucice) { dodaj("rucice", k); dodaj("srucica", 2 * k); } else dodaj("push", k);
+        if (e.odPoda) { dodaj("nogice", 4 * k); dodaj("s418", 16 * k); }      // od poda: sopstvene nogice
+        dodaj("s450", 14 * k); dodaj("s430", 15 * k); dodaj("s164", (2 + bocni) * 6 * k);
         return L;
     }
     const kliz = {};

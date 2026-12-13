@@ -264,3 +264,29 @@ SLIKE.masinaTip = v => { const sam = v === "samostojeca";
         + (sam ? r(22.3, 24, 19.4, 17.5, "#e9e6e1", "#8a8780") + r(22.3, 24, 19.4, 3.5, "#cfcac2", "#8a8780") + l(27, 25.8, 37, 25.8, "#6d7178", 1.2) + t(32, 35, "aparat", 4.6, "#555")
             : donjiSpreda(22, 20, false) + l(27, 26.5, 37, 26.5, "#3d2b14", 1.4) + t(32, 35, "front", 4.6, "#3d2b14"))
         + t(32, 14, sam ? "samostojeća" : "ugradna", 6); };
+// ===== vertikalna fioka (tegle, flaše): spreda – visokar (siv), fioka (narandžasta), maska (tamnije drvo), radna ploča, viseći =====
+const VFB = "#f0997b", VFS = "#993c1d";
+const vfScena = ({ uz = null, strana = "desno", var_ = "A", kraj = "levo", maske = "obe", nema = false } = {}) => {
+    let o = l(2, 42, 62, 42, ZID, 1.2) + r(4, 26, 56, 15, DRVO) + r(3, 24, 58, 2, RADNA, "#5f646b") + r(4, 3, 56, 11, DRVO);   // donji, radna, viseći
+    if (nema) return o + t(32, 21, "nema", 6);
+    const vf = (x, y0, h, mL, mD) => (mL ? r(x - 2, y0, 2, h, "#b8894a") : "") + r(x, y0, 8, h, VFB, VFS) + l(x + (strana === "levo" ? 2 : 6), y0 + 4, x + (strana === "levo" ? 2 : 6), y0 + 9, VFS, 1.2) + (mD ? r(x + 8, y0, 2, h, "#b8894a") : "");
+    if (uz) { const xs = strana === "levo" ? 46 : 4; o += r(xs, 3, 14, 38, "#e9e6e1", APARAT) + t(xs + 7, 24, uz === "friz" ? "friž." : "stub", 4.5, APARAT);
+        o += strana === "levo" ? vf(36, 3, 21, true, false) : vf(20, 3, 21, false, true); return o; }
+    const y0 = var_ === "B" ? 3 : 3, h = var_ === "B" ? 38 : 21, x = kraj === "desno" ? 52 : 4;
+    if (var_ === "B") o = l(2, 42, 62, 42, ZID, 1.2) + r(14, 26, 46, 15, DRVO) + r(13, 24, 48, 2, RADNA, "#5f646b") + r(14, 3, 46, 11, DRVO);
+    const xb = var_ === "B" ? (kraj === "desno" ? 50 : 4) : x;
+    return o + vf(xb + (maske === "obe" || maske === "levo" ? 2 : 0), y0, h, var_ === "B" ? (maske === "obe" || maske === "levo") : kraj !== "desno", var_ === "B" ? (maske === "obe" || maske === "desno") : kraj === "desno");
+};
+Object.assign(SLIKE, {
+    vf: v => v === "visokar" ? vfScena({ uz: "stub" }) : v === "samostalno" ? vfScena({}) : vfScena({ nema: true }),
+    vfUz: v => vfScena({ uz: v }),
+    vfStrana: v => vfScena({ uz: "stub", strana: v }),
+    vfVar: v => vfScena({ var_: v }),
+    vfZid: (v, o) => SLIKE.zid(v, o),
+    vfKraj: v => vfScena({ kraj: v }),
+    vfMaske: v => vfScena({ var_: "B", maske: v })
+});
+// vertikalna fioka uz stub: na zajedničkom korpusu (ispod stuba i fioke isti donji korpus) ili od poda (svoje nogice)
+SLIKE.vfPod = v => { let o = l(2, 42, 62, 42, ZID, 1.2) + r(4, 3, 2, 38, "#b8894a") + r(6, 3, 22, 22, "#e9e6e1", APARAT) + t(17, 15, "stub", 4.5, APARAT);
+    if (v === "da") return o + r(6, 25, 22, 15, DRVO) + r(28, 3, 10, 37, VFB, VFS) + r(38, 3, 2, 38, "#b8894a") + r(6, 40, 32, 2, "#444441", "#444441");
+    return o + r(28, 3, 10, 22, VFB, VFS) + r(38, 3, 2, 38, "#b8894a") + r(6, 25, 32, 15, DRVO) + l(6, 30, 38, 30, IVICA, .6) + l(6, 35, 38, 35, IVICA, .6) + r(6, 40, 32, 2, "#444441", "#444441"); };

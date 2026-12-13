@@ -832,7 +832,7 @@ Nova verzija je učitana (restart nije potreban).")
       dim = [x1 - x0, y1 - y0, z1 - z0].map { |v| v.round(2) }
       naziv = d["naziv"].to_s.strip
       naziv = "ploča" if naziv.empty?
-      kljuc = [naziv, dim, d["mat"], (d["kant"] || {}).values_at("d1", "d2", "s1", "s2"), "v2"].to_s
+      kljuc = [naziv, dim, d["mat"], (d["kant"] || {}).values_at("d1", "d2", "s1", "s2"), "v3"].to_s
       defn = definicije[kljuc] ||= begin
         model = Sketchup.active_model
         df = model.definitions.add(naziv)
@@ -868,12 +868,24 @@ Nova verzija je učitana (restart nije potreban).")
         n = f.normal
         if n.parallel?(ose[sir])
           ime = n.samedirection?(ose[sir]) ? k["d1"] : k["d2"]
+          smer = ose[duz]
         elsif n.parallel?(ose[duz])
           ime = n.samedirection?(ose[duz]) ? k["s1"] : k["s2"]
+          smer = ose[sir]
         else
           next
         end
-        f.material = mats[ime] if ime && mats[ime]
+        m = ime && mats[ime]
+        next unless m
+        f.material = m
+        next unless m.texture
+        begin                                                  # tekstura goda kant trake ide po dužini ivice
+          p0 = f.vertices.first.position
+          p1 = p0.offset(smer, m.texture.width)
+          f.position_material(m, [p0, [0, 0], p1, [1, 0]], true)
+        rescue StandardError
+          nil
+        end
       end
     end
 
