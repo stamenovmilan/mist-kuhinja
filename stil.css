@@ -521,3 +521,18 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .standard-red > .polje { flex: 1 1 160px; margin: 0; }
 /* uređaj bez GitHub veze: upozorenje na početnom ekranu */
 .upozorenje-github { border: 2px solid #e8912d; background: rgba(232,145,45,.12); padding: 10px 12px; margin: 8px 0; }
+
+/* ===== Skrol svuda (korisnik 14.12.2026): ništa se ne seče – kad sadržaj ne staje u prozor, ekran se skroluje gore-dole ===== */
+.ekran-telo, .ekran-telo[data-korak] { overflow-y: auto !important; overflow-x: hidden !important; }
+.list-telo { overflow-y: auto !important; }
+.list { max-height: 100dvh; }
+@media (min-width: 1000px) and (min-height: 520px) {
+    /* desna kolona raste koliko treba (umesto da se seče); nacrt levo ostaje na mestu dok se desno skroluje */
+    .ekran-telo[data-korak]:not([data-korak="dezeni"]) { grid-template-rows: repeat(8, max-content) auto; }
+    .ekran-telo[data-korak]:not([data-korak="dezeni"]) > .rasiri { position: sticky; top: 0; align-self: start; height: calc(100dvh - 190px); min-height: 220px; }
+    .ekran-telo[data-korak="mere"] > .mera-forma { overflow: visible; }
+    /* otvoren editor elementa ispod nacrta: nacrt zadržava veličinu, editor se vidi ceo, skroluje se ceo ekran */
+    .ekran-telo[data-korak] > .rasiri:has(.editor-korpusa) { position: static; height: auto; }
+    .ekran-telo[data-korak] > .rasiri:has(.editor-korpusa) .crtez { flex: 0 0 auto; height: max(240px, calc(100dvh - 420px)); }
+    .ekran-telo[data-korak] > .rasiri .editor-korpusa { max-height: none; overflow: visible; }
+}
