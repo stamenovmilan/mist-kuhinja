@@ -596,10 +596,12 @@ Nova verzija je učitana (restart nije potreban).")
 
 
     # ---------- ceo SketchUp model uz projekat (GitHub: skp/<id>.skp) – na drugom računaru „⬇ Uvezi u SketchUp“ ubacuje isti model ----------
-    def posalji_skp(id)
-      id = id.to_s
+    def posalji_skp(arg)
+      j = arg.to_s.start_with?("{") ? JSON.parse(arg.to_s) : { "id" => arg.to_s }   # aplikacija šalje { id, naziv } (stara samo id)
+      id = j["id"].to_s
       raise "Neispravan projekat." unless id =~ /\A[\w-]+\z/
       model = Sketchup.active_model
+      naziv = j["naziv"].to_s.empty? ? model.title.to_s : j["naziv"].to_s
       put = File.join(Dir.tmpdir, "mist_#{id}.skp")
       model.save_copy(put)
       podaci = File.binread(put)
@@ -607,7 +609,11 @@ Nova verzija je učitana (restart nije potreban).")
       raise "Model je veći od 60 MB – GitHub ga ne prima (očistite model: Window → Model Info → Statistics → Purge Unused)." if podaci.bytesize > 60 * 1024 * 1024
       gput = "/contents/skp/#{id}.skp"
       staro = (github(gput) rescue nil)
-      github(gput, :put, { message: "MiSt SketchUp model: #{model.title}", content: Base64.strict_encode64(podaci), sha: staro.is_a?(Hash) ? staro["sha"] : nil }.compact)
+      github(gput, :put, { message: "MiSt SketchUp model: #{naziv}", content: Base64.strict_encode64(podaci), sha: staro.is_a?(Hash) ? staro["sha"] : nil }.compact)
+      mput = "/contents/skp/#{id}.json"                    # naziv i datum za listu u meniju „Preuzmi model…“
+      mstaro = (github(mput) rescue nil)
+      meta = JSON.generate({ "naziv" => naziv, "sacuvano" => Time.now.utc.iso8601, "vel" => podaci.bytesize })
+      github(mput, :put, { message: "MiSt SketchUp model (naziv): #{naziv}", content: Base64.strict_encode64(meta), sha: mstaro.is_a?(Hash) ? mstaro["sha"] : nil }.compact) rescue nil
       @dlg.execute_script("window.mistSkpPoslat && window.mistSkpPoslat(#{JSON.generate(id)}, #{podaci.bytesize})") if @dlg
     rescue StandardError => e
       if @dlg then @dlg.execute_script("window.mistSkpPoslat && window.mistSkpPoslat(#{JSON.generate(id.to_s)}, 0, #{JSON.generate(e.message)})")
@@ -636,6 +642,31 @@ Nova verzija je učitana (restart nije potreban).")
       begin model.abort_operation rescue nil end if model
       UI.messagebox("Uvoz modela nije uspeo:\n#{e.message}")
     end
+
+    # Extensions → MiSt → „Preuzmi model sa GitHub-a i ubaci u SketchUp…“: lista modela poslatih uz projekte (skp/), bez otvaranja aplikacije
+    def preuzmi_model_sa_githuba
+      sve = github("/contents/skp") || []
+      lista = sve.select { |f| f["name"].to_s.end_with?(".skp") }
+      return UI.messagebox("Na GitHub-u još nema SketchUp modela.\nNa računaru gde je model nacrtan: u aplikaciji otvorite projekat → „⬆ Pošalji ovaj SketchUp model uz projekat“.") if lista.empty?
+      meta = {}
+      sve.each do |f|
+        next unless f["name"].to_s.end_with?(".json")
+        meta[f["name"].sub(/\.json\z/, "")] = (JSON.parse(github("/contents/skp/#{URI.encode_www_form_component(f['name'])}", :get, nil, true)) rescue {})
+      end
+      stavke = lista.map do |f|
+        id = f["name"].sub(/\.skp\z/, ""); m = meta[id] || {}
+        [id, m["naziv"].to_s.empty? ? id : m["naziv"].to_s, m["sacuvano"].to_s[0, 10], (f["size"].to_f / 1048576).round(1)]
+      end
+      stavke.sort_by! { |s| s[2] }.reverse!
+      imena = stavke.each_with_index.map { |s, i| "#{i + 1}. #{s[1]} (#{[s[2], "#{s[3]} MB"].reject(&:empty?).join(', ')})".tr("|", "/") }
+      izbor = UI.inputbox(["Model"], [imena.first], [imena.join("|")], "Preuzmi model sa GitHub-a i ubaci u SketchUp")
+      return unless izbor
+      s = stavke[imena.index(izbor[0])]
+      uvezi_skp(JSON.generate({ "id" => s[0], "naziv" => s[1] }))
+    rescue StandardError => e
+      UI.messagebox("Preuzimanje modela nije uspelo:\n#{e.message}")
+    end
+
     def uvezi_iz_fajla
       put = UI.openpanel("Izaberi projekat MiSt Nameštaj", nil, "MiSt projekat (*.mist;*.json)|*.mist;*.json||")
       return unless put
@@ -1330,6 +1361,7 @@ Nova verzija je učitana (restart nije potreban).")
       meni.add_separator
       meni.add_item("Uvezi projekat iz fajla (.mist)…") { MiSt::Kuhinja.uvezi_iz_fajla }
       meni.add_item("Uvezi projekat sa GitHub-a…") { MiSt::Kuhinja.uvezi_sa_githuba }
+      meni.add_item("Preuzmi model sa GitHub-a i ubaci u SketchUp…") { MiSt::Kuhinja.preuzmi_model_sa_githuba }
       meni.add_item("Pošalji projekat iz modela na GitHub") { MiSt::Kuhinja.posalji_na_github }
       meni.add_separator
       meni.add_item("GitHub i adresa aplikacije…") { MiSt::Kuhinja.podesavanja_github }

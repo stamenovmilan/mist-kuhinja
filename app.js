@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.29.1";
+const VERZIJA = "1.29.2";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -2947,7 +2947,7 @@ async function obracunSpoljnog(p) {
 function posaljiSkp(p) {
     if (!(window.sketchup && window.sketchup.posalji_skp)) { poruka("Ažurirajte SketchUp dodatak."); return; }
     if (!podesavanja().githubToken) { poruka("Prvo povežite GitHub (⚙ Podešavanja)."); return; }
-    poruka("⬆ Šaljem SketchUp model na GitHub…"); window.sketchup.posalji_skp(String(p.id));
+    poruka("⬆ Šaljem SketchUp model na GitHub…"); window.sketchup.posalji_skp(JSON.stringify({ id: String(p.id), naziv: naslovStavke(p) }));   // naziv: za listu u meniju dodatka „Preuzmi model…“
 }
 window.mistSkpPoslat = async (id, vel, greska) => {
     if (greska) { poruka("Model nije poslat: " + greska); return; }
