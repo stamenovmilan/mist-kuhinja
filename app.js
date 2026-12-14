@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.29.0";
+const VERZIJA = "1.29.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -693,7 +693,7 @@ async function ekranProjekti() {
         const opis = p.vrsta === "kupac" ? (stavke.length ? stavke.map(x => x.naziv || ikonaStavke(x)).join(", ") : "još nema stavki") : (p.visina ? "visina " + Math.round(p.visina * 10) + "mm" : "");
         return h("a", { class: "projekat", href: p.vrsta === "kupac" ? `#/k/${p.id}` : `#/p/${p.id}` }, sl,
             h("div", {}, h("b", {}, p.naziv || "Bez naziva"),
-                h("span", { class: "sitno" }, (opis ? opis + " · " : "") + (p.napravljen ? "kreiran " + datum(p.napravljen) + " · " : "") + "izmenjen " + datum(p.izmenjen)),
+                h("span", { class: "sitno" }, (opis ? opis + " · " : "") + (p.napravljen ? "kreiran " + datum(p.napravljen) + " · " : "") + "izmenjen " + datum(p.izmenjen)), p.vrsta === "kupac" ? null : dugmadSketchup(p, { malo: true }),
                 p.vrsta === "kupac" && (p.avansUplacen || p.zavrsen) ? h("div", {}, p.zavrsen ? h("span", { class: "znacka zelena" }, "✅ završen") : null,
                     p.avansUplacen ? h("span", { class: "znacka plava" }, "💶 avans · isporuka " + (p.avansDatum ? datum(datumIsporuke(p.avansDatum).toISOString()) : "–")) : null) : null),
             h("button", { class: "obrisi-projekat", "aria-label": "Obriši projekat", onclick: async e => {
@@ -1119,7 +1119,7 @@ async function ekranKupac(id) {
     const kartica = async x => {
         const s = (await slike.zaProjekat(x.id))[0], iznos = h("span", { class: "sitno" }, "računam…");
         const el = h("a", { class: "projekat", href: `#/p/${x.id}` }, s ? h("img", { src: URL.createObjectURL(s.blob), alt: "" }) : h("div", { class: "bez-slike" }, x.vrsta === "garderober" ? "🚪" : "🍳"),
-            h("div", {}, h("b", {}, x.naziv || ikonaStavke(x)), h("span", { class: "sitno", style: "display:block" }, "📅 kreiran " + (x.napravljen ? datum(x.napravljen) : "–")), iznos),
+            h("div", {}, h("b", {}, x.naziv || ikonaStavke(x)), h("span", { class: "sitno", style: "display:block" }, "📅 kreiran " + (x.napravljen ? datum(x.napravljen) : "–")), iznos, dugmadSketchup(x, { malo: true })),
             h("button", { class: "obrisi-projekat", "aria-label": "Obriši stavku", onclick: async e => {
                 e.preventDefault(); e.stopPropagation();
                 if (!confirm(`Obrisati „${x.naziv || ikonaStavke(x)}“ iz projekta? Ovo ne može da se vrati.`)) return;
@@ -1220,7 +1220,7 @@ async function ekranProjekat(id, korak) {
         : korak === "ponuda" ? await korakPredlog(p, sl, "ponuda") : korakPodaci(p);
     telo.classList.add("ekran-telo");
     telo.dataset.korak = korak;                                         // za širok prikaz (Windows / SketchUp): raspored po koraku u stil.css
-    ekran.replaceChildren(okvir.nav, ...bez(bannerZakljucan(p)), telo, okvir.dalje);
+    ekran.replaceChildren(okvir.nav, ...bez(bannerZakljucan(p)), ...bez(dugmadSketchup(p)), telo, okvir.dalje);
 }// posle izbora zidova: ponovo nacrtaj korake i donji red (Dalje) bez gubitka ekrana
 function prikaziDalje(p, brSlika) { prikazi(); }
 let osveziKorake = () => {};
@@ -2943,9 +2943,42 @@ async function obracunSpoljnog(p) {
     const s = podesavanja(), baza = await dezeni();
     return obracunSpoljni(p.delovi || [], baza.dezeni, await ceneOkova(), { ...opcijeCene(p), ...obracunIzPodesavanja(), pravilaOkova: s.pravilaOkova || {}, pravilaSifre: s.pravilaSifre || [] });
 }
+// SketchUp: ceo .skp model uz projekat prepoznat iz SketchUp-a (GitHub: skp/<id>.skp) – drugi računar ga uvozi isti
+function posaljiSkp(p) {
+    if (!(window.sketchup && window.sketchup.posalji_skp)) { poruka("Ažurirajte SketchUp dodatak."); return; }
+    if (!podesavanja().githubToken) { poruka("Prvo povežite GitHub (⚙ Podešavanja)."); return; }
+    poruka("⬆ Šaljem SketchUp model na GitHub…"); window.sketchup.posalji_skp(String(p.id));
+}
+window.mistSkpPoslat = async (id, vel, greska) => {
+    if (greska) { poruka("Model nije poslat: " + greska); return; }
+    const p = await projekti.uzmi(id); if (!p) return;
+    p.skpModel = { vel: Number(vel) || 0, poslato: new Date().toISOString() }; await projekti.sacuvaj(p);
+    try { await naGithub(p); } catch (e) { /* bez interneta: ide sa sledećom sinhronizacijom */ }
+    poruka(`✓ SketchUp model je na GitHub-u (${((Number(vel) || 0) / 1048576).toFixed(1)} MB) – na drugom računaru: ⬇ Uvezi u SketchUp.`); prikazi();
+};
+async function uveziUSketchup(p) {
+    if (!window.sketchup) return;
+    if (p.vrsta === "spoljni") {
+        if (!window.sketchup.uvezi_skp) { poruka("Ažurirajte SketchUp dodatak."); return; }
+        poruka("⬇ Preuzimam SketchUp model sa GitHub-a…"); window.sketchup.uvezi_skp(JSON.stringify({ id: String(p.id), naziv: p.naziv || "MiSt model" })); return;
+    }
+    const pk = await paketProjekta(p, { saSlikama: false }); if (!pk.model) { poruka("Prvo izaberite raspored i dezene."); return; }
+    const odobren = await odobriZaSketchup(p, pk); if (!odobren) return;
+    window.sketchup.uvezi(JSON.stringify(odobren)); projektiUModelu.add(String(p.id)); osveziUSketchupu.zadnji[p.id] = JSON.stringify([p.rucniRaspored, p.planOpcije, p.dezeni, p.mere && p.mere.visina]);
+}
+// dugmad samo u aplikaciji otvorenoj iz SketchUp-a; malo: kartica u listi (bez slanja modela)
+function dugmadSketchup(p, { malo = false } = {}) {
+    if (!window.sketchup || !p || p.vrsta === "kupac") return null;
+    const stop = f => e => { e.preventDefault(); e.stopPropagation(); f(); }, sp = p.vrsta === "spoljni";
+    const uvezi = !sp || p.skpModel ? h("button", { class: "glavno", onclick: stop(() => uveziUSketchup(p)) }, "⬇ Uvezi u SketchUp") : null;
+    const posalji = sp && !malo ? h("button", { onclick: stop(() => posaljiSkp(p)) }, p.skpModel ? "⬆ Pošalji ponovo model iz ovog SketchUp-a" : "⬆ Pošalji ovaj SketchUp model uz projekat (za drugi računar)") : null;
+    if (!uvezi && !posalji) return null;
+    return h("div", { class: "red", style: "gap:.5rem;flex-wrap:wrap;margin:.4rem 0" }, uvezi, posalji);
+}
 window.mistUvoziDelove = async (json, ime, skiceJson) => {              // SketchUp: „Prepoznaj ručno nacrtanu kuhinju“ (+ skica: 3D, spreda, odozgo sa kotama)
     try { const delovi = JSON.parse(json); let skice = null; try { skice = skiceJson ? JSON.parse(skiceJson) : null; } catch (e) { }
-        const p = await noviSpoljni(ime || "Kuhinja iz SketchUp-a", delovi, "SketchUp model", skice); poruka(`Prepoznato ${delovi.length} delova iz modela.`); location.hash = `#/p/${p.id}/delovi`; }
+        const p = await noviSpoljni(ime || "Kuhinja iz SketchUp-a", delovi, "SketchUp model", skice); poruka(`Prepoznato ${delovi.length} delova iz modela.`); location.hash = `#/p/${p.id}/delovi`;
+        if (podesavanja().githubToken && window.sketchup && window.sketchup.posalji_skp) setTimeout(() => posaljiSkp(p), 1500); }   // ceo model ide uz projekat (drugi računar ga uvozi)
     catch (e) { poruka("Model nije prepoznat: " + e.message); }
 };
 const KORACI_S = [["podaci", "1. Projekat"], ["delovi", "2. Delovi"], ["ponuda", "3. Ponuda"]];
@@ -3025,7 +3058,7 @@ async function ekranSpoljni(p, korak) {
                 alat("🖨", "Štampa", () => otvoriList("🖨 Štampa i PDF", karticaStampe(p, m, () => null)))));
     }
     telo.classList.add("ekran-telo"); telo.dataset.korak = "spoljni";
-    ekran.replaceChildren(nav, ...bez(bannerZakljucan(p)), telo, h("div", { class: "dno-omot" }, h("div", { class: "donji-red" }, h("a", { class: "dugme", href: nazadNaKupca(p) }, p.kupacId ? "‹ Kupac" : "‹ Projekti"),
+    ekran.replaceChildren(nav, ...bez(bannerZakljucan(p)), ...bez(dugmadSketchup(p)), telo, h("div", { class: "dno-omot" }, h("div", { class: "donji-red" }, h("a", { class: "dugme", href: nazadNaKupca(p) }, p.kupacId ? "‹ Kupac" : "‹ Projekti"),
         korak !== "ponuda" ? h("a", { class: "dugme glavno", href: `#/p/${p.id}/${korak === "podaci" ? "delovi" : "ponuda"}` }, "Dalje ›") : h("span"))));
 }
 // ===== Garderober (stavka kupca): mere, korpusi, dezeni, ponuda =====
@@ -3185,7 +3218,7 @@ async function ekranGarderober(p, korak) {
     let dalje = napraviDalje();
     // korak 1: „Dalje ›“ se pojavi čim je upisana visina (bez ponovnog crtanja ekrana)
     osveziKorake = async () => { if (location.hash.split("/")[2] !== p.id) return; const nd = napraviDalje(); dalje.replaceWith(nd); dalje = nd; if (podnaslov) podnaslov.textContent = naslovStavke(p); };
-    ekran.replaceChildren(nav, ...bez(bannerZakljucan(p)), telo, dalje);
+    ekran.replaceChildren(nav, ...bez(bannerZakljucan(p)), ...bez(dugmadSketchup(p)), telo, dalje);
 }
 // ===== 🧮 Obračun (po principu obračuna naplate): Finansije 1–8 i Obračun sa zaradom =====
 // Polja 1 (pločasti), 2 (okov) i 8 (prevoz) su automatska dok se ne prepravi iznos (↺ vraća automatski); izmene važe za ceo projekat – ponuda, Štampa (svi PDF-ovi), SketchUp.

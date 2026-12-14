@@ -594,6 +594,48 @@ Nova verzija je učitana (restart nije potreban).")
       UI.messagebox("Uvoz sa GitHub-a nije uspeo:\n#{e.message}")
     end
 
+
+    # ---------- ceo SketchUp model uz projekat (GitHub: skp/<id>.skp) – na drugom računaru „⬇ Uvezi u SketchUp“ ubacuje isti model ----------
+    def posalji_skp(id)
+      id = id.to_s
+      raise "Neispravan projekat." unless id =~ /\A[\w-]+\z/
+      model = Sketchup.active_model
+      put = File.join(Dir.tmpdir, "mist_#{id}.skp")
+      model.save_copy(put)
+      podaci = File.binread(put)
+      File.delete(put) rescue nil
+      raise "Model je veći od 60 MB – GitHub ga ne prima (očistite model: Window → Model Info → Statistics → Purge Unused)." if podaci.bytesize > 60 * 1024 * 1024
+      gput = "/contents/skp/#{id}.skp"
+      staro = (github(gput) rescue nil)
+      github(gput, :put, { message: "MiSt SketchUp model: #{model.title}", content: Base64.strict_encode64(podaci), sha: staro.is_a?(Hash) ? staro["sha"] : nil }.compact)
+      @dlg.execute_script("window.mistSkpPoslat && window.mistSkpPoslat(#{JSON.generate(id)}, #{podaci.bytesize})") if @dlg
+    rescue StandardError => e
+      if @dlg then @dlg.execute_script("window.mistSkpPoslat && window.mistSkpPoslat(#{JSON.generate(id.to_s)}, 0, #{JSON.generate(e.message)})")
+      else UI.messagebox("Model nije poslat:\n#{e.message}") end
+    end
+
+    def uvezi_skp(json)
+      j = JSON.parse(json)
+      id, naziv = j["id"].to_s, j["naziv"].to_s
+      raise "Neispravan projekat." unless id =~ /\A[\w-]+\z/
+      podaci = github("/contents/skp/#{id}.skp", :get, nil, true)
+      raise "Na GitHub-u nema SketchUp modela za ovaj projekat.\nNa računaru gde je nacrtan: otvorite projekat → „⬆ Pošalji ovaj SketchUp model uz projekat“." unless podaci
+      put = File.join(Dir.tmpdir, "mist_uvoz_#{id}.skp")
+      File.binwrite(put, podaci)
+      model = Sketchup.active_model
+      model.start_operation("MiSt: uvoz modela sa GitHub-a", true)
+      defn = model.definitions.load(put)
+      defn.name = model.definitions.unique_name(naziv.empty? ? "MiSt model" : naziv) rescue nil
+      inst = model.active_entities.add_instance(defn, Geom::Transformation.new)
+      inst.set_attribute("mist", "skp_projekat", id)
+      model.commit_operation
+      File.delete(put) rescue nil
+      model.active_view.zoom(inst) rescue nil
+      UI.messagebox("Model „#{naziv}“ je uvezen u SketchUp.")
+    rescue StandardError => e
+      begin model.abort_operation rescue nil end if model
+      UI.messagebox("Uvoz modela nije uspeo:\n#{e.message}")
+    end
     def uvezi_iz_fajla
       put = UI.openpanel("Izaberi projekat MiSt Nameštaj", nil, "MiSt projekat (*.mist;*.json)|*.mist;*.json||")
       return unless put
@@ -983,6 +1025,8 @@ Nova verzija je učitana (restart nije potreban).")
       @dlg = UI::HtmlDialog.new(dialog_title: "MiSt Nameštaj", preferences_key: "MiSt_Kuhinja_prozor", width: 1360, height: 860,
                                 min_width: 400, min_height: 560, resizable: true, style: UI::HtmlDialog::STYLE_WINDOW)
       @dlg.add_action_callback("uvezi") { |_c, json| uvezi_paket(JSON.parse(json)) }
+      @dlg.add_action_callback("posalji_skp") { |_c, id| t = UI.start_timer(0.2, false) { UI.stop_timer(t); posalji_skp(id) } }   # stop: poruka u tajmeru ga inače ponavlja
+      @dlg.add_action_callback("uvezi_skp") { |_c, json| t = UI.start_timer(0.2, false) { UI.stop_timer(t); uvezi_skp(json) } }
       @dlg.add_action_callback("github_veza") { |_c, json| github_veza_iz_aplikacije(json) }
       @dlg.add_action_callback("izaberi_korpus") { |_c, kljuc| izaberi_korpus(kljuc) }
       @dlg.add_action_callback("analiziraj_prostor") { |_c, pid| prostor_za_projekat(pid) }
