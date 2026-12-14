@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.29.2";
+const VERZIJA = "1.30.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -2981,7 +2981,7 @@ window.mistUvoziDelove = async (json, ime, skiceJson) => {              // Sketc
         if (podesavanja().githubToken && window.sketchup && window.sketchup.posalji_skp) setTimeout(() => posaljiSkp(p), 1500); }   // ceo model ide uz projekat (drugi računar ga uvozi)
     catch (e) { poruka("Model nije prepoznat: " + e.message); }
 };
-const KORACI_S = [["podaci", "1. Projekat"], ["delovi", "2. Delovi"], ["ponuda", "3. Ponuda"]];
+const KORACI_S = [["podaci", "1. Projekat"], ["delovi", "2. Delovi"], ["dezeni", "3. Dezeni"], ["ponuda", "4. Ponuda"]];
 // 🔄 zamena dezena u projektu iz SketchUp-a: delovi tog materijala dobijaju novi dezen, kant trake se same preimenuju u trake novog dezena
 function novaTrakaZa(stara, d) {
     const n = String(stara || "").toLowerCase(), vrsta = /abs/.test(n) ? "ABS" : "PVC", sir = /\b4[23]\b|\/4[23]|4[23]\s*x/.test(n) ? 42 : 22;   // stara traka → jedna od tri trake novog dezena
@@ -3017,6 +3017,129 @@ async function karticaOkovaSpoljnog(p) {
         r.nemaCene.length ? h("p", { class: "sitno" }, "Bez cene: " + r.nemaCene.join(", ")) : null,
         h("button", { class: "glavno", onclick: () => otvoriPravilaOkova(() => prikazi()) }, "⚙ Pravila prepoznavanja okova"));
 }
+// ===== Kuhinja iz SketchUp-a: 3. Dezeni – po ulogama delova (korpus, frontovi donji/gornji, deko, radna, leđa, ostalo), kant korpusa/fronta, zamena traka =====
+const ULOGE_S = [["korpus", "Korpus"], ["frontD", "Frontovi donji"], ["frontG", "Frontovi gornji"], ["deko", "Deko (maske, lajsne, cokla)"], ["radna", "Radna ploča"], ["hdf", "Leđa (HDF)"], ["ostalo", "Ostali delovi (dodato u SketchUp-u)"]];
+const nz = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "dj");
+const sifraIz = ime => String(ime || "").split(" - ")[0].trim();
+const gornjiEl = el => /gornji|boks|visec|iznad/.test(nz(el)) && !/stub|visokar/.test(nz(el));
+// uloga svakog dela (indeks u p.delovi): po nazivu dela i elementa; „dno“ visećeg u dezenu fronta ide sa frontovima
+function ulogeDelova(delovi) {
+    const osnovna = d => {
+        const n = nz(d.naziv);
+        if (/radna/.test(n)) return "radna";
+        if (Number(d.debljina) <= 0.6 || /ledja|hdf/.test(n)) return "hdf";
+        if (/mask|lajsn|cokl|oblog|dezen fronta/.test(n)) return "deko";
+        if (/^(vrata|klapna|slepi front|front|vf front)/.test(n) || / front$/.test(n)) return gornjiEl(d.element) ? "frontG" : "frontD";
+        if (/stranic|podnic|^dno|^vrh|polic|rasponk|bocn|fiok|^vf |ogradic|pregrad|korpus/.test(n)) return "korpus";
+        return "ostalo";
+    };
+    const u = delovi.map(osnovna), glavni = uloga => {           // najčešći materijal uloge (po komadima)
+        const c = {}; delovi.forEach((d, i) => { if (u[i] === uloga) c[d.materijal] = (c[d.materijal] || 0) + (d.kol || 1); });
+        return Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    };
+    const kor = glavni("korpus"), fD = glavni("frontD"), fG = glavni("frontG");
+    delovi.forEach((d, i) => { if (u[i] === "korpus" && d.materijal !== kor) { const f = gornjiEl(d.element) ? fG : fD; if (f && d.materijal === f) u[i] = gornjiEl(d.element) ? "frontG" : "frontD"; } });
+    return u;
+}
+const dezenPoImenu = (ime, svi) => svi.find(d => `${d.s} - ${d.n}` === ime) || svi.filter(d => d.s === sifraIz(ime)).sort((a, b) => (tipPloce(a) === "R") - (tipPloce(b) === "R"))[0] || null;
+// ista izmena i u otvorenom SketchUp modelu: delovi (stari naziv/mere/materijal) + novi dezen ploče i/ili zamene traka
+function posaljiIzmenuDelova(stari, novo, trake, kantovi) {
+    if (!(window.sketchup && window.sketchup.zameni_delove) || !stari.length) return;
+    window.sketchup.zameni_delove(JSON.stringify({ delovi: stari, novo, trake, kantovi }));
+}
+const snimakDela = d => ({ naziv: d.naziv, duzina: d.duzina, sirina: d.sirina, debljina: d.debljina, materijal: d.materijal });
+// promena dezena za izabrane delove; kant u dezenu ploče prati novi dezen, kant drugog dezena ostaje
+async function promeniDezenDelova(p, idx, d) {
+    const novoIme = `${d.s} - ${d.n}`, stari = [], trakeSve = {};
+    for (const i of idx) {
+        const x = p.delovi[i]; if (!x || x.materijal === novoIme) continue;
+        stari.push(snimakDela(x)); const sf = sifraIz(x.materijal);
+        for (const s of ["d1", "d2", "s1", "s2"]) { const k = x.kant && x.kant[s]; if (k && String(k).startsWith(sf + " ")) { const nv = novaTrakaZa(k, d); trakeSve[k] = nv; x.kant[s] = nv; } }
+        x.materijal = novoIme;
+    }
+    if (!stari.length) return 0;
+    (p.zameneDezena = p.zameneDezena || []).push({ delova: stari.length, novo: { s: d.s, n: d.n }, trake: trakeSve, datum: new Date().toISOString() });
+    await projekti.sacuvaj(p);
+    const z = dezenZaSketchup(d); posaljiIzmenuDelova(stari, z.materijal, trakeSve, z.kantovi);
+    return stari.length;
+}
+// zamena traka na izabranim delovima: mapa stara traka → nova (sa podacima trake za SketchUp)
+async function promeniTrake(p, idx, mapa, kantovi) {
+    const stari = [];
+    for (const i of idx) { const x = p.delovi[i]; let ima = false; for (const s of ["d1", "d2", "s1", "s2"]) { const k = x.kant && x.kant[s]; if (k && mapa[k] && mapa[k] !== k) { if (!ima) stari.push(snimakDela(x)); ima = true; x.kant[s] = mapa[k]; } } }
+    if (!stari.length) return 0;
+    await projekti.sacuvaj(p); posaljiIzmenuDelova(stari, null, mapa, kantovi);
+    return stari.length;
+}
+const kantoviDezena = d => dezenZaSketchup(d).kantovi;
+async function korakDezeniSpoljni(p) {
+    const svi = (await dezeni()).dezeni, delovi = p.delovi || [], u = ulogeDelova(delovi), dz = p.dezeni = p.dezeni || {};
+    const indeksi = uloga => delovi.map((_, i) => i).filter(i => u[i] === uloga);
+    const kom = idx => idx.reduce((a, i) => a + (delovi[i].kol || 1), 0);
+    const glavniDezen = uloga => { const c = {}; for (const i of indeksi(uloga)) c[delovi[i].materijal] = (c[delovi[i].materijal] || 0) + (delovi[i].kol || 1); const m = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; return m ? dezenPoImenu(m[0], svi) : null; };
+    const posle = () => prikazi();
+    const birac = (naslov, idx, tipovi) => {
+        const l = otvoriList("🎨 " + naslov, h("p", { class: "opis" }, `Novi dezen dobijaju svi delovi (${kom(idx)} kom). Kant u dezenu ploče se menja u trake novog dezena; kant drugog dezena ostaje.` + (window.sketchup ? " Isto se menja i u otvorenom SketchUp modelu." : "")),
+            biracDezena({ svi, tipovi, izabran: null, naIzbor: async d => { const n = await promeniDezenDelova(p, idx, d); l.remove(); poruka(n ? `🎨 ${naslov}: ${d.s} (${n} vrsta delova)` : "Već je taj dezen."); posle(); } }));
+    };
+    const redUloge = (uloga, naslov) => {
+        const idx = indeksi(uloga); if (!idx.length) return null;
+        const mats = [...new Set(idx.map(i => delovi[i].materijal || "(bez materijala)"))];
+        const tipovi = uloga === "radna" ? ["R", "C"] : uloga === "hdf" ? ["H"] : ["U", "M", "C"];
+        if (uloga === "ostalo") return h("section", { class: "karta" }, h("h2", {}, naslov),
+            ...mats.map(m => { const ii = idx.filter(i => (delovi[i].materijal || "(bez materijala)") === m), d = dezenPoImenu(m, svi);
+                return h("div", { class: "izbor-rez", onclick: () => birac(m, ii, TIPOVI_PLOCE.map(([k]) => k)) }, d ? h("img", { src: d.img || "ikone/logo.png", alt: "" }) : h("div", { class: "bez-slike" }),
+                    h("div", { style: "min-width:0" }, h("b", { style: "font-size:.85rem" }, m), h("span", { class: "sitno" }, `${kom(ii)} kom`)), h("span", { class: "sitno" }, "Promeni ›")); }));
+        const d = dezenPoImenu(mats[0], svi);
+        return h("div", { class: "izbor-rez", onclick: () => birac(naslov, idx, tipovi) },
+            d ? h("img", { src: d.img || "ikone/logo.png", alt: "" }) : h("div", { class: "bez-slike" }),
+            h("div", { style: "min-width:0" }, h("b", { style: "font-size:.85rem" }, naslov),
+                h("span", { class: "sitno", style: "display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" }, mats.join(" + ") + ` · ${kom(idx)} kom`)),
+            h("span", { class: "sitno" }, "Promeni ›"));
+    };
+    const cip = (t, akt, fn) => h("button", { class: "cip" + (akt ? " aktivan" : ""), onclick: fn }, t);
+    // kant korpusa: u boji korpusa ili u dezenu fronta tog dela (donji/gornji)
+    const kantKorpusa = async v => {
+        const kor = glavniDezen("korpus"), fD = glavniDezen("frontD"), fG = glavniDezen("frontG") || fD; let n = 0;
+        for (const [gornji, f] of [[false, fD], [true, fG]]) {
+            const cilj = v === "front" ? f : kor; if (!cilj) continue;
+            const idx = indeksi("korpus").filter(i => gornjiEl(delovi[i].element) === gornji), mapa = {};
+            for (const i of idx) for (const k of Object.values(delovi[i].kant || {})) if (k && /pvc/i.test(k)) mapa[k] = novaTrakaZa(k, cilj);
+            n += await promeniTrake(p, idx, mapa, kantoviDezena(cilj));
+        }
+        dz.kantKorpusa = v; await projekti.sacuvaj(p); poruka(`Kant korpusa: ${v === "front" ? "u dezenu fronta" : "boja korpusa"} (${n} vrsta delova)`); posle();
+    };
+    // kant frontova: ABS 2/22 ili PVC 0,5 u dezenu fronta
+    const kantFronta = async v => {
+        let n = 0;
+        for (const uloga of ["frontD", "frontG"]) {
+            const f = glavniDezen(uloga); if (!f) continue; const idx = indeksi(uloga), mapa = {}, kv = {};
+            for (const i of idx) for (const k of Object.values(delovi[i].kant || {})) if (k) { const dk = dezenPoImenu(delovi[i].materijal, svi) || f; mapa[k] = novaTrakaZa(v === "pvc" ? "PVC 0.5/22" : "ABS 2/22", dk); Object.assign(kv, kantoviDezena(dk)); }
+            n += await promeniTrake(p, idx, mapa, kv);
+        }
+        dz.kantFronta = v; await projekti.sacuvaj(p); poruka(`Kant frontova: ${v === "pvc" ? "PVC 0,5" : "ABS 2/22"} (${n} vrsta delova)`); posle();
+    };
+    // sve trake u projektu (metri) – zamena jedne trake drugom svuda
+    const trakeM = new Map();
+    for (const d of delovi) for (const [s, k] of Object.entries(d.kant || {})) if (k) trakeM.set(k, (trakeM.get(k) || 0) + (s[0] === "d" ? d.duzina : d.sirina) * (d.kol || 1) / 100);
+    const zameniTraku = stara => {
+        const st = { vrsta: /abs/i.test(stara) ? (/4[23]/.test(stara) ? "ABS 2/42" : "ABS 2/22") : "PVC 0.5/22" }, vr = h("div", { class: "cipovi" });
+        const crtajV = () => vr.replaceChildren(...["PVC 0.5/22", "ABS 2/22", "ABS 2/42"].map(t => cip(t, st.vrsta === t, () => { st.vrsta = t; crtajV(); })));
+        crtajV();
+        const l = otvoriList("🎗 Zameni traku: " + stara, h("p", { class: "opis" }, `Traka „${stara}“ (${String(Math.round(trakeM.get(stara) * 10) / 10).replace(".", ",")} m) se svuda menja u izabranu vrstu i dezen.`), vr,
+            biracDezena({ svi, naIzbor: async d => { const nova = novaTrakaZa(st.vrsta, d), idx = delovi.map((_, i) => i);
+                const n = await promeniTrake(p, idx, { [stara]: nova }, kantoviDezena(d)); l.remove(); poruka(`🎗 ${stara} → ${nova} (${n} vrsta delova)`); posle(); } }));
+    };
+    return h("div", {},
+        h("p", { class: "opis" }, "Dezen se menja za sve delove iste uloge (prepoznato po nazivu dela i elementa)." + (window.sketchup ? " Izmena se odmah radi i u otvorenom SketchUp modelu." : "")),
+        h("section", { class: "karta" }, h("h2", {}, "🎨 Dezeni"), ...bez(...ULOGE_S.filter(([k]) => k !== "ostalo").map(([k, t]) => redUloge(k, t)))),
+        h("section", { class: "karta" }, h("h2", {}, "🎗 Kant"),
+            h("p", { class: "sitno" }, "Kant korpusa (PVC 0,5)"), h("div", { class: "cipovi" }, cip("boja korpusa", (dz.kantKorpusa || "korpus") !== "front", () => kantKorpusa("korpus")), cip("u dezenu fronta", dz.kantKorpusa === "front", () => kantKorpusa("front"))),
+            h("p", { class: "sitno" }, "Kant frontova"), h("div", { class: "cipovi" }, cip("ABS 2/22", (dz.kantFronta || "abs") === "abs", () => kantFronta("abs")), cip("PVC 0,5", dz.kantFronta === "pvc", () => kantFronta("pvc"))),
+            h("details", { class: "detalji" }, h("summary", {}, `Sve trake (${trakeM.size}) – dodirnite traku da je zamenite`),
+                ...[...trakeM].sort((a, b) => b[1] - a[1]).map(([k, m]) => h("div", { class: "el-red", style: "cursor:pointer", onclick: () => zameniTraku(k) }, h("span", { style: "flex:1" }, k), h("span", { class: "sitno" }, String(Math.round(m * 10) / 10).replace(".", ",") + " m ›"))))),
+        redUloge("ostalo", "Ostali delovi (dodato u SketchUp-u)"));
+}
 async function ekranSpoljni(p, korak) {
     if (!KORACI_S.some(([k]) => k === korak)) korak = "delovi";
     postaviPodnaslov(p);
@@ -3024,6 +3147,7 @@ async function ekranSpoljni(p, korak) {
     const sacuvaj = () => projekti.sacuvaj(p);
     let telo;
     if (korak === "podaci") telo = korakPodaci(p);
+    else if (korak === "dezeni") telo = await korakDezeniSpoljni(p);
     else if (korak === "delovi") {
         const delovi = p.delovi || [], mat = [...new Set(delovi.map(d => d.materijal || "(bez materijala)"))], sp = spojeniPregled(delovi);
         telo = h("div", {}, await karticaSkice(p),
@@ -3059,7 +3183,7 @@ async function ekranSpoljni(p, korak) {
     }
     telo.classList.add("ekran-telo"); telo.dataset.korak = "spoljni";
     ekran.replaceChildren(nav, ...bez(bannerZakljucan(p)), ...bez(dugmadSketchup(p)), telo, h("div", { class: "dno-omot" }, h("div", { class: "donji-red" }, h("a", { class: "dugme", href: nazadNaKupca(p) }, p.kupacId ? "‹ Kupac" : "‹ Projekti"),
-        korak !== "ponuda" ? h("a", { class: "dugme glavno", href: `#/p/${p.id}/${korak === "podaci" ? "delovi" : "ponuda"}` }, "Dalje ›") : h("span"))));
+        korak !== "ponuda" ? h("a", { class: "dugme glavno", href: `#/p/${p.id}/${KORACI_S[KORACI_S.findIndex(([k]) => k === korak) + 1][0]}` }, "Dalje ›") : h("span"))));
 }
 // ===== Garderober (stavka kupca): mere, korpusi, dezeni, ponuda =====
 const KORACI_G = [["podaci", "1. Projekat"], ["mere", "2. Mere"], ["korpusi", "3. Korpusi"], ["dezeni", "4. Dezeni"], ["ponuda", "5. Ponuda"]];

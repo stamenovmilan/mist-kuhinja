@@ -1064,6 +1064,7 @@ Nova verzija je učitana (restart nije potreban).")
       @dlg.add_action_callback("spreman") { |_c, _| javi_projekte_u_modelu; posalji_na_cekanju }
       @dlg.add_action_callback("prepoznaj_model") { |_c, _| prepoznaj_rucni_model }
       @dlg.add_action_callback("zameni_dezen") { |_c, json| zameni_dezen(JSON.parse(json)) }
+      @dlg.add_action_callback("zameni_delove") { |_c, json| zameni_delove(JSON.parse(json)) }
       @dlg.add_action_callback("ubaci_dezen") { |_c, json| ubaci_dezen(JSON.parse(json)) }
       @dlg.add_action_callback("materijali_modela") { |_c, _j| @dlg.execute_script("window.mistMaterijaliModela && window.mistMaterijaliModela(#{JSON.generate(materijali_modela)})") }
       @dlg.set_on_closed { ukloni_posmatraca }
@@ -1112,6 +1113,59 @@ Nova verzija je učitana (restart nije potreban).")
 
     # Zamena dezena u celom modelu: { zamene: [{ staro, novo: {dezen}, trake: { staroIme => novoIme } }], kantovi: { novoIme => {...} } }
     # Novi dezen i trake se naprave (OCL podaci), pa se na svim pločama, površinama i grupama stari materijal menja novim.
+
+    # ---------- aplikacija (kuhinja iz SketchUp-a → 3. Dezeni): novi dezen i/ili zamena traka samo na navedenim delovima ----------
+    # deo se prepoznaje isto kao pri izvozu: naziv, mere (cm) i materijal ploče
+    def zameni_delove(paket)
+      model = Sketchup.active_model
+      cm = ->(v) { (v.to_f * 2.54).round(1) }
+      cilj = (paket["delovi"] || []).map { |x| [x["naziv"].to_s, x["materijal"].to_s, [x["duzina"], x["sirina"], x["debljina"]].map(&:to_f).sort.reverse] }
+      return 0 if cilj.empty?
+      kantovi = paket["kantovi"] || {}
+      trake = (paket["trake"] || {}).map { |a, b| [a.to_s, b.to_s] }.to_h
+      @bez_teksture = []
+      model.start_operation("MiSt: dezen i kant delova", true)
+      novi = paket["novo"] ? ploca_materijal(model, paket["novo"]) : nil
+      km = {}
+      n = 0
+      obidji = lambda do |ents, mat_r|
+        ents.each do |e|
+          next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
+          next if skriven?(e)
+          defn = e.respond_to?(:definition) ? e.definition : e.entities.parent
+          lica = defn.entities.grep(Sketchup::Face)
+          mat_e = e.material || mat_r
+          if lica.size >= 6 && defn.entities.grep(Sketchup::Group).empty? && defn.entities.grep(Sketchup::ComponentInstance).empty?
+            ime = (e.name.to_s.empty? ? defn.name.to_s : e.name.to_s).sub(/#\d+\z/, "")
+            bb = defn.bounds
+            mere = [bb.width, bb.height, bb.depth].map { |v| cm.(v) }.sort.reverse
+            velike = lica.sort_by { |x| -x.area }.first(2)
+            mat = velike.map(&:material).compact.first || mat_e
+            ime_mat = mat ? mat.display_name : ""
+            next unless cilj.any? { |nz, mt, dm| nz == ime && mt == ime_mat && dm.zip(mere).all? { |a, b| (a - b).abs < 0.15 } }
+            if novi && mat
+              e.material = novi if e.material == mat
+              lica.each { |f| f.material = novi if f.material == mat }
+            end
+            lica.each do |f|
+              nv = f.material && trake[f.material.display_name]
+              next unless nv
+              f.material = (km[nv] ||= kant_materijal(model, nv, kantovi[nv] || { "vrsta" => nv =~ /PVC/ ? "PVC" : "ABS" }))
+            end
+            n += 1
+          else
+            obidji.call(defn.entities, mat_e)
+          end
+        end
+      end
+      obidji.call(model.entities, nil)
+      model.commit_operation
+      javi_bez_teksture
+      n
+    rescue StandardError => e
+      begin model.abort_operation rescue nil end if model
+      UI.messagebox("Izmena dezena u modelu nije uspela:\n#{e.message}")
+    end
     def zameni_dezen(paket)
       model = Sketchup.active_model
       model.start_operation("MiSt: zamena dezena", true)
