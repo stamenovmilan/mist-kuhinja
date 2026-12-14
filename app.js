@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.28.9";
+const VERZIJA = "1.29.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -669,8 +669,8 @@ function osveziUSketchupu(p, kljuc) {
 osveziUSketchupu.zadnji = {};
 setTimeout(() => { try { if (window.sketchup && window.sketchup.spreman) window.sketchup.spreman(""); } catch (e) { } }, 800);
 // SketchUp: aplikacija u prozoru SketchUp-a i dodatak dele GitHub vezu – ko je ima, daje je drugom (upisuje se samo jednom)
-function javiSketchupu() {
-    try { if (window.sketchup && window.sketchup.github_veza) { const s = podesavanja(); window.sketchup.github_veza(s.githubToken && s.githubRepo ? JSON.stringify({ repo: s.githubRepo, token: s.githubToken }) : ""); } } catch (e) { }
+function javiSketchupu(novi = false) {                                   // novi: token je upravo upisan ovde – dodatak ga preuzima
+    try { if (window.sketchup && window.sketchup.github_veza) { const s = podesavanja(); window.sketchup.github_veza(s.githubToken && s.githubRepo ? JSON.stringify({ repo: s.githubRepo, token: s.githubToken, novi }) : ""); } } catch (e) { }
 }
 window.mistGithubIzSketchupa = (repo, token) => {
     const s = podesavanja();
@@ -772,8 +772,8 @@ function otvoriPodesavanja() {
         h("h2", {}, "☁ GitHub – projekti svuda (telefon, SketchUp, web)"),
         h("p", { class: "opis" }, "Napravite PRIVATNI repozitorijum na GitHub-u (npr. mist-projekti) i token: GitHub → Settings → Developer settings → Fine-grained tokens → samo taj repozitorijum, Contents: Read and write. Token upisujete vi – čuva se samo u ovom uređaju."),
         h("button", { onclick: () => window.open("https://github.com/settings/personal-access-tokens/new", "_blank", "noopener") }, "🔑 Napravi GitHub token"),
-        h("label", { class: "polje" }, "Repozitorijum (vlasnik/ime)", h("input", { type: "text", value: s.githubRepo || "", placeholder: "npr. stamenovmilan/mist-projekti", autocomplete: "off", onchange: e => { s.githubRepo = e.target.value.trim(); sacuvaj(); } })),
-        h("label", { class: "polje" }, "GitHub token", h("input", { type: "password", value: s.githubToken || "", placeholder: "github_pat_…", autocomplete: "off", onchange: e => { s.githubToken = e.target.value.trim(); sacuvaj(); } })),
+        h("label", { class: "polje" }, "Repozitorijum (vlasnik/ime)", h("input", { type: "text", value: s.githubRepo || "", placeholder: "npr. stamenovmilan/mist-projekti", autocomplete: "off", onchange: e => { s.githubRepo = e.target.value.trim(); sacuvaj(); javiSketchupu(true); } })),
+        h("label", { class: "polje" }, "GitHub token", h("input", { type: "password", value: s.githubToken || "", placeholder: "github_pat_…", autocomplete: "off", onchange: e => { s.githubToken = e.target.value.trim(); sacuvaj(); javiSketchupu(true); } })),
         (() => { const st = h("p", { class: "opis" }); return [h("button", { onclick: async e => { e.target.disabled = true; st.textContent = "Proveravam…"; try { const g = await import("./github.js"); st.textContent = "✓ Povezano: " + await g.proveriGithub(); } catch (er) { st.textContent = "Ne radi: " + er.message; } e.target.disabled = false; } }, "Proveri vezu"), st]; })(),
         h("h2", {}, "🔗 Poveži uređaje"),
         h("p", { class: "opis" }, "Telefon, laptop, Windows aplikacija i SketchUp na isti GitHub – bez kucanja tokena. Na povezanom uređaju prikažite kod, na novom ga nalepite."),
@@ -795,7 +795,7 @@ function otvoriPodesavanja() {
                     h("button", { class: "glavno", onclick: async () => {
                         try {
                             const g = await import("./github.js"), { repo, token } = g.procitajKod(polje.value);
-                            s.githubRepo = repo; s.githubToken = token; sacuvaj(); javiSketchupu();
+                            s.githubRepo = repo; s.githubToken = token; sacuvaj(); javiSketchupu(true);
                             st.textContent = "Proveravam…"; const r = await g.proveriGithub();
                             poruka("✓ Uređaj je povezan: " + r); otvoriPodesavanja(); autoSinhronizacija().then(() => prikazi()).catch(() => { });   // odmah preuzmi kupce sa GitHub-a
                         } catch (er) { st.textContent = "Ne radi: " + er.message; }
@@ -865,7 +865,7 @@ function nijePovezan() {
         h("button", { class: "glavno", onclick: () => { mesto.replaceChildren(polje, h("button", { class: "glavno", onclick: async () => {
             try {
                 const g = await import("./github.js"), { repo, token } = g.procitajKod(polje.value), s = podesavanja();
-                s.githubRepo = repo; s.githubToken = token; sacuvajPodesavanja(s); javiSketchupu();
+                s.githubRepo = repo; s.githubToken = token; sacuvajPodesavanja(s); javiSketchupu(true);
                 st.textContent = "Proveravam…"; const r = await g.proveriGithub();
                 poruka("✓ Uređaj je povezan: " + r + " – preuzimam kupce…");
                 await autoSinhronizacija({ tiho: false }); prikazi();

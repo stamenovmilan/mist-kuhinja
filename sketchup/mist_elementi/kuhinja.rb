@@ -34,6 +34,7 @@ module MiSt
       pisi("repo", r[0].strip.sub(%r{\Ahttps?://github\.com/}, "").sub(/\.git\z/, ""))
       pisi("token", r[1].strip) unless r[1].start_with?("•••")
       pisi("app_url", adresa_aplikacije(r[2]))
+      github_veza_iz_aplikacije("")                     # otvorena aplikacija u SketchUp-u odmah dobija novi token
       UI.messagebox("Sačuvano. Token se čuva samo na ovom računaru.")
     end
 
@@ -79,6 +80,7 @@ module MiSt
       pisi("repo", rp)
       pisi("token", tk)
       github("")                                     # provera veze
+      github_veza_iz_aplikacije("")                  # otvorena aplikacija u SketchUp-u dobija novu vezu
       UI.messagebox("✓ Povezano sa GitHub-om (#{rp}).
 Projekti sa telefona i drugih uređaja: Extensions → MiSt Nameštaj → Uvezi projekat sa GitHub-a.
 Aplikacija MiSt Nameštaj u SketchUp-u dobija vezu sama.")
@@ -94,16 +96,36 @@ Aplikacija MiSt Nameštaj u SketchUp-u dobija vezu sama.")
     end
 
     # aplikacija u prozoru SketchUp-a i dodatak dele vezu: ko je ima, daje je drugom
+    # Kad se tokeni razlikuju: token upravo upisan u aplikaciji (novi) se preuzima; inače se oba proveravaju na GitHub-u i važi onaj koji radi.
     def github_veza_iz_aplikacije(json)
-      if !json.to_s.empty? && citaj("token").empty?
-        j = JSON.parse(json)
-        if j["token"].to_s != "" && j["repo"].to_s =~ %r{\A[\w.-]+/[\w.-]+\z}
-          pisi("repo", j["repo"])
-          pisi("token", j["token"])
+      j = json.to_s.empty? ? {} : (JSON.parse(json) rescue {})
+      app_t, app_r = j["token"].to_s, j["repo"].to_s
+      app_ok = !app_t.empty? && app_r =~ %r{\A[\w.-]+/[\w.-]+\z}
+      moj = citaj("token")
+      daj = -> { @dlg.execute_script("window.mistGithubIzSketchupa && window.mistGithubIzSketchupa(#{JSON.generate(repo)}, #{JSON.generate(moj)})") if @dlg }
+      uzmi = -> { pisi("repo", app_r); pisi("token", app_t) }
+      if app_ok && (moj.empty? || j["novi"])
+        uzmi.call
+      elsif app_ok && (app_t != moj || app_r != repo)
+        radi = token_radi?(repo, moj)                      # nil (bez interneta): ništa se ne menja
+        if radi == false && token_radi?(app_r, app_t) then uzmi.call
+        elsif radi then daj.call
         end
-      elsif !citaj("token").empty? && @dlg
-        @dlg.execute_script("window.mistGithubIzSketchupa && window.mistGithubIzSketchupa(#{JSON.generate(repo)}, #{JSON.generate(citaj('token'))})")
+      elsif !moj.empty? && !app_ok
+        daj.call
       end
+    rescue StandardError
+      nil
+    end
+
+    # true = token radi, false = GitHub ga odbija (istekao, obrisan, bez prava), nil = nema interneta (ništa se ne menja)
+    def token_radi?(rp, tk)
+      uri = URI("https://api.github.com/repos/#{rp}")
+      z = Net::HTTP::Get.new(uri)
+      z["Authorization"] = "Bearer #{tk}"
+      z["User-Agent"] = "MiSt-Kuhinja-SketchUp"
+      odg = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 8, read_timeout: 15) { |h| h.request(z) }
+      odg.code.start_with?("2")
     rescue StandardError
       nil
     end
