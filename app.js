@@ -9,7 +9,7 @@ import { ai, planIzAnalize, proveriKljuc } from "./ai.js";
 import { podesavanja, sacuvajPodesavanja, osveziKurs } from "./podesavanja.js";
 import { primeniIzradu, NACINI_IZRADE, ZAZORI_IZRADE, IZRADA_PODRAZUMEVANO } from "./izrada.js";
 import { poveziLaser, laserPodrzan, laserPovezan, naMeru } from "./laser.js";
-import { deloviIzCsv, obracunSpoljni, OPIS_PRAVILA, PRAVILA_OSNOVNA, jeSpojen, krojnaSpoljnog, spojeniPregled, kant242 } from "./spoljni.js";
+import { deloviIzCsv, obracunSpoljni, OPIS_PRAVILA, PRAVILA_OSNOVNA, jeSpojen, jePloca, krojnaSpoljnog, spojeniPregled, kant242 } from "./spoljni.js";
 import { cenovnik, ceneArtikala, sacuvajCenovnik, vratiPodrazumevani, sinhronizujCenovnik, naziviArtikala, posaljiArtikalNaGithub } from "./cenovnik.js";
 import { G, VRSTE_KORPUSA, OPCIJE_GARDEROBERA, planGarderobera, modelGarderobera, obracunGarderobera, crtajGarderober } from "./garderober.js";
 import { ilu, iluURazmeri, visineIzMera } from "./ilustracije.js";
@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.28.8";
+const VERZIJA = "1.28.9";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -2902,6 +2902,7 @@ const imeFajla = (p, nastavak, dokument = "") => {
 // ===== Projekat „Iz SketchUp-a / CSV“: delovi iz ručno nacrtanog modela ili krojne liste OpenCutList-a =====
 async function noviSpoljni(naziv, delovi, izvor, skice = null) {
     const s = podesavanja();
+    delovi = (delovi || []).filter(jePloca);                              // zid i prostorija iz modela nisu ploče
     const p = { id: noviId(), vrsta: "spoljni", izvor, naziv: ocistiNaziv(naziv) || "Kuhinja iz SketchUp-a", delovi, napravljen: new Date().toISOString(), visina: null, lokacija: null,
         dezeni: {}, ceneOpcije: { procenat: s.procenat, spratCena: s.spratCena } };
     await kupacZaUvoz(p);

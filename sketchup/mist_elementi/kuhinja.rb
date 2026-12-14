@@ -217,6 +217,20 @@ Nova verzija je učitana (restart nije potreban).")
       UI.messagebox("Izvoz nije uspeo:\n#{e.message}")
     end
 
+    # sakriven objekat, ili na sakrivenom tagu (sloju) / u sakrivenoj fascikli tagova – ne ide u izvoz ni u skicu
+    def skriven?(e)
+      return true if e.respond_to?(:hidden?) && e.hidden?
+      l = e.respond_to?(:layer) ? e.layer : nil
+      return false unless l
+      return true unless l.visible?
+      f = l.respond_to?(:folder) ? l.folder : nil
+      while f
+        return true if f.respond_to?(:visible?) && !f.visible?
+        f = f.respond_to?(:folder) ? f.folder : nil
+      end
+      false
+    end
+
     # ---------- ručno nacrtana kuhinja → projekat „Iz SketchUp-a“ u aplikaciji (krojna lista, okov po pravilima, ponuda) ----------
     # Svaka ploča (grupa/komponenta sa površinama) postaje deo: mere (najduža = dužina), materijal, kant po ivicama (materijal bočnih strana).
     def delovi_modela(model)
@@ -225,7 +239,7 @@ Nova verzija je učitana (restart nije potreban).")
       obidji = lambda do |ents, roditelj, mat_roditelja|
         ents.each do |e|
           next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
-          next if e.respond_to?(:hidden?) && e.hidden?
+          next if skriven?(e)
           defn = e.respond_to?(:definition) ? e.definition : e.entities.parent
           lica = defn.entities.grep(Sketchup::Face)
           ime = e.name.to_s.empty? ? defn.name.to_s : e.name.to_s
@@ -281,7 +295,7 @@ Nova verzija je učitana (restart nije potreban).")
     def skice_modela(model)
       view = model.active_view
       izbor = model.selection.to_a.select { |e| e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance) }
-      ents = izbor.empty? ? model.active_entities.to_a.select { |e| (e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)) && !e.hidden? } : izbor
+      ents = izbor.empty? ? model.active_entities.to_a.select { |e| (e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)) && !skriven?(e) } : izbor
       return nil if ents.empty?
       bb = Geom::BoundingBox.new
       ents.each { |e| bb.add(e.bounds) }
@@ -312,7 +326,7 @@ Nova verzija je učitana (restart nije potreban).")
       skupi = lambda do |lista, tr|
         lista.each do |e|
           next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
-          next if e.hidden?
+          next if skriven?(e)
           defn = e.respond_to?(:definition) ? e.definition : e.entities.parent
           t = tr * e.transformation
           if defn.entities.grep(Sketchup::Face).size >= 6 && defn.entities.grep(Sketchup::Group).empty? && defn.entities.grep(Sketchup::ComponentInstance).empty?
@@ -415,7 +429,7 @@ Nova verzija je učitana (restart nije potreban).")
           elsif e.is_a?(Sketchup::Text) then tekstovi << [e, tr]
           elsif e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
             next if e.get_attribute("mist", "projekat_id")            # uvezena kuhinja nije deo prostora
-            next if e.respond_to?(:hidden?) && e.hidden?
+            next if skriven?(e)
             d = e.respond_to?(:definition) ? e.definition : e.entities.parent
             skupi.call(d.entities, tr * e.transformation, e.material || mat)
           end

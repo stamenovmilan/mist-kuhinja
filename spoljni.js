@@ -5,13 +5,13 @@ import { OTPAD, zavrsiObracun } from "./obracun.js";
 
 // ---------- Pravila prepoznavanja okova po nazivu dela (⚙ Podešavanja → Pravila okova) ----------
 export const PRAVILA_OSNOVNA = {
-    side: { keyword: "bocna", factor: 3 },                       // bočna stranica: šrafovi 4×50
-    front: { keyword: "front", hinges: 2, screws: 8 },           // front: šarke i šrafovi 4×18
-    drawer: { keyword: "fioka bocna", divisor: 2, screws450: 8, screws430: 3 },   // bočnica fioke: klizač (par = 2 bočnice), šrafovi
+    side: { keyword: "bocna|stranica", factor: 3 },             // bočna stranica: šrafovi 4×50 (više reči: razdvojiti sa |)
+    front: { keyword: "front|vrata|klapna", hinges: 2, screws: 8 },   // front: šarke i šrafovi 4×18 (front fioke, slepi, mašine: bez šarki)
+    drawer: { keyword: "fioka bocna|bocna stranica", divisor: 2, screws450: 8, screws430: 3 },   // bočnica fioke: klizač (par = 2 bočnice), šrafovi
     shelf: { keyword: "polica", pins: 4 },                       // polica: pinovi
     sink: { keyword: "sudoper" },                                // sudopera: silikon
-    bottom: { keyword: "dno donji", legs: 4 },                   // dno donjeg: nogice
-    wallBottom: { keyword: "dno viseci", factor: 2 },            // dno visećeg: nosači, šrafovi 6×80, tiple
+    bottom: { keyword: "dno donji|podnica", legs: 4 },           // dno donjeg (MiSt: podnica): nogice
+    wallBottom: { keyword: "dno viseci", factor: 2 },            // dno visećeg: nosači, šrafovi 6×80, tiple (MiSt: „dno“ u grupi Gornji / Boks)
     aspirator: { keyword: "aspirator" }                          // aspirator: crevo
 };
 export const OPIS_PRAVILA = [
@@ -25,7 +25,7 @@ export const OPIS_PRAVILA = [
     ["aspirator", "Aspirator: crevo", [["keyword", "Traženi tekst"]]]
 ];
 const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/^﻿/, "").trim().toLowerCase();
-const sadrzi = (t, p) => { const q = norm(p); return !!q && norm(t).includes(q); };
+const sadrzi = (t, p) => String(p || "").split("|").some(x => { const q = norm(x); return !!q && norm(t).includes(q); });   // više reči: „vrata|klapna“
 const broj = s => { const m = String(s ?? "").replace(",", ".").match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; };
 
 // ---------- CSV (OpenCutList izvoz ili krojna lista iz MiSt Kuhinja), separator ; ili , ----------
@@ -55,12 +55,14 @@ export function deloviIzCsv(tekst) {
 // ---------- Spojeni delovi: debljina 36 mm = dve iverice od 18 mm slepljene ----------
 // Krojna lista: 2 komada × 18 mm sa napomenom „SPOJITI“. Kant: ivice koje u modelu imaju kant dobijaju ABS 2/42 u dezenu iverice
 // (kantuje se posle spajanja, pa se računa jednom po spojenom delu).
+export const jePloca = d => !(Number(d.debljina) > 6) && !(!d.materijal && !Object.values(d.kant || {}).some(v => /pvc|abs/i.test(v)));   // zid, pod, prostorija (debelo, bez materijala ploče) nisu ploče
 export const jeSpojen = d => Math.abs((Number(d.debljina) || 0) - 3.6) < 0.15;
-export const kant242 = mat => ("ABS 2/42 " + String(mat || "").trim()).trim();
+export const kant242 = mat => { const s = String(mat || "").split(" - ")[0].trim(); return s ? s + " ABS 2/42" : "ABS 2/42"; };   // isti naziv kao u SketchUp-u: „šifra ABS 2/42“
 const kantSpojenog = d => { const k = {}; for (const [i, v] of Object.entries(d.kant || {})) if (v) k[i] = kant242(d.materijal); return k; };
 export const NAPOMENA_SPOJENO = "SPOJITI po 2 kom (2×18 = 36 mm), kant 2/42 posle spajanja";
 // zaMasinu: kant se ne šalje mašini za komade od 18 mm (kantuje se spojeni deo)
 export function krojnaSpoljnog(delovi, { zaMasinu = false } = {}) {
+    delovi = (delovi || []).filter(jePloca);
     return (delovi || []).map(d => jeSpojen(d)
         ? { ...d, naziv: `${d.naziv} – ${NAPOMENA_SPOJENO}`, kol: d.kol * 2, kom: d.kol * 2, debljina: 1.8, kant: zaMasinu ? {} : kantSpojenog(d), spojeno: true }
         : { ...d, kom: d.kol });
@@ -74,27 +76,37 @@ export function spojeniPregled(delovi) {
 // ---------- Okov iz delova po pravilima (isto kao „analiza CSV-a“ u obračunu naplate) ----------
 const klizac = d => { const x = d * 10 + 36; for (const m of [500, 450, 400, 350, 300, 250, 200]) if (x >= m) return m; return 200; };
 export function okovIzDelova(delovi, pravila = {}, sifre = []) {
-    const P = {}; for (const k of Object.keys(PRAVILA_OSNOVNA)) P[k] = { ...PRAVILA_OSNOVNA[k], ...(pravila[k] || {}) };
+    delovi = (delovi || []).filter(jePloca);
+    const STARE = { side: "bocna", front: "front", drawer: "fioka bocna", bottom: "dno donji" };   // sačuvana stara osnovna reč → nova osnovna (sa MiSt nazivima)
+    const P = {}; for (const k of Object.keys(PRAVILA_OSNOVNA)) { const s = { ...(pravila[k] || {}) }; if (s.keyword === STARE[k]) delete s.keyword; P[k] = { ...PRAVILA_OSNOVNA[k], ...s }; }
     const ima = (k, n) => !P[k].iskljuceno && sadrzi(n, P[k].keyword);
     const r = { sarke: 0, front: 0, fioka: 0, polica: 0, s450: 0, s430: 0, s418: 0, sil: 0, nog: 0, s680: 0, tipl: 0, nos: 0 }, kl = {};
-    let visecaDno = 0, radna = 0, asp = false;
+    let visecaDno = 0, radna = 0, asp = false, frontFioke = false;
+    const sudopere = new Set(), viseci = el => /gornji|boks|viseci|iznad/.test(norm(el)) && !/stub|visokar/.test(norm(el));   // MiSt: delovi nose naziv grupe (elementa)
     for (const d of delovi) {
-        const n = d.naziv, kol = d.kol;
-        if (ima("side", n) && !sadrzi(n, P.drawer.keyword)) r.s450 += (+P.side.factor || 0) * kol;
-        if (ima("front", n)) { r.front += kol; r.sarke += (+P.front.hinges || 0) * kol; r.s418 += (+P.front.screws || 0) * kol; }
-        if (ima("drawer", n)) { const par = kol / (+P.drawer.divisor || 1); r.fioka += par; r.s450 += (+P.drawer.screws450 || 0) * par; r.s430 += (+P.drawer.screws430 || 0) * par; const m = klizac(d.duzina); kl[m] = (kl[m] || 0) + par; }
-        if (ima("shelf", n)) r.polica += kol;
-        if (ima("sink", n)) r.sil += kol;
-        if (ima("bottom", n)) r.nog += (+P.bottom.legs || 0) * kol;
+        const n = d.naziv, kol = d.kol, bezSarki = /fiok|slepi|masin|^vf /.test(norm(n));   // front fioke, slepi (fiksni), mašine, vertikalne fioke: bez šarki
+        if (ima("side", n) && !sadrzi(n, P.drawer.keyword) && !/mask|deko/.test(norm(n))) r.s450 += (+P.side.factor || 0) * kol;
+        if (ima("front", n) && !/^slepi|rasponk|mask|lajsn|cokl/.test(norm(n))) { r.front += kol; if (/fiok/.test(norm(n))) frontFioke = true;
+            if (!bezSarki) { const ns = /visokar/.test(norm(d.element)) || (/stub/.test(norm(d.element)) && d.duzina > 100) ? Math.max(3, +P.front.hinges || 0) : +P.front.hinges || 0; r.sarke += ns * kol; r.s418 += (+P.front.screws || 0) * kol; } }   // visoka vrata: 3 šarke
+        if (!P.sink.iskljuceno && !sadrzi(n, P.sink.keyword) && sadrzi(d.element, P.sink.keyword)) sudopere.add(d.element);
+        if (!P.wallBottom.iskljuceno && norm(n) === "dno" && viseci(d.element) && !ima("wallBottom", n)) { const f = +P.wallBottom.factor || 0; r.s680 += f * kol; r.tipl += f * kol; r.nos += f * kol; if (!/boks|iznad/.test(norm(d.element))) visecaDno += d.duzina * kol; }
+        if (!P.aspirator.iskljuceno && sadrzi(d.element, P.aspirator.keyword)) asp = true;
+        if (ima("drawer", n) && !/^vf /.test(norm(n))) { const par = kol / (+P.drawer.divisor || 1); r.fioka += par; r.s450 += (+P.drawer.screws450 || 0) * par; r.s430 += (+P.drawer.screws430 || 0) * par; const m = klizac(d.duzina); kl[m] = (kl[m] || 0) + par; }
+        if (ima("shelf", n) && !/^vf /.test(norm(n))) r.polica += kol;   // police vertikalne fioke su fiksne (bez pinova)
+        if (ima("sink", n) && !sadrzi(d.element, P.sink.keyword)) r.sil += kol;   // MiSt: sudopera po grupi (gore)
+        if (ima("bottom", n) && !/visokar|stub/.test(norm(d.element))) r.nog += (+P.bottom.legs || 0) * kol;
         if (ima("wallBottom", n)) { const f = +P.wallBottom.factor || 0; r.s680 += f * kol; r.tipl += f * kol; r.nos += f * kol; visecaDno += d.duzina * kol; }
+        if (/^klapna/.test(norm(n))) r[d.duzina > 60 ? "am80" : "am60"] = (r[d.duzina > 60 ? "am80" : "am60"] || 0) + 2 * kol;   // klapna (boks): 2 gasna amortizera, širi od 60 cm = 80 N
         if (sadrzi(n, "radna")) radna += d.duzina * kol;
         if (ima("aspirator", n)) asp = true;
     }
-    const C = Math.ceil, fr = r.front + r.fioka, out = [];
+    r.sil += sudopere.size;                                               // sudopera prepoznata po grupi (elementu): jednom po elementu
+    const C = Math.ceil, fr = r.front + (frontFioke ? 0 : r.fioka), out = [];   // ručice: frontovi; fioke samo ako nema posebnih frontova fioka
     const dodaj = (artikal, kol, jed = "kom") => { if (kol > 0) out.push({ artikal, kol: Math.round(kol * 100) / 100, jed }); };
     dodaj("Klap šarka ravna", C(r.sarke)); dodaj("Ručica", C(fr)); dodaj("Šraf za ručicu", C(fr * 2));
     Object.keys(kl).sort((a, b) => a - b).forEach(m => dodaj(`Klizač ${m} mm (po paru)`, C(kl[m]), "par"));
     dodaj("Pinovi za police", C(r.polica * (+P.shelf.pins || 0))); dodaj("Silikon sanitarni", C(r.sil)); dodaj("Nogica PVC 100mm", C(r.nog));
+    dodaj("Amortizer 60N", C(r.am60 || 0)); dodaj("Amortizer 80N", C(r.am80 || 0));
     dodaj("Nosač viseći", C(r.nos)); dodaj("Šraf 6x80", C(r.s680)); dodaj("DuoPower tipla 10×80", C(r.tipl));
     dodaj("Šraf 4x50", C(r.s450)); dodaj("Šraf 4x30", C(r.s430)); dodaj("Šraf 4x18", C(r.s418));
     if (visecaDno > 0) { const m = Math.round(visecaDno / 100 * 1.25 * 10) / 10; dodaj("LED traka (po m)", m, "m"); dodaj("LED profil (po m)", m, "m"); }
@@ -111,10 +123,14 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
 
 // ---------- Obračun projekta iz delova (isti oblik rezultata kao obracunaj, za ponudu i PDF-ove) ----------
 export function obracunSpoljni(delovi, baza, cene, o = {}) {
+    delovi = (delovi || []).filter(jePloca);
     const st = [], dodaj = (grupa, naziv, kol, jed, cena, artikal) => { if (kol > 0) st.push({ grupa, naziv, artikal, kol: Math.round(kol * 100) / 100, jed, cena, iznos: kol * cena }); };
     const nemaCene = [];
     // ploče po materijalu: dezen se prepoznaje po šifri iz naziva materijala (npr. „1715 BS …“, „W908 SM …“)
-    const dezenZa = ime => { const n = norm(ime); return (baza || []).filter(d => d.s && n.includes(norm(d.s))).sort((a, b) => b.s.length - a.s.length)[0] || null; };
+    const debMat = new Map(); for (const d of delovi) { const k = d.materijal || "(bez materijala)"; debMat.set(k, Math.max(debMat.get(k) || 0, Number(d.debljina) || 0)); }
+    const dezenZa = ime => { const n = norm(ime), db = debMat.get(ime) || 1.8, tip = db >= 2.5 ? "R" : db <= 1.3 ? "C" : "F";   // ista šifra kao univer i kao radna ploča: bira se po debljini dela, pa po punom nazivu
+        const k = (baza || []).filter(d => d.s && n.includes(norm(d.s))), poz = d => (d.n && n.includes(norm(d.n)) ? 4 : 0) + ((tip === "F" ? d.m !== "R" && d.m !== "C" : d.m === tip) ? 2 : 0);
+        return k.sort((a, b) => poz(b) - poz(a) || b.s.length - a.s.length)[0] || null; };
     const poMat = new Map();
     for (const d of delovi) { const k = d.materijal || "(bez materijala)"; poMat.set(k, (poMat.get(k) || 0) + d.duzina * d.sirina * d.kol * (jeSpojen(d) ? 2 : 1) / 10000); }
     for (const [mat, m2] of poMat) {
@@ -132,7 +148,7 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     const okov = new Map(okovIzDelova(delovi, o.pravilaOkova, o.pravilaSifre).map(x => [x.artikal, { ...x }]));
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
     for (const x of o.dodatniOkov || []) { if (!x || !x.artikal || !(Number(x.kol) > 0)) continue; const r = okov.get(x.artikal) || { artikal: x.artikal, kol: 0, jed: x.jed || "kom" }; r.kol += Number(x.kol); r.rucno = true; okov.set(x.artikal, r); }
-    for (const [art, r] of okov) { const c = cene[art]; if (c == null) { nemaCene.push(art); continue; } if (r.kol > 0) st.push({ grupa: "Okov", naziv: (o.naziviArtikala || {})[art] || art, artikal: art, kol: r.kol, jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!r.rucno }); }
+    for (const [art, r] of okov) { const c = cene[art] ?? (/^Amortizer \d+N$/.test(art) ? cene["Amortizer"] : undefined); if (c == null) { nemaCene.push(art); continue; } if (r.kol > 0) st.push({ grupa: "Okov", naziv: (o.naziviArtikala || {})[art] || art, artikal: art, kol: r.kol, jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!r.rucno }); }
     if (o.tableZa && !o.table) try { o = { ...o, table: o.tableZa(krojnaSpoljnog(delovi), []) }; } catch (e) { console.error(e); }
     const { materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, uv, fin } = zavrsiObracun(st, o);
     const sp = spojeniPregled(delovi), napomeneIzrade = sp.komada ? [`Spojeni delovi 36 mm: ${sp.komada} kom (svaki od 2 iverice po 18 mm – u krojnoj listi duplo). Kant ABS 2/42 u dezenu iverice: ${String(sp.kantM).replace(".", ",")} m.`] : [];
