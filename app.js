@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.30.1";
+const VERZIJA = "1.31.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -1843,7 +1843,7 @@ function uredjajiKuhinje(po) {
         po.rerna === "sporet" ? ["sporet", "Šporet – samostojeći (za meru niše)"] : ["ploca", `Ploča za kuvanje – ugradna (${po.ploca === "mala" ? "2 ringle" : "4 ringle"}, ${po.plocaTip === "obicna" ? "staklokeramička" : "indukciona"})`],
         po.masina ? ["masina", `Mašina za sudove – ${po.masinaTip === "samostojeca" ? "samostojeća" : "ugradna"} ${po.masina * 10}mm`] : null,
         po.mikrotalasna === "ugradna" ? ["mikrotalasna", "Mikrotalasna – ugradna, u stubu"] : null,
-        po.aspirator !== false ? ["aspirator", "Aspirator – ugradni u gornji korpus"] : null,
+        po.aspirator !== false && po.aspirator !== "ne" ? ["aspirator", "Aspirator – ugradni u gornji korpus"] : null,
         po.popupSuko ? ["popupSuko", "Pop-up šuko – u radnoj ploči"] : null,
         ["sudopera", "Sudopera – ugradna"], ["slavina", "Slavina"]
     ].filter(Boolean);
@@ -2578,6 +2578,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
     return h("div", {},
         crtezi,
         rezultatKratko,
+        dugmeSacuvaj(p),
         h("div", { class: "alati" },
             alat("🔩", "Okov", () => otvoriList("🔩 Okov projekta", karticaOkova(p, co, () => { sacuvaj(); preracunaj(); }))),
             alat("🧮", "Obračun", () => otvoriList("🧮 Obračun", obracunEl, legendaDezena(m), rezultat)),
@@ -2926,7 +2927,7 @@ async function slikeSkice(p) {
 async function karticaSkice(p) {
     const sk = await slikeSkice(p);
     if (!sk.length) return null;
-    return h("section", { class: "karta" }, h("h2", {}, "📐 Skica iz SketchUp-a"),
+    return h("section", { class: "karta karta-skice" }, h("h2", {}, "📐 Skica iz SketchUp-a"),
         h("div", { class: "skica-red" }, ...sk.map(x => { const u = URL.createObjectURL(x.blob); return h("figure", {}, h("img", { src: u, alt: x.naziv, onclick: () => window.open(u, "_blank") }), h("figcaption", { class: "sitno" }, x.naziv)); })),
         p.skice.mere ? h("p", { class: "opis" }, tekstMera(p.skice.mere)) : null);
 }
@@ -2939,9 +2940,29 @@ async function blokoviSkice(p) {
     if (p.skice.mere) b.push({ tekst: tekstMera(p.skice.mere), vel: 20, deb: 700 });
     return b;
 }
+// PDF: dezeni projekta iz SketchUp-a po ulogama (korpus, frontovi, deko, radna, leđa, ostalo) sa sličicom
+async function dezeniSpoljnogZaPdf(p) {
+    const svi = (await dezeni()).dezeni, delovi = (p.delovi || []).filter(jePloca), u = ulogeDelova(delovi), out = [], vidjen = new Set();
+    for (const [uloga, naslov] of ULOGE_S) {
+        const c = {}; delovi.forEach((d, i) => { if (u[i] === uloga && d.materijal) c[d.materijal] = (c[d.materijal] || 0) + (d.kol || 1); });
+        for (const [ime] of Object.entries(c).sort((a, b) => b[1] - a[1])) {
+            if (uloga === "ostalo" && vidjen.has(ime)) continue;
+            vidjen.add(ime);
+            const d = dezenPoImenu(ime, svi);
+            out.push({ gde: naslov.replace(/ \(dodato u SketchUp-u\)/, ""), sifra: d ? d.s : sifraIz(ime), naziv: d ? d.n : ime, img: d ? (d.img || d.slika) : null });
+        }
+    }
+    return out;
+}
+// PDF: elementi (grupe iz SketchUp-a) redom, sa brojem delova i najvećom merom
+function elementiSpoljnog(p) {
+    const g = new Map();
+    for (const d of (p.delovi || []).filter(jePloca)) { const k = d.element || "(bez grupe)", x = g.get(k) || { kom: 0, sir: 0, vis: 0 }; x.kom += d.kol || 1; x.sir = Math.max(x.sir, d.sirina || 0); x.vis = Math.max(x.vis, d.duzina || 0); g.set(k, x); }
+    return [...g].map(([el, x]) => [el, String(x.kom), `${Math.round(x.vis * 10)} × ${Math.round(x.sir * 10)}`]);
+}
 async function obracunSpoljnog(p) {
     const s = podesavanja(), baza = await dezeni();
-    return obracunSpoljni(p.delovi || [], baza.dezeni, await ceneOkova(), { ...opcijeCene(p), ...obracunIzPodesavanja(), pravilaOkova: s.pravilaOkova || {}, pravilaSifre: s.pravilaSifre || [] });
+    return obracunSpoljni(p.delovi || [], baza.dezeni, await ceneOkova(), { ...opcijeCene(p), ...obracunIzPodesavanja(), opcijeS: opcijeSpoljnog(p), uredjajiSifre: uredjajiSaSifrom(p), pravilaOkova: s.pravilaOkova || {}, pravilaSifre: s.pravilaSifre || [] });
 }
 // SketchUp: ceo .skp model uz projekat prepoznat iz SketchUp-a (GitHub: skp/<id>.skp) – drugi računar ga uvozi isti
 function posaljiSkp(p) {
@@ -3006,6 +3027,47 @@ async function zameniDezenSpoljnog(p, staroIme, prikaziPosle) {
             }
             l.remove(); poruka(`🔄 ${staroIme} → ${novoIme}` + (Object.keys(trake).length ? ` · trake: ${Object.keys(trake).length}` : "")); prikaziPosle();
         } }));
+}
+// ⚙ Opcije projekta iz SketchUp-a: otvaranje, LED, aspirator, sudopera, pop-up šuko i koji uređaji postoje (okov i cena; uređaji u napomenu)
+const OPCIJE_S = { otvaranje: "rucice", led: "auto", ledDaljinski: false, aspirator: "auto", sudopera: "auto", popupSuko: false, frizider: "ne", rerna: "ne", ploca: "velika", plocaTip: "indukciona", masina: 0, masinaTip: "ugradna", mikrotalasna: "ne" };
+const opcijeSpoljnog = p => { const o = p.opcijeS = p.opcijeS || {}; for (const [k, v] of Object.entries(OPCIJE_S)) if (!(k in o)) o[k] = v; return o; };   // isti objekat (izmene u listu ostaju)
+function karticaOpcijaSpoljnog(p) {
+    const o = opcijeSpoljnog(p), el = h("div"), cena = h("p", { class: "ukupno-malo" });
+    const pokaziCenu = async () => { const r = await obracunSpoljnog(p); cena.textContent = "Orijentaciona cena: " + din(r.ukupno); };
+    const osvezi = async () => { await projekti.sacuvaj(p); crtaj(); pokaziCenu(); };
+    const izbor = (naslov, kljuc, opcije, iluK, iluV) => h("div", { class: "deko-red jedan-izbor", style: `--n:${opcije.length}` }, h("span", { class: "sitno" }, naslov),
+        ...opcije.map(([v, t]) => h("button", { class: "cip" + (String(o[kljuc]) === String(v) ? " aktivan" : ""), onclick: () => { o[kljuc] = v; osvezi(); } }, ilu(iluK || kljuc, iluV ? iluV(v) : v), t)));
+    function crtaj() {
+        el.replaceChildren(...[
+            h("p", { class: "opis" }, "„automatski“ = kako je prepoznato iz SketchUp modela (po nazivima delova i grupa). Izbor menja okov i cenu ponude."),
+            izbor("Otvaranje frontova", "otvaranje", [["rucice", "ručice"], ["push", "push (bez ručica)"]], "rucice", v => v === "rucice"),
+            izbor("LED ispod gornjih", "led", [["auto", "automatski"], ["ne", "bez LED"]], "led", v => v !== "ne"),
+            saIlu(h("label", { class: "polje" }, "LED – tačno metara (prazno = kako je izabrano gore)", h("input", { type: "number", inputmode: "decimal", min: "0", step: "0.1", value: Number(o.led) > 0 ? o.led : "",
+                onchange: e => { const v = Number(String(e.target.value).replace(",", ".")); o.led = v > 0 ? v : "auto"; osvezi(); } })), iluMesto("led", true)),
+            izbor("Daljinski za LED", "ledDaljinski", [[false, "ne"], [true, "da"]]),
+            izbor("Aspirator (crevo i reducir)", "aspirator", [["auto", "automatski"], ["da", "da"], ["ne", "ne"]], "aspirator", v => v !== "ne"),
+            izbor("Sudopera u ceni", "sudopera", [["auto", "automatski"], ["da", "da"], ["ne", "ne (kupac ima svoju)"]], "sudopera", v => v === "ne" ? "ne" : "sredina"),
+            izbor("Pop-up šuko u radnoj ploči", "popupSuko", [[false, "ne"], [true, "da"]]),
+            h("h2", {}, "Uređaji u kuhinji (za 🔌 Uređaji i montažu)"),
+            izbor("Frižider", "frizider", [["ne", "nema"], ["samostojeci", "samostojeći"], ["ugradni", "ugradni"]]),
+            izbor("Rerna", "rerna", [["ne", "nema"], ["donji", "ispod ploče"], ["stub", "u stubu"], ["sporet", "šporet"]]),
+            izbor("Ploča za kuvanje", "ploca", [["velika", "4 ringle"], ["mala", "2 ringle"]]),
+            izbor("Vrsta ploče", "plocaTip", [["indukciona", "indukciona"], ["obicna", "obična"]]),
+            izbor("Mašina za sudove", "masina", [[0, "nema"], [60, "600mm"], [45, "450mm"]]),
+            Number(o.masina) ? izbor("Vrsta mašine", "masinaTip", [["ugradna", "ugradna"], ["samostojeca", "samostojeća"]], "masina", () => o.masina) : null,
+            izbor("Mikrotalasna", "mikrotalasna", [["ne", "nema / samostojeća"], ["ugradna", "ugradna"]]),
+            cena].filter(Boolean));
+    }
+    crtaj(); pokaziCenu();
+    return el;
+}
+// 💾 Projekat (kao kod kuhinje): .mist fajl, krojna lista CSV, SketchUp, GitHub, brisanje
+function karticaProjektaSpoljnog(p) {
+    return [h("button", { onclick: () => izveziFajl(p) }, "💾 Sačuvaj projekat (.mist – za SketchUp i drugi telefon)"),
+        h("button", { onclick: () => izveziKrojnu(p) }, "📐 Krojna lista sa kantovima (CSV)"),
+        ...bez(dugmadSketchup(p)),
+        h("button", { onclick: async e => { e.target.disabled = true; try { await naGithub(p); poruka("☁ Poslato na GitHub."); } catch (er) { poruka("GitHub: " + er.message); } e.target.disabled = false; } }, "☁ Pošalji na GitHub (SketchUp i drugi uređaji)"),
+        h("button", { class: "opasno", onclick: async () => { if (confirm("Obrisati projekat „" + (p.naziv || "Bez naziva") + "“?" + (podesavanja().githubToken ? " Briše se i sa GitHub-a – nestaje sa svih povezanih uređaja." : ""))) { await obrisiProjekat(p.id); location.hash = "#/"; } } }, "🗑 Obriši projekat")];
 }
 // 🔩 okov prepoznat iz delova (po pravilima) – količine i izmena pravila na istom mestu
 async function karticaOkovaSpoljnog(p) {
@@ -3168,6 +3230,7 @@ async function ekranSpoljni(p, korak) {
         telo = h("div", {},
             h("div", { class: "ukupno" }, h("span", { class: "sitno" }, "Orijentaciona cena"), h("b", {}, din(r.ukupno)), r.kurs ? h("span", { class: "sitno" }, `≈ ${eur(r.ukupno / r.kurs)}`) : null),
             r.nemaCene.length ? h("p", { class: "opis upozorenje" }, "Bez cene: " + r.nemaCene.join(", ") + " (dezen nije prepoznat po šifri ili artikla nema u cenovniku).") : null,
+            dugmeSacuvaj(p),
             h("div", { class: "alati" },
                 alat("🔩", "Okov", () => otvoriList("🔩 Okov projekta", karticaOkova(p, co, () => { sacuvaj(); }))),
                 alat("🧮", "Obračun", () => {
@@ -3179,8 +3242,12 @@ async function ekranSpoljni(p, korak) {
                     const crtaj = async () => { const r2 = await obracunSpoljnog(p); el.replaceChildren(...bez(await karticaSkice(p)), ...r2.napomeneIzrade.map(t => h("p", { class: "opis upozorenje" }, "🔗 " + t)), karticaObracuna(r2, co, () => { sacuvaj(); crtaj(); }, pomoc,
                         h("details", { class: "detalji" }, h("summary", {}, `Sve stavke (${r2.stavke.length})`), h("table", { class: "stavke" }, h("tbody", {}, ...r2.stavke.map(x => h("tr", {}, h("td", {}, x.naziv), h("td", {}, `${String(x.kol).replace(".", ",")} ${x.jed}`), h("td", {}, din(x.iznos))))))))); };
                     const l = otvoriList("🧮 Obračun", el); l.zatvori = prikazi; crtaj(); }),
-                alat("🖨", "Štampa", () => otvoriList("🖨 Štampa i PDF", karticaStampe(p, m, () => null)))));
+                alat("⚙", "Opcije", () => { const l = otvoriList("⚙ Opcije", karticaOpcijaSpoljnog(p)); l.zatvori = prikazi; }),
+                alat("🔌", "Uređaji", () => { const l = otvoriList("🔌 Uređaji", karticaUredjaja(p, opcijeSpoljnog(p), () => prikazi())); l.zatvori = prikazi; }),
+                alat("🖨", "Štampa", () => otvoriList("🖨 Štampa i PDF", karticaStampe(p, m, () => null))),
+                alat("💾", "Projekat", () => otvoriList("💾 Projekat", ...karticaProjektaSpoljnog(p)))));
     }
+    if (korak !== "delovi" && korak !== "podaci") { const sk = await karticaSkice(p); if (sk) telo.prepend(sk); }   // skica levo i u koracima Dezeni i Ponuda
     telo.classList.add("ekran-telo"); telo.dataset.korak = "spoljni";
     ekran.replaceChildren(nav, ...bez(bannerZakljucan(p)), ...bez(dugmadSketchup(p)), telo, h("div", { class: "dno-omot" }, h("div", { class: "donji-red" }, h("a", { class: "dugme", href: nazadNaKupca(p) }, p.kupacId ? "‹ Kupac" : "‹ Projekti"),
         korak !== "ponuda" ? h("a", { class: "dugme glavno", href: `#/p/${p.id}/${KORACI_S[KORACI_S.findIndex(([k]) => k === korak) + 1][0]}` }, "Dalje ›") : h("span"))));
@@ -3319,6 +3386,7 @@ async function ekranGarderober(p, korak) {
                 d.m.privremeno ? h("p", { class: "opis upozorenje" }, "Dezen frontova nije izabran – cena je sa W908 (korak 4).") : null,
                 r.nemaCene.length ? h("p", { class: "opis upozorenje" }, "Bez cene u cenovniku: " + r.nemaCene.join(", ")) : null,
                 h("section", { class: "karta" }, h("div", { class: "cipovi" }, dugmeVrata(prikazi)), crtez(!PREGLED.bezVrata)),
+                dugmeSacuvaj(p),
                 h("div", { class: "alati" },
                     alat("🔩", "Okov", () => otvoriList("🔩 Okov projekta", karticaOkova(p, co, () => { sacuvaj(); }))),
                     alat("🧮", "Obračun", () => {
@@ -3530,7 +3598,7 @@ const elementiKuhinje = plan => plan.zidovi.flatMap(z => [...z.donjiRed.filter(e
 // crteži za kupca: kuhinja (izgled + bez frontova, dezeni, nacrt spreda sa merama), garderober, SketchUp skica
 async function crteziZaKupca(p, m, plan) {
     const { svgUSliku } = await import("./izvestaj.js");
-    if (p.vrsta === "spoljni") return blokoviSkice(p);
+    if (p.vrsta === "spoljni") { const dz = await dezeniSpoljnogZaPdf(p); return [...await blokoviSkice(p), ...(dz.length ? [{ naslov: "Dezeni" }, { dezeni: dz }] : [])]; }
     const b = [];
     if (p.vrsta === "garderober") {
         const d = await podaciGarderobera(p);
@@ -3618,7 +3686,7 @@ async function stampaKrojne(p, m) {
     const lista = pk.krojnaLista || [], logo = await ucitajLogo();
     const kantovi = [...new Set(lista.flatMap(x => [x.kant.d1, x.kant.d2, x.kant.s1, x.kant.s2]).filter(Boolean))];
     const oz = k => k ? "K" + (kantovi.indexOf(k) + 1) : "–";
-    const skica = p.vrsta === "spoljni" ? await blokoviSkice(p) : [];
+    const skica = p.vrsta === "spoljni" ? [...await blokoviSkice(p), { naslov: "Elementi (grupe iz SketchUp-a)" }, { tabela: { vel: 19, zaglavlje: ["Element", "Delova (kom)", "Najveća mera (mm)"], kolone: [[640, false], [200, true], [240, true]], redovi: elementiSpoljnog(p) } }] : [];
     const b = [metaKupca(p, new Date().toLocaleDateString("sr-RS"), true), ...skica, ...(skica.length ? [{ novaStrana: true }] : []), { naslov: "Kant trake" }, { tabela: { kolone: [[110, false], [970, false]], redovi: kantovi.map(k => [oz(k), k]) } }];
     let rb = 0;
     const { kantMere, mmTekst: mm } = await import("./model3d.js");
@@ -3679,8 +3747,12 @@ async function stampaMontaze(p, m, zadnji) {
     if (adresa) meta.meta.splice(2, 0, ["Adresa", adresa]);
     const b = [meta];
     let napomene = r.napomeneIzrade || [];
-    if (p.vrsta === "spoljni") b.push(...await blokoviSkice(p));
-    else if (p.vrsta === "garderober") {
+    if (p.vrsta === "spoljni") {
+        b.push(...await blokoviSkice(p));
+        b.push({ naslov: "Elementi (grupe iz SketchUp-a)" }, { tabela: { vel: 19, zaglavlje: ["Element", "Delova (kom)", "Najveća mera (mm)"], kolone: [[640, false], [200, true], [240, true]], redovi: elementiSpoljnog(p) } });
+        const dz = await dezeniSpoljnogZaPdf(p); if (dz.length) b.push({ naslov: "Dezeni" }, { dezeni: dz });
+        if (r.uredjaji.length) b.push({ naslov: "Uređaji za ugradnju" }, { tekst: r.uredjaji.map(x => "• " + x).join("\n"), vel: 19 });
+    } else if (p.vrsta === "garderober") {
         const d = await podaciGarderobera(p);
         try { b.push({ slike: [await svgUSliku(crtajGarderober(d.plan, d.model, { saVratima: true }), 1000), await svgUSliku(crtajGarderober(d.plan, d.model, { saVratima: false }), 1000)], natpisi: ["Sa vratima", "Bez vrata (raspored unutra)"], maxH: 560 }); } catch (e) { }
         b.push({ naslov: "Elementi (redom)" }, { tabela: { zaglavlje: ["Zid", "Element", "Širina"], kolone: [[120, false], [760, false], [200, true]], redovi: elementiGarderobera(d) } });
@@ -3759,8 +3831,8 @@ async function izveziZaMasinu(p) {
 }
 async function izveziKrojnu(p) {
     const { krojnaCsv } = await import("./model3d.js");
-    const pk = await paketProjekta(p, { saSlikama: false });
-    if (!pk.krojnaLista.length) { poruka("Prvo izaberite raspored i dezene."); return; }
+    const pk = p.vrsta === "spoljni" ? { krojnaLista: krojnaSpoljnog(p.delovi || []) } : await paketProjekta(p, { saSlikama: false });
+    if (!pk.krojnaLista.length) { poruka(p.vrsta === "spoljni" ? "Projekat nema ploča za krojnu listu." : "Prvo izaberite raspored i dezene."); return; }
     sacuvajBlob(new Blob([krojnaCsv(pk.krojnaLista)], { type: "text/csv;charset=utf-8" }), imeFajla(p, "csv", "Krojna lista"));
     poruka(`📐 Krojna lista sačuvana (${pk.krojnaLista.length} redova).`);
 }
@@ -3792,6 +3864,17 @@ async function uveziFajl(f) {
     }
     try { const p = await uveziPaket(paket); poruka("Projekat je otvoren."); location.hash = `#/p/${p.id}/podaci`; }
     catch (e) { poruka("Fajl nije otvoren: " + e.message); }
+}
+// 💾 Sačuvaj (strana Ponuda): projekat u ovom uređaju i na GitHub-u – izmene vide svi računari (SketchUp, telefon)
+function dugmeSacuvaj(p) {
+    return h("button", { class: "glavno sacuvaj-svuda", onclick: async e => {
+        const b = e.currentTarget; b.disabled = true;
+        try {
+            await projekti.sacuvaj(p);
+            if (!podesavanja().githubToken) poruka("💾 Sačuvano u ovom uređaju. Da bi izmene videli i drugi računari, povežite GitHub (⚙ Podešavanja).");
+            else { await naGithub(p); poruka("💾 Sačuvano – izmene su na GitHub-u i vide se na svim računarima."); }
+        } catch (er) { poruka("💾 Sačuvano u ovom uređaju, ali ne i na GitHub-u: " + er.message); }
+        b.disabled = false; } }, "💾 Sačuvaj izmene (za sve računare)");
 }
 // GitHub: pošalji jedan projekat / sinhronizuj sve (noviji pobeđuje)
 async function naGithub(p) {

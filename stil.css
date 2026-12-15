@@ -536,3 +536,17 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
     .ekran-telo[data-korak] > .rasiri:has(.editor-korpusa) .crtez { flex: 0 0 auto; height: max(240px, calc(100dvh - 420px)); }
     .ekran-telo[data-korak] > .rasiri .editor-korpusa { max-height: none; overflow: visible; }
 }
+/* ===== Projekat iz SketchUp-a (korisnik 15.12.2026): skica levo preko cele visine, delovi / dezeni / ponuda desno – bez praznog dela ekrana ===== */
+@media (min-width: 1000px) and (min-height: 520px) {
+    .ekran-telo[data-korak="spoljni"] { grid-template-columns: minmax(0, 1fr) clamp(380px, 46%, 720px); }
+    .ekran-telo[data-korak="spoljni"] > .karta-skice { grid-column: 1; grid-row: 1 / -1; position: sticky; top: 0; align-self: start; height: auto; max-height: calc(100dvh - 190px); overflow-y: auto; }
+    .ekran-telo[data-korak="spoljni"] > .karta-skice .skica-red { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .ekran-telo[data-korak="spoljni"] > .karta-skice .skica-red > figure:first-child { grid-column: 1 / -1; }
+    .ekran-telo[data-korak="spoljni"] > .karta-skice .skica-red img { width: 100%; height: auto; max-height: none; object-fit: contain; }
+    /* bez skice: sadržaj u dve kolone preko cele širine */
+    .ekran-telo[data-korak="spoljni"]:not(:has(> .karta-skice)) { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+    .ekran-telo[data-korak="spoljni"]:not(:has(> .karta-skice)) > * { grid-column: auto; }
+    .ekran-telo[data-korak="spoljni"] > .alati { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.sacuvaj-svuda { width: 100%; min-height: 48px; font-size: 1rem; margin: 6px 0; }
+@media (min-width: 1000px) and (min-height: 520px) { .ekran-telo[data-korak="spoljni"]:not(:has(> .karta-skice)) > .sacuvaj-svuda { grid-column: 1 / -1; } }
