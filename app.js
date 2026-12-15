@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.32.0";
+const VERZIJA = "1.32.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -550,7 +550,7 @@ function biracDezena({ svi, tipovi = TIPOVI_PLOCE.map(([k]) => k), izabran = nul
 }
 // dezen + sve njegove trake u obliku koji SketchUp dodatak razume (isti zapis kao .skm)
 function dezenZaSketchup(d) {
-    const slika = u => u ? new URL(u, location.href).href : null;
+    const slika = u => u ? new URL(u, location.href).href + (/^podaci\/dezeni-slike\//.test(u) ? "?god=1" : "") : null;   // ?god=1: slike okrenute (god levo-desno) – SketchUp skida novu sliku
     return {
         materijal: { sifra: d.s, naziv: d.n, debljina: (d.d || 18) / 10, cena: d.c, jedinica: d.j, slika: slika(d.slika || d.img), grain: ["D", "K", "T"].includes(d.v) ? 1 : 0, tabla: d.tabla, gustina: d.gust, opis: d.opis, url: d.u },
         kantovi: Object.fromEntries(trakeDezena(d, obracunIzPodesavanja().kant).map(t => [t.ime, { vrsta: t.vrsta, debljina: t.debljina, sirina: t.sirina, rolna: t.rolna, cena: t.cena, sifra: t.sifra, slika: slika(d.slika || d.img) }]))

@@ -265,7 +265,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
 // Zajedničko za kuhinju i garderober (menja d.kant u imena kant traka).
 export function materijaliIKantovi(elementi, mat, ceneKanta = {}) {
     const slikaUrl = u => { if (!u) return null; try { return new URL(u, typeof location !== "undefined" ? location.href : "https://stamenovmilan.github.io/mist-kuhinja/").href; } catch (e) { return u; } };   // SketchUp dodatak skida sliku sa pune adrese (i za uzorke iz aplikacije)
-    const slikaD = d => slikaUrl(d && (d.slika || d.img));                  // slika dezena sa GitHub-a (1024 px), a ako je nema – sa Pinoles-a
+    const slikaD = d => slikaUrl(d && (d.slika ? d.slika + "?god=1" : d.img));   // slika dezena (?god=1: okrenuta, god levo-desno – SketchUp skida novu) sa GitHub-a (1024 px), a ako je nema – sa Pinoles-a
     const ocl = d => d && d.tabla ? { tabla: d.tabla, gustina: d.gust || 0, opis: d.opis || "", url: d.u || "" } : {};
     const m = (k, d, deb, tip) => d ? { sifra: d.s, naziv: d.n, debljina: deb ?? (d.d || 18) / 10, cena: d.c, jedinica: d.j, slika: slikaD(d), tip: tip || "ploca", vrstaDezena: d.v || "", grain: imaPravac(d) ? 1 : 0, ...ocl(d) } : null;
     const materijali = { korpus: m("korpus", mat.korpus, 1.8), front: m("front", mat.front, 1.8), frontGornji: m("frontGornji", mat.gornji || mat.front, 1.8), deko: m("deko", mat.deko || mat.front, 1.8),
