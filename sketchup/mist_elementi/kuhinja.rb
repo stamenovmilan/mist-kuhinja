@@ -629,12 +629,42 @@ Nova verzija je učitana (restart nije potreban).")
       put
     end
 
+    # 🗂 Sačuvaj kao novu verziju (dugme na traci): model se čuva kao „ime v2.skp“, „ime v3.skp“… u istom folderu – stari fajl ostaje;
+    # ako je model poslat uz projekat aplikacije, nova verzija ide i na GitHub (drugi računari)
+    def sacuvaj_novu_verziju
+      model = Sketchup.active_model
+      stari = model.path.to_s
+      osnova = stari.empty? ? model.title.to_s : File.basename(stari, ".skp")
+      osnova = osnova.sub(/\s+v\d+\z/i, "").gsub(/[\\\/:*?"<>|]/, " ").strip.squeeze(" ")
+      osnova = "MiSt model" if osnova.empty? || osnova =~ /\Auntitled\z/i
+      if stari.empty?
+        put = sacuvaj_nesacuvan(model, osnova)
+        poruka = "Model je sačuvan prvi put:\n#{put}\n\nSledeći klik pravi „#{osnova} v2.skp“ (ovaj ostaje)."
+      else
+        folder = File.dirname(stari)
+        n = 2
+        n += 1 while File.exist?(File.join(folder, "#{osnova} v#{n}.skp"))
+        put = File.join(folder, "#{osnova} v#{n}.skp")
+        raise "Model nije sačuvan u #{put}." unless model.save(put)
+        poruka = "Sačuvano kao nova verzija:\n#{put}\n\nStari fajl „#{File.basename(stari)}“ je ostao nepromenjen."
+      end
+      id = model.get_attribute("mist", "skp_id").to_s
+      if !id.empty? && !citaj("token").empty?
+        posalji_skp(JSON.generate({ "id" => id, "naziv" => File.basename(put, ".skp") }))
+        poruka += "\n\nNova verzija je poslata i na GitHub uz projekat."
+      end
+      UI.messagebox(poruka)
+    rescue StandardError => e
+      UI.messagebox("Nova verzija nije sačuvana:\n#{e.message}")
+    end
+
     def posalji_skp(arg)
       j = arg.to_s.start_with?("{") ? JSON.parse(arg.to_s) : { "id" => arg.to_s }   # aplikacija šalje { id, naziv } (stara samo id)
       id = j["id"].to_s
       raise "Neispravan projekat." unless id =~ /\A[\w-]+\z/
       model = Sketchup.active_model
       naziv = j["naziv"].to_s.empty? ? model.title.to_s : j["naziv"].to_s
+      model.set_attribute("mist", "skp_id", id)                    # model zna svoj projekat: „Sačuvaj kao novu verziju“ ga šalje ponovo
       sacuvaj_nesacuvan(model, naziv) if model.path.to_s.empty?   # nov model (bez fajla): SketchUp ne pravi kopiju dok nije sačuvan
       put = File.join(Dir.tmpdir, "mist_#{id}.skp")
       model.save_copy(put)
@@ -1750,6 +1780,7 @@ Nova verzija je učitana (restart nije potreban).")
       meni.add_item("Otvori aplikaciju MiSt Nameštaj…") { MiSt::Kuhinja.otvori_aplikaciju }
       meni.add_item("Jedan korpus (podešavanja → ubaci u model)…") { MiSt::Kuhinja.otvori_jedan_korpus }
       meni.add_item("📏 Promeni mere izabranog korpusa…") { MiSt::Kuhinja.otvori_promenu_mera }
+      meni.add_item("🗂 Sačuvaj kao novu verziju (stari fajl ostaje)") { MiSt::Kuhinja.sacuvaj_novu_verziju }
       meni.add_separator
       meni.add_item("Uvezi projekat iz fajla (.mist)…") { MiSt::Kuhinja.uvezi_iz_fajla }
       meni.add_item("Uvezi projekat sa GitHub-a…") { MiSt::Kuhinja.uvezi_sa_githuba }

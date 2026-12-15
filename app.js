@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.31.1";
+const VERZIJA = "1.32.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3867,14 +3867,35 @@ async function uveziFajl(f) {
 }
 // 💾 Sačuvaj (strana Ponuda): projekat u ovom uređaju i na GitHub-u – izmene vide svi računari (SketchUp, telefon)
 function dugmeSacuvaj(p) {
-    return h("button", { class: "glavno sacuvaj-svuda", onclick: async e => {
+    return h("div", { class: "sacuvaj-red" }, h("button", { class: "glavno sacuvaj-svuda", onclick: async e => {
         const b = e.currentTarget; b.disabled = true;
         try {
             await projekti.sacuvaj(p);
             if (!podesavanja().githubToken) poruka("💾 Sačuvano u ovom uređaju. Da bi izmene videli i drugi računari, povežite GitHub (⚙ Podešavanja).");
             else { await naGithub(p); poruka("💾 Sačuvano – izmene su na GitHub-u i vide se na svim računarima."); }
         } catch (er) { poruka("💾 Sačuvano u ovom uređaju, ali ne i na GitHub-u: " + er.message); }
-        b.disabled = false; } }, "💾 Sačuvaj izmene (za sve računare)");
+        b.disabled = false; } }, "💾 Sačuvaj izmene (za sve računare)"),
+        h("button", { class: "sacuvaj-svuda", onclick: async e => { const b = e.currentTarget; b.disabled = true; try { await novaVerzija(p); } catch (er) { poruka("Nova verzija nije napravljena: " + er.message); } b.disabled = false; } },
+            "🗂 Sačuvaj kao novu verziju (stara ostaje)"));
+}
+// 🗂 Nova verzija projekta: pita kom kupcu se dodaje, pa pravi kopiju „Naziv v2“, „v3“… (sa slikama i skicama); stari projekat ostaje kakav je
+async function novaVerzija(p) {
+    await projekti.sacuvaj(p);
+    const osnova = String(p.naziv || ikonaStavke(p)).replace(/\s+v\d+$/i, "").trim();
+    const k = await izaberiKupca(osnova + " – nova verzija", p.kupacId);
+    if (!k) return;
+    const imena = new Set((await stavkeKupca(k.id)).map(x => x.naziv));
+    let n = 2;
+    while (imena.has(`${osnova} v${n}`)) n++;
+    const nov = JSON.parse(JSON.stringify(p));
+    Object.assign(nov, { id: noviId(), naziv: `${osnova} v${n}`, napravljen: new Date().toISOString(), verzijaOd: p.id });
+    delete nov.github; delete nov.skpModel;
+    podaciKupcaUStavku(k, nov);
+    for (const s of await slike.zaProjekat(p.id)) { await slike.dodaj(nov.id, s.blob); await new Promise(r => setTimeout(r, 5)); }   // isti redosled slika (3D, spreda, odozgo)
+    await projekti.sacuvaj(nov);
+    if (podesavanja().githubToken) try { await naGithub(nov); } catch (er) { poruka("GitHub: " + er.message); }
+    poruka(`🗂 Nova verzija „${nov.naziv}“ je kod kupca „${k.naziv}“ – stara je ostala.`);
+    location.hash = `#/p/${nov.id}/ponuda`;
 }
 // GitHub: pošalji jedan projekat / sinhronizuj sve (noviji pobeđuje)
 async function naGithub(p) {

@@ -6,7 +6,7 @@ require File.join(File.dirname(__FILE__), 'kuhinja')
 
 module MiSt
   module Elementi
-    VERZIJA = "1.28.7".freeze
+    VERZIJA = "1.28.8".freeze
     FASCIKLA = File.dirname(__FILE__)
     FAJLOVI_KODA = %w[kuhinja main].freeze
 
@@ -128,6 +128,27 @@ module MiSt
         mr.status_bar_text = "Kliknite na korpus, pa na ovo dugme: nova širina, visina ili dubina – ploče, front i leđa se prilagode, debljine i kantovi ostaju."
         @traka_kuhinja.add_item(mr)
         @dugme_mere = mr
+        unless @traka_nova
+          begin
+            if @traka_kuhinja.visible?
+              @traka_kuhinja.hide
+              @traka_kuhinja.show
+            end
+          rescue StandardError
+            nil
+          end
+        end
+      end
+      # dugme „Sačuvaj kao novu verziju“: model kao „ime v2.skp“, „v3“… pored starog (stari ostaje), pa na GitHub uz projekat
+      unless @dugme_verzija
+        vr = UI::Command.new("Sačuvaj kao novu verziju") { MiSt::Kuhinja.sacuvaj_novu_verziju }
+        ikona_v = File.join(FASCIKLA, "ikone", "verzija.svg")
+        vr.small_icon = ikona_v
+        vr.large_icon = ikona_v
+        vr.tooltip = "Sačuvaj kao novu verziju (stari fajl ostaje)"
+        vr.status_bar_text = "Čuva model kao „ime v2.skp“, „ime v3.skp“… u istom folderu – stari fajl ostaje; šalje i na GitHub uz projekat."
+        @traka_kuhinja.add_item(vr)
+        @dugme_verzija = vr
         unless @traka_nova
           begin
             if @traka_kuhinja.visible?
