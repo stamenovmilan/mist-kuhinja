@@ -596,12 +596,46 @@ Nova verzija je učitana (restart nije potreban).")
 
 
     # ---------- ceo SketchUp model uz projekat (GitHub: skp/<id>.skp) – na drugom računaru „⬇ Uvezi u SketchUp“ ubacuje isti model ----------
+    # folder Documents (i kad je premešten na OneDrive) → Documents\MiSt\modeli
+    def folder_modela
+      doc = nil
+      if Sketchup.platform == :platform_win
+        begin
+          require 'win32/registry'
+          Win32::Registry::HKEY_CURRENT_USER.open('Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders') { |r| doc = r['Personal'] }
+          doc = doc.to_s.gsub(/%([^%]+)%/) { ENV[$1].to_s }.force_encoding('UTF-8') if doc
+        rescue StandardError
+          doc = nil
+        end
+      end
+      doc = File.join(Dir.home, "Documents") if doc.to_s.empty? || !File.directory?(doc)
+      f = File.join(doc, "MiSt", "modeli")
+      FileUtils.mkdir_p(f)
+      f
+    end
+
+    # model koji nikad nije sačuvan: sačuva se sam u Documents\MiSt\modeli\<ime projekta>.skp (bez pitanja; postojeći fajl se ne prepisuje)
+    def sacuvaj_nesacuvan(model, naziv)
+      ime = naziv.to_s.gsub(/[\\\/:*?"<>|]/, " ").strip.squeeze(" ")
+      ime = "MiSt model" if ime.empty?
+      f = folder_modela
+      put = File.join(f, "#{ime}.skp")
+      n = 2
+      while File.exist?(put)
+        put = File.join(f, "#{ime} (#{n}).skp")
+        n += 1
+      end
+      raise "Model nije sačuvan u #{put}." unless model.save(put)
+      put
+    end
+
     def posalji_skp(arg)
       j = arg.to_s.start_with?("{") ? JSON.parse(arg.to_s) : { "id" => arg.to_s }   # aplikacija šalje { id, naziv } (stara samo id)
       id = j["id"].to_s
       raise "Neispravan projekat." unless id =~ /\A[\w-]+\z/
       model = Sketchup.active_model
       naziv = j["naziv"].to_s.empty? ? model.title.to_s : j["naziv"].to_s
+      sacuvaj_nesacuvan(model, naziv) if model.path.to_s.empty?   # nov model (bez fajla): SketchUp ne pravi kopiju dok nije sačuvan
       put = File.join(Dir.tmpdir, "mist_#{id}.skp")
       model.save_copy(put)
       podaci = File.binread(put)
@@ -1251,6 +1285,309 @@ Nova verzija je učitana (restart nije potreban).")
       begin model.abort_operation rescue nil end if model
       UI.messagebox("Ubacivanje korpusa nije uspelo:\n#{e.message}")
     end
+    # ---------- 📏 Promeni mere korpusa (dugme na traci) ----------
+    # Izaberite korpus (grupu ili komponentu – i ručno nacrtanu) → nova širina, visina ili dubina.
+    # Ploče se produže / skrate samo po dužini (debljine, kantovi, dezeni ostaju); front i leđa prate istu razliku;
+    # unutrašnji delovi (srednja stranica, police, razmak između vrata) se pomere srazmerno; korpus ostaje na svom mestu.
+    PROMENA_IVICA = 10.0   # cm: ivice delova ovoliko blizu ivice korpusa idu sa tom ivicom (stranice, fioke, police uz dno)
+    PROMENA_SPOJ = 2.5     # cm: unutrašnje ivice ovoliko blizu jedna drugoj se pomeraju zajedno (debljina police, razmak između vrata)
+
+    def listovi_mera(ents, tr, roditelj_t, out)
+      ents.each do |e|
+        next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
+        next if skriven?(e)
+        defn = e.definition
+        t = tr * e.transformation
+        if defn.entities.grep(Sketchup::Group).empty? && defn.entities.grep(Sketchup::ComponentInstance).empty?
+          next if defn.entities.grep(Sketchup::Face).size < 4
+          out << { e: e, defn: defn, t: t, rod: tr }
+        else
+          listovi_mera(defn.entities, t, tr, out)
+        end
+      end
+      out
+    end
+
+    def okvir_u(defn, t)
+      b = defn.bounds
+      pts = (0..7).map { |i| b.corner(i).transform(t).to_a }
+      [(0..2).map { |a| pts.map { |p| p[a] }.min }, (0..2).map { |a| pts.map { |p| p[a] }.max }]
+    end
+
+    def vrsta_lista(l)
+      ime = "#{l[:e].name} #{l[:defn].name}".downcase
+      dim = (0..2).map { |a| l[:max][a] - l[:min][a] }
+      return :ostalo unless l[:defn].entities.grep(Sketchup::Face).size <= 12 && dim.min <= 6.cm   # ručica, nogica, uređaj: nije ploča – samo se pomera
+      return :front if ime =~ /front|vrata|klapn|čelo|celo fioke/
+      return :ledja if ime =~ /leđa|ledja|lesonit|hdf|zadnj/ || dim.min <= 0.65.cm
+      :korpus
+    end
+
+    def podaci_mera(k)
+      ls = listovi_mera(k.definition.entities, Geom::Transformation.new, Geom::Transformation.new, [])
+      raise "Izaberite ceo korpus (klik na korpus – grupu ili komponentu sa pločama), pa ponovo 📏." if ls.size < 2
+      ls.each { |l| l[:min], l[:max] = okvir_u(l[:defn], l[:t]); l[:vrsta] = vrsta_lista(l) }
+      telo = ls.select { |l| l[:vrsta] == :korpus }
+      telo = ls.reject { |l| l[:vrsta] == :ostalo } if telo.empty?
+      telo = ls if telo.empty?
+      mn = (0..2).map { |a| telo.map { |l| l[:min][a] }.min }
+      mx = (0..2).map { |a| telo.map { |l| l[:max][a] }.max }
+      fr = ls.select { |l| l[:vrsta] == :front }
+      le = ls.select { |l| l[:vrsta] == :ledja }
+      sred = (mn[1] + mx[1]) / 2.0
+      cy = ->(x) { x.sum { |l| l[:min][1] + l[:max][1] } / 2.0 / x.size }
+      napred = if !fr.empty? then cy.(fr) >= sred ? :max : :min
+               elsif !le.empty? then cy.(le) >= sred ? :min : :max
+               else :max end
+      { listovi: ls, min: mn, max: mx, napred: napred, frontovi: fr, ledja: le }
+    end
+
+    # mere za prozor: korpus (bez fronta i leđa), frontovi i leđa (širina × visina, isti zajedno), u mm
+    def opis_mera(k)
+      p = podaci_mera(k)
+      mm = ->(v) { (v.to_mm * 10).round / 10.0 }
+      spisak = lambda do |ls, debljina_osa|
+        g = Hash.new(0)
+        ls.each do |l|
+          dim = (0..2).map { |a| l[:max][a] - l[:min][a] }
+          g[[mm.(dim[0]), mm.(dim[2]), mm.(dim[debljina_osa])]] += 1
+        end
+        g.map { |(s, v, d), n| { "s" => s, "v" => v, "d" => d, "kom" => n } }
+      end
+      ime = k.name.to_s.empty? ? k.definition.name.to_s : k.name.to_s
+      { "naziv" => ime, "sirina" => mm.(p[:max][0] - p[:min][0]), "visina" => mm.(p[:max][2] - p[:min][2]), "dubina" => mm.(p[:max][1] - p[:min][1]),
+        "frontovi" => spisak.(p[:frontovi], 1), "ledja" => spisak.(p[:ledja], 1), "delova" => p[:listovi].size }
+    end
+
+    # nova koordinata duž jedne ose: blizu ivice → ide sa ivicom; unutra → srazmerno (grupe bliskih ivica zajedno); sidro: koja strana ostaje
+    def mapa_ose(ls, a, a0, a1, nova, sidro)
+      stara = a1 - a0
+      d = nova - stara
+      ivica = [PROMENA_IVICA.cm, stara / 4.0, nova / 4.0].min
+      unutra = ls.flat_map { |l| [l[:min][a], l[:max][a]] }.select { |c| c > a0 + ivica && c < a1 - ivica }.sort
+      grupe = []
+      unutra.each { |c| if grupe.last && c - grupe.last[1] <= PROMENA_SPOJ.cm then grupe.last[1] = c else grupe << [c, c] end }
+      k = nova / stara
+      pomak = sidro == :min ? 0.0 : (sidro == :max ? -d : -d / 2.0)
+      lambda do |c|
+        v = if c <= a0 + ivica then c
+            elsif c >= a1 - ivica then c + d
+            else
+              g = grupe.find { |x| c >= x[0] - 0.001 && c <= x[1] + 0.001 } || [c, c]
+              s = (g[0] + g[1]) / 2.0
+              a0 + (s - a0) * k + (c - s)
+            end
+        v + pomak
+      end
+    end
+
+    # jedan deo dobija nove mere: komponenta se skalira samo po dužinama (u svojim osama), pa se vrati na tačno mesto
+    def promeni_list(l, nmin, nmax, kes)
+      s = (0..2).map { |a| (old = l[:max][a] - l[:min][a]) > 1e-6 ? (nmax[a] - nmin[a]) / old : 1.0 }
+      e = l[:e]
+      unless s.all? { |v| (v - 1.0).abs < 1e-6 }
+        ose = [l[:t].xaxis, l[:t].yaxis, l[:t].zaxis].map { |v| v.to_a.each_with_index.max_by { |c, _| c.abs }[1] }
+        f = ose.map { |j| s[j] }
+        sc = Geom::Transformation.scaling(ORIGIN, f[0], f[1], f[2])
+        if e.is_a?(Sketchup::ComponentInstance)
+          kljuc = [e.definition.entityID, f.map { |v| v.round(6) }]
+          if kes[kljuc]
+            e.definition = kes[kljuc]
+          else
+            stara = e.definition.entityID
+            e.make_unique if e.definition.count_instances > 1
+            nd = e.definition
+            nd.entities.transform_entities(sc, nd.entities.to_a)
+            nd.delete_attribute("mist", "kljuc_def")
+            kes[[stara, kljuc[1]]] = nd
+          end
+        else
+          e.make_unique
+          e.entities.transform_entities(sc, e.entities.to_a)
+        end
+      end
+      cmin, = okvir_u(e.definition, l[:t])
+      v = Geom::Vector3d.new(nmin[0] - cmin[0], nmin[1] - cmin[1], nmin[2] - cmin[2])
+      return if v.length < 1e-6
+      e.transform!(Geom::Transformation.translation(v.transform(l[:rod].inverse)))
+    end
+
+    # grupe i komponente unutar korpusa postaju jedinstvene (izmena ne menja druge korpuse iste vrste)
+    def jedinstveni_kontejneri(ents)
+      ents.each do |e|
+        next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
+        d = e.definition
+        next if d.entities.grep(Sketchup::Group).empty? && d.entities.grep(Sketchup::ComponentInstance).empty?
+        e.make_unique if e.is_a?(Sketchup::Group) || d.count_instances > 1
+        jedinstveni_kontejneri(e.definition.entities)
+      end
+    end
+
+    def primeni_mere(k, j)
+      model = Sketchup.active_model
+      model.start_operation("MiSt: promena mera korpusa", true)
+      k.make_unique if k.is_a?(Sketchup::Group) || k.definition.count_instances > 1
+      jedinstveni_kontejneri(k.definition.entities)
+      p = podaci_mera(k)
+      ls = p[:listovi]
+      levo = p[:napred] == :max ? :max : :min                       # gledano spreda: leva strana korpusa
+      sidra = [{ "levo" => levo, "desno" => (levo == :max ? :min : :max), "sredina" => :sredina }[j["sidroS"].to_s] || levo,
+               p[:napred] == :max ? :min : :max,                      # dubina: strana uz zid ostaje, front ide napred / nazad
+               j["sidroV"].to_s == "gore" ? :max : :min]
+      nove = [j["sirina"], j["dubina"], j["visina"]].map { |v| v.to_f > 0 ? v.to_f.mm : nil }
+      nmin = ls.map { |l| l[:min].dup }
+      nmax = ls.map { |l| l[:max].dup }
+      promena = false
+      (0..2).each do |a|
+        nova = nove[a]
+        stara = p[:max][a] - p[:min][a]
+        next unless nova && (nova - stara).abs > 0.05.mm
+        raise "Mera je premala (najmanje 50 mm)." if nova < 50.mm
+        promena = true
+        f = mapa_ose(ls.reject { |l| l[:vrsta] == :ostalo }, a, p[:min][a], p[:max][a], nova, sidra[a])
+        ls.each_with_index do |l, i|
+          dim = (0..2).map { |b| l[:max][b] - l[:min][b] }
+          a0, a1 = f.(l[:min][a]), f.(l[:max][a])
+          if l[:vrsta] == :ostalo || dim.each_with_index.min_by { |v, _| v }[1] == a || a1 - a0 < 1.mm   # debljina ploče (i ručica, nogica) se ne menja – pomeri se samo sredina
+            c = (a0 + a1) / 2.0
+            a0, a1 = c - dim[a] / 2.0, c + dim[a] / 2.0
+          end
+          nmin[i][a], nmax[i][a] = a0, a1
+        end
+      end
+      unless promena
+        model.abort_operation
+        return false
+      end
+      kes = {}
+      ls.each_with_index { |l, i| promeni_list(l, nmin[i], nmax[i], kes) }
+      model.commit_operation
+      true
+    rescue StandardError
+      begin model.abort_operation rescue nil end if model
+      raise
+    end
+
+    def korpus_za_mere
+      model = Sketchup.active_model
+      sel = model.selection.to_a.select { |e| e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance) }
+      k = sel.size == 1 ? sel.first : nil
+      if k && listovi_mera(k.definition.entities, Geom::Transformation.new, Geom::Transformation.new, []).size < 2
+        k = nil                                                       # izabrana je jedna ploča: korpus je grupa u kojoj se radi
+      end
+      k ||= model.active_path.last if model.active_path && !model.active_path.empty?
+      k
+    end
+
+    def posalji_mere_dijalogu(poruka = nil)
+      return unless @dlg_mere && @dlg_mere.visible?
+      k = korpus_za_mere
+      @mere_k = k
+      d = k ? (opis_mera(k) rescue { "greska" => $!.message }) : { "greska" => "Izaberite korpus u modelu (jedan klik na korpus), pa „↻ Učitaj izabrani korpus“." }
+      d["poruka"] = poruka if poruka
+      @dlg_mere.execute_script("window.mistMere && window.mistMere(#{JSON.generate(d)})")
+    end
+
+    def otvori_promenu_mera
+      if @dlg_mere && @dlg_mere.visible?
+        @dlg_mere.bring_to_front
+        posalji_mere_dijalogu
+        return
+      end
+      @dlg_mere = UI::HtmlDialog.new(dialog_title: "MiSt – Promeni mere korpusa", preferences_key: "MiSt_Promena_mera", width: 460, height: 720,
+                                     min_width: 360, min_height: 460, resizable: true, style: UI::HtmlDialog::STYLE_UTILITY)
+      @dlg_mere.add_action_callback("spremno") { |_c, _a| posalji_mere_dijalogu }
+      @dlg_mere.add_action_callback("ucitaj") { |_c, _a| posalji_mere_dijalogu }
+      @dlg_mere.add_action_callback("primeni") do |_c, json|
+        begin
+          k = @mere_k && @mere_k.valid? ? @mere_k : korpus_za_mere
+          raise "Izaberite korpus u modelu." unless k
+          ok = primeni_mere(k, JSON.parse(json))
+          Sketchup.active_model.selection.clear
+          Sketchup.active_model.selection.add(k) if k.valid? && Sketchup.active_model.active_entities.include?(k)
+          posalji_mere_dijalogu(ok ? "✓ Mere su promenjene (Ctrl+Z vraća)." : "Mere su iste – ništa nije menjano.")
+        rescue StandardError => e
+          @dlg_mere.execute_script("window.mistMere && window.mistMere(#{JSON.generate('greskaPrimene' => e.message)})")
+        end
+      end
+      @dlg_mere.set_html(HTML_MERE)
+      @dlg_mere.show
+    end
+
+    HTML_MERE = <<~'HTML'.freeze
+      <!DOCTYPE html><html><head><meta charset="utf-8"><style>
+      body{font-family:Segoe UI,Arial,sans-serif;background:#1b1714;color:#eee;margin:0;padding:12px;font-size:14px}
+      h1{font-size:16px;margin:0 0 4px;color:#e0b36a} .sitno{color:#b9ad9c;font-size:12px}
+      .karta{background:#2a231d;border:1px solid #4a3d30;border-radius:10px;padding:10px;margin:10px 0}
+      label{display:block;margin:6px 0 2px;font-size:13px} input{width:100%;box-sizing:border-box;padding:8px;font-size:16px;border-radius:7px;border:1px solid #6b5a45;background:#14110e;color:#fff}
+      .tri{display:grid;grid-template-columns:repeat(3,1fr);gap:8px} .cipovi{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+      button{background:#3a3027;color:#eee;border:1px solid #6b5a45;border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer}
+      button.akt{background:#d2a964;color:#1b1714;font-weight:600} button.glavno{background:#d2a964;color:#1b1714;font-weight:700;width:100%;font-size:15px;padding:11px;margin-top:8px}
+      table{width:100%;border-collapse:collapse;font-size:13px} td{padding:3px 4px;border-bottom:1px solid #3a3027} td.b{text-align:right;white-space:nowrap}
+      .nova{color:#9fd08a} .greska{color:#f0a08a} .ok{color:#9fd08a} svg{width:100%;height:170px;background:#f4efe6;border-radius:8px}
+      </style></head><body>
+      <h1>📏 Promeni mere korpusa</h1>
+      <div class="sitno">Debljine ploča, kantovi, dezeni i mesto korpusa ostaju; ploče se skrate / produže, front i leđa prate razliku.</div>
+      <div id="sadrzaj" class="karta">Učitavam…</div>
+      <button onclick="sketchup.ucitaj('')">↻ Učitaj izabrani korpus</button>
+      <script>
+      let P = null, S = "levo", V = "dole";
+      const f = v => String(Math.round(v * 10) / 10).replace(".", ",");
+      const broj = id => { const v = parseFloat(String(document.getElementById(id).value).replace(",", ".")); return v > 0 ? v : null; };
+      window.mistMere = d => {
+        if (d.greskaPrimene) { document.getElementById("por").innerHTML = '<span class="greska">⚠ ' + d.greskaPrimene + '</span>'; return; }
+        P = d; crtaj();
+      };
+      function cip(grupa, v, t) { const a = (grupa === "S" ? S : V) === v; return `<button class="${a ? "akt" : ""}" onclick="${grupa}='${v}';osvezi()">${t}</button>`; }
+      function crtaj() {
+        const el = document.getElementById("sadrzaj");
+        if (!P || P.greska) { el.innerHTML = `<span class="greska">${P ? P.greska : ""}</span>`; return; }
+        el.innerHTML = `<b>${P.naziv || "Korpus"}</b> <span class="sitno">· ${P.delova} delova</span>
+          <div id="slika"></div>
+          <div class="tri"><div><label>Širina (mm)</label><input id="s" value="${f(P.sirina)}" oninput="osvezi()"></div>
+          <div><label>Visina (mm)</label><input id="v" value="${f(P.visina)}" oninput="osvezi()"></div>
+          <div><label>Dubina (mm)</label><input id="d" value="${f(P.dubina)}" oninput="osvezi()"></div></div>
+          <label>Širina – šta ostaje na mestu</label><div class="cipovi" id="cs"></div>
+          <label>Visina – šta ostaje na mestu</label><div class="cipovi" id="cv"></div>
+          <div class="sitno" style="margin-top:4px">Dubina: strana uz zid ostaje, front ide napred / nazad.</div>
+          <div id="tabele"></div>
+          <button class="glavno" onclick="primeni()">✓ Primeni nove mere</button><div id="por" class="sitno" style="margin-top:6px">${P.poruka ? '<span class="ok">' + P.poruka + '</span>' : ""}</div>`;
+        osvezi();
+      }
+      function osvezi() {
+        if (!P || P.greska) return;
+        const s = broj("s") || P.sirina, v = broj("v") || P.visina, d = broj("d") || P.dubina, ds = s - P.sirina, dv = v - P.visina, dd = d - P.dubina;
+        document.getElementById("cs").innerHTML = cip("S", "levo", "◧ levo") + cip("S", "sredina", "◫ sredina") + cip("S", "desno", "◨ desno");
+        document.getElementById("cv").innerHTML = cip("V", "dole", "⬓ dole") + cip("V", "gore", "⬒ gore");
+        const nm = (x, stara, nova, raz) => x > stara * 0.8 ? x + raz : x * nova / stara;   // deo preko celog korpusa: + razlika; manji (dvoja vrata): srazmerno
+        const red = (o, ime) => { const ns = nm(o.s, P.sirina, s, ds), nv = nm(o.v, P.visina, v, dv), menja = Math.abs(ns - o.s) > .05 || Math.abs(nv - o.v) > .05;
+          return `<tr><td>${ime}${o.kom > 1 ? " × " + o.kom : ""}</td><td class="b">${f(o.s)} × ${f(o.v)}${o.d ? ` <span class="sitno">(${f(o.d)})</span>` : ""}</td><td class="b nova">${menja ? "→ " + f(ns) + " × " + f(nv) : ""}</td></tr>`; };
+        document.getElementById("tabele").innerHTML = `<table style="margin-top:10px">
+          <tr><td><b>Korpus</b></td><td class="b">${f(P.sirina)} × ${f(P.visina)} × ${f(P.dubina)}</td><td class="b nova">${ds || dv || dd ? "→ " + f(s) + " × " + f(v) + " × " + f(d) : ""}</td></tr>
+          ${(P.frontovi || []).map(o => red(o, "Front")).join("")}${(P.ledja || []).map(o => red(o, "Leđa")).join("")}
+          ${!(P.frontovi || []).length ? '<tr><td colspan="3" class="sitno">Front nije prepoznat (naziv bez „front / vrata / klapna“).</td></tr>' : ""}</table>
+          <div class="sitno">širina × visina (debljina) u mm; nove mere frontova i leđa su približne – tačne posle „Primeni“.</div>`;
+        // skica spreda: stari obris isprekidano, novi korpus, zelena linija = strana koja ostaje
+        const W = 300, H = 150, k = Math.min((W - 40) / Math.max(s, P.sirina), (H - 30) / Math.max(v, P.visina));
+        const x0 = 20 + (S === "levo" ? 0 : S === "desno" ? (Math.max(s, P.sirina) - P.sirina) * k : (Math.max(s, P.sirina) - P.sirina) * k / 2);
+        const nx = S === "levo" ? x0 : S === "desno" ? x0 + (P.sirina - s) * k : x0 + (P.sirina - s) * k / 2;
+        const y0 = 10 + (V === "dole" ? Math.max(0, (v - P.visina)) * k : 0), ny = V === "dole" ? y0 + (P.visina - v) * k : y0;
+        const fiks = S === "levo" ? x0 : S === "desno" ? x0 + P.sirina * k : x0 + P.sirina * k / 2, fy = V === "dole" ? y0 + P.visina * k : y0;
+        document.getElementById("slika").innerHTML = `<svg viewBox="0 0 ${W} ${H + 10}"><rect x="${x0}" y="${y0}" width="${P.sirina * k}" height="${P.visina * k}" fill="none" stroke="#9a8f80" stroke-dasharray="4 3"/>
+          <rect x="${nx}" y="${ny}" width="${s * k}" height="${v * k}" fill="#e9dcc6" stroke="#6b4f2a" stroke-width="1.5"/>
+          <rect x="${nx + 3}" y="${ny + 3}" width="${s * k - 6}" height="${v * k - 6}" fill="#d2a964" stroke="#6b4f2a"/>
+          <line x1="${fiks}" y1="${Math.min(y0, ny) - 4}" x2="${fiks}" y2="${Math.max(y0 + P.visina * k, ny + v * k) + 4}" stroke="#2e8b57" stroke-width="3" ${S === "sredina" ? 'stroke-dasharray="5 3"' : ""}/>
+          <line x1="${Math.min(x0, nx) - 4}" y1="${fy}" x2="${Math.max(x0 + P.sirina * k, nx + s * k) + 4}" y2="${fy}" stroke="#2e8b57" stroke-width="3"/>
+          <text x="${nx + s * k / 2}" y="${H + 6}" font-size="12" text-anchor="middle" fill="#333">${f(s)} mm</text></svg>`;
+      }
+      function primeni() {
+        document.getElementById("por").textContent = "Menjam…";
+        sketchup.primeni(JSON.stringify({ sirina: broj("s"), visina: broj("v"), dubina: broj("d"), sidroS: S, sidroV: V }));
+      }
+      sketchup.spremno("");
+      </script></body></html>
+    HTML
+
     # ---------- izmena na mestu (bez ponovnog uvoza cele kuhinje) ----------
     # kuhinja (koren) i kad je korisnik stavi u drugu grupu ili komponentu
     def nadji_koren(pid = nil, ents = Sketchup.active_model.entities, dubina = 0)
@@ -1412,6 +1749,7 @@ Nova verzija je učitana (restart nije potreban).")
       meni = UI.menu("Extensions").add_submenu("MiSt Nameštaj")
       meni.add_item("Otvori aplikaciju MiSt Nameštaj…") { MiSt::Kuhinja.otvori_aplikaciju }
       meni.add_item("Jedan korpus (podešavanja → ubaci u model)…") { MiSt::Kuhinja.otvori_jedan_korpus }
+      meni.add_item("📏 Promeni mere izabranog korpusa…") { MiSt::Kuhinja.otvori_promenu_mera }
       meni.add_separator
       meni.add_item("Uvezi projekat iz fajla (.mist)…") { MiSt::Kuhinja.uvezi_iz_fajla }
       meni.add_item("Uvezi projekat sa GitHub-a…") { MiSt::Kuhinja.uvezi_sa_githuba }

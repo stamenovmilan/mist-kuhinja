@@ -6,7 +6,7 @@ require File.join(File.dirname(__FILE__), 'kuhinja')
 
 module MiSt
   module Elementi
-    VERZIJA = "1.28.6".freeze
+    VERZIJA = "1.28.7".freeze
     FASCIKLA = File.dirname(__FILE__)
     FAJLOVI_KODA = %w[kuhinja main].freeze
 
@@ -107,6 +107,27 @@ module MiSt
         k.status_bar_text = "Izaberite i podesite jedan korpus (kuhinja ili garderober) i ubacite ga u model – prati miš, klik ga spušta."
         @traka_kuhinja.add_item(k)
         @dugme_korpus = k
+        unless @traka_nova
+          begin
+            if @traka_kuhinja.visible?
+              @traka_kuhinja.hide
+              @traka_kuhinja.show
+            end
+          rescue StandardError
+            nil
+          end
+        end
+      end
+      # dugme „Promeni mere korpusa“: izabran korpus → nova širina / visina / dubina (debljine, kantovi i mesto ostaju)
+      unless @dugme_mere
+        mr = UI::Command.new("Promeni mere korpusa") { MiSt::Kuhinja.otvori_promenu_mera }
+        ikona_m = File.join(FASCIKLA, "ikone", "mere.svg")
+        mr.small_icon = ikona_m
+        mr.large_icon = ikona_m
+        mr.tooltip = "Promeni mere korpusa"
+        mr.status_bar_text = "Kliknite na korpus, pa na ovo dugme: nova širina, visina ili dubina – ploče, front i leđa se prilagode, debljine i kantovi ostaju."
+        @traka_kuhinja.add_item(mr)
+        @dugme_mere = mr
         unless @traka_nova
           begin
             if @traka_kuhinja.visible?
