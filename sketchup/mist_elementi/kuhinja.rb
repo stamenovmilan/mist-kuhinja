@@ -311,9 +311,9 @@ Nova verzija je učitana (restart nije potreban).")
       [ploce, ostalo]
     end
 
-    # ---------- skica za aplikaciju (PDF ponude, obračun, krojna lista): 3D (trenutni pogled), spreda i odozgo ----------
-    # Na svaki pogled se privremeno dodaju kote spoljnih mera (širina, visina, dubina); posle slikanja se operacija poništi,
-    # pa kote nestaju, a kamera i izbor se vraćaju kako su bili. Slike su JPEG (data URL), mere u cm.
+    # ---------- skica za aplikaciju (PDF ponude, obračun, krojna lista): 3D (trenutni pogled), bočno (sleva) i spreda ----------
+    # Slike su bez teksta (bez kota i natpisa mera) – spoljne mere idu ispod slika u aplikaciji. Kamera i izbor se vraćaju kako su bili.
+    # Slike su JPEG (data URL), mere u cm.
     def skice_modela(model)
       view = model.active_view
       izbor = model.selection.to_a.select { |e| e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance) }
@@ -326,62 +326,30 @@ Nova verzija je učitana (restart nije potreban).")
       cam = view.camera
       stara = [cam.eye, cam.target, cam.up, cam.perspective?, cam.perspective? ? cam.fov : cam.height]
       stari_izbor = model.selection.to_a
-      mn = bb.min
-      mx = bb.max
       c = bb.center
-      r = [bb.diagonal * 0.07, 8.cm].max
-      tacka = ->(x, y, z) { Geom::Point3d.new(x, y, z) }
-      # kote po pogledu: [od, do, pomeraj]
-      kote = {
-        "3d" => [[tacka.(mn.x, mn.y, mn.z), tacka.(mx.x, mn.y, mn.z), [0, -r, 0]], [tacka.(mn.x, mn.y, mn.z), tacka.(mn.x, mn.y, mx.z), [-r, 0, 0]], [tacka.(mn.x, mn.y, mn.z), tacka.(mn.x, mx.y, mn.z), [-r, 0, 0]]],
-        "spreda" => [[tacka.(mn.x, mn.y, mn.z), tacka.(mx.x, mn.y, mn.z), [0, 0, -r]], [tacka.(mn.x, mn.y, mn.z), tacka.(mn.x, mn.y, mx.z), [-r, 0, 0]]],
-        "odozgo" => [[tacka.(mn.x, mn.y, mx.z), tacka.(mx.x, mn.y, mx.z), [0, -r, 0]], [tacka.(mn.x, mn.y, mx.z), tacka.(mn.x, mx.y, mx.z), [-r, 0, 0]]]
-      }
       d = bb.diagonal * 3
       kamere = {
-        "spreda" => Sketchup::Camera.new(tacka.(c.x, c.y - d, c.z), c, Z_AXIS, false),
-        "odozgo" => Sketchup::Camera.new(tacka.(c.x, c.y, c.z + d), c, Y_AXIS, false)
+        "bocno" => Sketchup::Camera.new(Geom::Point3d.new(c.x - d, c.y, c.z), c, Z_AXIS, false),
+        "spreda" => Sketchup::Camera.new(Geom::Point3d.new(c.x, c.y - d, c.z), c, Z_AXIS, false)
       }
-      nazivi = { "3d" => "3D pogled", "spreda" => "Spreda", "odozgo" => "Odozgo" }
-      # mere svakog parčeta (dužina × širina × debljina, mm) – natpis u sredini parčeta na 3D pogledu i nacrtu spreda
-      oznake = []
-      skupi = lambda do |lista, tr|
-        lista.each do |e|
-          next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
-          next if skriven?(e)
-          defn = e.respond_to?(:definition) ? e.definition : e.entities.parent
-          t = tr * e.transformation
-          if defn.entities.grep(Sketchup::Face).size >= 6 && defn.entities.grep(Sketchup::Group).empty? && defn.entities.grep(Sketchup::ComponentInstance).empty?
-            b = defn.bounds
-            m = [b.width, b.height, b.depth].map { |v| (v.to_f * 25.4).round }.sort.reverse
-            # tačka natpisa je na prednjem licu parčeta (vidi se spreda i u 3D)
-            wb = Geom::BoundingBox.new
-            8.times { |i| wb.add(b.corner(i).transform(t)) }
-            oznake << [Geom::Point3d.new(wb.center.x, wb.min.y, wb.center.z), "#{m[0]}×#{m[1]}×#{m[2]}"]
-          else
-            skupi.call(defn.entities, t)
-          end
-        end
-      end
-      skupi.call(ents, Geom::Transformation.new)
+      nazivi = { "3d" => "3D pogled", "bocno" => "Bočno", "spreda" => "Spreda" }
       slike = []
-      model.start_operation("MiSt skica", true)
+      ro = model.rendering_options
+      skriveno = %w[DisplayText DisplayDims DisplaySketchAxes].map { |o| [o, (ro[o] rescue nil)] }.reject { |_, x| x.nil? }   # tekst i kote iz modela se ne slikaju
       begin
         model.selection.clear
-        %w[3d spreda odozgo].each do |v|
-          dim = kote[v].map { |a, b, o| model.active_entities.add_dimension_linear(a, b, Geom::Vector3d.new(*o)) }
-          dim += oznake.map { |pt, s| model.active_entities.add_text(s, pt, Geom::Vector3d.new(r * 0.3, -r, r * 0.3)) } if v != "odozgo"
+        skriveno.each { |o, _| ro[o] = false rescue nil }
+        %w[3d bocno spreda].each do |v|
           view.camera = kamere[v] if kamere[v]
-          view.zoom(ents + dim)
+          view.zoom(ents)
           put = File.join(Dir.tmpdir, "mist_skica_#{v}_#{SecureRandom.hex(4)}.jpg")
           visina = (1400.0 * view.vpheight / [view.vpwidth, 1].max).round
           view.write_image(filename: put, width: 1400, height: visina, antialias: true, compression: 0.85, transparent: false)
           slike << { "naziv" => nazivi[v], "slika" => "data:image/jpeg;base64," + Base64.strict_encode64(File.binread(put)) }
           File.delete(put) rescue nil
-          model.active_entities.erase_entities(dim)
         end
       ensure
-        model.abort_operation
+        skriveno.each { |o, x| ro[o] = x rescue nil }
         k = Sketchup::Camera.new(stara[0], stara[1], stara[2])
         k.perspective = stara[3]
         if stara[3] then k.fov = stara[4] else k.height = stara[4] end
@@ -393,7 +361,6 @@ Nova verzija je učitana (restart nije potreban).")
       puts "MiSt skica: #{e.message}"
       nil
     end
-
     # izvoz delova modela u fajl za aplikaciju (telefon, Windows): „📂 Otvori fajl“ u aplikaciji pravi projekat sa krojnom listom, okovom i ponudom
     def izvezi_delove_json
       model = Sketchup.active_model

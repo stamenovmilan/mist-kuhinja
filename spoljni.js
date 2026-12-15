@@ -137,7 +137,7 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
         const dz = dezenZa(mat);
         if (!dz) { nemaCene.push("ploča: " + mat); dodaj("Ploče", mat, m2 * (1 + OTPAD), "m²", 0); continue; }
         if (dz.j === "m" || dz.m === "R" || dz.m === "C") { const m = delovi.filter(d => (d.materijal || "(bez materijala)") === mat).reduce((a, d) => a + d.duzina * d.kol / 100, 0); dodaj("Radna ploča", `${dz.s} ${dz.n}`, Math.ceil(m * 10) / 10, dz.j || "m", dz.c); }
-        else dodaj("Ploče", `${dz.s} ${dz.n}`, m2 * (1 + OTPAD), "m²", dz.c);
+        else dodaj("Ploče", dz.n, m2 * (1 + OTPAD), "m²", dz.c);
     }
     // kant po traci: ivice dužine (d1, d2) = dužina dela, ivice širine (s1, s2) = širina dela
     const kant = new Map();

@@ -6,7 +6,7 @@ require File.join(File.dirname(__FILE__), 'kuhinja')
 
 module MiSt
   module Elementi
-    VERZIJA = "1.28.8".freeze
+    VERZIJA = "1.28.9".freeze
     FASCIKLA = File.dirname(__FILE__)
     FAJLOVI_KODA = %w[kuhinja main].freeze
 

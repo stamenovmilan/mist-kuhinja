@@ -267,7 +267,7 @@ export function materijaliIKantovi(elementi, mat, ceneKanta = {}) {
     const slikaUrl = u => { if (!u) return null; try { return new URL(u, typeof location !== "undefined" ? location.href : "https://stamenovmilan.github.io/mist-kuhinja/").href; } catch (e) { return u; } };   // SketchUp dodatak skida sliku sa pune adrese (i za uzorke iz aplikacije)
     const slikaD = d => slikaUrl(d && (d.slika ? d.slika + "?god=1" : d.img));   // slika dezena (?god=1: okrenuta, god levo-desno – SketchUp skida novu) sa GitHub-a (1024 px), a ako je nema – sa Pinoles-a
     const ocl = d => d && d.tabla ? { tabla: d.tabla, gustina: d.gust || 0, opis: d.opis || "", url: d.u || "" } : {};
-    const m = (k, d, deb, tip) => d ? { sifra: d.s, naziv: d.n, debljina: deb ?? (d.d || 18) / 10, cena: d.c, jedinica: d.j, slika: slikaD(d), tip: tip || "ploca", vrstaDezena: d.v || "", grain: imaPravac(d) ? 1 : 0, ...ocl(d) } : null;
+    const m = (k, d, deb, tip) => d ? { sifra: d.s, naziv: nazivDezena(d), debljina: deb ?? (d.d || 18) / 10, cena: d.c, jedinica: d.j, slika: slikaD(d), tip: tip || "ploca", vrstaDezena: d.v || "", grain: imaPravac(d) ? 1 : 0, ...ocl(d) } : null;
     const materijali = { korpus: m("korpus", mat.korpus, 1.8), front: m("front", mat.front, 1.8), frontGornji: m("frontGornji", mat.gornji || mat.front, 1.8), deko: m("deko", mat.deko || mat.front, 1.8),
         dekoGornji: m("dekoGornji", mat.dekoGornji || mat.gornji || mat.front, 1.8), radna: m("radna", mat.radna, STANDARD.radnaDebljina), hdf: m("hdf", mat.hdf, 0.3), ...(mat.obloga ? { obloga: m("obloga", mat.obloga, 1.8) } : {}),
         ...Object.fromEntries(Object.entries(mat.dz || {}).map(([s, d]) => ["dz:" + s, m("dz", d, 1.8)])) };   // dezen izabran za pojedinačni element (klik u nacrtu)
@@ -313,6 +313,15 @@ export function nazivDela(deo, element, sirina) {
 // Pravac dezena (Grain): dezen sa vidljivim pravcem – drvo (D), kamen i metalik (K), tekstil i platno (T) – dobija Grain 1, jednobojni (J) 0.
 // Grain 1: prva mera (dužina) ide u pravcu goda. Podrazumevano: frontovi, maske i bočne lajsne od poda ka plafonu; ležeći delovi
 // (maska iznad prozora, police, dno, vrh) od zida ka prostoru; ležeća deko lajsna po dužoj strani; cokla naviše (po kraćoj strani). d.pravac = "v" / "h" menja pravac (klik u nacrtu).
+// Naziv dezena bez šifre (šifra se uvek piše posebno, npr. „K689 PW - Univer 18mm natural canella strata“); bezDebljine: i bez „18mm“ (debljina posebno)
+export function nazivDezena(d, bezDebljine = false) {
+    if (!d) return "";
+    const s = String(d.s || d.sifra || "").trim();
+    let n = String(d.n || d.naziv || "");
+    if (s && n.trim().toLowerCase() !== s.toLowerCase()) n = n.replace(new RegExp(`\\s*(-\\s*)?\\(?(?<![\\w])${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s*")}(?![\\w])\\)?`, "gi"), "");
+    if (bezDebljine) n = n.replace(/\s*\b\d+(,\d+)?\s*mm\b/gi, "");
+    return n.replace(/\s*-\s*$/, "").replace(/^\s*-\s*/, "").replace(/\s{2,}/g, " ").trim() || s;
+}
 export const imaPravac = d => !!d && ["D", "K", "T"].includes(d.v || d.vrstaDezena);
 export const TABLA = [280, 207];                                        // cm: ploča za krojenje 2800 × 2070, god duž 2800
 export function osaGoda(d, dim) {
