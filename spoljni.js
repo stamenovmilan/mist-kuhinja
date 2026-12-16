@@ -58,8 +58,8 @@ export function deloviIzCsv(tekst) {
 export const jePloca = d => !(Number(d.debljina) > 6) && !(!d.materijal && !Object.values(d.kant || {}).some(v => /pvc|abs/i.test(v)));   // zid, pod, prostorija (debelo, bez materijala ploče) nisu ploče
 export const jeSpojen = d => Math.abs((Number(d.debljina) || 0) - 3.6) < 0.15;
 export const kant242 = mat => { const s = String(mat || "").split(" - ")[0].trim(); return s ? s + " ABS 2/42" : "ABS 2/42"; };   // isti naziv kao u SketchUp-u: „šifra ABS 2/42“
-const kantSpojenog = d => { const k = {}; for (const [i, v] of Object.entries(d.kant || {})) if (v) k[i] = kant242(d.materijal); return k; };
-export const NAPOMENA_SPOJENO = "SPOJITI po 2 kom (2×18 = 36 mm), kant 2/42 posle spajanja";
+const kantSpojenog = d => { const k = {}; for (const [i, v] of Object.entries(d.kant || {})) if (v) k[i] = v; return k; };   // traka tačno iz nacrta (boja i vrsta)
+export const NAPOMENA_SPOJENO = "SPOJITI po 2 kom (2×18 = 36 mm), kant posle spajanja";
 // zaMasinu: kant se ne šalje mašini za komade od 18 mm (kantuje se spojeni deo)
 export function krojnaSpoljnog(delovi, { zaMasinu = false } = {}) {
     delovi = (delovi || []).filter(jePloca);
