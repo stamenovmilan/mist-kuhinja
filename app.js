@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.33.3";
+const VERZIJA = "1.33.4";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -48,14 +48,34 @@ function poruka(t) {
 }
 const bez = (...a) => a.filter(x => x != null && x !== false);
 // List preko celog ekrana (sporedna podešavanja), da glavni ekran ostane bez skrolovanja
+// Prozor preko ekrana. Otvaranje dodaje korak u istoriju, pa „Nazad“ (dugme gore, telefon, pregledač) prvo zatvori prozor.
+let brojListe = 0, stanjeIst = history.state;
 function otvoriList(naslov, ...sadrzaj) {
+    const vecOtvoren = document.querySelector(".list");
     document.querySelectorAll(".list").forEach(l => l.remove());
     const l = h("div", { class: "list" },
         h("div", { class: "list-vrh" }, h("b", {}, naslov), h("button", { onclick: () => { l.remove(); if (l.zatvori) l.zatvori(); } }, "✓ Gotovo")),
         h("div", { class: "list-telo" }, ...sadrzaj.flat().filter(x => x != null)));
     document.body.append(l);
+    const st = { mistList: ++brojListe, h: location.hash };
+    if (vecOtvoren && history.state && history.state.mistList) history.replaceState(st, ""); else history.pushState(st, "");   // prozor umesto prozora: isti korak
+    stanjeIst = st;
     return l;
 }
+window.addEventListener("popstate", () => {
+    const bilo = stanjeIst; stanjeIst = history.state;
+    const l = document.querySelector(".list");
+    if (l) { l.remove(); if (l.zatvori) l.zatvori(); return; }                       // Nazad zatvara otvoren prozor
+    if (bilo && bilo.mistList && bilo.h === location.hash && !(history.state && history.state.mistList)) history.back();   // prozor je već zatvoren: korak preskočiti
+});
+// dugme „‹ Nazad“ u gornjoj traci: prethodna stranica (prozor se prvo zatvori); bez istorije – na projekte
+let kretaoSe = false;                                                    // bilo je kretanja unutar aplikacije (inače „Nazad“ ne izlazi iz nje)
+window.addEventListener("hashchange", () => { kretaoSe = true; });
+function nazad() {
+    if (kretaoSe || (history.state && history.state.mistList)) { history.back(); return; }
+    location.hash = "#/";
+}
+document.getElementById("nazad")?.addEventListener("click", nazad);
 // Stranice (umesto skrolovanja): niz elemenata, po n na stranu, strelice ‹ ›
 function stranice(lista, n, napravi, klasa, stanje = { s: 0 }) {
     const omot = h("div", { class: "stranice-omot" });
@@ -582,6 +602,7 @@ async function ekranDezeni() {
 async function prikazi() {
     const [, put, id, korak] = (location.hash || "#/").split("/");
     window.scrollTo(0, 0);
+    const dn = document.getElementById("nazad"); if (dn) dn.hidden = !put;                // na početnoj nema „Nazad“
     document.querySelectorAll(".list").forEach(l => l.remove());
     try {
         if (put === "korpus") await ekranKorpus();

@@ -560,3 +560,8 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .sacuvaj-svuda { width: 100%; min-height: 48px; font-size: 1rem; margin: 6px 0; }
 @media (min-width: 1000px) and (min-height: 520px) { .ekran-telo[data-korak="spoljni"]:not(:has(> .karta-skice)) > .sacuvaj-red { grid-column: 1 / -1; } }
 .sacuvaj-red { display: grid; gap: 6px; } .sacuvaj-red > .sacuvaj-svuda:not(.glavno) { min-height: 40px; font-size: .9rem; margin: 0; }
+
+/* dugme „‹ Nazad“ u gornjoj traci (svaka stranica osim početne) */
+.traka .brend { margin-right: auto; min-width: 0; }
+.nazad { flex: 0 0 auto; padding: 6px 12px; border-radius: 9px; border: 1px solid var(--ivica); background: var(--hrast, #d8a85b); color: #2a1d10; font-weight: 700; font-size: .9rem; cursor: pointer; }
+.nazad[hidden] { display: none; }
