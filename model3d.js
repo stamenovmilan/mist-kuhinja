@@ -462,7 +462,7 @@ function trakaPrograma(ime, kantovi = {}) {
     if (/ABS/i.test(k.vrsta || "") || /ABS|2\s*\/\s*22/i.test(t)) return 2;
     return 1;
 }
-export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = () => null, dezenZa = null } = {}) {
+export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = () => null, dezenZa = null, meraTable = null } = {}) {
     // tabla = dezen + debljina; dezen se prepoznaje po šifri iz kataloga, pa isti dezen pod različitim imenima iz SketchUp-a
     // („W908 SM - Univer…“, „W908 SM Univer…“, „5981 BS - 2199 RSD/m² - …“) ide na istu tablu, a debljina je debljina table iz kataloga
     const grupe = new Map(), dz = new Map();
@@ -472,8 +472,9 @@ export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = (
     }
     const table = [...grupe.entries()].map(([kl, rr]) => {
         const r0 = rr[0], dk = dz.get(kl), sif = dk ? dk.s : r0.sifra || String(r0.materijal || "").split(" - ")[0], d = dk || dezen(sif, mmKroj(r0.debljina)) || null, radna = rr.some(r => r.radna) || /radna/i.test(r0.naziv || "");
-        const t = d && Array.isArray(d.tabla) && d.tabla[0] > 0 ? d.tabla : radna ? [4100, 650] : [2800, 2070];
-        return { redovi: rr, sif, naziv: d ? `${sif} ${nazivDezena(d, true)}` : (r0.nazivMat || r0.materijal || sif), duzina: Math.max(...t), sirina: Math.min(...t), debljina: dk && dk.d ? dk.d : mmKroj(r0.debljina),
+        const mr = meraTable && rr.map(meraTable).find(Boolean);         // ploča iz reslova: mera upisana u pregledu krojne liste
+        const t = mr || (d && Array.isArray(d.tabla) && d.tabla[0] > 0 ? d.tabla : radna ? [4100, 650] : [2800, 2070]);
+        return { redovi: rr, sif, naziv: (d ? `${sif} ${nazivDezena(d, true)}` : (r0.nazivMat || r0.materijal || sif)) + (mr ? ` RESLOV ${mr[0]}x${mr[1]}` : ""), duzina: Math.max(...t), sirina: Math.min(...t), debljina: dk && dk.d ? dk.d : mmKroj(r0.debljina),
             grain: rr.some(r => r.grain) || imaPravac(d), cena: d && d.j === "m²" ? Number(d.c) || 0 : 0 };   // dezen sa godom (drvo…): i kad delovi iz SketchUp-a nemaju smer
     });
     // iste ploče (ista tabla, mera, smer dezena i trake po ivicama) = jedan red sa količinom; različit naziv → zajednički (bez brojeva), inače prvi

@@ -565,3 +565,15 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .traka .brend { margin-right: auto; min-width: 0; }
 .nazad { flex: 0 0 auto; padding: 6px 12px; border-radius: 9px; border: 1px solid var(--ivica); background: var(--hrast, #d8a85b); color: #2a1d10; font-weight: 700; font-size: .9rem; cursor: pointer; }
 .nazad[hidden] { display: none; }
+/* 📋 pregled krojne liste i raspored na tabli */
+.kroj-red { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid var(--ivica); }
+.kroj-red.izmenjen > div:first-child b { color: #e8a55a; }
+.kroj-zamena { display: flex; align-items: center; gap: 8px; font-size: .85rem; color: #e8a55a; }
+.kroj-zamena button { min-height: 28px; padding: 2px 10px; }
+.kroj-dugme { align-self: flex-start; min-height: 32px; padding: 4px 12px; font-size: .85rem; }
+.tabla-omot { overflow: auto; border-radius: 8px; cursor: zoom-in; }
+.tabla-omot svg { display: block; width: 100%; height: auto; }
+.tabla-omot.uvecano { cursor: zoom-out; }
+.tabla-omot.uvecano svg { width: 260%; }
+.kroj-tabla-mera { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.kroj-tabla-mera button { min-height: 32px; padding: 4px 12px; }

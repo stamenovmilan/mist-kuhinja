@@ -13,19 +13,21 @@ export function slozi(delovi, tabla = [280, 207]) {
         if (!d.grain && (b > a ? a <= S && b <= D : false)) [a, b] = [b, a];   // bez dezena: duža strana duž table
         if (!d.grain && a > D && a <= S && b <= D) [a, b] = [b, a];
         if (a > D || b > S) { nemaMesta.push(d); continue; }
-        komadi.push({ a, b, okret: !d.grain });
+        komadi.push({ a, b, okret: !d.grain, naziv: d.naziv, zamena: !!d.zamena });
     }
     komadi.sort((x, y) => y.b - x.b || y.a - x.a);                       // najviši delovi prvi (traka dobija njihovu visinu)
-    const table = [];                                                    // tabla: { trake: [{ visina, zauzeto, kolone: [{ sirina, slobodno }] }], visinaZauzeta, povrsina }
+    const table = [];                                                    // tabla: { trake: [{ y, visina, zauzeto, kolone: [{ x, sirina, slobodno }] }], visinaZauzeta, povrsina, delovi: [{ x, y, a, b }] }
     const stavi = k0 => {
         const ops = k0.okret && k0.a !== k0.b ? [k0, { a: k0.b, b: k0.a }].filter(o => o.a <= D && o.b <= S) : [k0];
         const probaj = fn => { for (const k of ops) if (fn(k)) return true; return false; };
-        const P1 = k => { for (const t of table) for (const tr of t.trake) { const c = tr.kolone.find(c => k.a <= c.sirina && k.b + REZ <= c.slobodno); if (c) { c.slobodno -= k.b + REZ; t.povrsina += k.a * k.b; return true; } } return false; };
-        const P2 = k => { for (const t of table) for (const tr of t.trake) if (k.b <= tr.visina && tr.zauzeto + k.a <= D) { tr.kolone.push({ sirina: k.a, slobodno: tr.visina - k.b }); tr.zauzeto += k.a + REZ; t.povrsina += k.a * k.b; return true; } return false; };
-        const P3 = k => { for (const t of table) if (t.visinaZauzeta + k.b <= S) { t.trake.push({ visina: k.b, zauzeto: k.a + REZ, kolone: [{ sirina: k.a, slobodno: 0 }] }); t.visinaZauzeta += k.b + REZ; t.povrsina += k.a * k.b; return true; } return false; };
+        const deo = (t, x, y, k) => t.delovi.push({ x: x + OKRAJAK, y: y + OKRAJAK, a: k.a, b: k.b, naziv: k0.naziv, zamena: k0.zamena });   // položaj dela na tabli (za crtež rasporeda)
+        const P1 = k => { for (const t of table) for (const tr of t.trake) { const c = tr.kolone.find(c => k.a <= c.sirina && k.b + REZ <= c.slobodno); if (c) { deo(t, c.x, tr.y + tr.visina - c.slobodno + REZ, k); c.slobodno -= k.b + REZ; t.povrsina += k.a * k.b; return true; } } return false; };
+        const P2 = k => { for (const t of table) for (const tr of t.trake) if (k.b <= tr.visina && tr.zauzeto + k.a <= D) { deo(t, tr.zauzeto, tr.y, k); tr.kolone.push({ x: tr.zauzeto, sirina: k.a, slobodno: tr.visina - k.b }); tr.zauzeto += k.a + REZ; t.povrsina += k.a * k.b; return true; } return false; };
+        const P3 = k => { for (const t of table) if (t.visinaZauzeta + k.b <= S) { deo(t, 0, t.visinaZauzeta, k); t.trake.push({ y: t.visinaZauzeta, visina: k.b, zauzeto: k.a + REZ, kolone: [{ x: 0, sirina: k.a, slobodno: 0 }] }); t.visinaZauzeta += k.b + REZ; t.povrsina += k.a * k.b; return true; } return false; };
         if (probaj(P1) || probaj(P2) || probaj(P3)) return;
         const k = k0;                                                    // 1) iznad dela u koloni, 2) nova kolona u traci, 3) nova traka – inače nova tabla
-        table.push({ trake: [{ visina: k.b, zauzeto: k.a + REZ, kolone: [{ sirina: k.a, slobodno: 0 }] }], visinaZauzeta: k.b + REZ, povrsina: k.a * k.b });   // 4) nova tabla
+        table.push({ trake: [{ y: 0, visina: k.b, zauzeto: k.a + REZ, kolone: [{ x: 0, sirina: k.a, slobodno: 0 }] }], visinaZauzeta: k.b + REZ, povrsina: k.a * k.b, delovi: [] });   // 4) nova tabla
+        deo(table[table.length - 1], 0, 0, k);
     };
     komadi.forEach(stavi);
     const P = tabla[0] * tabla[1];
@@ -39,12 +41,12 @@ export function slozi(delovi, tabla = [280, 207]) {
         iskoriscenost: n ? komadi.reduce((a, k) => a + k.a * k.b, 0) / (n * P) : 0,
         visakTable: Math.round(visak * 100) / 100, visakM2: Math.round(visak * P / 100) / 100,
         zaNaplatu: Math.round(zaNaplatu * 100) / 100, naplacujeSeCela: !(visak > 0.5),
-        nemaMesta: nemaMesta.length, komada: komadi.length
+        nemaMesta: nemaMesta.length, komada: komadi.length, raspored: table.map(t => t.delovi)
     };
 }
 
 // iskorišćenost po materijalu iz krojne liste: [{ materijal, debljina, tabla, ... rezultat slozi }]; radna ploča se ne kroji iz table
-export function tablePoMaterijalu(krojna, dezenZa = () => null) {
+export function tablePoMaterijalu(krojna, dezenZa = () => null, mere = {}) {
     const grupe = new Map();
     for (const r of krojna || []) {
         if (r.radna || /radna plo/i.test(r.materijal || "") || /^radna$/i.test(r.materijal || "")) continue;
@@ -54,8 +56,9 @@ export function tablePoMaterijalu(krojna, dezenZa = () => null) {
     }
     return [...grupe.entries()].map(([k, l]) => {
         const [materijal, deb] = k.split("|"), d = dezenZa(materijal, Number(deb));
-        const tabla = d && d.tabla && d.tabla[0] ? [d.tabla[0] / 10, d.tabla[1] / 10] : [280, 207];
-        return { materijal, debljina: Number(deb), tabla, dezen: d, ...slozi(l, tabla) };
+        const mr = (mere || {})[materijal];                             // ploča iz reslova (mera u mm iz pregleda krojne liste)
+        const tabla = mr ? [mr[0] / 10, mr[1] / 10] : d && d.tabla && d.tabla[0] ? [d.tabla[0] / 10, d.tabla[1] / 10] : [280, 207];
+        return { materijal, debljina: Number(deb), tabla, dezen: d, reslov: !!mr, ...slozi(l, tabla) };
     }).filter(x => x.table > 0);
 }
 
@@ -81,5 +84,5 @@ export function opisTable(t) {
     const deo = `${t.table} ${t.table === 1 ? "tabla" : t.table < 5 ? "table" : "tabli"} (${dim}), iskorišćenost ${Math.round(t.iskoriscenost * 100)} %`;
     const nap = t.naplacujeSeCela ? `naplaćuje se ${t.table} ${t.table === 1 ? "cela tabla" : "cele table"}`
         : `naplaćuje se ${br(t.zaNaplatu)} table · višak ${br(t.visakTable)} table (${br(t.visakM2)} m²) – moguća doplata za otpad`;
-    return `${t.materijal} ${br(t.debljina * 10)} mm: ${deo}; ${nap}`;
+    return `${t.materijal} ${br(t.debljina * 10)} mm${t.reslov ? " (reslov)" : ""}: ${deo}; ${nap}`;
 }
