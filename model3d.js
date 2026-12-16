@@ -389,7 +389,7 @@ export function krojnaCsv(lista) {
     return "\uFEFF" + [red, ...lista.map((r, i) => { const k = kantMere(r.kant); return [i + 1, r.naziv, r.materijal, mm(r.duzina), k.dBr, k.dKant, mm(r.sirina), k.sBr, k.sKant, r.kom, r.grain ?? "", r.napomena || ""].map(z).join(";"); })].join("\r\n");
 }
 // Krojna lista za mašinu (Selco SK4 – Wintable, ili CSV za Biesse programe): format po izboru u ⚙ Podešavanjima.
-export const FORMATI_MASINE = [["wintable", "Maretta Wintable – Selco SK4 (.TAB po dezenu)"], ["bnest", "Biesse B_Nest / bSolid (CSV)"], ["optiplanning", "Biesse OptiPlanning (CSV)"], ["opsti", "Opšti CSV za CNC (mm)"]];
+export const FORMATI_MASINE = [["wintable", "Maretta Wintable – Selco SK4 (jedan .TAB za projekat)"], ["bnest", "Biesse B_Nest / bSolid (CSV)"], ["optiplanning", "Biesse OptiPlanning (CSV)"], ["opsti", "Opšti CSV za CNC (mm)"]];
 export function krojnaZaMasinu(lista, format = "bnest") {
     const mm = mmKroj, z = v => { const s = String(v ?? ""); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
     const smer = r => r.grain ?? (/front|vrata|maska|deko|lajsna|cokla/i.test(r.naziv) ? 1 : 0);      // Grain: 1 = dužina u pravcu goda (dezen sa pravcem), 0 = jednobojni
@@ -450,6 +450,61 @@ export function wintableFajl(redovi, { nazivMat = "", sifra = "", napomena = "",
         dv.setUint16(s + 111, 653, true); b[s + 117] = 1;
     }
     return b;
+}
+// ── Wintable 3.30: JEDAN .TAB za ceo projekat, isto kao fajl iz programa za sečenje (primer „Francuz kuhinja (7045UMUM).TAB“) ──
+// Zaglavlje 1421 bajt (verzija 3.30, naziv projekta, broj delova, traka i tabli), delovi po 79 bajtova (deo → broj table na +50),
+// zatim 3 trake programa (uvek iste, bajt po bajt kao u programu, da ih prepozna) i table po 120 bajtova (mere, debljina, cena, naziv, šifra).
+const TRAKE_PROGRAMA = "AQAEMTIzNAAAAAAAAAAAAAAAAAAAAAAQUFZDIDIyLzA1IFUgQk9KSQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAh6AaL10lhwAAAABIgwAAAAAguODbAQIABDIyMjMAAAAAAAAAAAAAAAAAAAAAD0FCUyAyMi8yIFUgQk9KSQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAISsHFpke4gAAAAAPoIAAAAAAEDp2wEDAAQ0Mi8yAAAAAAAAAAAAAAAAAAAAAA9BQlMgNDIvMiBVIEJPSkkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACJAAAAAC+CAAAAAAAAAAAA";
+// traka → broj trake u programu: 1 = 1234 PVC 22/05 U BOJI, 2 = 2223 ABS 22/2 U BOJI, 3 = 42/2 ABS 42/2 U BOJI
+function trakaPrograma(ime, kantovi = {}) {
+    const k = kantovi[ime] || {}, t = String(ime || "");
+    if (Number(k.sirina) >= 40 || /(^|[^\d])2\s*\/\s*42(?!\d)|(^|[^\d])42\s*\/\s*2(?!\d)/.test(t)) return 3;
+    if (/ABS/i.test(k.vrsta || "") || /ABS|2\s*\/\s*22/i.test(t)) return 2;
+    return 1;
+}
+export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = () => null, dezenZa = null } = {}) {
+    // tabla = dezen + debljina; dezen se prepoznaje po šifri iz kataloga, pa isti dezen pod različitim imenima iz SketchUp-a
+    // („W908 SM - Univer…“, „W908 SM Univer…“, „5981 BS - 2199 RSD/m² - …“) ide na istu tablu, a debljina je debljina table iz kataloga
+    const grupe = new Map(), dz = new Map();
+    for (const r of lista) {
+        const d = dezenZa ? dezenZa(r) : null, k = d ? `${d.s}|${d.d || 18}|${d.m || ""}` : `${r.sifra || r.materijal}|${mmKroj(r.debljina)}`;
+        if (!grupe.has(k)) { grupe.set(k, []); dz.set(k, d); } grupe.get(k).push(r);
+    }
+    const table = [...grupe.entries()].map(([kl, rr]) => {
+        const r0 = rr[0], dk = dz.get(kl), sif = dk ? dk.s : r0.sifra || String(r0.materijal || "").split(" - ")[0], d = dk || dezen(sif, mmKroj(r0.debljina)) || null, radna = rr.some(r => r.radna) || /radna/i.test(r0.naziv || "");
+        const t = d && Array.isArray(d.tabla) && d.tabla[0] > 0 ? d.tabla : radna ? [4100, 650] : [2800, 2070];
+        return { redovi: rr, sif, naziv: d ? `${sif} ${nazivDezena(d, true)}` : (r0.nazivMat || r0.materijal || sif), duzina: Math.max(...t), sirina: Math.min(...t), debljina: dk && dk.d ? dk.d : mmKroj(r0.debljina),
+            grain: rr.some(r => r.grain), cena: d && d.j === "m²" ? Number(d.c) || 0 : 0 };
+    });
+    const delovi = [];
+    table.forEach((tb, ti) => { for (const r of tb.redovi) { let n = r.kom; while (n > 0) { const k = Math.min(n, 255); delovi.push({ ...r, kom: k, tabla: ti + 1 }); n -= k; } } });
+    const trake = Uint8Array.from(atob(TRAKE_PROGRAMA), c => c.charCodeAt(0));
+    const t = 1421 + 79 * delovi.length, s0 = t + 300 + 22;
+    const b = new Uint8Array(s0 + 120 * table.length), dv = new DataView(b.buffer);
+    pascal(b, 0, "DAT6.4", 6); pascal(b, 7, "TABDTA", 6); pascal(b, 14, "3.30", 4); b[20] = 6;
+    dv.setUint16(23, delovi.length, true); b[25] = 3;                   // 3 trake programa
+    pascal(b, 32, projekat, 80);
+    const glavna = table[table.length - 1];                             // kao u programu: poslednja tabla je i u zaglavlju
+    if (glavna) { pascal(b, 421, glavna.naziv, 50); pascal(b, 472, glavna.sif, 20); }
+    b[527] = 1; b[531] = table.length;
+    delovi.forEach((r, i) => {
+        const o = 1421 + 79 * i;
+        dv.setInt32(o, Math.round(mmKroj(r.duzina)), true); dv.setInt32(o + 4, Math.round(mmKroj(r.sirina)), true);
+        if (r.grain) b[o + 29] = 1;
+        dv.setUint16(o + 31, r.kom, true);
+        ["d1", "d2", "s1", "s2"].forEach((s, j) => { const k = r.kant && r.kant[s]; if (k) b[o + 43 + j] = trakaPrograma(k, kantovi); });
+        b[o + 50] = r.tabla;
+        const nz = r.kratko || r.naziv || "", pun = `${r.oznaka ? r.oznaka + " " : ""}${nz}`;
+        pascal(b, o + 53, pun.length > 25 && / - /.test(nz) ? `${r.oznaka ? r.oznaka + " " : ""}${nz.split(" - ")[0]}` : pun, 25);
+    });
+    b.set(trake, t);
+    table.forEach((tb, j) => {
+        const s = s0 + 120 * j;
+        dv.setInt32(s, tb.duzina, true); dv.setInt32(s + 4, tb.sirina, true); dv.setFloat32(s + 8, tb.debljina, true);
+        b[s + 12] = tb.grain ? 1 : 0; dv.setFloat64(s + 13, tb.cena, true);
+        pascal(b, s + 25, tb.naziv, 40); pascal(b, s + 66, tb.sif.replace(/\s+/g, ""), 10); b[s + 117] = 1;
+    });
+    return { podatak: b, table: table.length, delova: delovi.reduce((a, r) => a + r.kom, 0) };
 }
 // Svi .TAB fajlovi projekta (po jedan za svaki materijal i debljinu) + PROCITAJ.txt, spakovani u .zip
 export function wintableZip(lista, { projekat = "", kantovi = {} } = {}) {

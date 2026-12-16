@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.33.0";
+const VERZIJA = "1.33.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -806,8 +806,8 @@ function otvoriPodesavanja() {
             return [daj, primi, mesto];
         })(),
         h("h2", {}, "🪚 Formatizer (Selco SK4) – krojna lista"),
-        izbor("Format izvoza krojne liste za mašinu", "formatMasine", [["wintable", "Maretta Wintable – Selco SK4 (.TAB po dezenu)"], ["bnest", "Biesse B_Nest / bSolid (CSV)"], ["optiplanning", "Biesse OptiPlanning (CSV)"], ["opsti", "Opšti CSV za CNC (mm)"]]),
-        h("p", { class: "opis" }, "Wintable: .zip sa po jednim .TAB fajlom za svaki dezen – delovi, gotove mere (sa kantom), količine, smer dezena i kant po ivicama; na nalepnici oznaka, deo i element (npr. „AD4 Bočna - sudopera“). Tabla je upisana u fajl (univer i HDF 2800 × 2070, radna 4100 × 650), pa magacin u Wintable-u nije potreban. Wintable sam optimizuje i šalje na Selco. CSV formati: mere u mm, kolone se jednom upare pri prvom uvozu."),
+        izbor("Format izvoza krojne liste za mašinu", "formatMasine", [["wintable", "Maretta Wintable – Selco SK4 (jedan .TAB za projekat)"], ["bnest", "Biesse B_Nest / bSolid (CSV)"], ["optiplanning", "Biesse OptiPlanning (CSV)"], ["opsti", "Opšti CSV za CNC (mm)"]]),
+        h("p", { class: "opis" }, "Wintable: jedan .TAB fajl za ceo projekat, isti kao iz programa za sečenje (verzija 3.30) – svi dezeni kao table, svaki deo vezan za svoju tablu, gotove mere (sa kantom), količine, smer dezena i kant po ivicama (trake programa: 1234 PVC 22/05, 2223 ABS 22/2, 42/2 ABS 42/2 U BOJI); na nalepnici oznaka, deo i element (npr. „AD4 Bočna - sudopera“). Tabla je upisana u fajl (mera table iz kataloga dezena, inače 2800 × 2070, radna 4100 × 650), pa magacin u Wintable-u nije potreban. Wintable sam optimizuje i šalje na Selco. CSV formati: mere u mm, kolone se jednom upare pri prvom uvozu."),
         h("h2", {}, "🔧 Podešavanja izrade"),
         h("p", { class: "opis" }, "Način sklapanja korpusa i fioka, dno fioke (odozdo ili u utor) i svi zazori. Važe za sve projekte (krojna lista, model, obračun)."),
         h("button", { onclick: () => otvoriPodesavanjaIzrade() }, "🔧 Otvori podešavanja izrade"),
@@ -3893,16 +3893,23 @@ async function izveziFajl(p) {
 }
 // Krojna lista sa kantovima (CSV za Excel, po principu OpenCutList: kant na ivicama dužine i širine)
 async function izveziZaMasinu(p) {
-    const { krojnaZaMasinu, FORMATI_MASINE, krojnaLista, wintableZip } = await import("./model3d.js");
+    const { krojnaZaMasinu, FORMATI_MASINE, krojnaLista, wintableProjekat } = await import("./model3d.js");
     const pk = p.vrsta === "spoljni" ? null : await paketProjekta(p, { saSlikama: false });
     const lista = p.vrsta === "spoljni" ? krojnaSpoljnog(p.delovi, { zaMasinu: true }) : pk.krojnaLista;
     if (!lista || !lista.length) { poruka("Prvo izaberite raspored i dezene."); return; }
     const f = podesavanja().formatMasine || "wintable", ime = (FORMATI_MASINE.find(([k]) => k === f) || ["", ""])[1];
     if (f === "wintable") {
         const poEl = pk && pk.model ? krojnaLista(pk.model, { poElementu: true }) : lista;
-        const blob = wintableZip(poEl, { projekat: [p.kupacNaziv, p.naziv].filter(Boolean).join(" ") || "MiSt", kantovi: (pk && pk.model && pk.model.kantovi) || {} });
-        sacuvajBlob(blob, imeFajla(p, "zip", "Wintable za Selco SK4"));
-        poruka(`🪚 Wintable (.TAB) za Selco SK4: ${new Set(poEl.map(r => (r.sifra || r.materijal) + "|" + r.debljina)).size} dezena, ${poEl.reduce((a, r) => a + r.kom, 0)} delova.`);
+        const svi = (await dezeni()).dezeni, dezen = (s, deb) => { const l = svi.filter(d => d.s === s); return l.find(d => Math.abs((d.d || 18) - deb) < 1) || l[0] || null; };
+        const dezenZa = r => {                                           // dezen iz kataloga po šifri (i kad je ime iz SketchUp-a drugačije napisano)
+            const ime = String(r.sifra || r.materijal || "").trim(), mm = (Number(r.debljina) || 1.8) * 10, radna = !!r.radna || /radna/i.test(`${r.naziv || ""} ${r.materijal || ""}`);
+            const l = svi.filter(d => d.s && (ime === d.s || ime.startsWith(d.s + " ")));
+            const duz = Math.max(0, ...l.map(d => d.s.length)), k = l.filter(d => d.s.length === duz);
+            return k.sort((a, b) => ((tipPloce(a) === "R") !== radna) - ((tipPloce(b) === "R") !== radna) || Math.abs((a.d || 18) - mm) - Math.abs((b.d || 18) - mm))[0] || null;
+        };
+        const w = wintableProjekat(poEl, { projekat: [p.kupacNaziv, p.naziv].filter(Boolean).join(" ") || "MiSt", kantovi: (pk && pk.model && pk.model.kantovi) || {}, dezen, dezenZa });
+        sacuvajBlob(new Blob([w.podatak], { type: "application/octet-stream" }), imeFajla(p, "TAB", "Wintable"));
+        poruka(`🪚 Wintable (.TAB) za Selco SK4: jedan fajl – ${w.table} tabli (dezena), ${w.delova} delova.`);
         return;
     }
     sacuvajBlob(new Blob([krojnaZaMasinu(lista, f)], { type: "text/csv;charset=utf-8" }), imeFajla(p, "csv", `Krojna lista za mašinu (${f})`));
