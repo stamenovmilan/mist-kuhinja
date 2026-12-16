@@ -476,8 +476,23 @@ export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = (
         return { redovi: rr, sif, naziv: d ? `${sif} ${nazivDezena(d, true)}` : (r0.nazivMat || r0.materijal || sif), duzina: Math.max(...t), sirina: Math.min(...t), debljina: dk && dk.d ? dk.d : mmKroj(r0.debljina),
             grain: rr.some(r => r.grain), cena: d && d.j === "m²" ? Number(d.c) || 0 : 0 };
     });
+    // iste ploče (ista tabla, mera, smer dezena i trake po ivicama) = jedan red sa količinom; različit naziv → zajednički (bez brojeva), inače prvi
+    const ivTr = r => ["d1", "d2", "s1", "s2"].map(s => r.kant && r.kant[s] ? trakaPrograma(r.kant[s], kantovi) : 0).join("");
+    const spojeni = table.map((tb, ti) => {
+        const m = new Map();
+        for (const r of tb.redovi) {
+            const k = [Math.round(mmKroj(r.duzina)), Math.round(mmKroj(r.sirina)), r.grain ? 1 : 0, ivTr(r)].join("|"), nz = r.kratko || r.naziv || "";
+            const x = m.get(k);
+            if (!x) { m.set(k, { ...r, kratko: nz, kom: r.kom, tabla: ti + 1, nazivi: new Set([nz]), oznake: new Set([r.oznaka || ""]) }); continue; }
+            x.kom += r.kom; x.nazivi.add(nz); x.oznake.add(r.oznaka || "");
+        }
+        return [...m.values()].map(x => {
+            const bezBr = new Set([...x.nazivi].map(n => n.replace(/\s*\d+\s*/g, " ").replace(/\s{2,}/g, " ").trim()));
+            return { ...x, kratko: x.nazivi.size === 1 ? x.kratko : bezBr.size === 1 ? [...bezBr][0] : x.kratko, oznaka: x.oznake.size === 1 ? [...x.oznake][0] : "" };
+        });
+    });
     const delovi = [];
-    table.forEach((tb, ti) => { for (const r of tb.redovi) { let n = r.kom; while (n > 0) { const k = Math.min(n, 255); delovi.push({ ...r, kom: k, tabla: ti + 1 }); n -= k; } } });
+    for (const rr of spojeni) for (const r of rr) { let n = r.kom; while (n > 0) { const k = Math.min(n, 255); delovi.push({ ...r, kom: k }); n -= k; } }
     const trake = Uint8Array.from(atob(TRAKE_PROGRAMA), c => c.charCodeAt(0));
     const t = 1421 + 79 * delovi.length, s0 = t + 300 + 22;
     const b = new Uint8Array(s0 + 120 * table.length), dv = new DataView(b.buffer);
