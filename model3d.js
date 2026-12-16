@@ -474,13 +474,14 @@ export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = (
         const r0 = rr[0], dk = dz.get(kl), sif = dk ? dk.s : r0.sifra || String(r0.materijal || "").split(" - ")[0], d = dk || dezen(sif, mmKroj(r0.debljina)) || null, radna = rr.some(r => r.radna) || /radna/i.test(r0.naziv || "");
         const t = d && Array.isArray(d.tabla) && d.tabla[0] > 0 ? d.tabla : radna ? [4100, 650] : [2800, 2070];
         return { redovi: rr, sif, naziv: d ? `${sif} ${nazivDezena(d, true)}` : (r0.nazivMat || r0.materijal || sif), duzina: Math.max(...t), sirina: Math.min(...t), debljina: dk && dk.d ? dk.d : mmKroj(r0.debljina),
-            grain: rr.some(r => r.grain), cena: d && d.j === "m²" ? Number(d.c) || 0 : 0 };
+            grain: rr.some(r => r.grain) || imaPravac(d), cena: d && d.j === "m²" ? Number(d.c) || 0 : 0 };   // dezen sa godom (drvo…): i kad delovi iz SketchUp-a nemaju smer
     });
     // iste ploče (ista tabla, mera, smer dezena i trake po ivicama) = jedan red sa količinom; različit naziv → zajednički (bez brojeva), inače prvi
     const ivTr = r => ["d1", "d2", "s1", "s2"].map(s => r.kant && r.kant[s] ? trakaPrograma(r.kant[s], kantovi) : 0).join("");
     const spojeni = table.map((tb, ti) => {
         const m = new Map();
-        for (const r of tb.redovi) {
+        for (const r0 of tb.redovi) {
+            const r = tb.grain && r0.grain == null ? { ...r0, grain: 1 } : r0;   // deo iz SketchUp-a (OCL): dužina je u pravcu goda
             const k = [Math.round(mmKroj(r.duzina)), Math.round(mmKroj(r.sirina)), r.grain ? 1 : 0, ivTr(r)].join("|"), nz = r.kratko || r.naziv || "";
             const x = m.get(k);
             if (!x) { m.set(k, { ...r, kratko: nz, kom: r.kom, tabla: ti + 1, nazivi: new Set([nz]), oznake: new Set([r.oznaka || ""]) }); continue; }
@@ -499,7 +500,7 @@ export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = (
     pascal(b, 0, "DAT6.4", 6); pascal(b, 7, "TABDTA", 6); pascal(b, 14, "3.30", 4); b[20] = 6;
     dv.setUint16(23, delovi.length, true); b[25] = 3;                   // 3 trake programa
     pascal(b, 32, projekat, 80);
-    const glavna = table[table.length - 1];                             // kao u programu: poslednja tabla je i u zaglavlju
+    const glavna = [...table].sort((a, b) => b.redovi.reduce((s, r) => s + r.kom, 0) - a.redovi.reduce((s, r) => s + r.kom, 0))[0];   // u zaglavlju: tabla sa najviše delova
     if (glavna) { pascal(b, 421, glavna.naziv, 50); pascal(b, 472, glavna.sif, 20); }
     b[527] = 1; b[531] = table.length;
     delovi.forEach((r, i) => {

@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.33.2";
+const VERZIJA = "1.33.3";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3891,6 +3891,33 @@ async function izveziFajl(p) {
     sacuvajBlob(new Blob([JSON.stringify(fajl)], { type: "application/json" }), imeFajla(p, "mist"));
     poruka("Projekat je sačuvan u fajl .mist (otvara se u aplikaciji i u SketchUp dodatku).");
 }
+// Pitanje pre čuvanja .TAB: materijal iz modela koji nije ploča iz kataloga (staklo, ogledalo…) – izostavi, posebna tabla ili na tablu dezena iz projekta.
+// Vraća { materijal: "izostavi" | "posebno" | dezen } ili null (odustao).
+const SLIKA_VAN_KATALOGA = `<svg viewBox="0 0 240 90" width="240" height="90"><rect x="6" y="8" width="104" height="72" rx="3" fill="#e9e2d3" stroke="#8a7a5c"/><rect x="14" y="16" width="40" height="56" fill="#c9b48f" stroke="#6b5636"/><rect x="60" y="16" width="42" height="26" fill="#c9b48f" stroke="#6b5636"/><text x="58" y="66" font-size="10" fill="#5f5e5a">tabla</text>
+<path d="M118 44 h22" stroke="#888" stroke-width="2"/><path d="M134 38 l8 6 -8 6" fill="none" stroke="#888" stroke-width="2"/>
+<rect x="150" y="14" width="80" height="60" rx="3" fill="#cfe3ef" stroke="#5a7d92"/><path d="M160 22 l20 0 -28 40" stroke="#fff" stroke-width="3" opacity=".8"/><text x="160" y="86" font-size="10" fill="#5f5e5a">staklo / ogledalo</text>
+<path d="M150 14 L230 74 M230 14 L150 74" stroke="#a32d2d" stroke-width="3"/></svg>`;
+function pitajVanKataloga(van, uProjektu) {
+    return new Promise(ok => {
+        const mats = [...new Map(van.map(r => [r.materijal || "(bez materijala)", 0])).keys()], izbor = {};
+        const table = [...new Map(uProjektu.map(d => [d.s + "|" + d.d, d])).values()];
+        let gotovo = false;
+        const redovi = mats.map(m => {
+            const rr = van.filter(r => (r.materijal || "(bez materijala)") === m), kom = rr.reduce((a, r) => a + r.kom, 0);
+            izbor[m] = "izostavi";
+            const sel = h("select", { onchange: e => { const v = e.target.value; izbor[m] = v === "izostavi" || v === "posebno" ? v : table[+v]; } },
+                h("option", { value: "izostavi" }, "🚫 izostavi (ne seče se)"), h("option", { value: "posebno" }, "➕ posebna tabla (kako je u modelu)"),
+                ...table.map((d, i) => h("option", { value: String(i) }, `↪ na tablu: ${d.s} – ${nazivDezena(d)}`)));
+            return h("div", { class: "karta" }, h("b", {}, m), h("p", { class: "sitno" }, `${kom} kom: ` + rr.slice(0, 4).map(r => `${r.kratko || r.naziv || "deo"} ${Math.round(r.duzina * 10)}×${Math.round(r.sirina * 10)}`).join(", ") + (rr.length > 4 ? " …" : "")), h("label", { class: "polje" }, sel));
+        });
+        const slika = h("div", { style: "text-align:center" }); slika.innerHTML = SLIKA_VAN_KATALOGA;
+        const l = otvoriList("⚠ Materijal koji nije ploča iz kataloga",
+            slika, h("p", { class: "opis" }, "Ovi delovi u modelu nemaju dezen iz kataloga (npr. staklo, ogledalo ili materijal nepoznatog imena). Izaberite šta da bude sa njima u fajlu za sečenje:"),
+            ...redovi,
+            h("button", { class: "dugme", onclick: () => { gotovo = true; l.remove(); ok(izbor); } }, "💾 Sačuvaj .TAB"));
+        l.zatvori = () => { if (!gotovo) ok(null); };
+    });
+}
 // Krojna lista sa kantovima (CSV za Excel, po principu OpenCutList: kant na ivicama dužine i širine)
 async function izveziZaMasinu(p) {
     const { krojnaZaMasinu, FORMATI_MASINE, krojnaLista, wintableProjekat } = await import("./model3d.js");
@@ -3907,9 +3934,21 @@ async function izveziZaMasinu(p) {
             const duz = Math.max(0, ...l.map(d => d.s.length)), k = l.filter(d => d.s.length === duz);
             return k.sort((a, b) => ((tipPloce(a) === "R") !== radna) - ((tipPloce(b) === "R") !== radna) || Math.abs((a.d || 18) - mm) - Math.abs((b.d || 18) - mm))[0] || null;
         };
-        const w = wintableProjekat(poEl, { projekat: [p.kupacNaziv, p.naziv].filter(Boolean).join(" ") || "MiSt", kantovi: (pk && pk.model && pk.model.kantovi) || {}, dezen, dezenZa });
+        // materijali kojih nema u katalogu dezena (staklo, ogledalo, nepoznato ime): pre čuvanja se pita šta s njima
+        const van = poEl.filter(r => !(r.sifra || dezenZa(r)));
+        const izbor = van.length ? await pitajVanKataloga(van, poEl.filter(r => r.sifra || dezenZa(r)).map(dezenZa).filter(Boolean)) : {};
+        if (!izbor) return;                                                // odustao
+        const izostavljeno = [];
+        const zaSecenje = poEl.flatMap(r => {
+            if (r.sifra || dezenZa(r)) return [r];
+            const x = izbor[r.materijal || "(bez materijala)"] || "izostavi";
+            if (x === "izostavi") { izostavljeno.push(r); return []; }
+            return [x === "posebno" ? r : { ...r, _dz: x }];
+        });
+        if (!zaSecenje.length) { poruka("Nema ploča za sečenje."); return; }
+        const w = wintableProjekat(zaSecenje, { projekat: [p.kupacNaziv, p.naziv].filter(Boolean).join(" ") || "MiSt", kantovi: (pk && pk.model && pk.model.kantovi) || {}, dezen, dezenZa: r => r._dz || dezenZa(r) });
         sacuvajBlob(new Blob([w.podatak], { type: "application/octet-stream" }), imeFajla(p, "TAB", "Wintable"));
-        poruka(`🪚 Wintable (.TAB) za Selco SK4: jedan fajl – ${w.table} tabli (dezena), ${w.delova} delova.`);
+        poruka(`🪚 Wintable (.TAB) za Selco SK4: jedan fajl – ${w.table} tabli (dezena), ${w.delova} delova.` + (izostavljeno.length ? ` Izostavljeno: ${izostavljeno.reduce((a, r) => a + r.kom, 0)} kom (${[...new Set(izostavljeno.map(r => r.materijal))].join(", ")}).` : ""));
         return;
     }
     sacuvajBlob(new Blob([krojnaZaMasinu(lista, f)], { type: "text/csv;charset=utf-8" }), imeFajla(p, "csv", `Krojna lista za mašinu (${f})`));
