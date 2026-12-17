@@ -583,4 +583,10 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .kroj-ivice { display: grid; grid-template-columns: repeat(2, minmax(140px, 1fr)); gap: 4px 8px; flex: 1 1 280px; }
 .kroj-ivica { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .kroj-ivica select { min-height: 30px; font-size: .8rem; max-width: 100%; }
-.kroj-zamena.bez { color: var(--mu); }
+.kroj-zamena.bez { color: var(--mu); }.deo-trake { border-top: 1px solid var(--ivica); padding: 6px 0; }
+.deo-trake-red { display: flex; align-items: center; gap: 10px; }
+.deo-trake-tekst { flex: 1 1 auto; min-width: 0; font-size: .9rem; }
+.deo-trake-iv { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: .78rem; }
+.traka-ista { color: #d9a441; }
+.traka-druga { color: #b9a4ff; font-weight: 600; }
+.deo-trake .kroj-ivice { margin-top: 6px; }
