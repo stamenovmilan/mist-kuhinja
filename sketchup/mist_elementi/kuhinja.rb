@@ -314,6 +314,49 @@ Nova verzija je učitana (restart nije potreban).")
     # ---------- skica za aplikaciju (PDF ponude, obračun, krojna lista): 3D (trenutni pogled), bočno (sleva) i spreda ----------
     # Slike su bez teksta (bez kota i natpisa mera) – spoljne mere idu ispod slika u aplikaciji. Kamera i izbor se vraćaju kako su bili.
     # Slike su JPEG (data URL), mere u cm.
+    # položaj svake ploče na slici skice (0..1 od širine/visine slike): velike strane i bočne strane po ivicama d1/d2/s1/s2
+    # (isti redosled kao pri učitavanju: prvo strane sa trakom) – aplikacija pri prelazu mišem preko dela ističe deo i trake na skici
+    def polozaj_delova(model, view, ents)
+      cm = ->(v) { (v.to_f * 2.54).round(1) }
+      w = view.vpwidth.to_f
+      vis = view.vpheight.to_f
+      tacke = ->(f, tr) { f.outer_loop.vertices.map { |v| s = view.screen_coords(v.position.transform(tr)); [(s.x / w).round(4), (s.y / vis).round(4)] } }
+      out = []
+      obidji = lambda do |lista, tr, mat_r|
+        lista.each do |e|
+          next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
+          next if skriven?(e)
+          defn = e.respond_to?(:definition) ? e.definition : e.entities.parent
+          t2 = tr * e.transformation
+          lica = defn.entities.grep(Sketchup::Face)
+          mat_e = e.material || mat_r
+          if lica.size >= 6 && defn.entities.grep(Sketchup::Group).empty? && defn.entities.grep(Sketchup::ComponentInstance).empty?
+            ime = (e.name.to_s.empty? ? defn.name.to_s : e.name.to_s).sub(/#\d+\z/, "")
+            bb = defn.bounds
+            ose = [[bb.width, X_AXIS], [bb.height, Y_AXIS], [bb.depth, Z_AXIS]].sort_by { |v, _| -v }
+            velike = lica.sort_by { |x| -x.area }.first(2)
+            mat = velike.map(&:material).compact.first || mat_e
+            ima = ->(x) { x.material && x.material != mat }
+            bocne = lica - velike
+            iv = {}
+            [["d", ose[1][1]], ["s", ose[0][1]]].each do |sl, osa|
+              str = bocne.select { |x| x.normal.parallel?(osa) }
+              str = str.select { |x| ima.(x) } + str.reject { |x| ima.(x) }
+              str.first(2).each_with_index { |f, i| iv["#{sl}#{i + 1}"] = tacke.(f, t2) }
+            end
+            out << { "k" => [ime, *ose.map { |v, _| (cm.(v) * 10).round }].join("|"), "p" => velike.map { |f| tacke.(f, t2) }, "iv" => iv }
+          else
+            obidji.call(defn.entities.to_a, t2, mat_e)
+          end
+        end
+      end
+      obidji.call(ents, model.edit_transform, nil)
+      out
+    rescue StandardError => e
+      puts "MiSt položaj delova: #{e.message}"
+      []
+    end
+
     def skice_modela(model)
       view = model.active_view
       izbor = model.selection.to_a.select { |e| e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance) }
@@ -345,7 +388,7 @@ Nova verzija je učitana (restart nije potreban).")
           put = File.join(Dir.tmpdir, "mist_skica_#{v}_#{SecureRandom.hex(4)}.jpg")
           visina = (1400.0 * view.vpheight / [view.vpwidth, 1].max).round
           view.write_image(filename: put, width: 1400, height: visina, antialias: true, compression: 0.85, transparent: false)
-          slike << { "naziv" => nazivi[v], "slika" => "data:image/jpeg;base64," + Base64.strict_encode64(File.binread(put)) }
+          slike << { "naziv" => nazivi[v], "slika" => "data:image/jpeg;base64," + Base64.strict_encode64(File.binread(put)), "delovi" => polozaj_delova(model, view, ents) }
           File.delete(put) rescue nil
         end
       ensure

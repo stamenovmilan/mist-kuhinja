@@ -589,4 +589,6 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .deo-trake-iv { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: .78rem; }
 .traka-ista { color: #d9a441; }
 .traka-druga { color: #b9a4ff; font-weight: 600; }
-.deo-trake .kroj-ivice { margin-top: 6px; }
+.deo-trake .kroj-ivice { margin-top: 6px; }.skica-fig { position: relative; }
+.skica-isticanje { position: absolute; display: none; pointer-events: none; object-fit: contain; border-radius: 8px; }
+.deo-trake:hover { background: rgba(29,158,117,.12); }
