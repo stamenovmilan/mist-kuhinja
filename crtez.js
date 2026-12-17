@@ -380,6 +380,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
     const kutije = [];
     const TP = STANDARD.plociceIza || 0;                                   // pločice od poda: donji red pomeren od zida za debljinu pločica
     const TF = STANDARD.plociceFrizider || 0;                              // maske frižidera naležu na pločice
+    const klE = (e, z, gore) => `${z.kljuc}:${gore ? "g" : "d"}:${(gore ? z.gornjiRed : z.donjiRed).indexOf(e)}`;   // oznaka korpusa kao u modelu (zid:red:indeks)
     const dodaj = (e, z, gore) => {
         const pom = gore ? (e.iznadFrizidera && e.dubina <= 58.5 ? TF + DEKO_MASKA_DUB - e.dubina : 0)        // korpus iznad frižidera: front u ravni sa maskama
             : (e.vrataPoVisini || e.frizMaska) ? TF                                                          // ugradni frižider i njegove maske naležu na pločice
@@ -389,13 +390,13 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         if (L && z === zidA) {
             const y1 = z.duzina - e.x;
             const y0 = y1 - e.sirina;                                   // slepi ugao ide u dubinu do zida (lesonita susednog korpusa)
-            kutije.push({ e, x0: pom, x1: dub + pom, y0, y1, z0, z1, frontX: true, gore });
+            kutije.push({ e, x0: pom, x1: dub + pom, y0, y1, z0, z1, frontX: true, gore, kl: klE(e, z, gore) });
         } else if (z === zidC) {
             const y0 = e.x, y1 = e.x + e.sirina;
-            kutije.push({ e, x0: Bd - dub - pom, x1: Bd - pom, y0, y1, z0, z1, frontXm: true, gore });
+            kutije.push({ e, x0: Bd - dub - pom, x1: Bd - pom, y0, y1, z0, z1, frontXm: true, gore, kl: klE(e, z, gore) });
         } else {
             const x1 = e.x + e.sirina;                                  // slepi ugao ide do zida (lesonita susednog korpusa)
-            kutije.push({ e, x0: e.x, x1, y0: pom, y1: dub + pom, z0, z1, frontX: false, gore });
+            kutije.push({ e, x0: e.x, x1, y0: pom, y1: dub + pom, z0, z1, frontX: false, gore, kl: klE(e, z, gore) });
         }
     };
     const frizideri = [];
@@ -841,6 +842,14 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         const tall = kutije.filter(b => b.e && b.e.tip === "PLAKAR");
         if (tall.length) { const t = tall[0]; kota([t.frontX ? t.x1 + 4 : t.x1 + 4, t.y1, 0], [t.frontX ? t.x1 + 4 : t.x1 + 4, t.y1, t.z1], String(Math.round(t.z1 * 10)), 14); }
         crtajNatpise(s, natpisi3d.map(([x, yy, t]) => [x, yy, t]), 13);
+    }
+    // obeležavanje korpusa (prelaz preko ploče u listi „Ploče po dezenu i kant“): skriven zeleni okvir svakog korpusa, prikazuje se po data-kl
+    for (const b of kutije) if (b.kl && !/-1$/.test(b.kl)) {
+        const g = s.el("g", { "data-kl": b.kl, style: "display:none", "pointer-events": "none" });
+        const { x0, x1, y0, y1, z0, z1 } = b;
+        for (const f of [[[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
+            [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]], [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]])
+            s.el("polygon", { points: tp(f), fill: "rgba(29,158,117,.22)", stroke: "#0f8a5f", "stroke-width": 3, "stroke-linejoin": "round" }, null, g);
     }
     return s;
 }

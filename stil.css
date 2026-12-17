@@ -601,4 +601,7 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .deo-oblacic .traka-crvena { color: #ff8a89; font-weight: 600; }.deo-oblacic { width: 340px; }
 .deo-oblacic-ploca { margin: 4px 0; text-align: center; }
 .deo-oblacic-dezen { color: #f0c76a; font-weight: 600; }
-.deo-oblacic-kant { color: #ff8a89; font-weight: 600; }
+.deo-oblacic-kant { color: #ff8a89; font-weight: 600; }.traka-crvena-l { color: #ff8a89; font-weight: 600; }
+.deo-oblacic-korpus { display: block; width: 100%; max-height: 260px; margin: 4px 0; background: #fff; border-radius: 6px; }
+.ploce-grupa { border-top: 1px solid var(--ivica); padding: 4px 0; }
+.ploce-grupa > summary { cursor: pointer; font-weight: 600; padding: 6px 2px; color: #f0c76a; }
