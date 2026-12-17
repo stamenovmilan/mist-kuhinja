@@ -591,4 +591,8 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .traka-druga { color: #b9a4ff; font-weight: 600; }
 .deo-trake .kroj-ivice { margin-top: 6px; }.skica-fig { position: relative; }
 .skica-isticanje { position: absolute; display: none; pointer-events: none; object-fit: contain; border-radius: 8px; }
-.deo-trake:hover { background: rgba(29,158,117,.12); }
+.deo-trake:hover { background: rgba(29,158,117,.12); }.deo-trake.izabran { background: rgba(29,158,117,.25); outline: 2px solid #1d9e75; outline-offset: -2px; border-radius: 6px; }
+.deo-dezen { font-size: .8rem; color: var(--zlato, #d9a441); }
+.skica-natpis { position: fixed; z-index: 50; display: none; pointer-events: none; max-width: 320px; background: rgba(20,16,12,.94); color: #f1efe8; border: 1px solid #1d9e75; border-radius: 8px; padding: 6px 9px; font-size: .8rem; line-height: 1.35; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.skica-natpis-tr { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.skica-natpis .traka-crvena { color: #ff8a89; font-weight: 600; }.skica-natpis-deo { border-top: 1px solid rgba(255,255,255,.12); padding-top: 3px; margin-top: 3px; }

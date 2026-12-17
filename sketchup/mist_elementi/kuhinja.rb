@@ -322,7 +322,7 @@ Nova verzija je učitana (restart nije potreban).")
       vis = view.vpheight.to_f
       tacke = ->(f, tr) { f.outer_loop.vertices.map { |v| s = view.screen_coords(v.position.transform(tr)); [(s.x / w).round(4), (s.y / vis).round(4)] } }
       out = []
-      obidji = lambda do |lista, tr, mat_r|
+      obidji = lambda do |lista, tr, mat_r, rod|
         lista.each do |e|
           next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
           next if skriven?(e)
@@ -344,13 +344,13 @@ Nova verzija je učitana (restart nije potreban).")
               str = str.select { |x| ima.(x) } + str.reject { |x| ima.(x) }
               str.first(2).each_with_index { |f, i| iv["#{sl}#{i + 1}"] = tacke.(f, t2) }
             end
-            out << { "k" => [ime, *ose.map { |v, _| (cm.(v) * 10).round }].join("|"), "p" => velike.map { |f| tacke.(f, t2) }, "iv" => iv }
+            out << { "k" => [ime, *ose.map { |v, _| (cm.(v) * 10).round }].join("|"), "g" => (rod ? rod.entityID : 0), "p" => velike.map { |f| tacke.(f, t2) }, "iv" => iv }   # g = korpus (grupa) kome ploča pripada
           else
-            obidji.call(defn.entities.to_a, t2, mat_e)
+            obidji.call(defn.entities.to_a, t2, mat_e, e)
           end
         end
       end
-      obidji.call(ents, model.edit_transform, nil)
+      obidji.call(ents, model.edit_transform, nil, nil)
       out
     rescue StandardError => e
       puts "MiSt položaj delova: #{e.message}"

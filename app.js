@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.37.0";
+const VERZIJA = "1.38.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3016,12 +3016,54 @@ function urediSkicu(p, x, posle) {
 }
 // ekran: skica iz SketchUp-a – perspektiva gore krupno, bočno dole levo, spreda dole desno; klik na sliku: zum i okretanje
 // isticanje dela na skici (prelaz mišem preko dela u „3. Dezeni“): deo zeleno, ivice sa trakom crveno; položaji delova dolaze iz SketchUp-a uz skicu
-let skiceNaEkranu = [];
+let skiceNaEkranu = [], izabranRed = new Set();
+const redoviDelova = new Map();   // ključ dela → red u listi „Delovi po dezenu i trake“ (za prelaz mišem preko skice)
+// prelaz mišem preko skice: deo ispod miša (najmanja ploča koja sadrži tačku) se ističe na skici, a njegov red u listi postaje zelen i lista skroluje do njega
+function deoIspodMisa(s, e) {
+    const pol = s.p.skice && s.p.skice.polozaj && s.p.skice.polozaj[s.i]; if (!pol || !s.img.naturalWidth) return null;
+    const r = s.img.getBoundingClientRect(), W = s.img.naturalWidth, H = s.img.naturalHeight, v = pogledSkice(s.p, s.i) || {};
+    let x = (e.clientX - r.left) / r.width * W - (W / 2 + (v.x || 0) * W), y = (e.clientY - r.top) / r.height * H - (H / 2 + (v.y || 0) * H);
+    const a = -(v.a || 0), z = v.z || 1; [x, y] = [(x * Math.cos(a) - y * Math.sin(a)) / z, (x * Math.sin(a) + y * Math.cos(a)) / z];
+    const tx = (x + W / 2) / W, ty = (y + H / 2) / H;
+    const unutra = poly => { let in_ = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > ty) !== (yj > ty) && tx < (xj - xi) * (ty - yi) / (yj - yi) + xi) in_ = !in_; } return in_; };
+    const povrs = poly => Math.abs(poly.reduce((s2, [x1, y1], i) => { const [x2, y2] = poly[(i + 1) % poly.length]; return s2 + x1 * y2 - x2 * y1; }, 0));
+    let naj = null;
+    for (const d of pol) for (const poly of d.p || []) if (redoviDelova.has(d.k) && unutra(poly)) { const pv = povrs(poly); if (!naj || pv < naj.pv) naj = { k: d.k, g: d.g, pv }; }
+    if (!naj) return null;
+    const rd = redoviDelova.get(naj.k);
+    if (!e.shiftKey || naj.g == null || !naj.g) return { redovi: [rd], d: rd.d };
+    const kl = [...new Set(pol.filter(x => x.g === naj.g).map(x => x.k))].filter(k => redoviDelova.has(k));
+    return { redovi: kl.map(k => redoviDelova.get(k)), d: rd.d, korpus: naj.g };
+}
+// natpis pored miša na skici: naziv dela, dezen ploče i trake po ivicama
+function natpisNaSkici(r, e) {
+    let n = document.getElementById("skica-natpis");
+    if (!r) { if (n) n.style.display = "none"; return; }
+    if (!n) { n = h("div", { id: "skica-natpis", class: "skica-natpis" }); document.body.append(n); }
+    const d = r.d, k = d.kant || {}, NZ = { d1: "D1", d2: "D2", s1: "Š1", s2: "Š2" };
+    if (r.korpus != null) {
+        n.replaceChildren(h("b", {}, "📦 " + (d.element || "Korpus") + " – sve ploče"), ...r.redovi.map(x => { const kk = x.d.kant || {}; return h("div", { class: "skica-natpis-deo" }, h("div", {}, `${x.d.naziv} · ${Math.round(x.d.duzina * 10)}×${Math.round(x.d.sirina * 10)} · 🎨 ${sifraIz(x.d.materijal)}`),
+            h("div", { class: "skica-natpis-tr" }, ...["d1", "d2", "s1", "s2"].filter(s => kk[s]).map(s => h("span", { class: "traka-crvena" }, `${NZ[s]}: ${kk[s]}`)), ["d1", "d2", "s1", "s2"].some(s => kk[s]) ? null : h("span", {}, "bez trake"))); }));
+    } else n.replaceChildren(h("b", {}, d.naziv + (d.element ? " · " + d.element : "")), h("div", {}, "🎨 " + (d.materijal || "(bez materijala)")),
+        h("div", {}, `${Math.round(d.duzina * 10)}×${Math.round(d.sirina * 10)}×${Math.round(d.debljina * 10)} mm`),
+        h("div", { class: "skica-natpis-tr" }, ...["d1", "d2", "s1", "s2"].map(s => h("span", { class: k[s] ? "traka-crvena" : "" }, `${NZ[s]}: ${k[s] || "–"}`))), h("div", { class: "sitno" }, "Shift = ceo korpus"));
+    n.style.display = "block";
+    const x = Math.min(e.clientX + 16, innerWidth - n.offsetWidth - 8), y = Math.min(e.clientY + 16, innerHeight - n.offsetHeight - 8);
+    n.style.left = x + "px"; n.style.top = y + "px";
+}
+function oznaciRed(r) {
+    const novi = new Set(r ? r.redovi.map(x => x.el) : []);
+    for (const el of izabranRed || []) if (!novi.has(el)) el.classList.remove("izabran");
+    const prvi = r && r.redovi[0] && r.redovi[0].el, bio = prvi && prvi.classList.contains("izabran");
+    for (const el of novi) el.classList.add("izabran");
+    izabranRed = novi; istakniDeoNaSkici(r ? r.d : null, r ? r.korpus : undefined);
+    if (prvi && prvi.isConnected && !bio) prvi.scrollIntoView({ block: "center", behavior: "smooth" });
+}
 const kljucSkice = d => [d.naziv, Math.round(d.duzina * 10), Math.round(d.sirina * 10), Math.round(d.debljina * 10)].join("|");
-function istakniDeoNaSkici(d) {
+function istakniDeoNaSkici(d, korpus) {
     skiceNaEkranu = skiceNaEkranu.filter(s => s.img.isConnected);
     for (const s of skiceNaEkranu) {
-        const pol = d && s.p.skice && s.p.skice.polozaj && s.p.skice.polozaj[s.i], l = pol ? pol.filter(x => x.k === kljucSkice(d)) : [];
+        const pol = d && s.p.skice && s.p.skice.polozaj && s.p.skice.polozaj[s.i], l = pol ? (korpus != null ? pol.filter(x => x.g === korpus) : pol.filter(x => x.k === kljucSkice(d))) : [];
         if (!l.length || !s.img.naturalWidth) { s.cv.style.display = "none"; continue; }
         const W = s.img.naturalWidth, H = s.img.naturalHeight, v = pogledSkice(s.p, s.i), cv = s.cv;
         cv.width = W; cv.height = H;
@@ -3031,7 +3073,8 @@ function istakniDeoNaSkici(d) {
         const put = poly => { g.beginPath(); poly.forEach(([x, y], j) => g[j ? "lineTo" : "moveTo"](x * W - W / 2, y * H - H / 2)); g.closePath(); };
         for (const x of l) {
             for (const poly of x.p || []) { put(poly); g.fillStyle = "rgba(29,158,117,.55)"; g.fill(); g.strokeStyle = "#0f6e56"; g.lineWidth = lw; g.stroke(); }
-            for (const s2 of ["d1", "d2", "s1", "s2"]) if (d.kant && d.kant[s2] && x.iv && x.iv[s2]) { put(x.iv[s2]); g.fillStyle = "rgba(226,75,74,.9)"; g.fill(); g.strokeStyle = "#e24b4a"; g.lineWidth = lw * 2; g.stroke(); }
+            const dd = korpus != null ? (redoviDelova.get(x.k) || {}).d : d;
+            for (const s2 of ["d1", "d2", "s1", "s2"]) if (dd && dd.kant && dd.kant[s2] && x.iv && x.iv[s2]) { put(x.iv[s2]); g.fillStyle = "rgba(226,75,74,.95)"; g.fill(); g.strokeStyle = "#e24b4a"; g.lineWidth = lw * (korpus != null ? 3 : 2); g.stroke(); }
         }
         g.restore();
     }
@@ -3046,7 +3089,13 @@ async function karticaSkice(p) {
             h("div", { class: "skica-red" }, ...s2.map(x => {
                 const sl = x.slika instanceof HTMLCanvasElement ? x.slika.toDataURL("image/jpeg", 0.9) : URL.createObjectURL(x.blob);
                 const img = h("img", { src: sl, alt: x.naziv, title: "Klik: zum i okretanje", onclick: () => urediSkicu(p, x, crtaj) }), cv = h("canvas", { class: "skica-isticanje" });
-                skiceNaEkranu.push({ p, i: x.i, img, cv });
+                const sk = { p, i: x.i, img, cv }; skiceNaEkranu.push(sk);
+                let ceka = false;
+                img.addEventListener("mousemove", e => { if (ceka || !redoviDelova.size) return; ceka = true; sk.mis = { clientX: e.clientX, clientY: e.clientY }; requestAnimationFrame(() => { ceka = false; const r = deoIspodMisa(sk, e); oznaciRed(r); natpisNaSkici(r, e); }); });
+                const shift = e => { if (sk.mis && redoviDelova.size) { const ev = { clientX: sk.mis.clientX, clientY: sk.mis.clientY, shiftKey: e.shiftKey }; const r = deoIspodMisa(sk, ev); oznaciRed(r); natpisNaSkici(r, ev); } };
+                img.addEventListener("mouseenter", () => { addEventListener("keydown", shift); addEventListener("keyup", shift); });
+                img.addEventListener("mouseleave", () => { sk.mis = null; removeEventListener("keydown", shift); removeEventListener("keyup", shift); });
+                img.addEventListener("mouseleave", () => { if (redoviDelova.size) { oznaciRed(null); natpisNaSkici(null); } });
                 return h("figure", { class: "skica-fig" }, img, cv, h("figcaption", { class: "sitno" }, x.naziv + (pogledSkice(p, x.i) ? " · 🔍" : "")));
             })),
             p.skice.mere ? h("p", { class: "opis" }, tekstMera(p.skice.mere)) : null);
@@ -3317,6 +3366,7 @@ async function korakDezeniSpoljni(p) {
                 const n = await promeniTrake(p, idx, { [stara]: nova }, kantoviDezena(d)); l.remove(); poruka(`🎗 ${stara} → ${nova} (${n} vrsta delova)`); posle(); } }));
     };
     // delovi po dezenu (iz SketchUp modela): na svakom delu skica i traka po ivici; promena trake ide i u otvoreni SketchUp model
+    redoviDelova.clear(); izabranRed = new Set();
     const sveTrake = [...new Set([...delovi.flatMap(d => Object.values(d.kant || {}).filter(Boolean)),
         ...[...new Set(delovi.map(d => d.materijal))].map(m => dezenPoImenu(m, svi)).filter(Boolean).flatMap(d => trakeDezena(d).map(t => t.ime))])].sort((a, b) => a.localeCompare(b));
     const NAZ_IV = { d1: "D1", d2: "D2", s1: "Š1", s2: "Š2" }, IV = ["d1", "d2", "s1", "s2"];
@@ -3331,8 +3381,10 @@ async function korakDezeniSpoljni(p) {
     };
     const redDela = i => {
         const d = delovi[i], k = d.kant || {}, omot = h("div", { class: "deo-trake", onmouseenter: () => istakniDeoNaSkici(d), onmouseleave: () => istakniDeoNaSkici(null), onclick: e => { if (!e.target.closest("button,select")) istakniDeoNaSkici(d); } });
+        redoviDelova.set(kljucSkice(d), { el: omot, d });
         const opis = h("div", { class: "deo-trake-tekst" },
             h("div", {}, h("span", {}, d.naziv + (d.element ? " · " + d.element : "")), h("span", { class: "sitno" }, `  ${d.kol} × ${Math.round(d.duzina * 10)}×${Math.round(d.sirina * 10)}×${Math.round(d.debljina * 10)}mm`)),
+            h("div", { class: "deo-dezen" }, "🎨 " + (d.materijal || "(bez materijala)")),
             jeSpojen(d) ? h("small", { class: "sitno" }, "🔗 spojiti 2 × 18 mm") : null,
             h("div", { class: "deo-trake-iv" }, ...IV.map(s => h("span", { class: k[s] ? (drugaBoja(k[s], d.materijal) ? "traka-druga" : "traka-ista") : "sitno" }, `${NAZ_IV[s]}: ${k[s] || "–"}`))));
         const uredi = h("button", { class: "kroj-dugme", onclick: () => {
@@ -3365,7 +3417,7 @@ async function korakDezeniSpoljni(p) {
         redUloge("ostalo", "Ostali delovi (dodato u SketchUp-u)"),
         h("h2", {}, "📋 Delovi po dezenu i trake"),
         h("p", { class: "sitno" }, "Trake su kako su u SketchUp modelu. „✎ Trake“ – izbor trake za svaku ivicu (svetlo = traka boje ploče, ljubičasto = traka druge boje, isprekidano = bez trake); izmena ide i u otvoreni SketchUp model. Prelaz mišem (ili dodir) preko dela ga ističe na skici: deo zeleno, ivice sa trakom crveno."),
-        p.skice && !p.skice.polozaj ? h("p", { class: "opis upozorenje" }, "Za isticanje delova na skici: u SketchUp-u (dodatak 1.30.0) kliknite „⬆ Pošalji ponovo model iz ovog SketchUp-a“.") : null,
+        p.skice && !p.skice.polozaj ? h("p", { class: "opis upozorenje" }, "Za isticanje delova na skici: u SketchUp-u (dodatak 1.31.0) kliknite „⬆ Pošalji ponovo model iz ovog SketchUp-a“.") : null,
         ...deloviPoDezenu);
 }
 async function ekranSpoljni(p, korak) {
