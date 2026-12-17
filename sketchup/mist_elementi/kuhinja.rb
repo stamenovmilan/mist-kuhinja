@@ -435,6 +435,14 @@ Nova verzija je učitana (restart nije potreban).")
       end
     end
 
+    def osvezi_skicu
+      skice = skice_modela(Sketchup.active_model)
+      return UI.messagebox("Skica nije napravljena – u modelu (ili izboru) nema delova.") unless skice
+      @dlg.execute_script("window.mistSkica && window.mistSkica(#{JSON.generate(JSON.generate(skice))})") if @dlg
+    rescue StandardError => e
+      UI.messagebox("Skica nije osvežena:\n#{e.message}")
+    end
+
     def posalji_na_cekanju
       if @dlg && @na_cekanju_prostor
         json, ime = @na_cekanju_prostor
@@ -1140,6 +1148,7 @@ Nova verzija je učitana (restart nije potreban).")
       @dlg.add_action_callback("zameni_dezen") { |_c, json| zameni_dezen(JSON.parse(json)) }
       @dlg.add_action_callback("zameni_delove") { |_c, json| zameni_delove(JSON.parse(json)) }
       @dlg.add_action_callback("promeni_kant") { |_c, json| promeni_kant(JSON.parse(json)) }
+      @dlg.add_action_callback("osvezi_skicu") { |_c, _x| t = UI.start_timer(0.2, false) { UI.stop_timer(t); osvezi_skicu } }   # nova skica (sa položajem ploča) za otvoreni projekat
       @dlg.add_action_callback("ubaci_dezen") { |_c, json| ubaci_dezen(JSON.parse(json)) }
       @dlg.add_action_callback("materijali_modela") { |_c, _j| @dlg.execute_script("window.mistMaterijaliModela && window.mistMaterijaliModela(#{JSON.generate(materijali_modela)})") }
       @dlg.set_on_closed { ukloni_posmatraca }

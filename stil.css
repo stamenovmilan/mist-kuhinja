@@ -596,3 +596,6 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .skica-natpis { position: fixed; z-index: 50; display: none; pointer-events: none; max-width: 320px; background: rgba(20,16,12,.94); color: #f1efe8; border: 1px solid #1d9e75; border-radius: 8px; padding: 6px 9px; font-size: .8rem; line-height: 1.35; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
 .skica-natpis-tr { display: flex; flex-wrap: wrap; gap: 0 10px; }
 .skica-natpis .traka-crvena { color: #ff8a89; font-weight: 600; }.skica-natpis-deo { border-top: 1px solid rgba(255,255,255,.12); padding-top: 3px; margin-top: 3px; }
+.deo-oblacic { position: fixed; z-index: 60; display: none; pointer-events: none; width: 320px; max-width: calc(100vw - 8px); box-sizing: border-box; background: rgba(20,16,12,.96); color: #f1efe8; border: 2px solid #1d9e75; border-radius: 12px; padding: 8px 10px; font-size: .8rem; line-height: 1.35; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+.deo-oblacic-slika { display: block; margin: 6px auto; max-width: 100%; border-radius: 6px; background: #fff; }
+.deo-oblacic .traka-crvena { color: #ff8a89; font-weight: 600; }
