@@ -318,10 +318,40 @@ Nova verzija je učitana (restart nije potreban).")
     # (isti redosled kao pri učitavanju: prvo strane sa trakom) – aplikacija pri prelazu mišem preko dela ističe deo i trake na skici
     def polozaj_delova(model, view, ents, elementi = nil)   # elementi (niz): grupe sa merama (cm, po osama sveta) i okvirom na slici – za skicu spreda sa merama u PDF-u
       cm = ->(v) { (v.to_f * 2.54).round(1) }
-      kr = view.corner(3)                                  # donji desni ugao u istim jedinicama kao screen_coords (i pri uvećanju ekrana u Windows-u)
-      w = kr[0].to_f > 0 ? kr[0].to_f : view.vpwidth.to_f
-      vis = kr[1].to_f > 0 ? kr[1].to_f : view.vpheight.to_f
-      tacke = ->(f, tr) { f.outer_loop.vertices.map { |v| s = view.screen_coords(v.position.transform(tr)); [(s.x / w).round(4), (s.y / vis).round(4)] } }
+      # položaj na slici (0..1) računa se iz kamere (oko, cilj, ugao, razmera), ne iz piksela ekrana – ne zavisi od uvećanja ekrana u Windows-u
+      cam = view.camera
+      ar = (cam.aspect_ratio.to_f rescue 0.0)
+      ar = view.vpwidth.to_f / [view.vpheight.to_f, 1].max if ar <= 0
+      oko = cam.eye
+      smer = cam.target - oko
+      smer.normalize!
+      desno = smer * cam.up
+      desno.normalize!
+      gore = desno * smer
+      gore.normalize!
+      po_visini = cam.respond_to?(:fov_is_height?) ? cam.fov_is_height? : true
+      persp = cam.perspective?
+      if persp
+        tg = Math.tan(cam.fov.degrees / 2.0)
+        hh = po_visini ? tg : tg / ar
+      else
+        hh = cam.height.to_f / 2.0
+        hh /= ar unless po_visini
+      end
+      hw = hh * ar
+      uv = lambda do |pt|
+        d = pt - oko
+        x = d % desno
+        y = d % gore
+        if persp
+          z = d % smer
+          z = 1e-6 if z.abs < 1e-6
+          x /= z
+          y /= z
+        end
+        [(0.5 + x / (2 * hw)).round(4), (0.5 - y / (2 * hh)).round(4)]
+      end
+      tacke = ->(f, tr) { f.outer_loop.vertices.map { |v| uv.(v.position.transform(tr)) } }
       out = []
       obidji = lambda do |lista, tr, mat_r, rod|
         lista.each do |e|
@@ -350,10 +380,10 @@ Nova verzija je učitana (restart nije potreban).")
             if elementi
               b = defn.bounds
               ug = (0..7).map { |i| b.corner(i).transform(t2) }
-              sc = ug.map { |q| view.screen_coords(q) }
+              sc = ug.map { |q| uv.(q) }
               ime_g = (e.name.to_s.empty? ? defn.name.to_s : e.name.to_s).sub(/#\d+\z/, "")
               elementi << { "g" => e.entityID, "n" => ime_g, "x" => cm.(ug.map(&:x).max - ug.map(&:x).min), "y" => cm.(ug.map(&:y).max - ug.map(&:y).min), "z" => cm.(ug.map(&:z).max - ug.map(&:z).min),
-                            "b" => [sc.map(&:x).min / w, sc.map(&:y).min / vis, sc.map(&:x).max / w, sc.map(&:y).max / vis].map { |v| v.round(4) } }
+                            "b" => [sc.map(&:first).min, sc.map(&:last).min, sc.map(&:first).max, sc.map(&:last).max] }
             end
             obidji.call(defn.entities.to_a, t2, mat_e, e)
           end
@@ -366,6 +396,48 @@ Nova verzija je učitana (restart nije potreban).")
       []
     end
 
+    # ploče u prostoru (cm, ose modela) za skicu koju crta aplikacija: lica ploče (velika i ivice d1..s2), korpus (g) i nazivi grupa
+    def ploce_3d(model, ents)
+      c3 = ->(q) { [(q.x.to_f * 2.54).round(1), (q.y.to_f * 2.54).round(1), (q.z.to_f * 2.54).round(1)] }
+      cm = ->(v) { (v.to_f * 2.54).round(1) }
+      out = []
+      grupe = {}
+      obidji = lambda do |lista, tr, mat_r, rod|
+        lista.each do |e|
+          next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
+          next if skriven?(e)
+          defn = e.respond_to?(:definition) ? e.definition : e.entities.parent
+          t2 = tr * e.transformation
+          lica = defn.entities.grep(Sketchup::Face)
+          mat_e = e.material || mat_r
+          ime = (e.name.to_s.empty? ? defn.name.to_s : e.name.to_s).sub(/#\d+\z/, "")
+          if lica.size >= 6 && defn.entities.grep(Sketchup::Group).empty? && defn.entities.grep(Sketchup::ComponentInstance).empty?
+            bb = defn.bounds
+            ose = [[bb.width, X_AXIS], [bb.height, Y_AXIS], [bb.depth, Z_AXIS]].sort_by { |v, _| -v }
+            velike = lica.sort_by { |x| -x.area }.first(2)
+            mat = velike.map(&:material).compact.first || mat_e
+            ima = ->(x) { x.material && x.material != mat }
+            poli = ->(f) { f.outer_loop.vertices.map { |v| c3.(v.position.transform(t2)) } }
+            bocne = lica - velike
+            iv = {}
+            [["d", ose[1][1]], ["s", ose[0][1]]].each do |sl, osa|
+              str = bocne.select { |x| x.normal.parallel?(osa) }
+              str = str.select { |x| ima.(x) } + str.reject { |x| ima.(x) }
+              str.first(2).each_with_index { |f, i| iv["#{sl}#{i + 1}"] = poli.(f) }
+            end
+            out << { "k" => [ime, *ose.map { |v, _| (cm.(v) * 10).round }].join("|"), "g" => (rod ? rod.entityID : 0), "p" => velike.map { |f| poli.(f) }, "iv" => iv }
+          else
+            grupe[e.entityID.to_s] = ime
+            obidji.call(defn.entities.to_a, t2, mat_e, e)
+          end
+        end
+      end
+      obidji.call(ents, model.edit_transform, nil, nil)
+      { "ploce" => out, "grupe" => grupe }
+    rescue StandardError => e
+      puts "MiSt ploče 3D: #{e.message}"
+      nil
+    end
     def skice_modela(model)
       view = model.active_view
       izbor = model.selection.to_a.select { |e| e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance) }
@@ -409,7 +481,8 @@ Nova verzija je učitana (restart nije potreban).")
         view.camera = k
         model.selection.add(stari_izbor.select(&:valid?)) unless stari_izbor.empty?
       end
-      { "slike" => slike, "mere" => mere, "pv" => 2 }
+      p3 = ploce_3d(model, ents)
+      { "slike" => slike, "mere" => mere, "pv" => 3, "ploce3d" => p3 && p3["ploce"], "grupe" => p3 && p3["grupe"] }
     rescue StandardError => e
       puts "MiSt skica: #{e.message}"
       nil
