@@ -9,7 +9,7 @@ import { ai, planIzAnalize, proveriKljuc } from "./ai.js";
 import { podesavanja, sacuvajPodesavanja, osveziKurs } from "./podesavanja.js";
 import { primeniIzradu, NACINI_IZRADE, ZAZORI_IZRADE, IZRADA_PODRAZUMEVANO } from "./izrada.js";
 import { poveziLaser, laserPodrzan, laserPovezan, naMeru } from "./laser.js";
-import { deloviIzCsv, obracunSpoljni, OPIS_PRAVILA, PRAVILA_OSNOVNA, jeSpojen, jePloca, krojnaSpoljnog, spojeniPregled, kant242 } from "./spoljni.js";
+import { deloviIzCsv, obracunSpoljni, OPIS_PRAVILA, PRAVILA_OSNOVNA, jeSpojen, jePloca, jeOgledalo, krojnaSpoljnog, spojeniPregled, kant242 } from "./spoljni.js";
 import { cenovnik, ceneArtikala, sacuvajCenovnik, vratiPodrazumevani, sinhronizujCenovnik, naziviArtikala, posaljiArtikalNaGithub } from "./cenovnik.js";
 import { G, VRSTE_KORPUSA, OPCIJE_GARDEROBERA, planGarderobera, modelGarderobera, obracunGarderobera, crtajGarderober } from "./garderober.js";
 import { ilu, iluURazmeri, visineIzMera } from "./ilustracije.js";
@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.53.0";
+const VERZIJA = "1.54.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -118,7 +118,7 @@ const dinEur = (n, kurs) => din(n) + (kurs ? ` (≈ ${eur(n / kurs)})` : "");
 // parametri obračuna iz podešavanja aplikacije
 function obracunIzPodesavanja() {
     const s = podesavanja();
-    return { kant: { pvc: s.kantPVC, abs: s.kantABS, abs242: s.kantABS242 }, prevozDinKm: s.prevozDinKm, uvecanje: s.uvecanje, uvecanjeNa: s.uvecanjeNa, kurs: s.kursEur, naziviArtikala: naziviArtikala(),
+    return { kant: { pvc: s.kantPVC, abs: s.kantABS, abs242: s.kantABS242 }, prevozDinKm: s.prevozDinKm, uvecanje: s.uvecanje, uvecanjeNa: s.uvecanjeNa, kurs: s.kursEur, ogledaloEur: s.cenaOgledalaEur, naziviArtikala: naziviArtikala(),
         tableZa: tableIzKrojne, krojnaKuhinje: (plan, mat) => krojnaListaT(modelKuhinjeT(plan, mat, {})) };   // ploče po tablama 2800 × 2070 (višak > pola table se ne naplaćuje)
 }
 // iskorišćenost tabli iz krojne liste: dezen se prepoznaje po „šifra naziv“ iz izabranih materijala, a ako ga nema – po šifri iz baze
@@ -851,6 +851,7 @@ function otvoriPodesavanja() {
             broj("Prevoz (din po km, ×2)", "prevozDinKm", { min: "0", step: "1" }),
             broj("Korisni višak – najmanja dužina duž table (cm, ne naplaćuje se)", "visakMinDuz", { min: "1", step: "1", placeholder: "60" }),
             broj("Korisni višak – najmanja širina preko table (cm)", "visakMinSir", { min: "1", step: "1", placeholder: "100" }),
+            broj("Ogledalo – cena po m² (€, materijal „Mirror“ iz SketchUp-a)", "cenaOgledalaEur", { min: "0", step: "1", placeholder: "56" }),
             broj("Cena po spratu bez lifta (din)", "spratCena", { min: "0", step: "100" }),
             broj("PVC kant korpusa (din/m)", "kantPVC", { min: "0", step: "10" }),
             broj("ABS kant frontova (din/m)", "kantABS", { min: "0", step: "10" }),
@@ -3061,8 +3062,9 @@ const imeFajla = (p, nastavak, dokument = "") => {
 // ===== Projekat „Iz SketchUp-a / CSV“: delovi iz ručno nacrtanog modela ili krojne liste OpenCutList-a =====
 async function noviSpoljni(naziv, delovi, izvor, skice = null) {
     const s = podesavanja();
-    delovi = (delovi || []).filter(jePloca);                              // zid i prostorija iz modela nisu ploče
-    const p = { id: noviId(), vrsta: "spoljni", izvor, naziv: ocistiNaziv(naziv) || "Kuhinja iz SketchUp-a", delovi, napravljen: new Date().toISOString(), visina: null, lokacija: null,
+    const svi = (await dezeni()).dezeni, izostavljeni = [];
+    delovi = (delovi || []).filter(d => { if (jeOgledalo(d)) return true; const ok = jePloca(d) && !!dezenPoImenu(d.materijal || "", svi); if (!ok && jePloca(d)) izostavljeni.push(d); return ok; });   // uvlače se samo dezeni (i ogledalo); ostalo se ne uvlači i ne obračunava
+    const p = { id: noviId(), vrsta: "spoljni", izvor, naziv: ocistiNaziv(naziv) || "Kuhinja iz SketchUp-a", delovi, izostavljeni, napravljen: new Date().toISOString(), visina: null, lokacija: null,
         dezeni: {}, ceneOpcije: { procenat: s.procenat, spratCena: s.spratCena } };
     await kupacZaUvoz(p);
     if (skice) await sacuvajSkice(p, skice);
@@ -3830,6 +3832,7 @@ const gornjiEl = el => /gornji|boks|visec|iznad/.test(nz(el)) && !/stub|visokar/
 // uloga svakog dela (indeks u p.delovi): po nazivu dela i elementa; „dno“ visećeg u dezenu fronta ide sa frontovima
 function ulogeDelova(delovi) {
     const osnovna = d => {
+        if (jeOgledalo(d)) return "ogledalo";                               // ogledalo nema dezen (ne menja se sa leđima)
         const n = nz(d.naziv);
         if (/radna/.test(n)) return "radna";
         if (Number(d.debljina) <= 0.6 || /ledja|hdf/.test(n)) return "hdf";
@@ -3988,7 +3991,11 @@ async function korakDezeniSpoljni(p) {
     const deloviPoDezenu = mats.map(m => h("section", { class: "karta" },
         h("div", { class: "red", style: "justify-content:space-between;align-items:center" }, h("h2", {}, m), h("button", { onclick: () => zameniDezenSpoljnog(p, m, prikazi) }, "🔄 Zameni dezen")),
         ...delovi.map((d, i) => i).filter(i => (delovi[i].materijal || "(bez materijala)") === m).map(redDela)));
+    const ogl = (p.delovi || []).filter(jeOgledalo), izost = p.izostavljeni || [], mm = d => `${Math.round(d.duzina * 10)}×${Math.round(d.sirina * 10)}×${Math.round(d.debljina * 10)}`;
     return h("div", {},
+        ogl.length ? h("p", { class: "opis" }, `◩ Ogledalo (posebna stavka u obračunu, ${podesavanja().cenaOgledalaEur || 56} €/m²): ` + ogl.map(d => `${d.naziv} ${d.kol > 1 ? d.kol + " × " : ""}${mm(d)}`).join(", ")) : null,
+        izost.length ? h("details", { class: "detalji" }, h("summary", {}, `⚠ Nisu uvučeni (${izost.reduce((a, d) => a + (d.kol || 1), 0)} kom) – materijal nije dezen iz cenovnika, ne obračunavaju se`),
+            ...izost.map(d => h("div", { class: "sitno" }, `${d.naziv}${d.element ? " · " + d.element : ""} ${d.kol || 1} × ${mm(d)} – ${d.materijal || "(bez materijala)"}`))) : null,
         h("p", { class: "opis" }, "Dezen se menja za sve delove iste uloge (prepoznato po nazivu dela i elementa)." + (window.sketchup ? " Izmena se odmah radi i u otvorenom SketchUp modelu." : "")),
         h("section", { class: "karta" }, h("h2", {}, "🎨 Dezeni"), ...bez(...ULOGE_S.filter(([k]) => k !== "ostalo").map(([k, t]) => redUloge(k, t)))),
         h("section", { class: "karta" }, h("h2", {}, "🎗 Kant"),
@@ -4262,7 +4269,7 @@ function karticaObracuna(r, co, promena, ...dodatak) {
             h("div", { class: "fin-mreza" },
                 auto("1. Pločasti materijali sa kantom", "rucnoPlocasti", f.plocasti, f.autoPlocasti),
                 auto("2. Zbir okova", "rucnoOkov", f.okov, f.autoOkov, okovSel),
-                rucno("3. Cena stakla i ogledala", "staklo"),
+                rucno("3. Cena stakla i ogledala" + ((r.stavke || []).some(s => s.opis && /^Ogledalo/.test(s.opis)) ? ` – ogledalo iz modela ${n0((r.stavke || []).filter(s => s.opis && /^Ogledalo/.test(s.opis)).reduce((a, s) => a + s.iznos, 0))} Din je već uračunato, ovde samo dodatno` : ""), "staklo"),
                 rucno("4. Metalne konstrukcije", "metal"),
                 rucno("5. Plastifikacija", "plast"),
                 rucno("6. Tapacirani elementi", "tapacirani"),

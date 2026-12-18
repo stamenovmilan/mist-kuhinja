@@ -272,6 +272,8 @@ Nova verzija je učitana (restart nije potreban).")
             duz_osa, sir_osa = ose[0][1], ose[1][1]
             velike = lica.sort_by { |x| -x.area }.first(2)
             mat = (velike.map(&:material).compact.first || mat_e)
+            ogl = ([mat_e] + velike.flat_map { |x| [x.material, x.back_material] }).compact.find { |m| m.display_name =~ /mirror|ogledal/i }
+            mat = ogl if ogl   # ogledalo (materijal „Mirror“ na bilo kojoj strani) – aplikacija ga vodi kao posebnu stavku
             kant = {}
             lica.each do |x|
               next if velike.include?(x)

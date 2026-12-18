@@ -55,7 +55,8 @@ export function deloviIzCsv(tekst) {
 // ---------- Spojeni delovi: debljina 36 mm = dve iverice od 18 mm slepljene ----------
 // Krojna lista: 2 komada × 18 mm sa napomenom „SPOJITI“. Kant: ivice koje u modelu imaju kant dobijaju ABS 2/42 u dezenu iverice
 // (kantuje se posle spajanja, pa se računa jednom po spojenom delu).
-export const jePloca = d => !(Number(d.debljina) > 6) && !(!d.materijal && !Object.values(d.kant || {}).some(v => /pvc|abs/i.test(v)));   // zid, pod, prostorija (debelo, bez materijala ploče) nisu ploče
+export const jeOgledalo = d => /mirror|ogledal/i.test(String(d.materijal || ""));   // materijal „Mirror“ iz SketchUp-a: posebna stavka, ne kroji se
+export const jePloca = d => !jeOgledalo(d) && !(Number(d.debljina) > 6) && !(!d.materijal && !Object.values(d.kant || {}).some(v => /pvc|abs/i.test(v)));   // zid, pod, prostorija (debelo, bez materijala ploče) nisu ploče
 export const jeSpojen = d => Math.abs((Number(d.debljina) || 0) - 3.6) < 0.15;
 export const kant242 = mat => { const s = String(mat || "").split(" - ")[0].trim(); return s ? s + " ABS 2/42" : "ABS 2/42"; };   // isti naziv kao u SketchUp-u: „šifra ABS 2/42“
 const kantSpojenog = d => { const k = {}; for (const [i, v] of Object.entries(d.kant || {})) if (v) k[i] = v; return k; };   // traka tačno iz nacrta (boja i vrsta)
@@ -123,6 +124,7 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
 
 // ---------- Obračun projekta iz delova (isti oblik rezultata kao obracunaj, za ponudu i PDF-ove) ----------
 export function obracunSpoljni(delovi, baza, cene, o = {}) {
+    const ogledala = (delovi || []).filter(jeOgledalo);
     delovi = (delovi || []).filter(jePloca);
     const st = [], dodaj = (grupa, naziv, kol, jed, cena, artikal, x) => { if (kol > 0) st.push({ grupa, naziv, artikal, kol: Math.round(kol * 100) / 100, jed, cena, iznos: kol * cena, ...x }); };   // x.sifra: šifra dezena (obračun po dezenima)
     const nemaCene = [];
@@ -139,6 +141,9 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
         if (dz.j === "m" || dz.m === "R" || dz.m === "C") { const m = delovi.filter(d => (d.materijal || "(bez materijala)") === mat).reduce((a, d) => a + d.duzina * d.kol / 100, 0); dodaj("Radna ploča", `${dz.s} ${dz.n}`, Math.ceil(m * 10) / 10, dz.j || "m", dz.c, undefined, { sifra: dz.s }); }
         else dodaj("Ploče", dz.n, m2 * (1 + OTPAD), "m²", dz.c, undefined, { sifra: dz.s });
     }
+    const oglM2 = ogledala.reduce((a, d) => a + d.duzina * d.sirina * d.kol / 10000, 0);   // ogledalo po m² (cena u € iz podešavanja, 56 €/m²)
+    if (oglM2 > 0) dodaj("Ostali materijali", "Staklo i ogledala", oglM2, "m²", (Number(o.ogledaloEur) || 56) * (Number(o.kurs) || 117.2), undefined,
+        { opis: "Ogledalo: " + ogledala.map(d => `${d.kol > 1 ? d.kol + " × " : ""}${Math.round(d.duzina * 10)}×${Math.round(d.sirina * 10)}`).join(", ") });
     // kant po traci: ivice dužine (d1, d2) = dužina dela, ivice širine (s1, s2) = širina dela
     const kant = new Map();
     for (const d of delovi) for (const [k, v] of Object.entries(jeSpojen(d) ? kantSpojenog(d) : d.kant || {})) if (v) { const kk = v + "\u0001" + ((dezenZa(d.materijal || "") || {}).s || ""); kant.set(kk, (kant.get(kk) || 0) + (k[0] === "d" ? d.duzina : d.sirina) * d.kol / 100); }   // traka po ploči na kojoj je (kao Wintable)
