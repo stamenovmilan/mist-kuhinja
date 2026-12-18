@@ -195,7 +195,7 @@ export function visineIzMera(m = {}) {
     if (m.boksevi === "da") { const s = slob - 1.8, auto = r(Math.min(50, Math.max(30, s / 3))), boks = m.boksVisina > 0 ? Math.min(50, Math.max(30, m.boksVisina)) : auto; return { H, radna, dno, boks, boksAuto: auto, gornji: r(s - boks), slob: r(s) }; }
     return { H, radna, dno, boks: 0, boksAuto: 0, gornji: m.gornjiVisina ?? 72, slob: r(slob) };
 }
-const RAZMERA = new Set(["visina", "radnaVisina", "gornjiVisina", "boksVisina", "boksDubina", "boksevi", "plocice", "plociceVisina", "plociceVrh", "plociceDebljina", "frizSirina", "frizVisina", "frizDubina", "frizider"]);
+const RAZMERA = new Set(["visina", "radnaDubina", "radnaVisina", "gornjiVisina", "boksVisina", "boksDubina", "boksevi", "plocice", "plociceVisina", "plociceVrh", "plociceDebljina", "frizSirina", "frizVisina", "frizDubina", "frizider"]);
 const kotaV = (x, z1, z2, tekst, crvena, vel) => { const c = crvena ? ISTAK : "#8a8780", w = crvena ? vel / 6 : vel / 10;
     return l(x, z1, x, z2, c, w) + l(x - vel / 3, z1, x + vel / 3, z1, c, w) + l(x - vel / 3, z2, x + vel / 3, z2, c, w) + t(x + vel * 0.5, (z1 + z2) / 2 + vel * 0.35, tekst, crvena ? vel * 1.25 : vel * 0.85, c, "start"); };
 const kotaH = (x1, x2, y, tekst, crvena, vel) => { const c = crvena ? ISTAK : "#8a8780", w = crvena ? vel / 6 : vel / 10;
@@ -205,9 +205,12 @@ function presekURazmeri(kljuc, m) {
     const v = visineIzMera(m), H = v.H, Y = z => H - z, vel = H / 17, s = vel / 10;
     const odPoda = m.plociceOdPoda === "da", pl = m.plocice ? (odPoda ? [0, v.dno] : [m.plocice, v.dno]) : null;
     const gD = 35, bD = (m.boksDubina || 45) + 2, zG = v.dno, zB = zG + v.gornji + 1.8;
-    let o = r(-8, 0, 8, H, ZID, ZID) + l(-8, H, 385, H, ZID, s * 4) + l(-8, 0, 385, 0, ZID, s * 4);                 // zid, pod, plafon
+    const pr = ["", "2", "3"].map(sf => ({ sf, pp: Number(m["prozor" + sf + "Parapet"]), pv: Number(m["prozor" + sf + "Visina"]) })).filter((q, i) => m["prozor" + q.sf + "Sirina"] > 0 && q.pp >= 0 && q.pv > 0);
+    const odP = m.plociceOdPoda === "da" && m.plocice, xPl = 250, xPr = odP ? 400 : 250, sirP = Math.max(1, pr.length), xV = xPr + (pr.length ? 150 * sirP : 0) + (odP || pr.length ? 30 : 132);   // kote u kolonama (bez preklapanja): pločice, prozori, plafon
+    let o = r(-8, 0, 8, H, ZID, ZID) + l(-8, H, xV + 3, H, ZID, s * 4) + l(-8, 0, xV + 3, 0, ZID, s * 4);                 // zid, pod, plafon
     if (pl) o += r(0, Y(pl[1]), 1.6, pl[1] - pl[0], "#9ec3d8", "#5b8aa3");
-    o += r(0, Y(v.radna - 4), 58, v.radna - 14, DRVO, IVICA) + r(0, Y(v.radna), 62, 4, RADNA, "#5f646b") + r(4, Y(10), 50, 10, "#3a3d42", "#2a2c30");   // donji, radna, cokla
+    const rd = Number(m.radnaDubina) || 60;
+    o += r(0, Y(v.radna - 4), rd - 2, v.radna - 14, DRVO, IVICA) + r(0, Y(v.radna), rd + 2, 4, RADNA, "#5f646b") + r(4, Y(10), 50, 10, "#3a3d42", "#2a2c30");   // donji, radna, cokla
     if (m.gornji !== false) o += r(0, Y(zG + v.gornji), gD, v.gornji, DRVO, IVICA);
     if (v.boks) o += r(0, Y(zB - 1.8), gD, 1.8, DRVO, IVICA) + r(0, Y(zB + v.boks), bD, v.boks, DRVO, IVICA);
     o += r(0, Y((v.boks ? zB + v.boks : zG + v.gornji) + 1.8), (v.boks ? bD : gD) + 2, 1.8, DRVO, IVICA);       // deko lajsna
@@ -221,23 +224,23 @@ function presekURazmeri(kljuc, m) {
     if (pl && !odPoda) o += kota(x, pl[0], pl[1], "razmak (pločice)", "plocice"); else o += kota(x, v.radna, zG, "razmak", "razmak");
     if (m.gornji !== false) o += kota(x, zG, zG + v.gornji, "viseći", "gornjiVisina");
     if (v.boks) o += kota(x, zB, zB + v.boks, "boks", "boksVisina");
-    if (pl && odPoda) o += kota(x + 176, pl[0], pl[1], "pločice", "plocice");
+    if (pl && odPoda) o += kota(xPl, pl[0], pl[1], "pločice", "plocice");
     const pp = Number(m.prozorParapet), pv = Number(m.prozorVisina);
-    if (m.prozorSirina > 0 && pp >= 0 && pv > 0) {                                                    // prozor na zidu: od poda do prozora i visina prozora
-        o += r(-8, Y(Math.min(H, pp + pv)), 8, Math.min(pv, H - pp), "#cfe6f3", "#5b8aa3");
-        const xp = pl && odPoda ? x + 236 : x + 176;
-        o += kota(xp, 0, pp, "do prozora", "prozorParapet") + kota(xp, pp, Math.min(H, pp + pv), "prozor", "prozorVisina");
-    }
+    pr.forEach((q, i) => {                                                                            // prozori na zidu: od poda do prozora i visina prozora, svaki u svojoj koloni
+        o += r(-8, Y(Math.min(H, q.pp + q.pv)), 8, Math.min(q.pv, H - q.pp), "#cfe6f3", "#5b8aa3");
+        const xp = xPr + i * 150, n = q.sf ? " " + q.sf : "";
+        o += kota(xp, 0, q.pp, "do prozora" + n, "prozor" + q.sf + "Parapet") + kota(xp, q.pp, Math.min(H, q.pp + q.pv), "prozor" + n, "prozor" + q.sf + "Visina");
+    });
     // dubine korpusa (bez fronta): donji ispod poda, viseći i boks unutar korpusa
     const kotaD = (y, d, naziv, k) => { const a = k === akt, c = a ? ISTAK : "#8a8780", w = a ? vel / 4 : vel / 10;
         return l(0, y, d, y, c, w) + l(0, y - vel / 3, 0, y + vel / 3, c, w) + l(d, y - vel / 3, d, y + vel / 3, c, w) + t(d + vel * 0.4, y + vel * 0.3, naziv + " " + mmR(d), a ? vel * 1.15 : vel * 0.8, c, "start"); };
-    o += kotaD(H + vel * 1.1, m.donjiDubina || 56, "dubina donjih", "donjiDubina");
+    o += kotaD(H + vel * 1.1, rd, "dubina radne ploče", "radnaDubina");
     const kotaU = (y, d, k) => { const a = k === akt, c = a ? ISTAK : "#5d4520", w = a ? vel / 4 : vel / 10;   // dubina unutar korpusa (viseći, boks): linija i mera iznad nje
         return l(0.5, y, d - 0.5, y, c, w) + t(d / 2, y - vel * 0.35, mmR(d), a ? vel * 1.05 : vel * 0.75, c); };
     if (m.gornji !== false) o += kotaU(Y(zG) - vel * 0.5, m.gornjiDubina || 30, "gornjiDubina");
-    o += kota(382, 0, H, "", "visina") + t(372, Y(H) - vel * 0.5, "plafon " + mmR(H), akt === "visina" ? vel * 1.15 : vel * 0.8, akt === "visina" ? ISTAK : "#8a8780", "middle");
+    o += kota(xV, 0, H, "", "visina") + t(xV - 10, Y(H) - vel * 0.5, "plafon " + mmR(H), akt === "visina" ? vel * 1.15 : vel * 0.8, akt === "visina" ? ISTAK : "#8a8780", "middle");
     if (v.boks) o += kotaU(Y(zB) - vel * 0.5, bD - 2, "boksDub");                              // dubina boksa (bez fronta)
-    return { vb: `-12 -${vel * 1.8} 410 ${H + vel * 3.6}`, telo: o };
+    return { vb: `-12 -${vel * 1.8} ${xV + 28} ${H + vel * 3.6}`, telo: o };
 }
 function frizURazmeri(kljuc, m) {
     const w = m.frizSirina || 60, h = m.frizVisina || 186, d = m.frizDubina || 65, vel = h / 15, Y = z => h - z, x2 = w + vel * 5.5;
@@ -284,6 +287,8 @@ Object.assign(SLIKE, {
     vfVar: v => vfScena({ var_: v }),
     vfZid: (v, o) => SLIKE.zid(v, o),
     vfKraj: v => vfScena({ kraj: v }),
+    frizZid: (v, o) => SLIKE.zid(v, o), stubZid: (v, o) => SLIKE.zid(v, o), plocaZid: (v, o) => v ? SLIKE.zid(v, o) : osnova(o && o.oblik === "U" ? "U" : "L"),
+    frizKraj: v => vfScena({ kraj: v }), stubKraj: v => vfScena({ kraj: v }), plocaStrana: v => osnova("ravna", null, v),
     vfMaske: v => vfScena({ var_: "B", maske: v })
 });
 // vertikalna fioka uz stub: na zajedničkom korpusu (ispod stuba i fioke isti donji korpus) ili od poda (svoje nogice)

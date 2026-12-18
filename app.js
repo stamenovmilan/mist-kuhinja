@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.55.0";
+const VERZIJA = "1.56.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -1207,10 +1207,10 @@ async function stampaZbirne(k, stavke, rezultati, prevoz) {
 
 // ---------- Projekat ----------
 // Koraci idu redom: svaki prikazuje samo ono što je tada potrebno (cena tek na kraju)
-const KORACI = [["podaci", "1. Projekat"], ["slike", "2. Slike"], ["mere", "3. Mere"], ["raspored", "4. Raspored"], ["dezeni", "5. Dezeni"], ["ponuda", "6. Ponuda"]];
+const KORACI = [["podaci", "1. Projekat"], ["slike", "2. Slike"], ["mere", "3. Mere"], ["raspored", "4. Raspored"], ["dezeni", "5. Dezeni"], ["okov", "6. Okov"], ["ponuda", "7. Ponuda"]];
 const UPUTSTVO_KORAKA = {
     podaci: "Unesite naziv, visinu prostora i lokaciju.", slike: "Dodajte slike i izaberite zidove za kuhinju.", mere: "Proverite i potvrdite mere prostora.",
-    raspored: "Izaberite jedan od predloženih rasporeda.", dezeni: "Izaberite dezen frontova i radnu ploču.", ponuda: ""
+    raspored: "Izaberite jedan od predloženih rasporeda.", dezeni: "Izaberite dezen frontova i radnu ploču.", okov: "Proverite okov (ručice, količine, dodatni artikli).", ponuda: ""
 };
 function gotov(p, k, brSlika) {
     if (k === "podaci") return true;                                    // visina se pita u koraku Mere
@@ -1218,6 +1218,7 @@ function gotov(p, k, brSlika) {
     if (k === "mere") return !!(p.mere && p.mere.potvrdjeno);
     if (k === "raspored") return !!(p.ai && p.ai.izabran);
     if (k === "dezeni") return !!(p.dezeni && p.dezeni.front && p.dezeni.radna);
+    if (k === "okov") return true;                                      // okov se računa sam – korak je za proveru i izmene
     if (k === "ponuda") return !!p.poslednjiObracun;
     return false;
 }
@@ -1246,7 +1247,7 @@ async function ekranProjekat(id, korak) {
     };
     const telo = korak === "slike" ? korakSlike(p, sl) : korak === "mere" ? korakMere(p, sl)
         : korak === "dezeni" ? await korakDezeni(p) : korak === "raspored" ? await korakPredlog(p, sl, "raspored")
-        : korak === "ponuda" ? await korakPredlog(p, sl, "ponuda") : korakPodaci(p);
+        : korak === "okov" ? await korakOkovKuhinje(p) : korak === "ponuda" ? await korakPredlog(p, sl, "ponuda") : korakPodaci(p);
     telo.classList.add("ekran-telo");
     telo.dataset.korak = korak;                                         // za širok prikaz (Windows / SketchUp): raspored po koraku u stil.css
     ekran.replaceChildren(okvir.nav, ...bez(bannerZakljucan(p)), ...bez(dugmadSketchup(p)), telo, okvir.dalje);
@@ -1608,6 +1609,11 @@ function proveraMera(m) {
     if (m.frizider === "ugradni" && H && (m.frizVisina || 178) > H - 30) dod("frizider", `Niša ugradnog frižidera (${mmTxt(m.frizVisina || 178)}) je previsoka za ovaj prostor.`);
     return g;
 }
+// zid i pozicija visokog elementa (frižider, stub) – kraj zida; podrazumevano: frižider desni kraj poslednjeg zida, stub levi kraj levog zida
+function polozajVisokog(m, q, naziv) {
+    const zidovi = ZIDOVI_MERA(m), pod = q === "friz" ? (zidovi[zidovi.length - 1] || ["A"])[0] : "A";
+    return [...(viseZidova(m) ? [[q + "Zid", naziv + " na zidu:", zidovi, pod]] : []), [q + "Kraj", naziv + " – pozicija na zidu:", [["levo", "Levi kraj"], ["desno", "Desni kraj"]], q === "friz" ? "desno" : "levo"]];
+}
 function koraciMera(m) {
     const L = viseZidova(m), U = m.oblik === "U", nz = naziviZidova(m), vis = visineIzMera(m), boks = m.boksevi === "da";
     return [
@@ -1615,6 +1621,9 @@ function koraciMera(m) {
             izborKljuc: "oblik", izborNaslov: "Oblik:", izbor: [["ravna", "Ravna – jedan zid"], ["L", "L – dva zida"], ["U", "П – tri zida"]] },
         { k: "duzina", naslov: L ? "Dužine zidova" : "Dužina zida", opis: "Ceo zid gde ide kuhinja – od ugla do ugla (ili do vrata/prepreke)." + (U ? " Čeoni zid je naspram vas." : ""),
             polja: [["duzina", nz[0] || "Levi zid", 90, 800], ...(L ? [["duzina2", nz[1] || "Čeoni zid", 90, 800]] : []), ...(U ? [["duzina3", nz[2] || "Desni zid", 90, 800]] : [])] },
+        { k: "radnaDubina", naslov: "Dubina radne ploče (dubina kuhinje)", opis: "Standardno 600 mm: korpusi su 40 mm plići (560 mm), front ide do ivice radne ploče." + (L ? " Ako na nekom zidu nema prostora (prolaz, vrata), izaberite uži zid i upišite njegovu dubinu – na crtežu odozgo vidite sve dubine." : ""),
+            standard: ["radnaDubina", 60, "Standardno 600 mm"], polja: [["radnaDubina", "Druga mera", 40, 70], ...(L && m.uzaZid ? [["uzaDubina", "Dubina užeg zida", 30, 58]] : [])],
+            izbori: L ? [["uzaZid", "Uža strana (ako nema prostora):", [["", "Svi zidovi iste dubine"], ...ZIDOVI_MERA(m).map(([v, t]) => [v, "Uži: " + t])], ""]] : [] },
         { k: "plocice", naslov: "Pločice na zidu", opis: m.plociceOdPoda === "da"
             ? "Pločice od poda: donji korpusi, radna ploča i cokla stoje uz lice pločica. Upišite do koje visine od poda idu pločice (gornji naležu na gornju ivicu) i debljinu sa lepkom (standardno 10 mm)."
             : "Donja ivica od poda (radna ploča ide do nje), visina pločica (standardno 600 mm; dno gornjih naleže na gornju ivicu) i debljina sa lepkom (standardno 10 mm). Iza stuba i visokih elemenata nema pločica. Bez pločica: obloga od iverice.",
@@ -1627,11 +1636,16 @@ function koraciMera(m) {
         { k: "frizider", naslov: "Frižider", opis: m.frizider === "samostojeci" ? "Samostojeći: upišite sve tri mere frižidera (iz kataloga ili metrom). Zazore dodajem sam: po 5 mm sa strane i 30 mm iznad, pa deko maske i korpus iznad. Ne znate mere → standard 600 × 1860 × 650 mm."
             : m.frizider === "ugradni" ? "Ugradni ide u visoki korpus sa maskama. Upišite visinu niše iz uputstva (npr. 1220, 1580 ili 1780 mm). Ne znate → standard 1780 mm." : "Da li ide frižider i kakav?",
             izbor: [["samostojeci", "Samostojeći"], ["ugradni", "Ugradni"], ["ne", "Nema frižidera"]],
+            izbori: m.frizider === "samostojeci" || m.frizider === "ugradni" ? polozajVisokog(m, "friz", "Frižider") : [],
             polja: m.frizider === "samostojeci" ? [["frizSirina", "Širina", 45, 100], ["frizVisina", "Visina", 80, 220], ["frizDubina", "Dubina", 50, 80]] : m.frizider === "ugradni" ? [["frizVisina", "Visina niše", 80, 200]] : [],
             nema: m.frizider === "samostojeci" || m.frizider === "ugradni" ? "ne znam (standard)" : null },
-        { k: "kuvanje", naslov: "Rerna i ploča", opis: "Ugradna rerna ispod ploče (niša 595 mm, korpus dubok 510 mm zbog vazduha), u stubu od poda do plafona uz ugradnu ploču, ili samostojeći šporet (niša 600 mm + po 5 mm sa strane).", izbor: [["donji", "Ugradna rerna ispod ploče"], ["stub", "Ugradna rerna u stubu + ploča"], ["sporet", "Samostojeći šporet"], ["ne", "Samo ploča, bez rerne"]] },
+        { k: "kuvanje", naslov: "Rerna i ploča", opis: "Ugradna rerna ispod ploče (niša 595 mm, korpus dubok 510 mm zbog vazduha), u stubu od poda do plafona uz ugradnu ploču, ili samostojeći šporet (niša 600 mm + po 5 mm sa strane).", izbor: [["donji", "Ugradna rerna ispod ploče"], ["stub", "Ugradna rerna u stubu + ploča"], ["sporet", "Samostojeći šporet"], ["ne", "Samo ploča, bez rerne"]],
+            izbori: [...(L ? [["plocaZid", "Ploča za kuvanje na zidu:", [["", "Auto (naspram sudopere)"], ...ZIDOVI_MERA(m)], ""]] : []),
+                ["plocaStrana", "Pozicija ploče na zidu:", [["levo", "Levo"], ["sredina", "Sredina"], ["desno", "Desno"]], "sredina"],
+                ...(m.kuvanje === "stub" ? polozajVisokog(m, "stub", "Stub (rerna)") : [])] },
         { k: "mikrotalasna", naslov: "Mikrotalasna", opis: m.mikrotalasna === "ugradna" ? "Ugradna ide u stub (iznad rerne ili sama), korpus dubok 510 mm. Visina niše iz uputstva: 380 mm (obična) ili 450 mm. Ne znate → 380 mm." : "Ugradna mikrotalasna ide u stub (iznad rerne ili sama).",
-            izbor: [["ugradna", "Ugradna (u stubu)"], ["ne", "Nema / samostojeća"]], polja: m.mikrotalasna === "ugradna" ? [["mikroNisa", "Visina niše", 36, 46]] : [] },
+            izbor: [["ugradna", "Ugradna (u stubu)"], ["ne", "Nema / samostojeća"]], polja: m.mikrotalasna === "ugradna" ? [["mikroNisa", "Visina niše", 36, 46]] : [],
+            izbori: m.mikrotalasna === "ugradna" && m.kuvanje !== "stub" ? polozajVisokog(m, "stub", "Stub (mikrotalasna)") : [] },
         { k: "masina", naslov: "Mašina za sudove", opis: "Mašina za sudove ide pored sudopere. Ugradna dobija front u dezenu kuhinje; samostojeća stoji ispod radne ploče bez fronta i cokle (vidi se aparat).", izbor: [["60", "600 mm"], ["45", "450 mm"], ["ne", "Nema"]],
             izbori: m.masina && m.masina !== "ne" ? [["masinaTip", "Vrsta mašine:", [["ugradna", "Ugradna (front u dezenu)"], ["samostojeca", "Samostojeća (bez fronta)"]], "ugradna"]] : [] },
         (() => { const imaStub = m.kuvanje === "stub" || m.mikrotalasna === "ugradna", imaFriz = m.frizider === "ugradni", uz = imaStub || imaFriz;   // vertikalna fioka (tegle, flaše)
@@ -1657,7 +1671,12 @@ function koraciMera(m) {
             polja: [["stub2Od", "Od levog kraja", 0, 800], ["stub2Sirina", "Širina", 5, 150], ["stub2Dubina", "Dubina", 5, 150]], zid: L ? "stub2Zid" : null, nema: "nema" }] : []),
         { k: "aspirator", naslov: "Izvod za aspirator", opis: "Od levog kraja zida do sredine otvora (odvoda) za aspirator i visina sredine otvora od poda (obično 2000–2300mm).", polja: [["aspirator", "Udaljenost", 0, 800], ["aspiratorVisina", "Visina od poda", 100, 400]], zid: L ? "aspiratorZid" : null, nema: "nema / ne znam" },
         { k: "prozorOd", naslov: "Prozor", opis: "Od levog kraja zida, širina, parapet (od poda do donje ivice) i visina prozora. Gornji korpusi staju 20mm od prozora, iznad prozora idu korpusi 20mm iznad njega.",
-            polja: [["prozorOd", "Od levog kraja", 0, 800], ["prozorSirina", "Širina", 30, 400], ["prozorParapet", "Parapet", 0, 250], ["prozorVisina", "Visina", 30, 250]], zid: L ? "prozorZid" : null, nema: "nema prozora" },
+            polja: [["prozorOd", "Od levog kraja", 0, 800], ["prozorSirina", "Širina", 30, 400], ["prozorParapet", "Parapet", 0, 250], ["prozorVisina", "Visina", 30, 250]], zid: L ? "prozorZid" : null, nema: "nema prozora",
+            dodaj: m.prozorSirina > 0 && (Number(m.prozora) || 1) < 2 ? ["＋ Dodaj prozor", () => { m.prozora = 2; }] : null },
+        ...[2, 3].filter(n => (Number(m.prozora) || 1) >= n).map(n => ({ k: `prozor${n}Od`, naslov: `Prozor ${n}`, opis: "Od levog kraja zida, širina, parapet (od poda do donje ivice) i visina prozora.",
+            polja: [[`prozor${n}Od`, "Od levog kraja", 0, 800], [`prozor${n}Sirina`, "Širina", 30, 400], [`prozor${n}Parapet`, "Parapet", 0, 250], [`prozor${n}Visina`, "Visina", 30, 250]], zid: L ? `prozor${n}Zid` : null,
+            nema: "ukloni ovaj prozor", ukloni: () => { for (let j = n; j <= 3; j++) for (const q of ["Od", "Sirina", "Parapet", "Visina"]) m[`prozor${j}${q}`] = q === "Sirina" ? 0 : null; m.prozora = n - 1; },
+            dodaj: n < 3 && m[`prozor${n}Sirina`] > 0 && (Number(m.prozora) || 1) === n ? ["＋ Dodaj prozor", () => { m.prozora = n + 1; }] : null })),
         { k: "boksevi", naslov: "Boksevi iznad visećih", opis: "Korpusi sa klapnom nagore od visećih do plafona. " + (boks
                 ? `Slobodno iznad pločica (minus 20 mm montaža, 18 mm lajsna i 18 mm maska): ${mmTxt(vis.slob)}. Boks 1/3 = ${mmTxt(vis.boksAuto)} (300–500 mm), viseći = ostatak (${mmTxt(vis.gornji)}). Upišite drugu visinu boksa ako kupac želi; menja se i kasnije u ⚙ Raspored.`
                 : (m.visina > 260 ? "Plafon je viši od 2600mm – preporuka: da." : "Preporuka kad je plafon viši od 2600mm, ili po želji kupca.")),
@@ -1697,6 +1716,23 @@ function slikeSaMerom(p, sl, kljuc, vrednost) {
     return stranice(kartice, 4, k => k, "slike-traka", slikeSaMerom.stanje || (slikeSaMerom.stanje = { s: 0 }));
 }
 const mmTxt = cm => Math.round(cm * 10) + "mm";
+// crtež odozgo (L / П): zidovi sa dubinom radne ploče; uži zid i aktivna mera crveno, prolaz između redova
+function osnovaDubina(m, aktivna) {
+    const U = m.oblik === "U", nz = ZIDOVI_MERA(m), d0 = m.radnaDubina || 60, dz = z => (m.uzaZid === z && m.uzaDubina > 0 ? m.uzaDubina : d0);
+    const A = m.duzina || 300, B = m.duzina2 || 240, C = U ? (m.duzina3 || 240) : 0, W = B, Hh = Math.max(A, C), f = Math.max(W, Hh) / 22;
+    const ime = z => ((nz.find(([v]) => v === z) || ["", z])[1]);
+    const crv = z => m.uzaZid === z || (!m.uzaZid && aktivna === "radnaDubina"), boja = z => crv(z) ? "#d2322d" : "#8a8780";
+    let o = `<rect x="${-f}" y="${-f}" width="${W + 2 * f}" height="${f}" fill="#b3b0a8"/><rect x="${-f}" y="0" width="${f}" height="${A}" fill="#b3b0a8"/>` + (U ? `<rect x="${W}" y="0" width="${f}" height="${C}" fill="#b3b0a8"/>` : "");
+    const traka = (x, y, w, hh, z) => `<rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="#d4a967" stroke="${crv(z) ? "#d2322d" : "#7a5a2a"}" stroke-width="${crv(z) ? f / 5 : f / 12}"/>`;
+    o += traka(0, 0, dz("A"), A, "A") + traka(dz("A"), 0, W - dz("A"), dz("B"), "B") + (U ? traka(W - dz("C"), dz("B"), dz("C"), C - dz("B"), "C") : "");
+    const tx = (x, y, s, z, anc = "middle") => `<text x="${x}" y="${y}" font-size="${f * 0.95}" text-anchor="${anc}" fill="${boja(z)}" font-weight="${crv(z) ? 700 : 500}">${s}</text>`;
+    o += tx(dz("A") + f * 0.6, A / 2, `${ime("A")} ${Math.round(dz("A") * 10)}`, "A", "start") + tx(W / 2, dz("B") + f * 1.4, `${ime("B")} ${Math.round(dz("B") * 10)}`, "B")
+        + (U ? tx(W - dz("C") - f * 0.6, C / 2, `${ime("C")} ${Math.round(dz("C") * 10)}`, "C", "end") : "");
+    if (U) o += `<text x="${W / 2}" y="${Hh * 0.8}" font-size="${f * 0.9}" text-anchor="middle" fill="#8a8780">prolaz ${Math.round((W - dz("A") - dz("C")) * 10)} mm</text>`;
+    o += `<text x="${W / 2}" y="${-f * 1.6}" font-size="${f * 0.85}" text-anchor="middle" fill="#8a8780">odozgo – dubina radne ploče po zidu (mm)</text>`;
+    const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");
+    s.setAttribute("viewBox", `${-f * 2} ${-f * 3} ${W + f * 4} ${Hh + f * 4}`); s.setAttribute("class", "ilu ilu-velika"); s.setAttribute("preserveAspectRatio", "xMidYMid meet"); s.innerHTML = o; return s;
+}
 // Radna visina iz mera: upisana, inače donja ivica pločica, inače 850 mm
 const radnaIzMera = m => m.radnaVisina ?? m.plocice ?? 85;
 // Razmak radna → gornji: sa pločicama dno gornjih je na gornjoj ivici pločica, bez pločica 600 mm
@@ -1715,8 +1751,8 @@ function karticaMera(p, sl = []) {
         return s;
     }
     // visine, pločice, boksevi i frižider: crtež u razmeri po upisanim merama (aktivna mera crvena); ostalo: prostor u razmeri (3D ili zidovi spreda)
-    const PRESEK_MERE = ["radnaVisina", "gornjiVisina", "boksVisina", "boksDubina", "plocice", "plociceVrh", "frizSirina", "frizVisina", "frizDubina"];
-    const nacrt = aktivna => (PRESEK_MERE.includes(aktivna) && iluURazmeri(aktivna, m)) || (m.pogled === "3d" ? crtajProstor3D(m, aktivna, potvrdjeneSet()) : crtajProstor(m, aktivna, potvrdjeneSet()));
+    const PRESEK_MERE = ["radnaDubina", "radnaVisina", "gornjiVisina", "boksVisina", "boksDubina", "plocice", "plociceVrh", "frizSirina", "frizVisina", "frizDubina"];
+    const nacrt = aktivna => ((aktivna === "radnaDubina" || aktivna === "uzaDubina") && viseZidova(m) && osnovaDubina(m, aktivna)) || (PRESEK_MERE.includes(aktivna) && iluURazmeri(aktivna, m)) || (m.pogled === "3d" ? crtajProstor3D(m, aktivna, potvrdjeneSet()) : crtajProstor(m, aktivna, potvrdjeneSet()));
     function crtaj() {
         const koraci = koraciMera(m);
         if (!Number.isInteger(m.korak) || m.korak < 0) m.korak = m.potvrdjeno ? koraci.length : 0;   // bez zapamćenog koraka: pregled (potvrđene mere) ili prvo pitanje
@@ -1728,6 +1764,8 @@ function karticaMera(p, sl = []) {
         if (kk && kk.k === "radnaVisina" && m.boksevi === "da" && m.boksVisina == null) m.boksVisina = visineIzMera(m).boksAuto;   // boks 1/3 prostora iznad pločica
         if (kk && kk.k === "boksevi" && m.boksevi === "da" && m.boksDubina == null) m.boksDubina = 45;   // standard 450 mm
         if (kk && kk.k === "mikrotalasna" && m.mikrotalasna === "ugradna" && m.mikroNisa == null) m.mikroNisa = 38;   // niša 380 mm
+        if (kk && kk.k === "radnaDubina" && m.radnaDubina == null) m.radnaDubina = 60;   // radna ploča 600 mm
+        if (kk && kk.k === "radnaDubina" && m.uzaZid && m.uzaDubina == null) m.uzaDubina = 45;   // uži zid: predlog 450 mm
         if (kk && kk.k === "plocice" && m.plociceOdPoda === "da" && m.plocice && m.plociceVrh == null) m.plociceVrh = Math.round((m.plocice + (m.plociceVisina || 60)) * 10) / 10;
         const aktivna = kk && kk.polja && kk.polja.length ? kk.polja[0][0] : kk && kk.k;
         const crtez = h("div", { class: "crtez rasiri" }, nacrt(aktivna));
@@ -1736,10 +1774,14 @@ function karticaMera(p, sl = []) {
             h("button", { class: "cip", onclick: () => otvoriList("📐 Mere prostora", h("p", { class: "opis" }, "Ovo je zamišljeni prostor sa merama " + (m.procena ? "koje je AI procenio sa slika" : "koje treba da proverite") + ". Izmerite metrom i ispravite mere jednu po jednu – predlozi rasporeda se rade tek po potvrđenim merama."), h("p", { class: "opis" }, "Crveno: mera koju sada unosite · zeleno: potvrđene · ≈ procena. Na slikama je mera ucrtana crvenom linijom (posle AI analize).")) }, "ℹ"));
         const slikeDeo = h("div");
         const osveziSlike = kl => slikeDeo.replaceChildren(...bez(kk ? slikeSaMerom(p, sl, kl, m[kl]) : null));
-        const dalje = () => { for (const k of [kk.k, ...(kk.polja || []).map(([kl]) => kl)]) if (!m.potvrdjeneMere.includes(k)) m.potvrdjeneMere.push(k); if (m.izPregleda) { m.korak = koraci.length; delete m.izPregleda; } else m.korak++; m.potvrdjeno = false; sacuvaj(); crtaj(); };   // izmena jedne mere iz pregleda: posle „Tačno“ nazad na pregled, ostale mere ostaju
+        const dalje = (naPregled = false) => { for (const k of [kk.k, ...(kk.polja || []).map(([kl]) => kl)]) if (!m.potvrdjeneMere.includes(k)) m.potvrdjeneMere.push(k); delete m.izPregleda; if (naPregled) m.korak = koraci.length; else m.korak++; m.potvrdjeno = false; sacuvaj(); crtaj(); };   // izmena jedne mere iz pregleda: posle „Tačno“ nazad na pregled, ostale mere ostaju
         let deo;
         if (kraj) {
-            const red = (t, v, i) => h("button", { class: "mera-red", onclick: () => { m.korak = i; m.izPregleda = true; m.potvrdjeno = false; sacuvaj(); crtaj(); } }, h("span", {}, t.replace(/^Dužina – /, "").replace(/ \(za ploču za kuvanje\)/, "")), h("b", {}, v));
+            const red = (t, v, i) => h("button", { class: "mera-red", onclick: () => { m.korak = i; m.izPregleda = true; m.potvrdjeno = false; sacuvaj(); crtaj(); } }, h("span", {}, t.replace(/^Dužina – /, "").replace(/ \(za ploču za kuvanje\)/, "")), h("b", {}, v + pozTxt(koraci[i].k)));
+            const imeZ = z => (ZIDOVI_MERA(m).find(([k]) => k === z) || ["", ""])[1], kr = s => s === "levo" ? "levi kraj" : "desni kraj";   // zid i pozicija elementa u pregledu
+            const pozTxt = k => k === "frizider" && (m.frizider === "samostojeci" || m.frizider === "ugradni") ? ` · ${viseZidova(m) ? imeZ(m.frizZid || ZIDOVI_MERA(m).slice(-1)[0][0]) + ", " : ""}${kr(m.frizKraj || "desno")}`
+                : k === "kuvanje" ? ` · ploča ${viseZidova(m) && m.plocaZid ? imeZ(m.plocaZid) + ", " : ""}${m.plocaStrana || "sredina"}` + (m.kuvanje === "stub" ? ` · stub ${viseZidova(m) ? imeZ(m.stubZid || "A") + ", " : ""}${kr(m.stubKraj || "levo")}` : "")
+                : k === "mikrotalasna" && m.mikrotalasna === "ugradna" && m.kuvanje !== "stub" ? ` · stub ${viseZidova(m) ? imeZ(m.stubZid || "A") + ", " : ""}${kr(m.stubKraj || "levo")}` : "";
             const zidTxt = z => viseZidova(m) ? " (" + (ZIDOVI_MERA(m).find(([k]) => k === (z || "A")) || ["", "levi zid"])[1] + ")" : "";
             const greske = proveraMera(m);
             deo = h("div", { class: "mera-forma" },
@@ -1749,6 +1791,8 @@ function karticaMera(p, sl = []) {
                     x.k === "duzina" ? [m.duzina, ...(viseZidova(m) ? [m.duzina2] : []), ...(m.oblik === "U" ? [m.duzina3] : [])].map(v => mmTxt(v)).join(" / ") :
                     x.k === "plocice" ? (m.plocice ? (m.plociceOdPoda === "da" ? `od poda do ${mmTxt(m.plocice + (m.plociceVisina || 60))}` : `od ${mmTxt(m.plocice)}, visina ${mmTxt(m.plociceVisina || 60)}`) + `, debljina ${mmTxt(m.plociceDebljina ?? 1)}` : "nema (obloga od iverice)") :
                     x.k === "radnaVisina" ? `radna ${mmTxt(radnaIzMera(m))} · ` + (m.boksevi === "da" ? `boks ${mmTxt(visineIzMera(m).boks)}, viseći ${mmTxt(visineIzMera(m).gornji)}` : `viseći ${mmTxt(m.gornjiVisina ?? 72)}`) :
+                    x.k === "radnaDubina" ? mmTxt(m.radnaDubina || 60) + (viseZidova(m) && m.uzaZid ? ` · uži ${(ZIDOVI_MERA(m).find(([v]) => v === m.uzaZid) || ["", m.uzaZid])[1]} ${mmTxt(m.uzaDubina || 45)}` : "") :
+                    /^prozor\dOd$/.test(x.k) ? (() => { const q = x.k.slice(0, 7); return m[q + "Sirina"] > 0 ? `od ${mmTxt(m[q + "Od"] || 0)}, ${mmTxt(m[q + "Sirina"])} × ${mmTxt(m[q + "Visina"] || 140)}, parapet ${mmTxt(m[q + "Parapet"] ?? 90)}${zidTxt(m[q + "Zid"])}` : "nema"; })() :
                     x.k === "struja" ? (m.struja == null ? "ne znam" : mmTxt(m.struja) + zidTxt(m.strujaZid)) + " · " + ({ mono: "monofazna 230 V", tro: "trofazna 400 V" }[m.strujaFaza] || "faza: ne znam") :
                     x.k === "frizider" ? (m.frizider === "samostojeci" ? "samostojeći " + (m.frizSirina ? `${mmTxt(m.frizSirina)} × ${mmTxt(m.frizVisina || 186)} × ${mmTxt(m.frizDubina || 65)}` : "600 × 1860 × 650 (standard)") : m.frizider === "ugradni" ? `ugradni, niša ${mmTxt(m.frizVisina || 178)}` : "nema") :
                     x.k === "mikrotalasna" ? (m.mikrotalasna === "ugradna" ? `ugradna, niša ${mmTxt(Number(m.mikroNisa) || 38)}` : "nema / samostojeća") :
@@ -1774,6 +1818,9 @@ function karticaMera(p, sl = []) {
                         p.planOpcije = { ...(p.planOpcije || {}), radnaVisina: radnaIzMera(m), razmak: razmakIzMera(m) };   // izmerena radna visina; gornji počinju iznad pločica
                         delete p.planOpcije.radnaVisinaRucno; delete p.planOpcije.razmakRucno;      // nove mere važe umesto ranijih ručnih izmena
                         const o = p.planOpcije = { ...(p.planOpcije || {}), oblik: m.oblik, duzina: m.duzina, duzina2: m.duzina2, duzina3: m.duzina3, naziviZidova: m.nazivi || null, ulogeZidova: m.uloge || null };
+                        if (m.radnaDubina) { o.radnaSirina = m.radnaDubina; o.donjiDubina = Math.round((m.radnaDubina - 4) * 10) / 10; }   // dubina radne = dubina kuhinje, korpus 40 mm plići
+                        o.dubineZidova = viseZidova(m) && m.uzaZid && m.uzaDubina > 0 ? { [m.uzaZid]: m.uzaDubina } : {};   // uža strana L/П
+                        for (const kl of ["frizZid", "frizKraj", "stubZid", "stubKraj", "plocaZid", "plocaStrana"]) { if (m[kl]) o[kl] = m[kl]; else delete o[kl]; }   // zid i pozicija elemenata iz mera
                         if (m.frizider) o.frizider = m.frizider;                      // uređaji iz pitanja u merama
                         if (m.kuvanje) o.rerna = m.kuvanje;
                         if (m.mikrotalasna) o.mikrotalasna = m.mikrotalasna;
@@ -1834,8 +1881,10 @@ function karticaMera(p, sl = []) {
                     : [polja.length > 1 ? h("div", { class: "tri" }, ...polja) : polja[0] || null]), ...izbori,
                 h("div", { class: "red" }, laserDugme,
                     m.korak > 0 ? h("button", { onclick: () => { m.korak--; sacuvaj(); crtaj(); } }, "‹ Prethodna") : null,
-                    kk.nema ? h("button", { onclick: () => { (kk.polja || []).forEach(([kl]) => m[kl] = kl === "prozorSirina" ? 0 : null); dalje(); } }, kk.nema) : null,
-                    h("button", { class: "glavno rasiri", onclick: () => { const fali = (kk.polja || []).find(([kl]) => m[kl] == null && !(kk.opciono || []).includes(kl)); if (fali && !kk.nema && !kk.izbor) { poruka("Upišite meru: " + fali[1].toLowerCase() + "."); return; } dalje(); } }, m.izPregleda ? "✓ Tačno – nazad na pregled" : "✓ Tačno ›")));
+                    kk.nema ? h("button", { onclick: () => { if (kk.ukloni) kk.ukloni(); else (kk.polja || []).forEach(([kl]) => m[kl] = kl === "prozorSirina" ? 0 : null); dalje(); } }, kk.nema) : null,
+                    kk.dodaj ? h("button", { onclick: () => { kk.dodaj[1](); dalje(false); } }, kk.dodaj[0]) : null),
+                h("div", { class: "red" }, ...[false, true].map(naPregled => h("button", { class: naPregled ? "" : "glavno rasiri", onclick: () => { const fali = (kk.polja || []).find(([kl]) => m[kl] == null && !(kk.opciono || []).includes(kl)); if (fali && !kk.nema && !kk.izbor) { poruka("Upišite meru: " + fali[1].toLowerCase() + "."); return; } dalje(naPregled); } },
+                    naPregled ? "✓ Tačno – nazad na pregled" : m.korak + 1 < koraci.length ? "✓ Tačno – dalje ›" : "✓ Tačno – pregled ›"))));
             osveziSlike(aktivna);
         }
         telo.replaceChildren(pogledi, crtez, ...bez(kraj || !sl.length ? null : slikeDeo), deo);
@@ -2168,7 +2217,7 @@ function planProjekta(p, o = p.planOpcije) {
     const instalacije = [["voda", "vodaZid"], ["struja", "strujaZid"]].filter(([k]) => m[k] != null).map(([k, z]) => ({ zid: m[z] || "A", x: m[k] }));
     // stubovi iz mera: korpusi ih zaobilaze, radna ploča se useca
     const stubovi = ["stub", "stub2"].filter(q => m[q + "Sirina"] > 0).map(q => ({ zid: m[q + "Zid"] || "A", x: m[q + "Od"] || 0, sirina: m[q + "Sirina"], dubina: m[q + "Dubina"] || 20 }));
-    const prozori = m.prozorSirina > 0 ? [{ zid: m.prozorZid || "A", x: m.prozorOd || 0, sirina: m.prozorSirina, parapet: m.prozorParapet ?? 90, visina: m.prozorVisina || 140 }] : [];
+    const prozori = ["", "2", "3"].filter(sf => m["prozor" + sf + "Sirina"] > 0 && (sf === "" || (Number(m.prozora) || 1) >= Number(sf))).map(sf => ({ zid: m["prozor" + sf + "Zid"] || "A", x: m["prozor" + sf + "Od"] || 0, sirina: m["prozor" + sf + "Sirina"], parapet: m["prozor" + sf + "Parapet"] ?? 90, visina: m["prozor" + sf + "Visina"] || 140 }));   // do 3 prozora
     // pločice iz mera (tačno u mm, bez zaokruživanja): radna ploča do donje ivice, gornji počinju na gornjoj ivici pločica – osim ako je korisnik ručno podesio
     const izMera = m.potvrdjeno ? { ...(o.radnaVisinaRucno ? {} : { radnaVisina: radnaIzMera(m) }), ...(o.razmakRucno ? {} : { razmak: razmakIzMera(m) }) } : {};
     const izPlocica = m.potvrdjeno && m.plocice ? { ...izMera, plociceDebljina: m.plociceDebljina ?? 1, plociceOdPoda: m.plociceOdPoda === "da" } : m.potvrdjeno ? { ...izMera, obloga: true, plociceDebljina: 0 } : {};
@@ -4373,6 +4422,15 @@ async function otvoriCenovnik() {
         status);
 }
 // ===== 🔩 Okov projekta (korak 6): automatski okov, ručna količina, dodatni artikli iz cenovnika =====
+// kuhinja: korak „6. Okov“ – sve vezano za okov na jednom mestu (otvaranje frontova, artikli, količine, cene)
+async function korakOkovKuhinje(p) {
+    p.planOpcije = { ...OPCIJE_PLANA, ...(p.planOpcije || {}) }; const co = p.ceneOpcije = opcijeCene(p), po = p.planOpcije, sacuvaj = () => projekti.sacuvaj(p);
+    const rucice = po.rucice !== false;
+    return h("div", {},
+        h("section", { class: "karta" }, h("h2", {}, "🔩 Otvaranje frontova"),
+            h("div", { class: "cipovi" }, ...[[true, "Ručice"], [false, "Push (bez ručica)"]].map(([v, t]) => h("button", { class: "cip" + (rucice === v ? " aktivan" : ""), onclick: async () => { po.rucice = v; await sacuvaj(); prikazi(); } }, ilu("gRucice", v), t)))),
+        h("section", { class: "karta" }, h("h2", {}, "🔩 Okov projekta – artikli, količine i cene"), karticaOkova(p, co, () => sacuvaj())));
+}
 function karticaOkova(p, co, posle) {
     const omot = h("div");
     async function crtaj() {

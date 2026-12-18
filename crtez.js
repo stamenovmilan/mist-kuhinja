@@ -868,6 +868,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
 // prozorOd, prozorSirina, prozorParapet, prozorZid }; aktivna: ključ mere koja se upravo unosi (obeležena); potvrdjene: Set ključeva.
 // nazivi kota na crtežima u merama (npr. „do prozora 900“)
 const NAZIV_KOTE = { visina: "visina", duzina: "zid", duzina2: "zid", duzina3: "zid", prozorOd: "do prozora", prozorSirina: "širina prozora", prozorParapet: "do prozora", prozorVisina: "visina prozora",
+    prozor2Od: "do prozora 2", prozor2Sirina: "širina", prozor2Parapet: "parapet", prozor2Visina: "prozor 2", prozor3Od: "do prozora 3", prozor3Sirina: "širina", prozor3Parapet: "parapet", prozor3Visina: "prozor 3",
     plocice: "pločice od", plociceVisina: "pločice", voda: "voda", struja: "struja", aspirator: "aspirator", aspiratorVisina: "aspirator", stubOd: "stub", stubSirina: "širina stuba", stub2Od: "stub", stub2Sirina: "širina stuba", ledOd: "LED" };
 const sNazivom = (k, t, mesto = 1e9) => (NAZIV_KOTE[k] && (NAZIV_KOTE[k].length + t.length + 1) * 7 < mesto ? NAZIV_KOTE[k] + " " : "") + t;   // naziv samo ako staje uz kotu
 export function crtajProstor(m, aktivna = null, potvrdjene = new Set()) {
@@ -912,23 +913,23 @@ export function crtajProstor(m, aktivna = null, potvrdjene = new Set()) {
             s.el("rect", { x: X(0), y: y(vrh), width: z.duzina * S, height: pv * S, fill: "#e4ecef", stroke: "#a9b8bf", "stroke-width": .8 });
             for (let c = 0; c < z.duzina; c += 20) s.el("line", { x1: X(c), x2: X(c), y1: y(vrh), y2: y(dno), stroke: "#c3cfd4", "stroke-width": .6 });
             if (z.k === "A") { if (odPoda) kotaV(X(0) + 14, 0, vrh, "plocice", vrh); else { kotaV(X(0) + 14, 0, m.plocice, "plocice", m.plocice); kotaV(X(0) + 34, m.plocice, vrh, "plociceVisina", pv); } }
-            if (m.prozorSirina > 0 && naZidu(m.prozorZid)) {                       // prozor ostaje preko pločica (u otvoru nema pločica)
-                const p0 = m.prozorParapet || 90, p1 = Math.min(H - 25, p0 + (m.prozorVisina || 140)), o = m.prozorOd || 0;
-                s.el("rect", { x: X(o), y: y(p1), width: m.prozorSirina * S, height: (p1 - p0) * S, fill: "#dcecf7", stroke: "#5b8db3", "stroke-width": 1.5 });
-                s.el("line", { x1: X(o + m.prozorSirina / 2), x2: X(o + m.prozorSirina / 2), y1: y(p1), y2: y(p0), stroke: "#5b8db3" });
-            }
+            for (const sf of ["", "2", "3"]) { const P = q => m["prozor" + sf + q]; if (P("Sirina") > 0 && naZidu(P("Zid"))) {   // prozori ostaju preko pločica (u otvoru nema pločica)
+                const p0 = P("Parapet") || 90, p1 = Math.min(H - 25, p0 + (P("Visina") || 140)), o = P("Od") || 0;
+                s.el("rect", { x: X(o), y: y(p1), width: P("Sirina") * S, height: (p1 - p0) * S, fill: "#dcecf7", stroke: "#5b8db3", "stroke-width": 1.5 });
+                s.el("line", { x1: X(o + P("Sirina") / 2), x2: X(o + P("Sirina") / 2), y1: y(p1), y2: y(p0), stroke: "#5b8db3" });
+            } }
         }
         // prozor
-        if (m.prozorSirina > 0 && naZidu(m.prozorZid)) {
-            const p0 = m.prozorParapet || 90, p1 = Math.min(H - 25, p0 + (m.prozorVisina || 140));
-            s.el("rect", { x: X(m.prozorOd || 0), y: y(p1), width: m.prozorSirina * S, height: (p1 - p0) * S, fill: "#dcecf7", stroke: "#5b8db3", "stroke-width": 1.5 });
-            s.el("line", { x1: X((m.prozorOd || 0) + m.prozorSirina / 2), x2: X((m.prozorOd || 0) + m.prozorSirina / 2), y1: y(p1), y2: y(p0), stroke: "#5b8db3" });
-            s.el("text", { x: X((m.prozorOd || 0) + m.prozorSirina / 2), y: y(p1) - 4, "text-anchor": "middle", "font-size": 11, fill: "#5b8db3" }, "prozor");
-            kotaH(X(0), X(m.prozorOd || 0), y((p0 + p1) / 2), "prozorOd", m.prozorOd || 0);
-            kotaH(X(m.prozorOd || 0), X((m.prozorOd || 0) + m.prozorSirina), y(p0) + 18, "prozorSirina", m.prozorSirina);
-            kotaV(X((m.prozorOd || 0) + m.prozorSirina) + 30, 0, p0, "prozorParapet", p0);
-            kotaV(X((m.prozorOd || 0) + m.prozorSirina) + 30, p0, p1, "prozorVisina", p1 - p0);
-        }
+        for (const sf of ["", "2", "3"]) { const P = q => m["prozor" + sf + q], K = q => "prozor" + sf + q; if (P("Sirina") > 0 && naZidu(P("Zid"))) {   // prozori (do 3)
+            const p0 = P("Parapet") || 90, p1 = Math.min(H - 25, p0 + (P("Visina") || 140)), o = P("Od") || 0, w = P("Sirina");
+            s.el("rect", { x: X(o), y: y(p1), width: w * S, height: (p1 - p0) * S, fill: "#dcecf7", stroke: "#5b8db3", "stroke-width": 1.5 });
+            s.el("line", { x1: X(o + w / 2), x2: X(o + w / 2), y1: y(p1), y2: y(p0), stroke: "#5b8db3" });
+            s.el("text", { x: X(o + w / 2), y: y(p1) - 4, "text-anchor": "middle", "font-size": 11, fill: "#5b8db3" }, "prozor" + (sf ? " " + sf : ""));
+            kotaH(X(0), X(o), y((p0 + p1) / 2), K("Od"), o);
+            kotaH(X(o), X(o + w), y(p0) + 18, K("Sirina"), w);
+            kotaV(X(o + w) + 30, 0, p0, K("Parapet"), p0);
+            kotaV(X(o + w) + 30, p0, p1, K("Visina"), p1 - p0);
+        } }
         // voda i odvod
         if (m.voda != null && naZidu(m.vodaZid)) {
             s.el("circle", { cx: X(m.voda), cy: y(50), r: 7, fill: "#2b7bd1", stroke: "#fff", "stroke-width": 2 });
@@ -1031,14 +1032,14 @@ export function crtajProstor3D(m, aktivna = null, potvrdjene = new Set()) {
     zidovi.filter(z => !(z.t(0, 0)[1] !== 0 || z.t(z.duz, 0)[1] !== 0)).forEach(zid);
     const naZidu = zk => zidovi.find(z => z.k === (vise ? (zk || "A") : "A"));
     // prozor
-    if (m.prozorSirina > 0) {
-        const z = naZidu(m.prozorZid), o = m.prozorOd || 0, p0 = m.prozorParapet || 90, p1 = Math.min(H - 25, p0 + (m.prozorVisina || 140));
-        s.el("polygon", { points: tp([z.t(o, p0), z.t(o + m.prozorSirina, p0), z.t(o + m.prozorSirina, p1), z.t(o, p1)]), fill: "#dcecf7", stroke: "#5b8db3", "stroke-width": 1.5 });
-        kota(z.t(0, (p0 + p1) / 2), z.t(o, (p0 + p1) / 2), "prozorOd", o);
-        kota(z.t(o, p0 - 10), z.t(o + m.prozorSirina, p0 - 10), "prozorSirina", m.prozorSirina, 16);
-        kota(z.t(o + m.prozorSirina + 10, 0), z.t(o + m.prozorSirina + 10, p0), "prozorParapet", p0);
-        kota(z.t(o + m.prozorSirina + 10, p0), z.t(o + m.prozorSirina + 10, p1), "prozorVisina", p1 - p0);
-    }
+    for (const sf of ["", "2", "3"]) { const P = q => m["prozor" + sf + q], K = q => "prozor" + sf + q; if (P("Sirina") > 0) {   // prozori (do 3)
+        const z = naZidu(P("Zid")), o = P("Od") || 0, w = P("Sirina"), p0 = P("Parapet") || 90, p1 = Math.min(H - 25, p0 + (P("Visina") || 140));
+        s.el("polygon", { points: tp([z.t(o, p0), z.t(o + w, p0), z.t(o + w, p1), z.t(o, p1)]), fill: "#dcecf7", stroke: "#5b8db3", "stroke-width": 1.5 });
+        kota(z.t(0, (p0 + p1) / 2), z.t(o, (p0 + p1) / 2), K("Od"), o);
+        kota(z.t(o, p0 - 10), z.t(o + w, p0 - 10), K("Sirina"), w, 16);
+        kota(z.t(o + w + 10, 0), z.t(o + w + 10, p0), K("Parapet"), p0);
+        kota(z.t(o + w + 10, p0), z.t(o + w + 10, p1), K("Visina"), p1 - p0);
+    } }
     const tacka = (z, x, hh, fill, natpis) => {
         const [cx, cy] = T(...z.t(x, hh));
         s.el("circle", { cx, cy, r: 7, fill, stroke: "#fff", "stroke-width": 2 });
@@ -1049,10 +1050,10 @@ export function crtajProstor3D(m, aktivna = null, potvrdjene = new Set()) {
         s.el("polygon", { points: tp([z.t(0, dno), z.t(z.duz, dno), z.t(z.duz, vrh), z.t(0, vrh)]), fill: "#e4ecef", stroke: "#a9b8bf", "stroke-width": .8 });
         if (i === 0) { if (odPoda) kota(z.t(z.duz / 2, 0), z.t(z.duz / 2, vrh), "plocice", vrh); else { kota(z.t(z.duz / 2, 0), z.t(z.duz / 2, m.plocice), "plocice", m.plocice); kota(z.t(z.duz / 2 + 25, m.plocice), z.t(z.duz / 2 + 25, vrh), "plociceVisina", pv); } }
     });
-    if (m.plocice && m.prozorSirina > 0) {                                           // prozor ostaje preko pločica (u otvoru nema pločica)
-        const z = naZidu(m.prozorZid), o = m.prozorOd || 0, p0 = m.prozorParapet || 90, p1 = Math.min(H - 25, p0 + (m.prozorVisina || 140));
-        s.el("polygon", { points: tp([z.t(o, p0), z.t(o + m.prozorSirina, p0), z.t(o + m.prozorSirina, p1), z.t(o, p1)]), fill: "#dcecf7", stroke: "#5b8db3", "stroke-width": 1.5 });
-    }
+    if (m.plocice) for (const sf of ["", "2", "3"]) { const P = q => m["prozor" + sf + q]; if (P("Sirina") > 0) {   // prozori ostaju preko pločica (u otvoru nema pločica)
+        const z = naZidu(P("Zid")), o = P("Od") || 0, w = P("Sirina"), p0 = P("Parapet") || 90, p1 = Math.min(H - 25, p0 + (P("Visina") || 140));
+        s.el("polygon", { points: tp([z.t(o, p0), z.t(o + w, p0), z.t(o + w, p1), z.t(o, p1)]), fill: "#dcecf7", stroke: "#5b8db3", "stroke-width": 1.5 });
+    } }
     if (m.voda != null) { const z = naZidu(m.vodaZid); tacka(z, m.voda, 50, "#2b7bd1", "voda"); kota(z.t(0, 25), z.t(m.voda, 25), "voda", m.voda, 16); }
     if (m.struja != null) { const z = naZidu(m.strujaZid); tacka(z, m.struja, 80, "#e8912d", "struja"); kota(z.t(0, 100), z.t(m.struja, 100), "struja", m.struja); }
     if (m.aspirator != null) { const z = naZidu(m.aspiratorZid), za = m.aspiratorVisina > 0 ? Math.min(m.aspiratorVisina, H - 5) : H - 45; tacka(z, m.aspirator, za, "#6d6f73", "aspirator"); kota(z.t(0, za - 20), z.t(m.aspirator, za - 20), "aspirator", m.aspirator, 16); }
