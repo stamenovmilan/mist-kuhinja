@@ -333,13 +333,14 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
 }
 
 // ---------- Crtež spreda (po zidu): korpusi, police, fioke, šipke; vrata kao obris (ili popunjena) ----------
-export function crtajGarderober(plan, model, { saVratima = false, boje = {}, naKlik = null, izabran = null } = {}) {   // naKlik(zid, i): izbor korpusa klikom u nacrtu spreda
+export function crtajGarderober(plan, model, { saVratima = false, boje = {}, naKlik = null, izabran = null, mereElemenata = false } = {}) {   // naKlik(zid, i): izbor korpusa klikom u nacrtu spreda
     const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");
     const el = (tag, a, txt) => { const x = document.createElementNS(NS, tag); for (const k in a) x.setAttribute(k, a[k]); if (txt != null) x.textContent = txt; s.append(x); return x; };
     const razmak = 30, sir = plan.zidovi.reduce((a, z) => a + z.duzina, 0) + razmak * (plan.zidovi.length - 1), H = plan.H + 2;
-    s.setAttribute("viewBox", `-10 -14 ${sir + 20} ${H + 50}`); s.setAttribute("class", "crtez-garderobera");
+    const dodH = mereElemenata ? 22 : 0;                                   // PDF montaže: ispod svakog korpusa oznaka i mere š × v (mm)
+    s.setAttribute("viewBox", `-10 -14 ${sir + 20} ${H + 50 + dodH}`); s.setAttribute("class", "crtez-garderobera");
     const fr = boje.front || "#d9c4a0", ko = boje.korpus || "#f4f1ec";
-    el("rect", { x: -10, y: -14, width: sir + 20, height: H + 50, fill: "#fbfaf7" });   // papir (čitljivo i na tamnoj temi)
+    el("rect", { x: -10, y: -14, width: sir + 20, height: H + 50 + dodH, fill: "#fbfaf7" });   // papir (čitljivo i na tamnoj temi)
     let ox = 0;
     for (const z of plan.zidovi) {
         const Y = v => H - v;
@@ -363,7 +364,12 @@ export function crtajGarderober(plan, model, { saVratima = false, boje = {}, naK
         if (!saVratima) for (const e of model.elementi.filter(e => e.zid === z.kljuc && e.info)) for (const sp of e.info.sipke) {
             el("line", { x1: ox + e.x + 3, x2: ox + e.x + e.sirina - 3, y1: Y(sp.z), y2: Y(sp.z), stroke: "#666", "stroke-width": 1.4, "stroke-linecap": "round" });
         }
-        for (const k of z.korpusi) el("text", { x: ox + k.x + k.sirina / 2, y: H + 12, "text-anchor": "middle", "font-size": 6, fill: "#333" }, String(Math.round(k.sirina * 10)) + (k.klizna ? " ↔" : ""));   // ↔ = korpus sa kliznim vratima
+        if (mereElemenata) z.korpusi.forEach((k, j) => { const x0 = ox + k.x + 0.6, x1 = ox + k.x + k.sirina - 0.6, yy = H + 6, kz = "#d2322d";
+            const el0 = model.elementi.find(e => e.zid === z.kljuc && e.x === k.x), v = el0 ? Math.max(...el0.delovi.filter(d => d.box && d.mat !== "hdf").map(d => d.box[5])) : plan.H;
+            el("line", { x1: x0, x2: x1, y1: yy, y2: yy, stroke: kz, "stroke-width": 0.4 }); [x0, x1].forEach(x => el("line", { x1: x, x2: x, y1: yy - 2, y2: yy + 2, stroke: kz, "stroke-width": 0.4 }));
+            el("text", { x: (x0 + x1) / 2, y: yy + 9, "text-anchor": "middle", "font-size": Math.min(6.5, k.sirina / 5), "font-weight": 700, fill: kz }, `${plan.zidovi.length > 1 ? z.kljuc : ""}${j + 1}` + (k.klizna ? " ↔" : ""));
+            el("text", { x: (x0 + x1) / 2, y: yy + 17, "text-anchor": "middle", "font-size": Math.min(5.5, k.sirina / 6.5), fill: kz }, `${Math.round(k.sirina * 10)}×${Math.round(v * 10)}`); });
+        else for (const k of z.korpusi) el("text", { x: ox + k.x + k.sirina / 2, y: H + 12, "text-anchor": "middle", "font-size": 6, fill: "#333" }, String(Math.round(k.sirina * 10)) + (k.klizna ? " ↔" : ""));   // ↔ = korpus sa kliznim vratima
         if (naKlik) for (const k of z.korpusi) { const r = el("rect", { x: ox + k.x, y: 0, width: k.sirina, height: H, fill: "transparent", stroke: izabran === z.kljuc + ":" + k.i ? "#c0392b" : "none", "stroke-width": 1.5, style: "cursor:pointer" }); const zk = z.kljuc; r.addEventListener("click", () => naKlik(zk, k.i)); }
         ox += z.duzina + razmak;
     }

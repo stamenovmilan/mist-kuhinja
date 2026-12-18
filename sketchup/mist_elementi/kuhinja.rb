@@ -316,7 +316,7 @@ Nova verzija je učitana (restart nije potreban).")
     # Slike su JPEG (data URL), mere u cm.
     # položaj svake ploče na slici skice (0..1 od širine/visine slike): velike strane i bočne strane po ivicama d1/d2/s1/s2
     # (isti redosled kao pri učitavanju: prvo strane sa trakom) – aplikacija pri prelazu mišem preko dela ističe deo i trake na skici
-    def polozaj_delova(model, view, ents)
+    def polozaj_delova(model, view, ents, elementi = nil)   # elementi (niz): grupe sa merama (cm, po osama sveta) i okvirom na slici – za skicu spreda sa merama u PDF-u
       cm = ->(v) { (v.to_f * 2.54).round(1) }
       w = view.vpwidth.to_f
       vis = view.vpheight.to_f
@@ -346,6 +346,14 @@ Nova verzija je učitana (restart nije potreban).")
             end
             out << { "k" => [ime, *ose.map { |v, _| (cm.(v) * 10).round }].join("|"), "g" => (rod ? rod.entityID : 0), "p" => velike.map { |f| tacke.(f, t2) }, "iv" => iv }   # g = korpus (grupa) kome ploča pripada
           else
+            if elementi
+              b = defn.bounds
+              ug = (0..7).map { |i| b.corner(i).transform(t2) }
+              sc = ug.map { |q| view.screen_coords(q) }
+              ime_g = (e.name.to_s.empty? ? defn.name.to_s : e.name.to_s).sub(/#\d+\z/, "")
+              elementi << { "g" => e.entityID, "n" => ime_g, "x" => cm.(ug.map(&:x).max - ug.map(&:x).min), "y" => cm.(ug.map(&:y).max - ug.map(&:y).min), "z" => cm.(ug.map(&:z).max - ug.map(&:z).min),
+                            "b" => [sc.map(&:x).min / w, sc.map(&:y).min / vis, sc.map(&:x).max / w, sc.map(&:y).max / vis].map { |v| v.round(4) } }
+            end
             obidji.call(defn.entities.to_a, t2, mat_e, e)
           end
         end
@@ -388,7 +396,8 @@ Nova verzija je učitana (restart nije potreban).")
           put = File.join(Dir.tmpdir, "mist_skica_#{v}_#{SecureRandom.hex(4)}.jpg")
           visina = (1400.0 * view.vpheight / [view.vpwidth, 1].max).round
           view.write_image(filename: put, width: 1400, height: visina, antialias: true, compression: 0.85, transparent: false)
-          slike << { "naziv" => nazivi[v], "slika" => "data:image/jpeg;base64," + Base64.strict_encode64(File.binread(put)), "delovi" => polozaj_delova(model, view, ents) }
+          el = []
+          slike << { "naziv" => nazivi[v], "slika" => "data:image/jpeg;base64," + Base64.strict_encode64(File.binread(put)), "delovi" => polozaj_delova(model, view, ents, el), "elementi" => el }
           File.delete(put) rescue nil
         end
       ensure

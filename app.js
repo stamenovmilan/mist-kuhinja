@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.42.0";
+const VERZIJA = "1.43.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3069,9 +3069,10 @@ async function noviSpoljni(naziv, delovi, izvor, skice = null) {
 // skica iz SketchUp-a: { slike: [{ naziv, slika: dataURL }], mere: { sirina, dubina, visina } (cm) } – slike u bazi slika projekta, natpisi i mere u projektu
 async function sacuvajSkice(p, skice) {
     const sl = (skice && skice.slike) || [];
-    p.skice = { natpisi: [], mere: skice && skice.mere || null, polozaj: [] };
-    for (const x of sl) { if (!x || !/^data:image\//.test(x.slika || "")) continue; await slike.dodaj(p.id, await (await fetch(x.slika)).blob()); p.skice.natpisi.push(x.naziv || ""); p.skice.polozaj.push(Array.isArray(x.delovi) ? x.delovi : null); await new Promise(r => setTimeout(r, 5)); }
+    p.skice = { natpisi: [], mere: skice && skice.mere || null, polozaj: [], elementi: [] };
+    for (const x of sl) { if (!x || !/^data:image\//.test(x.slika || "")) continue; await slike.dodaj(p.id, await (await fetch(x.slika)).blob()); p.skice.natpisi.push(x.naziv || ""); p.skice.polozaj.push(Array.isArray(x.delovi) ? x.delovi : null); p.skice.elementi.push(Array.isArray(x.elementi) ? x.elementi : null); await new Promise(r => setTimeout(r, 5)); }
     if (!p.skice.polozaj.some(Boolean)) delete p.skice.polozaj;
+    if (!p.skice.elementi.some(Boolean)) delete p.skice.elementi;
 }
 const tekstMera = m => m ? `Spoljne mere: širina ${Math.round(m.sirina * 10)} mm × dubina ${Math.round(m.dubina * 10)} mm × visina ${Math.round(m.visina * 10)} mm` : "";
 // redosled slika skice: perspektiva (3D) prva i krupno, pa bočno (dole levo) i spreda (dole desno), ostalo (stari „Odozgo“) posle
@@ -3439,6 +3440,53 @@ async function blokoviSkice(p) {
     if (sk.length > 1) b.push({ slike: sk.slice(1).map(x => x.slika), natpisi: sk.slice(1).map(x => x.naziv), maxH: 420 });
     if (p.skice.mere) b.push({ tekst: tekstMera(p.skice.mere), vel: 20, deb: 700 });
     return b;
+}
+// PDF montaže: slika „Spreda“ iz SketchUp-a, ispod svakog elementa (grupe) naziv i mere š × v × d (mm); mere šalje dodatak (1.33.0+),
+// za starije skice mere se računaju iz razmere slike (≈)
+async function frontSaMeramaSpoljnog(p) {
+    if (!p.skice) return null;
+    const sk = (await slikeSkice(p)).find(x => x.naziv === "Spreda" && x.orig);
+    if (!sk) return null;
+    const im = sk.orig, W = im.naturalWidth || im.width, H = im.naturalHeight || im.height;
+    const pol = (p.skice.polozaj || [])[sk.i] || [], elS = (p.skice.elementi || [])[sk.i] || null;
+    const gPloca = new Set(pol.map(x => x.g).filter(Boolean));
+    let el = [], priblizno = false;
+    if (elS && elS.length) el = elS.filter(e => !gPloca.size || gPloca.has(e.g)).map(e => ({ n: e.n, b: e.b, s: e.x * 10, v: e.z * 10, d: e.y * 10 }));
+    else if (pol.length && p.skice.mere) {                                   // stara skica: okvir grupe iz položaja ploča, mere iz razmere slike
+        const poG = new Map(), sve = [];
+        for (const x of pol) { const t = (x.p || []).flat(); sve.push(...t); const a = poG.get(x.g) || { t: [], k: x.k }; a.t.push(...t); poG.set(x.g, a); }
+        const okv = t => [Math.min(...t.map(q => q[0])), Math.min(...t.map(q => q[1])), Math.max(...t.map(q => q[0])), Math.max(...t.map(q => q[1]))];
+        const uk = okv(sve), mmPoPx = p.skice.mere.sirina * 10 / Math.max(1, (uk[2] - uk[0]) * W);
+        const imeEl = k => { const d = (p.delovi || []).find(d => kljucSkice(d) === k); return d ? d.element || "" : ""; };
+        for (const [, a] of poG) { if (!a.t.length) continue; const b = okv(a.t); el.push({ n: imeEl(a.k), b, s: (b[2] - b[0]) * W * mmPoPx, v: (b[3] - b[1]) * H * mmPoPx, d: null }); }
+        priblizno = true;
+    }
+    el = el.filter(e => e.b && e.b[2] - e.b[0] > 0.004 && e.b[3] - e.b[1] > 0.004);
+    const pov = e => (e.b[2] - e.b[0]) * (e.b[3] - e.b[1]), tol = 0.003;
+    el = el.filter(e => !el.some(o => o !== e && pov(o) > pov(e) && o.b[0] - tol <= e.b[0] && o.b[1] - tol <= e.b[1] && o.b[2] + tol >= e.b[2] && o.b[3] + tol >= e.b[3]));   // pod-grupe (fioke…) unutar elementa se ne pišu
+    if (!el.length) return null;
+    // isečak slike oko elemenata, ispod mesto za natpise
+    const x0 = Math.max(0, Math.min(...el.map(e => e.b[0])) * W - 40), x1 = Math.min(W, Math.max(...el.map(e => e.b[2])) * W + 40);
+    const y0 = Math.max(0, Math.min(...el.map(e => e.b[1])) * H - 40), y1 = Math.min(H, Math.max(...el.map(e => e.b[3])) * H + 10), dole = 120;
+    const c = document.createElement("canvas"); c.width = Math.round(x1 - x0); c.height = Math.round(y1 - y0 + dole);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(im, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0);
+    const KZ = "#d2322d", f = (v, deb) => `${deb ? 700 : 400} ${v}px system-ui, "Segoe UI", Arial, sans-serif`;
+    const mm = v => v == null ? null : (priblizno ? "≈" : "") + Math.round(v / (priblizno ? 10 : 1)) * (priblizno ? 10 : 1);
+    el.sort((a, b) => a.b[0] - b.b[0]);
+    for (const e of el) {
+        const L = e.b[0] * W - x0 + 3, R = e.b[2] * W - x0 - 3, sr = (L + R) / 2, sir = Math.max(30, R - L), yy = e.b[3] * H - y0 + 12;
+        g.strokeStyle = KZ; g.lineWidth = 2; g.beginPath(); g.moveTo(L, yy); g.lineTo(R, yy); g.moveTo(L, yy - 7); g.lineTo(L, yy + 7); g.moveTo(R, yy - 7); g.lineTo(R, yy + 7); g.stroke();
+        const red = [[e.n || "element", true], [[mm(e.s), mm(e.v), mm(e.d)].filter(v => v != null).join(" × "), false]];
+        let y = yy + 8;
+        for (const [t, deb] of red) {
+            let vel = 22; g.font = f(vel, deb); while (vel > 12 && g.measureText(t).width > sir) { vel--; g.font = f(vel, deb); }
+            const tw = g.measureText(t).width;
+            g.fillStyle = "rgba(255,255,255,.88)"; g.fillRect(sr - tw / 2 - 3, y, tw + 6, vel + 5);
+            g.fillStyle = KZ; g.textAlign = "center"; g.textBaseline = "top"; g.fillText(t, sr, y + 2); y += vel + 6;
+        }
+    }
+    return { slika: c, priblizno };
 }
 // PDF: dezeni projekta iz SketchUp-a po ulogama (korpus, frontovi, deko, radna, leđa, ostalo) sa sličicom
 async function dezeniSpoljnogZaPdf(p) {
@@ -4492,18 +4540,22 @@ async function stampaMontaze(p, m, zadnji) {
     let napomene = r.napomeneIzrade || [];
     if (p.vrsta === "spoljni") {
         b.push(...await blokoviSkice(p));
+        const fr = await frontSaMeramaSpoljnog(p).catch(() => null);
+        if (fr) b.push({ novaStrana: true }, { naslov: "Pogled spreda – mere elemenata (š × v × d, mm)", slika: fr.slika, maxH: 1300 },
+            ...(fr.priblizno ? [{ tekst: "≈ mere su približne (iz razmere slike). Za tačne mere: u SketchUp ekstenziji „🔄 Osveži skicu iz SketchUp-a“ (dodatak 1.33.0).", vel: 17 }] : []), { novaStrana: true });
         b.push({ naslov: "Elementi (grupe iz SketchUp-a)" }, { tabela: { vel: 19, zaglavlje: ["Element", "Delova (kom)", "Najveća mera (mm)"], kolone: [[640, false], [200, true], [240, true]], redovi: elementiSpoljnog(p) } });
         const dz = await dezeniSpoljnogZaPdf(p); if (dz.length) b.push({ naslov: "Dezeni" }, { dezeni: dz });
         if (r.uredjaji.length) b.push({ naslov: "Uređaji za ugradnju" }, { tekst: r.uredjaji.map(x => "• " + x).join("\n"), vel: 19 });
     } else if (p.vrsta === "garderober") {
         const d = await podaciGarderobera(p);
         try { b.push({ slike: [await svgUSliku(crtajGarderober(d.plan, d.model, { saVratima: true }), 1000), await svgUSliku(crtajGarderober(d.plan, d.model, { saVratima: false }), 1000)], natpisi: ["Sa vratima", "Bez vrata (raspored unutra)"], maxH: 560 }); } catch (e) { }
+        try { b.push({ novaStrana: true }, { naslov: "Pogled spreda – mere elemenata (š × v, mm)", slika: await svgUSliku(crtajGarderober(d.plan, d.model, { saVratima: true, mereElemenata: true }), 1160), maxH: 1300 }, { novaStrana: true }); } catch (e) { }
         b.push({ naslov: "Elementi (redom)" }, { tabela: { zaglavlje: ["Zid", "Element", "Širina"], kolone: [[120, false], [760, false], [200, true]], redovi: elementiGarderobera(d) } });
         napomene = d.r.napomeneIzrade || napomene;
     } else if (plan) {
         const opts = { radna: m.radna, deko: m.deko, dekoGornji: m.dekoGornji, obloga: m.obloga };
         try { b.push({ naslov: "3D skica", slika: await svgUSliku(crtajPerspektiva(plan, m.front, m.gornji, m.radna, "skica", opts), 1000), maxH: 560 }); } catch (e) { }
-        try { b.push({ naslov: "Nacrt spreda sa merama", slika: await svgUSliku(crtajSpreda(plan, m.front, m.gornji, opts), 1080), maxH: 720 }); } catch (e) { }
+        try { b.push({ novaStrana: true }, { naslov: "Pogled spreda – mere elemenata (š × v, mm)", slika: await svgUSliku(crtajSpreda(plan, m.front, m.gornji, { ...opts, mereElemenata: true }), 1160), maxH: 1300 }, { novaStrana: true }); } catch (e) { }
         b.push({ naslov: "Mere prostora" }, { tabela: { vel: 19, kolone: [[480, false], [600, false]], redovi: [...mereProstora(p), ...mereFrizidera(plan)] } });
         b.push({ naslov: "Elementi (redom, s leva na desno)" }, { tabela: { vel: 19, zaglavlje: ["Zid", "Element", "Širina"], kolone: [[120, false], [760, false], [200, true]], redovi: elementiKuhinje(plan) } });
         const po = { ...OPCIJE_PLANA, ...(p.planOpcije || {}) }, ur = p.uredjaji || {}, dm = cm => cm ? String(Math.round(cm * 10)) : "?";

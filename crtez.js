@@ -79,7 +79,7 @@ const ruciceDa = plan => !plan.opcije || plan.opcije.rucice !== false;
 // ======================= 1. SPREDA =======================
 export function crtajSpreda(plan, front, gornji, opts = {}) {
     if (plan.opcije) postaviMere(plan.opcije); osveziVisine();
-    const S = 1.3, razmak = 50, H = Math.max(240, Math.ceil(vrhKuhinje() + 30)), dole = 85;   // gore: kote gornjih korpusa + dužina zida
+    const S = 1.3, razmak = 50, H = Math.max(240, Math.ceil(vrhKuhinje() + 30)), dole = opts.mereElemenata ? 105 : 85;   // gore: kote gornjih korpusa + dužina zida
     const ukupno = plan.zidovi.reduce((a, z) => a + z.duzina, 0) + razmak * (plan.zidovi.length - 1);
     const s = svg(ukupno * S + 60, H * S + dole + 30);
     const fD = s.uzorak(front, undefined, DEZEN_CM * S), fG = gornji ? s.uzorak(gornji, undefined, DEZEN_CM * S) : fD, fK = s.uzorak(opts.deko || front, undefined, DEZEN_CM * S), fKG = opts.dekoGornji ? s.uzorak(opts.dekoGornji, undefined, DEZEN_CM * S) : fK;   // deko donji / gornji
@@ -271,14 +271,22 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             }
         });
         // kote ispod: širina svakog korpusa, pa ukupno; iznad: dužina zida
-        z.donjiRed.forEach((e, i) => { if (!e.deko) kotaH(X(e.x), X(e.x + e.sirina), y(0) + 22, String(Math.round(e.sirina * 10)), opts.izabran === z.kljuc + ":" + i ? 13 : 10); });
+        const me = !!opts.mereElemenata;                                    // PDF montaže: ispod svakog elementa oznaka i mere š × v (mm)
+        z.donjiRed.forEach((e, i) => { if (e.deko) return; kotaH(X(e.x), X(e.x + e.sirina), y(0) + 22, String(Math.round(e.sirina * 10)), opts.izabran === z.kljuc + ":" + i ? 13 : 10);
+            if (me) { const oz = `${plan.zidovi.length > 1 ? z.kljuc : ""}D${z.donjiRed.filter(q => !q.deko).indexOf(e) + 1}`, v = e.tip === "PLAKAR" || e.visoki ? e.visina + STANDARD.nogice : RADNA_VRH, w = e.sirina * S;
+                s.el("text", { x: X(e.x + e.sirina / 2), y: y(0) + 37, "text-anchor": "middle", "font-size": Math.min(10, w / 5.5), "font-weight": 700, fill: B.kota }, oz);
+                s.el("text", { x: X(e.x + e.sirina / 2), y: y(0) + 49, "text-anchor": "middle", "font-size": Math.min(9, w / 6.5), fill: B.kota }, `${Math.round(e.sirina * 10)}×${Math.round(v * 10)}`); } });
         const zbir = z.donjiRed.reduce((a, e) => a + e.sirina, 0) + (z.pocetak || 0);
-        kotaH(X(0), X(z.duzina), y(0) + 46, zbir === z.duzina ? `ukupno ${mm(z.duzina)}` : `ukupno ${mm(zbir)} (zid ${mm(z.duzina)})`, 12);
+        kotaH(X(0), X(z.duzina), y(0) + (me ? 70 : 46), zbir === z.duzina ? `ukupno ${mm(z.duzina)}` : `ukupno ${mm(zbir)} (zid ${mm(z.duzina)})`, 12);
+        if (me) z.gornjiRed.forEach(e => { if (e.deko) return; const oz = `${plan.zidovi.length > 1 ? z.kljuc : ""}G${z.gornjiRed.filter(q => !q.deko).indexOf(e) + 1}`, dno = e.zOd ?? GORNJI_DNO, w = e.sirina * S, yy = y(dno) + 4;
+            kotaH(X(e.x), X(e.x + e.sirina), yy + 6, "", 10);
+            s.el("text", { x: X(e.x + e.sirina / 2), y: yy + 19, "text-anchor": "middle", "font-size": Math.min(10, w / 5.5), "font-weight": 700, fill: B.kota }, oz);
+            s.el("text", { x: X(e.x + e.sirina / 2), y: yy + 30, "text-anchor": "middle", "font-size": Math.min(9, w / 6.5), fill: B.kota }, `${Math.round(e.sirina * 10)}×${Math.round(e.visina * 10)}`); });
         // kote iznad gornjih: širina svakog gornjeg korpusa (ručno menjana širina podebljana), pa dužina zida
         const vrhG = Math.max(GORNJI_DNO + STANDARD.gornjiVisina, ...z.gornjiRed.filter(e => !e.deko).map(e => (e.zOd ?? GORNJI_DNO) + e.visina)) + 1.8;
         z.gornjiRed.forEach((e, i) => { if (!e.deko && !e.boks) kotaH(X(e.x), X(e.x + e.sirina), y(vrhG) - 8, String(Math.round(e.sirina * 10)) + (e.sirinaRucna ? "*" : ""), opts.izabranGornji === z.kljuc + ":" + i ? 13 : 10); });
         kotaH(X(0), X(z.duzina), y(vrhG) - (z.gornjiRed.some(e => !e.deko) ? 32 : 10), mm(z.duzina), 13);
-        if (plan.zidovi.length > 1) s.el("text", { x: X(z.duzina / 2), y: y(0) + 68, "text-anchor": "middle", "font-size": 12, fill: B.tanka }, z.naziv);
+        if (plan.zidovi.length > 1) s.el("text", { x: X(z.duzina / 2), y: y(0) + (me ? 88 : 68), "text-anchor": "middle", "font-size": 12, fill: B.tanka }, z.naziv);
         ox += (z.duzina + razmak) * S;
     }
     // visine (levo)
