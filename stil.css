@@ -615,5 +615,9 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .si-legenda i { display: inline-block; width: 12px; height: 8px; border: 1px solid transparent; border-radius: 2px; }
 .skica-garderober svg { max-height: 46vh; }.skica-info { text-align: left; }
 .skica-3d { display: block; width: 100%; height: auto; max-height: 62vh; background: #fbfaf7; border-radius: 8px; }
-.skica-3d-red .skica-red .skica-3d { max-height: 34vh; }
+.skica-3d-red > .skica-3d-fig .skica-3d { max-height: 44vh; }
+.skica-red-3d { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.skica-red-3d .skica-3d { max-height: 24vh; }
+.skica-3d-red figure { margin: 0; text-align: center; }
+.skica-3d-red figcaption { margin-top: 2px; }
 .skica-3d-red { margin-bottom: 10px; }

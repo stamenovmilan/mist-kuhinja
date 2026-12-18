@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.46.0";
+const VERZIJA = "1.47.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3492,7 +3492,21 @@ function natpisiElemenata3d(svg, p) {
         txt((L + R) / 2, yy + vel * 1.25, e.n, vel, true);
         txt((L + R) / 2, yy + vel * 1.25 + vel2 * 1.2, `${Math.round(e.s)} × ${Math.round(e.v)} × ${Math.round(e.d)}`, vel2, false);
     }
-    return el.length;
+    // ukupne mere celog modela: širina (kota dole), visina (kota levo), dubina (uz širinu)
+    const sve = pl.flatMap(x => licaPloce(x).flat()); if (!sve.length) return el.length;
+    const mn = i => Math.min(...sve.map(q => q[i])), mx = i => Math.max(...sve.map(q => q[i]));
+    const X0 = mn(0), X1 = mx(0), Zd = -mn(2), Zg = -mx(2), sir = (X1 - X0) * 10, vis = (mx(2) - mn(2)) * 10, dub = (mx(1) - mn(1)) * 10;
+    const ispod = Math.max(Zd, ...el.map(e => e.b[3] + fs * 3.4)), yT = ispod + fs * 1.6, xV = X0 - fs * 2.2, vu = fs * 1.15;
+    lin(X0, yT, X1, yT); lin(X0, yT - fs * 0.45, X0, yT + fs * 0.45); lin(X1, yT - fs * 0.45, X1, yT + fs * 0.45);
+    txt((X0 + X1) / 2, yT + vu * 1.3, `ukupno: širina ${Math.round(sir)} × visina ${Math.round(vis)} × dubina ${Math.round(dub)} mm`, vu, true);
+    lin(xV, Zg, xV, Zd); lin(xV - fs * 0.45, Zg, xV + fs * 0.45, Zg); lin(xV - fs * 0.45, Zd, xV + fs * 0.45, Zd);
+    const tv = document.createElementNS(NS, "text"), cy = (Zg + Zd) / 2;
+    for (const [k, v] of Object.entries({ x: xV - fs * 0.4, y: cy, "text-anchor": "middle", "font-size": vu, "font-weight": 700, fill: kz, "font-family": "system-ui, sans-serif", transform: `rotate(-90 ${xV - fs * 0.4} ${cy})` })) tv.setAttribute(k, v);
+    tv.textContent = `visina ${Math.round(vis)} mm`; svg.append(tv);
+    const nx = Math.min(vb.x, xV - fs * 2.2), nyb = Math.max(vb.y + vb.height, yT + vu * 2.4), w0 = vb.x + vb.width - nx, h0 = nyb - vb.y;
+    svg.setAttribute("viewBox", `${nx} ${vb.y} ${w0} ${h0}`);
+    const bg = svg.querySelector("rect"); if (bg) { bg.setAttribute("x", nx); bg.setAttribute("width", w0); bg.setAttribute("height", h0); }
+    return 1;
 }
 // isticanje ploče na skici aplikacije: korpus svetlo zeleno, ploča svetlo plavo, kant u dezenu tamno plavo, drugi kant svetlo crveno; vraća sredinu ploče
 function istakni3d(svg, d, sf, saGodom) {
@@ -3538,7 +3552,7 @@ function karticaSkice3d(p) {
         svg.addEventListener("mouseleave", () => { if (redoviDelova.size) oznaciRed(null); });
         return kont;
     };
-    return h("div", { class: "skica-3d-red" }, fig("3d"), h("div", { class: "skica-red" }, fig("spreda"), fig("bocno")));
+    return h("div", { class: "skica-3d-red" }, fig("3d"), h("div", { class: "skica-red-3d" }, fig("spreda"), fig("bocno")));
 }
 async function karticaSkice(p) {
     const sk = await slikeSkice(p);
@@ -3547,7 +3561,7 @@ async function karticaSkice(p) {
     const crtaj = async () => {
         const s2 = await slikeSkice(p);
         kar.replaceChildren(h("h2", {}, "📐 Skica iz SketchUp-a"), ...[karticaSkice3d(p)].filter(Boolean),
-            h("div", { class: "skica-red" }, ...s2.map(x => {
+            h("div", { class: "skica-red" }, ...(p.skice.p3 && p.skice.p3.length ? [] : s2).map(x => {   // skica iz mera zamenjuje slike iz SketchUp-a
                 const sl = x.slika instanceof HTMLCanvasElement ? x.slika.toDataURL("image/jpeg", 0.9) : URL.createObjectURL(x.blob);
                 const img = h("img", { src: sl, alt: x.naziv, title: "Klik: zum i okretanje", onclick: () => urediSkicu(p, x, crtaj) }), cv = h("canvas", { class: "skica-isticanje" });
                 const sk = { p, i: x.i, img, cv, orig: x.orig, naziv: x.naziv }; skiceNaEkranu.push(sk);
@@ -3573,6 +3587,7 @@ async function blokoviSkice(p) {
         b3.push({ naslov: "Skica (iz mera modela)", slika: await svgUSliku(crtajSkicu3d(p, "3d"), 1400), maxH: 620 },
             { slike: [await svgUSliku(crtajSkicu3d(p, "spreda"), 900), await svgUSliku(crtajSkicu3d(p, "bocno"), 900)], natpisi: ["Spreda", "Bočno"], maxH: 420 });
     } catch (e) { }
+    if (b3.length) return p.skice.mere ? [...b3, { tekst: tekstMera(p.skice.mere), vel: 20, deb: 700 }] : b3;   // skica iz mera zamenjuje slike iz SketchUp-a
     if (!sk.length) return b3;
     const b = [...b3, { naslov: "Skica iz SketchUp-a", slika: sk[0].slika, maxH: 560 }];
     if (sk.length > 1) b.push({ slike: sk.slice(1).map(x => x.slika), natpisi: sk.slice(1).map(x => x.naziv), maxH: 420 });
