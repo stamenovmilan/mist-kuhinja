@@ -318,8 +318,9 @@ Nova verzija je učitana (restart nije potreban).")
     # (isti redosled kao pri učitavanju: prvo strane sa trakom) – aplikacija pri prelazu mišem preko dela ističe deo i trake na skici
     def polozaj_delova(model, view, ents, elementi = nil)   # elementi (niz): grupe sa merama (cm, po osama sveta) i okvirom na slici – za skicu spreda sa merama u PDF-u
       cm = ->(v) { (v.to_f * 2.54).round(1) }
-      w = view.vpwidth.to_f
-      vis = view.vpheight.to_f
+      kr = view.corner(3)                                  # donji desni ugao u istim jedinicama kao screen_coords (i pri uvećanju ekrana u Windows-u)
+      w = kr[0].to_f > 0 ? kr[0].to_f : view.vpwidth.to_f
+      vis = kr[1].to_f > 0 ? kr[1].to_f : view.vpheight.to_f
       tacke = ->(f, tr) { f.outer_loop.vertices.map { |v| s = view.screen_coords(v.position.transform(tr)); [(s.x / w).round(4), (s.y / vis).round(4)] } }
       out = []
       obidji = lambda do |lista, tr, mat_r, rod|
@@ -408,7 +409,7 @@ Nova verzija je učitana (restart nije potreban).")
         view.camera = k
         model.selection.add(stari_izbor.select(&:valid?)) unless stari_izbor.empty?
       end
-      { "slike" => slike, "mere" => mere }
+      { "slike" => slike, "mere" => mere, "pv" => 2 }
     rescue StandardError => e
       puts "MiSt skica: #{e.message}"
       nil
