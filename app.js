@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.49.0";
+const VERZIJA = "1.50.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -4211,6 +4211,27 @@ async function ekranGarderober(p, korak) {
 }
 // ===== 🧮 Obračun (po principu obračuna naplate): Finansije 1–8 i Obračun sa zaradom =====
 // Polja 1 (pločasti), 2 (okov) i 8 (prevoz) su automatska dok se ne prepravi iznos (↺ vraća automatski); izmene važe za ceo projekat – ponuda, Štampa (svi PDF-ovi), SketchUp.
+// pločasti materijali po dezenima: m² i cena svakog dezena, ispod njegove trake (dužina i cena); „za naplatu“ = sa zaradom iz obračuna
+function poDezenimaObracun(r) {
+    const st = r.stavke || [], kz = 1 + (Number(r.procenat) || 0) / 100, n0 = v => Math.round(v || 0).toLocaleString("sr-RS"), kol = v => (Math.round(v * 100) / 100).toLocaleString("sr-RS");
+    const grupe = new Map(), ostale = [];
+    for (const s of st) if (s.grupa === "Ploče" || s.grupa === "Radna ploča") { const k = s.sifra || s.naziv; if (!grupe.has(k)) grupe.set(k, { sifra: s.sifra || "", ploce: [], trake: [] }); grupe.get(k).ploce.push(s); }
+    for (const s of st) if (s.grupa === "Kant") { const g = (s.sifra && [...grupe.values()].find(g => g.sifra === s.sifra)) || [...grupe.values()].filter(g => g.sifra && kantUDezenu(s.naziv, g.sifra)).sort((a, b) => b.sifra.length - a.sifra.length)[0]; (g ? g.trake : ostale).push(s); }
+    if (!grupe.size && !ostale.length) return null;
+    const zb = a => a.reduce((x, s) => x + s.iznos, 0);
+    const linija = (s, klasa) => h("div", { class: "pd-red " + klasa }, h("span", {}, s.naziv, h("small", {}, ` ${kol(s.kol)} ${s.jed} × ${n0(s.cena)} Din`)), h("span", { class: "pd-iznos" }, n0(s.iznos) + " Din"), h("b", { class: "pd-iznos" }, n0(s.iznos * kz) + " Din"));
+    const blok = (naslov, ploce, trake) => { const z = zb(ploce) + zb(trake);
+        return h("div", { class: "pd-dezen" }, h("div", { class: "pd-red pd-naslov" }, h("span", {}, naslov), h("span", { class: "pd-iznos" }, n0(z) + " Din"), h("b", { class: "pd-iznos" }, n0(z * kz) + " Din")),
+            ...ploce.map(s => linija(s, "pd-ploca")),
+            trake.length ? h("div", { class: "pd-red pd-podnaslov" }, h("span", {}, `🎗 Trake: ${kol(trake.reduce((a, s) => a + s.kol, 0))} m`)) : null,
+            ...trake.map(s => linija(s, "pd-traka"))); };
+    const sve = [...grupe.values()];
+    return h("details", { class: "po-dezenima", open: true }, h("summary", {}, `Po dezenima (${sve.length}) – m², trake i cena za naplatu`),
+        h("div", { class: "pd-red pd-zaglavlje" }, h("span", {}, "Dezen / stavka"), h("span", { class: "pd-iznos" }, "materijal"), h("span", { class: "pd-iznos" }, `za naplatu (+${r.procenat}%)`)),
+        ...sve.map(g => blok((g.sifra ? g.sifra + " – " : "") + String(g.ploce[0].naziv).replace(/^[^:]*:\s*/, "").replace(g.sifra + " ", "").replace(" " + g.sifra, "").trim(), g.ploce, g.trake)),
+        ostale.length ? blok("Trake (nisu vezane za dezen)", [], ostale) : null,
+        h("div", { class: "pd-red pd-naslov pd-ukupno" }, h("span", {}, "Ukupno pločasti sa kantom"), h("span", { class: "pd-iznos" }, n0(zb(sve.flatMap(g => [...g.ploce, ...g.trake])) + zb(ostale)) + " Din"), h("b", { class: "pd-iznos" }, n0((zb(sve.flatMap(g => [...g.ploce, ...g.trake])) + zb(ostale)) * kz) + " Din")));
+}
 function karticaObracuna(r, co, promena, ...dodatak) {
     const f = r.fin || {}, n0 = v => Math.round(v || 0).toLocaleString("sr-RS");
     const postavi = (k, v) => { co[k] = v; promena(); };
@@ -4241,6 +4262,7 @@ function karticaObracuna(r, co, promena, ...dodatak) {
         h("section", { class: "karta" }, h("h2", {}, "Obračun"),
             red("Zbir okova", n0(f.okov) + " Din"),
             red("Pločasti materijali sa kantom", n0(f.plocasti) + " Din"),
+            poDezenimaObracun(r),
             red("Ostalo", n0(f.ostalo) + " Din", "ostalo podrazumeva: plastifikaciju, tapacirane elemente, cenu stakla i ogledala, metalne konstrukcije, prevoz i izradu projekta" + (f.dodatno ? " (i ostale naplate)" : "")),
             red("Materijal zbirno", n0(f.materijalZbirno) + " Din"),
             h("div", { class: "obr-red" }, h("span", {}, "Zarada"), h("div", { class: "red" }, zaradaSel, h("b", {}, n0(r.izrada) + " Din"))),

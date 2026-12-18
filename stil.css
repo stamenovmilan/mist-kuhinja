@@ -623,4 +623,16 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .skica-red-3d .skica-3d { max-height: 24vh; }
 .skica-3d-red figure { margin: 0; text-align: center; }
 .skica-3d-red figcaption { margin-top: 2px; }
-.skica-3d-red { margin-bottom: 10px; }
+.skica-3d-red { margin-bottom: 10px; }.po-dezenima { margin: 4px 0 10px; border: 1px solid var(--ivica); border-radius: 10px; padding: 6px 10px; }
+.po-dezenima summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+.pd-red { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 14px; align-items: baseline; padding: 2px 0; }
+.pd-red small { opacity: .7; }
+.pd-iznos { text-align: right; min-width: 7.5em; white-space: nowrap; }
+.pd-zaglavlje { font-size: .8rem; opacity: .7; border-bottom: 1px solid var(--ivica); }
+.pd-dezen { border-bottom: 1px solid var(--ivica); padding: 6px 0; }
+.pd-naslov { font-weight: 700; color: var(--zlato, #d9a441); }
+.pd-ploca, .pd-podnaslov { padding-left: 12px; }
+.pd-traka { padding-left: 26px; font-size: .9rem; }
+.pd-podnaslov { font-size: .9rem; opacity: .85; }
+.pd-ukupno { border-top: 2px solid var(--ivica); margin-top: 4px; padding-top: 6px; }
+@media (max-width: 600px) { .pd-red { grid-template-columns: 1fr auto; } .pd-red > :nth-child(2) { display: none; } }

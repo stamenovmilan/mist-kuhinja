@@ -155,7 +155,7 @@ const obimFrontova = l => l.reduce((a, [x, y, n]) => a + 2 * (x + y) * n, 0) / 1
 export function obracunaj(plan, mat, cene, o = {}) {
     postaviRucice(o.rucice !== false);
     const st = [];                                     // stavke: { grupa, naziv, kol, jed, cena, iznos }
-    const dodaj = (grupa, naziv, kol, jed, cena) => { if (kol > 0) st.push({ grupa, naziv, kol: Math.round(kol * 100) / 100, jed, cena, iznos: kol * cena }); };
+    const dodaj = (grupa, naziv, kol, jed, cena, x) => { if (kol > 0) st.push({ grupa, naziv, kol: Math.round(kol * 100) / 100, jed, cena, iznos: kol * cena, ...x }); };
     let korpusM2 = 0, ledjaM2 = 0, korpusKant = 0, frontDonjiM2 = 0, frontGornjiM2 = 0, frontKant = 0, dekoKant = 0, dekoM2 = 0, dekoGornjiM2 = 0;   // frontKant: ABS u dezenu (frontovi); dekoKant: PVC 0,5 u dezenu (deko maske, lajsne, cokla)
       // deko donji / gornji: u dezenu izabranog fronta
     const poElementu = {};
@@ -221,18 +221,18 @@ export function obracunaj(plan, mat, cene, o = {}) {
         oblogaM2 += (b - a) * STANDARD.razmak / 10000; dekoKant += ((b - a) + 2 * n * STANDARD.razmak) / 100;
     }
     const sOtpadom = x => x * (1 + OTPAD);
-    dodaj("Ploče", `Korpus: ${mat.korpus.n}`, sOtpadom(korpusM2), "m²", mat.korpus.c);
+    dodaj("Ploče", `Korpus: ${mat.korpus.n}`, sOtpadom(korpusM2), "m²", mat.korpus.c, { sifra: mat.korpus.s });
     // deko obloge su u dezenu frontova: donje (maske, ram frižidera) i gornje (maske, lajsna) posebno, prema izboru
-    const naFront = (d, m2x) => { if (!(m2x > 0)) return; if (mat.gornji && d && d.s === mat.gornji.s && d.m === mat.gornji.m) frontGornjiM2 += m2x; else if (!d || (d.s === mat.front.s && d.m === mat.front.m)) frontDonjiM2 += m2x; else dodaj("Ploče", `Deko obloge: ${d.n}`, sOtpadom(m2x), "m²", d.c); };
+    const naFront = (d, m2x) => { if (!(m2x > 0)) return; if (mat.gornji && d && d.s === mat.gornji.s && d.m === mat.gornji.m) frontGornjiM2 += m2x; else if (!d || (d.s === mat.front.s && d.m === mat.front.m)) frontDonjiM2 += m2x; else dodaj("Ploče", `Deko obloge: ${d.n}`, sOtpadom(m2x), "m²", d.c, { sifra: d.s }); };
     naFront(mat.deko || mat.front, dekoM2); naFront(mat.dekoGornji || mat.gornji || mat.deko || mat.front, dekoGornjiM2);
-    if (oblogaM2 > 0) dodaj("Ploče", `Obloga zida: ${mat.obloga.n}`, sOtpadom(oblogaM2), "m²", mat.obloga.c);
-    dodaj("Ploče", `Frontovi${mat.gornji ? " – donji" : ""}: ${mat.front.n}`, sOtpadom(frontDonjiM2), "m²", mat.front.c);
-    if (mat.gornji) dodaj("Ploče", `Frontovi – gornji: ${mat.gornji.n}`, sOtpadom(frontGornjiM2), "m²", mat.gornji.c);
-    for (const { d, m2: m2x } of Object.values(poElementu)) dodaj("Ploče", `Frontovi i maske izabranih elemenata: ${d.n}`, sOtpadom(m2x), "m²", d.c);
-    if (mat.hdf) dodaj("Ploče", `Leđa i dno fioka: ${mat.hdf.n}`, sOtpadom(ledjaM2), "m²", mat.hdf.c);
-    dodaj("Kant", "PVC kant korpusa (vidne ivice)", korpusKant, "m", KN.pvc);
-    dodaj("Kant", "ABS kant frontova 2 mm (u dezenu)", frontKant, "m", KN.abs);
-    dodaj("Kant", "PVC kant deko obloga 0,5 mm (u dezenu: maske, lajsne, cokla)", dekoKant, "m", KN.pvc);
+    if (oblogaM2 > 0) dodaj("Ploče", `Obloga zida: ${mat.obloga.n}`, sOtpadom(oblogaM2), "m²", mat.obloga.c, { sifra: mat.obloga.s });
+    dodaj("Ploče", `Frontovi${mat.gornji ? " – donji" : ""}: ${mat.front.n}`, sOtpadom(frontDonjiM2), "m²", mat.front.c, { sifra: mat.front.s });
+    if (mat.gornji) dodaj("Ploče", `Frontovi – gornji: ${mat.gornji.n}`, sOtpadom(frontGornjiM2), "m²", mat.gornji.c, { sifra: mat.gornji.s });
+    for (const { d, m2: m2x } of Object.values(poElementu)) dodaj("Ploče", `Frontovi i maske izabranih elemenata: ${d.n}`, sOtpadom(m2x), "m²", d.c, { sifra: d.s });
+    if (mat.hdf) dodaj("Ploče", `Leđa i dno fioka: ${mat.hdf.n}`, sOtpadom(ledjaM2), "m²", mat.hdf.c, { sifra: mat.hdf.s });
+    dodaj("Kant", "PVC kant korpusa (vidne ivice)", korpusKant, "m", KN.pvc, { sifra: mat.korpus.s });
+    dodaj("Kant", "ABS kant frontova 2 mm (u dezenu)", frontKant, "m", KN.abs, { sifra: mat.front.s });
+    dodaj("Kant", "PVC kant deko obloga 0,5 mm (u dezenu: maske, lajsne, cokla)", dekoKant, "m", KN.pvc, { sifra: mat.front.s });
     if (o.abs242m) dodaj("Kant", "ABS 2/42 (po dizajnu)", o.abs242m, "m", KN.abs242);
 
     // Radna ploča: dužina donjeg reda (bez visokara), zaokruženo na 10 cm
@@ -241,7 +241,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     const radnaM = Math.ceil(donjaDuz / 10) / 10;
     if (mat.radna) {
         const kolR = mat.radna.j === "m²" ? radnaM * 0.6 : radnaM;
-        dodaj("Radna ploča", `Radna ploča: ${mat.radna.n}`, kolR, mat.radna.j, mat.radna.c);
+        dodaj("Radna ploča", `Radna ploča: ${mat.radna.n}`, kolR, mat.radna.j, mat.radna.c, { sifra: mat.radna.s });
     }
 
     // Okov po pravilima iz SketchUp dodatka i aplikacije

@@ -124,7 +124,7 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
 // ---------- Obračun projekta iz delova (isti oblik rezultata kao obracunaj, za ponudu i PDF-ove) ----------
 export function obracunSpoljni(delovi, baza, cene, o = {}) {
     delovi = (delovi || []).filter(jePloca);
-    const st = [], dodaj = (grupa, naziv, kol, jed, cena, artikal) => { if (kol > 0) st.push({ grupa, naziv, artikal, kol: Math.round(kol * 100) / 100, jed, cena, iznos: kol * cena }); };
+    const st = [], dodaj = (grupa, naziv, kol, jed, cena, artikal, x) => { if (kol > 0) st.push({ grupa, naziv, artikal, kol: Math.round(kol * 100) / 100, jed, cena, iznos: kol * cena, ...x }); };   // x.sifra: šifra dezena (obračun po dezenima)
     const nemaCene = [];
     // ploče po materijalu: dezen se prepoznaje po šifri iz naziva materijala (npr. „1715 BS …“, „W908 SM …“)
     const debMat = new Map(); for (const d of delovi) { const k = d.materijal || "(bez materijala)"; debMat.set(k, Math.max(debMat.get(k) || 0, Number(d.debljina) || 0)); }
@@ -136,8 +136,8 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     for (const [mat, m2] of poMat) {
         const dz = dezenZa(mat);
         if (!dz) { nemaCene.push("ploča: " + mat); dodaj("Ploče", mat, m2 * (1 + OTPAD), "m²", 0); continue; }
-        if (dz.j === "m" || dz.m === "R" || dz.m === "C") { const m = delovi.filter(d => (d.materijal || "(bez materijala)") === mat).reduce((a, d) => a + d.duzina * d.kol / 100, 0); dodaj("Radna ploča", `${dz.s} ${dz.n}`, Math.ceil(m * 10) / 10, dz.j || "m", dz.c); }
-        else dodaj("Ploče", dz.n, m2 * (1 + OTPAD), "m²", dz.c);
+        if (dz.j === "m" || dz.m === "R" || dz.m === "C") { const m = delovi.filter(d => (d.materijal || "(bez materijala)") === mat).reduce((a, d) => a + d.duzina * d.kol / 100, 0); dodaj("Radna ploča", `${dz.s} ${dz.n}`, Math.ceil(m * 10) / 10, dz.j || "m", dz.c, undefined, { sifra: dz.s }); }
+        else dodaj("Ploče", dz.n, m2 * (1 + OTPAD), "m²", dz.c, undefined, { sifra: dz.s });
     }
     // kant po traci: ivice dužine (d1, d2) = dužina dela, ivice širine (s1, s2) = širina dela
     const kant = new Map();

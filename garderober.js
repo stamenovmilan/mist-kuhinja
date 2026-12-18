@@ -294,7 +294,7 @@ export function modelGarderobera(plan, mat = {}, ceneKanta = {}) {
 
 // ---------- Obračun: ploče (m² po materijalu, sa otpadom), kant po traci, okov ----------
 export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
-    const st = [], nemaCene = [], dodaj = (grupa, naziv, kol, jed, cena) => { if (kol > 0) st.push({ grupa, naziv, kol: r2(kol), jed, cena, iznos: kol * cena }); };
+    const st = [], nemaCene = [], dodaj = (grupa, naziv, kol, jed, cena, x) => { if (kol > 0) st.push({ grupa, naziv, kol: r2(kol), jed, cena, iznos: kol * cena, ...x }); };
     const m2 = {}, kant = {};
     for (const el of model.elementi) for (const d of el.delovi) {
         const [x0, x1, y0, y1, z0, z1] = d.box, dim = [x1 - x0, y1 - y0, z1 - z0].sort((a, b) => b - a);
@@ -302,7 +302,7 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
         for (const [s, v] of Object.entries(d.kant || {})) if (v) kant[v] = (kant[v] || 0) + (s[0] === "d" ? dim[0] : dim[1]) / 100;
     }
     const naziv = { korpus: "Korpus", front: "Frontovi, maske, lajsne i cokla", hdf: "Leđa i dno fioka" };
-    for (const [k, v] of Object.entries(m2)) { const d = mat[k]; if (!d) continue; dodaj("Ploče", `${naziv[k] || k}: ${d.n}`, v * (1 + OTPAD), "m²", d.c); }
+    for (const [k, v] of Object.entries(m2)) { const d = mat[k]; if (!d) continue; dodaj("Ploče", `${naziv[k] || k}: ${d.n}`, v * (1 + OTPAD), "m²", d.c, { sifra: d.s }); }
     const KN = o.kant || {};
     for (const [ime, m] of Object.entries(kant)) { const c = /^PVC/i.test(ime) ? (KN.pvc || 100) : (KN.abs || 200); dodaj("Kant", ime, m, "m", c); }
     // okov
