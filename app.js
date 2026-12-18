@@ -14,7 +14,7 @@ import { cenovnik, ceneArtikala, sacuvajCenovnik, vratiPodrazumevani, sinhronizu
 import { G, VRSTE_KORPUSA, OPCIJE_GARDEROBERA, planGarderobera, modelGarderobera, obracunGarderobera, crtajGarderober } from "./garderober.js";
 import { ilu, iluURazmeri, visineIzMera } from "./ilustracije.js";
 import { modelKuhinje as modelKuhinjeT, krojnaLista as krojnaListaT } from "./model3d.js";
-import { tablePoMaterijalu, opisTable } from "./tabla.js";
+import { tablePoMaterijalu, opisTable, postaviMinVisak } from "./tabla.js";
 import { trakeDezena, nazivDezena, osaGoda } from "./model3d.js";
 // padajući izbor / polje sa sličicom koja prati izabranu vrednost (sličica desno od pitanja, ne gura tekst)
 const iluMesto = (kljuc, v, opts) => { const el = h("span", { class: "ilu-mesto" }, ilu(kljuc, v, opts)); el.osvezi = nv => el.replaceChildren(...bez(ilu(kljuc, nv, opts))); return el.firstChild ? el : null; };
@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.50.0";
+const VERZIJA = "1.51.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -132,6 +132,7 @@ function tableIzKrojne(krojna, materijali = [], mere = {}) {
         const ocena = d => (n.includes(norm(d.n)) || n.includes(norm(nazivDezena(d))) ? 0 : 100) + (deb ? Math.abs((d.d || 18) / 10 - deb) * 10 : 0) - d.s.length / 100;
         return kand.sort((a, b) => ocena(a) - ocena(b))[0] || null;
     };
+    const sp = podesavanja(); postaviMinVisak(Number(sp.visakMinDuz) || 60, Number(sp.visakMinSir) || 100);   // korisni višak (cm)
     try { return tablePoMaterijalu(krojna, dezenZa, mere); } catch (e) { console.error(e); return []; }
 }
 const datum = iso => new Date(iso).toLocaleDateString("sr-RS", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -848,6 +849,8 @@ function otvoriPodesavanja() {
             izbor("Uvećanje se primenjuje na", "uvecanjeNa", [["ukupno", "ukupnu cenu"], ["materijal", "samo materijal"]]),
             izbor("Izrada i montaža (svi projekti, osim ručno promenjenih)", "procenat", Array.from({ length: 17 }, (_, i) => [20 + i * 5, `${20 + i * 5}% od materijala`])),
             broj("Prevoz (din po km, ×2)", "prevozDinKm", { min: "0", step: "1" }),
+            broj("Korisni višak – najmanja dužina duž table (cm, ne naplaćuje se)", "visakMinDuz", { min: "1", step: "1", placeholder: "60" }),
+            broj("Korisni višak – najmanja širina preko table (cm)", "visakMinSir", { min: "1", step: "1", placeholder: "100" }),
             broj("Cena po spratu bez lifta (din)", "spratCena", { min: "0", step: "100" }),
             broj("PVC kant korpusa (din/m)", "kantPVC", { min: "0", step: "10" }),
             broj("ABS kant frontova (din/m)", "kantABS", { min: "0", step: "10" }),
@@ -4220,15 +4223,20 @@ function poDezenimaObracun(r) {
     if (!grupe.size && !ostale.length) return null;
     const zb = a => a.reduce((x, s) => x + s.iznos, 0);
     const linija = (s, klasa) => h("div", { class: "pd-red " + klasa }, h("span", {}, s.naziv, h("small", {}, ` ${kol(s.kol)} ${s.jed} × ${n0(s.cena)} Din`)), h("span", { class: "pd-iznos" }, n0(s.iznos) + " Din"), h("b", { class: "pd-iznos" }, n0(s.iznos * kz) + " Din"));
-    const blok = (naslov, ploce, trake) => { const z = zb(ploce) + zb(trake);
+    const m2 = v => (Math.round((v || 0) * 100) / 100).toLocaleString("sr-RS", { minimumFractionDigits: 2 });
+    const statistika = sifra => (r.table || []).filter(t => t.table > 0 && t.dezen && t.dezen.s === sifra).map(t => h("div", { class: "pd-red pd-tabla" }, h("span", {},
+        `📐 ${t.table} ${t.table === 1 ? "tabla" : t.table < 5 ? "table" : "tabli"} (${m2(t.table * t.tablaM2)} m²) · delovi ${m2(t.povrsinaDelova)} m² · korisni višak ${m2(t.korisniM2)} m² (ne naplaćuje se) · nekorisni + rez ${m2(t.otpadM2)} m² · iskorišćenje ${Math.round(t.iskoriscenost * 100)} % · za naplatu ${m2(t.naplataM2)} m²`,
+        t.korisni && t.korisni.length ? h("small", {}, ` · korisni: ${t.korisni.map(o => `${Math.round(o.a * 10)}×${Math.round(o.b * 10)}`).join(", ")}`) : null)));
+    const blok = (naslov, ploce, trake, sifra) => { const z = zb(ploce) + zb(trake);
         return h("div", { class: "pd-dezen" }, h("div", { class: "pd-red pd-naslov" }, h("span", {}, naslov), h("span", { class: "pd-iznos" }, n0(z) + " Din"), h("b", { class: "pd-iznos" }, n0(z * kz) + " Din")),
+            ...(sifra ? statistika(sifra) : []),
             ...ploce.map(s => linija(s, "pd-ploca")),
             trake.length ? h("div", { class: "pd-red pd-podnaslov" }, h("span", {}, `🎗 Trake: ${kol(trake.reduce((a, s) => a + s.kol, 0))} m`)) : null,
             ...trake.map(s => linija(s, "pd-traka"))); };
     const sve = [...grupe.values()];
     return h("details", { class: "po-dezenima", open: true }, h("summary", {}, `Po dezenima (${sve.length}) – m², trake i cena za naplatu`),
         h("div", { class: "pd-red pd-zaglavlje" }, h("span", {}, "Dezen / stavka"), h("span", { class: "pd-iznos" }, "materijal"), h("span", { class: "pd-iznos" }, `za naplatu (+${r.procenat}%)`)),
-        ...sve.map(g => blok((g.sifra ? g.sifra + " – " : "") + String(g.ploce[0].naziv).replace(/^[^:]*:\s*/, "").replace(g.sifra + " ", "").replace(" " + g.sifra, "").trim(), g.ploce, g.trake)),
+        ...sve.map(g => blok((g.sifra ? g.sifra + " – " : "") + String(g.ploce[0].naziv).replace(/^[^:]*:\s*/, "").replace(g.sifra + " ", "").replace(" " + g.sifra, "").trim(), g.ploce, g.trake, g.sifra)),
         ostale.length ? blok("Trake (nisu vezane za dezen)", [], ostale) : null,
         h("div", { class: "pd-red pd-naslov pd-ukupno" }, h("span", {}, "Ukupno pločasti sa kantom"), h("span", { class: "pd-iznos" }, n0(zb(sve.flatMap(g => [...g.ploce, ...g.trake])) + zb(ostale)) + " Din"), h("b", { class: "pd-iznos" }, n0((zb(sve.flatMap(g => [...g.ploce, ...g.trake])) + zb(ostale)) * kz) + " Din")));
 }
@@ -4439,9 +4447,10 @@ function blokTabli(table, { kupac = false } = {}) {
     const l = (table || []).filter(t => t.table > 0);
     if (!l.length) return [];
     const visak = l.filter(t => !t.naplacujeSeCela);
-    if (kupac) return visak.length ? [{ tekst: "Višak pločastog materijala (ne ulazi u cenu): " + visak.map(t => `${t.materijal} – ${String(t.visakTable).replace(".", ",")} table (${String(t.visakM2).replace(".", ",")} m²)`).join("; ") + ". Za višak je moguća doplata za otpad.", okvir: true, vel: 18 }] : [];
+    if (kupac) return visak.length ? [{ tekst: "Korisni višak pločastog materijala (ne ulazi u cenu): " + visak.map(t => `${t.materijal} – ${String(t.visakM2).replace(".", ",")} m²`).join("; ") + ". Za višak je moguća doplata za otpad.", okvir: true, vel: 18 }] : [];
     return [{ naslov: "Iskorišćenost tabli" }, { tekst: l.map(opisTable).join("\n"), vel: 18 },
-        { tekst: "Pravilo: ako na poslednjoj tabli ostaje više od pola, naplaćuje se samo potrošeni deo, a višak se navodi uz moguću doplatu za otpad; ako ostaje manje od pola – naplaćuje se cela tabla. Rez 4 mm, okrajak 10 mm.", vel: 16, boja: "#555" }];
+        ...l.flatMap(t => t.korisni.length || t.nekorisni.length ? [{ tekst: `${t.materijal}: korisni viškovi ${t.korisni.map(o => `${Math.round(o.a * 10)} × ${Math.round(o.b * 10)}`).join(", ") || "–"} · nekorisni ${t.nekorisni.map(o => `${Math.round(o.a * 10)} × ${Math.round(o.b * 10)}`).join(", ") || "–"}`, vel: 15, boja: "#555" }] : []),
+        { tekst: `Pravilo (kao Wintable): za naplatu = sve table − korisni viškovi. Korisni višak: najmanje ${podesavanja().visakMinDuz || 60} cm duž table i ${podesavanja().visakMinSir || 100} cm preko širine table; manji ostaci, okrajak (10 mm) i rez (4 mm) se naplaćuju.`, vel: 16, boja: "#555" }];
 }
 // 🧾 ponuda za kupca (interno = false): crteži, dezeni i cena · 📊 interni obračun (interno = true): samo novac
 async function stampaPonude(p, m, zadnji, interno) {

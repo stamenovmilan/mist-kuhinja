@@ -1,11 +1,13 @@
 // Iskorišćenost table (2800 × 2070 mm): delovi iz krojne liste se slažu na table, pa se zna tačan broj tabli i višak.
-// Pravilo naplate: ako na poslednjoj tabli ostaje više od pola – naplaćuje se samo potrošeni deo (višak se navodi kao napomena
-// sa mogućom doplatom za otpad); ako ostaje manje od pola – naplaćuje se cela tabla.
+// Pravilo naplate (kao Wintable): za naplatu = sve table − korisni viškovi. Korisni višak: ostatak čija je strana preko širine table
+// najmanje 100 cm i dužina najmanje 60 cm (⚙ Podešavanja); manji ostaci, okrajak i rez su nekorisni i naplaćuju se.
 // Mere u cm (kao krojna lista). Rez testere 4 mm, okrajak 10 mm sa svake strane, smer dezena (grain) duž dužine table.
 export const REZ = 0.4, OKRAJAK = 1.0;
+let MIN_VISAK = [60, 100];                                               // korisni višak: [dužina (duž table), širina (preko table)] u cm
+export function postaviMinVisak(duz, sir) { if (duz > 0 && sir > 0) MIN_VISAK = [duz, sir]; }
 
 // slaganje u trake (giljotinski rez kao na formatizeru): traka preko cele dužine table, u traci kolone, u koloni delovi jedan iznad drugog
-export function slozi(delovi, tabla = [280, 207]) {
+export function slozi(delovi, tabla = [280, 207], opc = {}) {
     const D = tabla[0] - 2 * OKRAJAK, S = tabla[1] - 2 * OKRAJAK;
     const komadi = [], nemaMesta = [];
     for (const d of delovi) for (let i = 0; i < (d.kom || 1); i++) {
@@ -31,16 +33,34 @@ export function slozi(delovi, tabla = [280, 207]) {
     };
     komadi.forEach(stavi);
     const P = tabla[0] * tabla[1];
-    const n = table.length, poslednja = n ? table[n - 1] : null;
-    // deo poslednje table koji je potrošen: zauzete trake (pun pojas po širini table) – ostatak je komad koji može da se iskoristi
-    const potrosenoPosl = poslednja ? Math.min(1, (poslednja.visinaZauzeta + OKRAJAK) / tabla[1]) : 0;
-    const visak = n ? 1 - potrosenoPosl : 0;
-    const zaNaplatu = !n ? 0 : visak > 0.5 ? (n - 1) + potrosenoPosl : n;
+    const n = table.length;
+    // ostaci posle giljotinskog kroja: pojas ispod traka (cela dužina table), desno od svake trake, iznad delova u kolonama
+    const ostaci = [];
+    table.forEach((t, ti) => {
+        const dole = tabla[1] - OKRAJAK - t.visinaZauzeta; if (dole > 0.5) ostaci.push({ tabla: ti, a: tabla[0], b: dole, x: 0, y: t.visinaZauzeta + OKRAJAK });
+        for (const tr of t.trake) {
+            const desno = D - tr.zauzeto + OKRAJAK; if (desno > 0.5) ostaci.push({ tabla: ti, a: desno, b: tr.visina, x: tr.zauzeto + OKRAJAK, y: tr.y + OKRAJAK });
+            for (const c of tr.kolone) if (c.slobodno > 0.5) ostaci.push({ tabla: ti, a: c.sirina, b: c.slobodno, x: c.x + OKRAJAK, y: tr.y + OKRAJAK + tr.visina - c.slobodno });
+        }
+    });
+    const jeKoristan = o => o.a >= MIN_VISAK[0] && o.b >= MIN_VISAK[1], korM2 = l => l.filter(jeKoristan).reduce((s, o) => s + o.a * o.b, 0);
+    if (n && !opc.bezAlt) {                                              // poslednja tabla: i poprečni kroj (trake preko širine) – bira se veći korisni višak
+        const z = table[n - 1], alt = slozi(z.delovi.map(d => ({ duzina: d.b, sirina: d.a, kom: 1, grain: true, naziv: d.naziv, zamena: d.zamena })), [tabla[1], tabla[0]], { bezAlt: true });
+        if (alt.table === 1) {
+            const altO = [...alt.korisni, ...alt.nekorisni].map(o => ({ tabla: n - 1, a: o.b, b: o.a, x: o.y, y: o.x })), sad = ostaci.filter(o => o.tabla === n - 1);
+            if (korM2(altO) > korM2(sad) + 1) { ostaci.splice(0, ostaci.length, ...ostaci.filter(o => o.tabla !== n - 1), ...altO); z.delovi = alt.raspored[0].map(d => ({ ...d, x: d.y, y: d.x, a: d.b, b: d.a })); }
+        }
+    }
+    for (const o of ostaci) o.koristan = jeKoristan(o);
+    const m2 = l => Math.round(l.reduce((s, o) => s + o.a * o.b, 0) / 100) / 100;
+    const korisni = ostaci.filter(o => o.koristan), nekorisni = ostaci.filter(o => !o.koristan), korisniM2 = m2(korisni);
+    const povDelova = komadi.reduce((a, k) => a + k.a * k.b, 0) / 10000, naplataM2 = Math.max(povDelova, n * P / 10000 - korisniM2);
     return {
-        table: n, tablaM2: P / 10000, povrsinaDelova: komadi.reduce((a, k) => a + k.a * k.b, 0) / 10000,
-        iskoriscenost: n ? komadi.reduce((a, k) => a + k.a * k.b, 0) / (n * P) : 0,
-        visakTable: Math.round(visak * 100) / 100, visakM2: Math.round(visak * P / 100) / 100,
-        zaNaplatu: Math.round(zaNaplatu * 100) / 100, naplacujeSeCela: !(visak > 0.5),
+        table: n, tablaM2: P / 10000, povrsinaDelova: Math.round(povDelova * 100) / 100,
+        iskoriscenost: n ? povDelova * 10000 / (n * P) : 0,
+        visakTable: Math.round(korisniM2 / (P / 10000) * 100) / 100, visakM2: korisniM2,
+        korisni, nekorisni, korisniM2, nekorisniM2: m2(nekorisni), otpadM2: Math.round((n * P / 10000 - povDelova - korisniM2) * 100) / 100, naplataM2: Math.round(naplataM2 * 100) / 100,
+        zaNaplatu: n ? Math.round(naplataM2 / (P / 10000) * 1000) / 1000 : 0, naplacujeSeCela: !korisni.length,
         nemaMesta: nemaMesta.length, komada: komadi.length, raspored: table.map(t => t.delovi)
     };
 }
@@ -82,7 +102,7 @@ export function opisTable(t) {
     const br = v => String(v).replace(".", ",");
     const dim = `${Math.round(t.tabla[0] * 10)} × ${Math.round(t.tabla[1] * 10)}`;
     const deo = `${t.table} ${t.table === 1 ? "tabla" : t.table < 5 ? "table" : "tabli"} (${dim}), iskorišćenost ${Math.round(t.iskoriscenost * 100)} %`;
-    const nap = t.naplacujeSeCela ? `naplaćuje se ${t.table} ${t.table === 1 ? "cela tabla" : "cele table"}`
-        : `naplaćuje se ${br(t.zaNaplatu)} table · višak ${br(t.visakTable)} table (${br(t.visakM2)} m²) – moguća doplata za otpad`;
+    const m = v => br((Math.round((v || 0) * 100) / 100).toFixed(2));
+    const nap = `delovi ${m(t.povrsinaDelova)} m² · korisni višak ${m(t.korisniM2)} m² (ne naplaćuje se) · nekorisni + rez ${m(t.otpadM2)} m² · za naplatu ${m(t.naplataM2)} m²`;
     return `${t.materijal} ${br(t.debljina * 10)} mm${t.reslov ? " (reslov)" : ""}: ${deo}; ${nap}`;
 }
