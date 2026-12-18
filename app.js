@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.43.0";
+const VERZIJA = "1.44.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3441,6 +3441,12 @@ async function blokoviSkice(p) {
     if (p.skice.mere) b.push({ tekst: tekstMera(p.skice.mere), vel: 20, deb: 700 });
     return b;
 }
+// PDF: široka skica se okreće za 90° (vrh skice levo) da popuni uspravnu A4 stranu – čita se kad se papir okrene ušir
+function uSirinu(im) {
+    if (!im || im.width <= im.height) return im;
+    const c = document.createElement("canvas"); c.width = im.height; c.height = im.width;
+    const g = c.getContext("2d"); g.translate(0, c.height); g.rotate(-Math.PI / 2); g.drawImage(im, 0, 0); return c;
+}
 // PDF montaže: slika „Spreda“ iz SketchUp-a, ispod svakog elementa (grupe) naziv i mere š × v × d (mm); mere šalje dodatak (1.33.0+),
 // za starije skice mere se računaju iz razmere slike (≈)
 async function frontSaMeramaSpoljnog(p) {
@@ -4541,7 +4547,7 @@ async function stampaMontaze(p, m, zadnji) {
     if (p.vrsta === "spoljni") {
         b.push(...await blokoviSkice(p));
         const fr = await frontSaMeramaSpoljnog(p).catch(() => null);
-        if (fr) b.push({ novaStrana: true }, { naslov: "Pogled spreda – mere elemenata (š × v × d, mm)", slika: fr.slika, maxH: 1300 },
+        if (fr) b.push({ novaStrana: true }, { naslov: "Pogled spreda – mere elemenata (š × v × d, mm)", slika: uSirinu(fr.slika), maxH: 1360 },
             ...(fr.priblizno ? [{ tekst: "≈ mere su približne (iz razmere slike). Za tačne mere: u SketchUp ekstenziji „🔄 Osveži skicu iz SketchUp-a“ (dodatak 1.33.0).", vel: 17 }] : []), { novaStrana: true });
         b.push({ naslov: "Elementi (grupe iz SketchUp-a)" }, { tabela: { vel: 19, zaglavlje: ["Element", "Delova (kom)", "Najveća mera (mm)"], kolone: [[640, false], [200, true], [240, true]], redovi: elementiSpoljnog(p) } });
         const dz = await dezeniSpoljnogZaPdf(p); if (dz.length) b.push({ naslov: "Dezeni" }, { dezeni: dz });
@@ -4549,13 +4555,13 @@ async function stampaMontaze(p, m, zadnji) {
     } else if (p.vrsta === "garderober") {
         const d = await podaciGarderobera(p);
         try { b.push({ slike: [await svgUSliku(crtajGarderober(d.plan, d.model, { saVratima: true }), 1000), await svgUSliku(crtajGarderober(d.plan, d.model, { saVratima: false }), 1000)], natpisi: ["Sa vratima", "Bez vrata (raspored unutra)"], maxH: 560 }); } catch (e) { }
-        try { b.push({ novaStrana: true }, { naslov: "Pogled spreda – mere elemenata (š × v, mm)", slika: await svgUSliku(crtajGarderober(d.plan, d.model, { saVratima: true, mereElemenata: true }), 1160), maxH: 1300 }, { novaStrana: true }); } catch (e) { }
+        try { b.push({ novaStrana: true }, { naslov: "Pogled spreda – mere elemenata (š × v, mm)", slika: uSirinu(await svgUSliku(crtajGarderober(d.plan, d.model, { saVratima: true, mereElemenata: true }), 1700)), maxH: 1360 }, { novaStrana: true }); } catch (e) { }
         b.push({ naslov: "Elementi (redom)" }, { tabela: { zaglavlje: ["Zid", "Element", "Širina"], kolone: [[120, false], [760, false], [200, true]], redovi: elementiGarderobera(d) } });
         napomene = d.r.napomeneIzrade || napomene;
     } else if (plan) {
         const opts = { radna: m.radna, deko: m.deko, dekoGornji: m.dekoGornji, obloga: m.obloga };
         try { b.push({ naslov: "3D skica", slika: await svgUSliku(crtajPerspektiva(plan, m.front, m.gornji, m.radna, "skica", opts), 1000), maxH: 560 }); } catch (e) { }
-        try { b.push({ novaStrana: true }, { naslov: "Pogled spreda – mere elemenata (š × v, mm)", slika: await svgUSliku(crtajSpreda(plan, m.front, m.gornji, { ...opts, mereElemenata: true }), 1160), maxH: 1300 }, { novaStrana: true }); } catch (e) { }
+        try { b.push({ novaStrana: true }, { naslov: "Pogled spreda – mere elemenata (š × v, mm)", slika: uSirinu(await svgUSliku(crtajSpreda(plan, m.front, m.gornji, { ...opts, mereElemenata: true }), 1700)), maxH: 1360 }, { novaStrana: true }); } catch (e) { }
         b.push({ naslov: "Mere prostora" }, { tabela: { vel: 19, kolone: [[480, false], [600, false]], redovi: [...mereProstora(p), ...mereFrizidera(plan)] } });
         b.push({ naslov: "Elementi (redom, s leva na desno)" }, { tabela: { vel: 19, zaglavlje: ["Zid", "Element", "Širina"], kolone: [[120, false], [760, false], [200, true]], redovi: elementiKuhinje(plan) } });
         const po = { ...OPCIJE_PLANA, ...(p.planOpcije || {}) }, ur = p.uredjaji || {}, dm = cm => cm ? String(Math.round(cm * 10)) : "?";
