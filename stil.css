@@ -625,9 +625,10 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .skica-3d-red figcaption { margin-top: 2px; }
 .skica-3d-red { margin-bottom: 10px; }.po-dezenima { margin: 4px 0 10px; border: 1px solid var(--ivica); border-radius: 10px; padding: 6px 10px; }
 .po-dezenima summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
-.pd-red { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 14px; align-items: baseline; padding: 2px 0; }
+.pd-red { display: grid; grid-template-columns: 1fr auto auto auto; gap: 4px 14px; align-items: baseline; padding: 2px 0; }
 .pd-red small { opacity: .7; }
 .pd-iznos { text-align: right; min-width: 7.5em; white-space: nowrap; }
+.pd-cena { min-width: 7em; opacity: .85; }
 .pd-zaglavlje { font-size: .8rem; opacity: .7; border-bottom: 1px solid var(--ivica); }
 .pd-dezen { border-bottom: 1px solid var(--ivica); padding: 6px 0; }
 .pd-naslov { font-weight: 700; color: var(--zlato, #d9a441); }
@@ -635,5 +636,5 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .pd-traka { padding-left: 26px; font-size: .9rem; }
 .pd-podnaslov { font-size: .9rem; opacity: .85; }
 .pd-ukupno { border-top: 2px solid var(--ivica); margin-top: 4px; padding-top: 6px; }
-@media (max-width: 600px) { .pd-red { grid-template-columns: 1fr auto; } .pd-red > :nth-child(2) { display: none; } }
+@media (max-width: 600px) { .pd-red { grid-template-columns: 1fr auto; } .pd-red > :nth-child(3) { display: none; } .pd-cena { grid-column: 1; grid-row: 2; text-align: left; min-width: 0; font-size: .8em; } .pd-cena:empty { display: none; } }
 .pd-tabla { display: block; padding-left: 12px; font-size: .82rem; opacity: .8; }

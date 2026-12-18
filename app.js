@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.52.0";
+const VERZIJA = "1.53.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3163,7 +3163,7 @@ function urediSkicu(p, x, posle) {
     osvezi();
 }
 // ekran: skica iz SketchUp-a – perspektiva gore krupno, bočno dole levo, spreda dole desno; klik na sliku: zum i okretanje
-// isticanje dela na skici (prelaz mišem preko dela u „3. Dezeni“): deo zeleno, ivice sa trakom crveno; položaji delova dolaze iz SketchUp-a uz skicu
+// isticanje dela na skici (prelaz mišem preko dela u „2. Dezeni“): deo zeleno, ivice sa trakom crveno; položaji delova dolaze iz SketchUp-a uz skicu
 let skiceNaEkranu = [], izabranRed = new Set();
 const redoviDelova = new Map();   // ključ dela → red u listi „Delovi po dezenu i trake“ (za prelaz mišem preko skice)
 // prelaz mišem preko skice: deo ispod miša (najmanja ploča koja sadrži tačku) se ističe na skici, a njegov red u listi postaje zelen i lista skroluje do njega
@@ -3741,11 +3741,11 @@ function dugmadSketchup(p, { malo = false } = {}) {
 }
 window.mistUvoziDelove = async (json, ime, skiceJson) => {              // SketchUp: „Prepoznaj ručno nacrtanu kuhinju“ (+ skica: 3D, spreda, odozgo sa kotama)
     try { const delovi = JSON.parse(json); let skice = null; try { skice = skiceJson ? JSON.parse(skiceJson) : null; } catch (e) { }
-        const p = await noviSpoljni(ime || "Kuhinja iz SketchUp-a", delovi, "SketchUp model", skice); poruka(`Prepoznato ${delovi.length} delova iz modela.`); location.hash = `#/p/${p.id}/delovi`;
+        const p = await noviSpoljni(ime || "Kuhinja iz SketchUp-a", delovi, "SketchUp model", skice); poruka(`Prepoznato ${delovi.length} delova iz modela.`); location.hash = `#/p/${p.id}/dezeni`;
         if (podesavanja().githubToken && window.sketchup && window.sketchup.posalji_skp) setTimeout(() => posaljiSkp(p), 1500); }   // ceo model ide uz projekat (drugi računar ga uvozi)
     catch (e) { poruka("Model nije prepoznat: " + e.message); }
 };
-const KORACI_S = [["podaci", "1. Projekat"], ["delovi", "2. Delovi"], ["dezeni", "3. Dezeni"], ["ponuda", "4. Ponuda"]];
+const KORACI_S = [["podaci", "1. Projekat"], ["dezeni", "2. Dezeni"], ["delovi", "3. Okov"], ["ponuda", "4. Ponuda"]];   // ključ „delovi“ ostaje zbog starih linkova, sekcija je Okov
 // 🔄 zamena dezena u projektu iz SketchUp-a: delovi tog materijala dobijaju novi dezen, kant trake se same preimenuju u trake novog dezena
 function novaTrakaZa(stara, d) {
     const n = String(stara || "").toLowerCase(), vrsta = /abs/.test(n) ? "ABS" : "PVC", sir = /\b4[23]\b|\/4[23]|4[23]\s*x/.test(n) ? 42 : 22;   // stara traka → jedna od tri trake novog dezena
@@ -3822,7 +3822,7 @@ async function karticaOkovaSpoljnog(p) {
         r.nemaCene.length ? h("p", { class: "sitno" }, "Bez cene: " + r.nemaCene.join(", ")) : null,
         h("button", { class: "glavno", onclick: () => otvoriPravilaOkova(() => prikazi()) }, "⚙ Pravila prepoznavanja okova"));
 }
-// ===== Kuhinja iz SketchUp-a: 3. Dezeni – po ulogama delova (korpus, frontovi donji/gornji, deko, radna, leđa, ostalo), kant korpusa/fronta, zamena traka =====
+// ===== Kuhinja iz SketchUp-a: 2. Dezeni – po ulogama delova (korpus, frontovi donji/gornji, deko, radna, leđa, ostalo), kant korpusa/fronta, zamena traka =====
 const ULOGE_S = [["korpus", "Korpus"], ["frontD", "Frontovi donji"], ["frontG", "Frontovi gornji"], ["deko", "Deko (maske, lajsne, cokla)"], ["radna", "Radna ploča"], ["hdf", "Leđa (HDF)"], ["ostalo", "Ostali delovi (dodato u SketchUp-u)"]];
 const nz = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "dj");
 const sifraIz = ime => String(ime || "").split(" - ")[0].trim();
@@ -4014,10 +4014,11 @@ async function ekranSpoljni(p, korak) {
     else if (korak === "delovi") {
         const delovi = p.delovi || [], mat = [...new Set(delovi.map(d => d.materijal || "(bez materijala)"))], sp = spojeniPregled(delovi);
         telo = h("div", {}, await karticaSkice(p),
-            h("p", { class: "opis" }, `Izvor: ${p.izvor || "–"} · ${delovi.length} vrsta delova, ${delovi.reduce((a, d) => a + d.kol, 0)} komada. Okov se računa po pravilima prepoznavanja (ispod), dezen svakog materijala može da se zameni.`),
+            h("p", { class: "opis" }, `Izvor: ${p.izvor || "–"} · ${delovi.length} vrsta delova, ${delovi.reduce((a, d) => a + d.kol, 0)} komada. Ovde je sve za okov: pravila prepoznavanja, artikli, količine i cene.`),
             sp.komada ? h("p", { class: "opis upozorenje" }, `🔗 Spojeni delovi 36 mm: ${sp.komada} kom – svaki se pravi od 2 iverice po 18 mm (u krojnoj listi ${sp.komada * 2} kom, napomena „SPOJITI“). Kant ABS 2/42 u dezenu iverice: ${String(sp.kantM).replace(".", ",")} m.`) : null,
             await karticaOkovaSpoljnog(p),
-            h("p", { class: "sitno" }, "📋 Delovi po dezenu i trake na svakoj ploči: korak „3. Dezeni“."));
+            h("section", { class: "karta" }, h("h2", {}, "🔩 Okov projekta – artikli, količine i cene"), karticaOkova(p, p.ceneOpcije = opcijeCene(p), () => sacuvaj())),
+            h("p", { class: "sitno" }, "📋 Delovi po dezenu i trake na svakoj ploči: korak „2. Dezeni“."));
     } else {
         const r = await obracunSpoljnog(p), m = materijal(p, await dezeni()), co = p.ceneOpcije = opcijeCene(p);
         const prer = () => { sacuvaj(); prikazi(); };
@@ -4223,23 +4224,23 @@ function poDezenimaObracun(r) {
     for (const s of st) if (s.grupa === "Kant") { const g = (s.sifra && [...grupe.values()].find(g => g.sifra === s.sifra)) || [...grupe.values()].filter(g => g.sifra && kantUDezenu(s.naziv, g.sifra)).sort((a, b) => b.sifra.length - a.sifra.length)[0]; (g ? g.trake : ostale).push(s); }
     if (!grupe.size && !ostale.length) return null;
     const zb = a => a.reduce((x, s) => x + s.iznos, 0);
-    const linija = (s, klasa) => h("div", { class: "pd-red " + klasa }, h("span", {}, s.naziv, h("small", {}, ` ${kol(s.kol)} ${s.jed} × ${n0(s.cena)} Din`)), h("span", { class: "pd-iznos" }, n0(s.iznos) + " Din"), h("b", { class: "pd-iznos" }, n0(s.iznos * kz) + " Din"));
+    const linija = (s, klasa) => h("div", { class: "pd-red " + klasa }, h("span", {}, s.naziv, h("small", {}, ` ${kol(s.kol)} ${s.jed}`)), h("span", { class: "pd-iznos pd-cena" }, `${n0(s.cena)} Din/${s.jed}`), h("span", { class: "pd-iznos" }, n0(s.iznos) + " Din"), h("b", { class: "pd-iznos" }, n0(s.iznos * kz) + " Din"));
     const m2 = v => (Math.round((v || 0) * 100) / 100).toLocaleString("sr-RS", { minimumFractionDigits: 2 });
     const statistika = sifra => (r.table || []).filter(t => t.table > 0 && t.dezen && t.dezen.s === sifra).map(t => h("div", { class: "pd-red pd-tabla" }, h("span", {},
         `📐 ${t.table} ${t.table === 1 ? "tabla" : t.table < 5 ? "table" : "tabli"} (${m2(t.table * t.tablaM2)} m²) · delovi ${m2(t.povrsinaDelova)} m² · korisni višak ${m2(t.korisniM2)} m² (ne naplaćuje se) · nekorisni + rez ${m2(t.otpadM2)} m² · iskorišćenje ${Math.round(t.iskoriscenost * 100)} % · za naplatu ${m2(t.naplataM2)} m²`,
         t.korisni && t.korisni.length ? h("small", {}, ` · korisni: ${t.korisni.map(o => `${Math.round(o.a * 10)}×${Math.round(o.b * 10)}`).join(", ")}`) : null)));
     const blok = (naslov, ploce, trake, sifra) => { const z = zb(ploce) + zb(trake);
-        return h("div", { class: "pd-dezen" }, h("div", { class: "pd-red pd-naslov" }, h("span", {}, naslov), h("span", { class: "pd-iznos" }, n0(z) + " Din"), h("b", { class: "pd-iznos" }, n0(z * kz) + " Din")),
+        return h("div", { class: "pd-dezen" }, h("div", { class: "pd-red pd-naslov" }, h("span", {}, naslov), h("span", { class: "pd-cena" }), h("span", { class: "pd-iznos" }, n0(z) + " Din"), h("b", { class: "pd-iznos" }, n0(z * kz) + " Din")),
             ...(sifra ? statistika(sifra) : []),
             ...ploce.map(s => linija(s, "pd-ploca")),
             trake.length ? h("div", { class: "pd-red pd-podnaslov" }, h("span", {}, `🎗 Trake: ${kol(trake.reduce((a, s) => a + s.kol, 0))} m`)) : null,
             ...trake.map(s => linija(s, "pd-traka"))); };
     const sve = [...grupe.values()];
     return h("details", { class: "po-dezenima", open: true }, h("summary", {}, `Po dezenima (${sve.length}) – m², trake i cena za naplatu`),
-        h("div", { class: "pd-red pd-zaglavlje" }, h("span", {}, "Dezen / stavka"), h("span", { class: "pd-iznos" }, "materijal"), h("span", { class: "pd-iznos" }, `za naplatu (+${r.procenat}%)`)),
+        h("div", { class: "pd-red pd-zaglavlje" }, h("span", {}, "Dezen / stavka"), h("span", { class: "pd-iznos pd-cena" }, "osnovna cena"), h("span", { class: "pd-iznos" }, "materijal"), h("span", { class: "pd-iznos" }, `za naplatu (+${r.procenat}%)`)),
         ...sve.map(g => blok((g.sifra ? g.sifra + " – " : "") + String(g.ploce[0].naziv).replace(/^[^:]*:\s*/, "").replace(g.sifra + " ", "").replace(" " + g.sifra, "").trim(), g.ploce, g.trake, g.sifra)),
         ostale.length ? blok("Trake (nisu vezane za dezen)", [], ostale) : null,
-        h("div", { class: "pd-red pd-naslov pd-ukupno" }, h("span", {}, "Ukupno pločasti sa kantom"), h("span", { class: "pd-iznos" }, n0(zb(sve.flatMap(g => [...g.ploce, ...g.trake])) + zb(ostale)) + " Din"), h("b", { class: "pd-iznos" }, n0((zb(sve.flatMap(g => [...g.ploce, ...g.trake])) + zb(ostale)) * kz) + " Din")));
+        h("div", { class: "pd-red pd-naslov pd-ukupno" }, h("span", {}, "Ukupno pločasti sa kantom"), h("span", { class: "pd-cena" }), h("span", { class: "pd-iznos" }, n0(zb(sve.flatMap(g => [...g.ploce, ...g.trake])) + zb(ostale)) + " Din"), h("b", { class: "pd-iznos" }, n0((zb(sve.flatMap(g => [...g.ploce, ...g.trake])) + zb(ostale)) * kz) + " Din")));
 }
 function karticaObracuna(r, co, promena, ...dodatak) {
     const f = r.fin || {}, n0 = v => Math.round(v || 0).toLocaleString("sr-RS");
@@ -4926,7 +4927,7 @@ async function uveziPaket(d, zadrziId = false) {
 async function uveziFajl(f) {
     if (!f) return;
     if (/\.csv$/i.test(f.name)) {                                         // krojna lista iz OpenCutList-a → projekat „Iz SketchUp-a / CSV“
-        try { const delovi = deloviIzCsv(await f.text()); const p = await noviSpoljni(f.name.replace(/\.csv$/i, ""), delovi, "CSV (OpenCutList)"); poruka(`Učitano ${delovi.length} delova iz krojne liste.`); location.hash = `#/p/${p.id}/delovi`; }
+        try { const delovi = deloviIzCsv(await f.text()); const p = await noviSpoljni(f.name.replace(/\.csv$/i, ""), delovi, "CSV (OpenCutList)"); poruka(`Učitano ${delovi.length} delova iz krojne liste.`); location.hash = `#/p/${p.id}/dezeni`; }
         catch (e) { poruka("CSV nije učitan: " + e.message); }
         return;
     }
@@ -4935,7 +4936,7 @@ async function uveziFajl(f) {
         try { const p = await noviSpoljni(paket.ime || f.name.replace(/(\.mist-skp)?\.json$/i, ""), paket.delovi || [], "SketchUp model (.json)", paket.skice || null);
             const ost = (paket.ostalo || []).map(d => d.naziv).filter(Boolean);
             poruka(`Prepoznato ${(paket.delovi || []).length} vrsta ploča iz SketchUp modela` + (ost.length ? ` (van krojne liste: ${[...new Set(ost)].join(", ")})` : "") + ".");
-            location.hash = `#/p/${p.id}/delovi`; }
+            location.hash = `#/p/${p.id}/dezeni`; }
         catch (e) { poruka("Model nije prepoznat: " + e.message); }
         return;
     }
