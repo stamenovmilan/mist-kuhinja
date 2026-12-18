@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.51.0";
+const VERZIJA = "1.52.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3957,6 +3957,7 @@ async function korakDezeniSpoljni(p) {
         const opis = h("div", { class: "deo-trake-tekst" },
             h("div", {}, h("span", {}, d.naziv + (d.element ? " · " + d.element : "")), h("span", { class: "sitno" }, `  ${d.kol} × ${Math.round(d.duzina * 10)}×${Math.round(d.sirina * 10)}×${Math.round(d.debljina * 10)}mm`)),
             h("div", { class: "deo-dezen" }, "🎨 " + (d.materijal || "(bez materijala)")),
+            (() => { const dz0 = dezenPoImenu(d.materijal || "", svi), dm = Math.round(d.debljina * 10); return dz0 && dz0.d && !jeSpojen(d) && Math.abs(dm - dz0.d) > 0.5 ? h("small", { class: "upozorenje" }, `⚠ debljina dela ${dm} mm, a ploča je ${dz0.d} mm – proverite u SketchUp modelu (kroji se sa pločom ${dz0.d} mm)`) : null; })(),
             jeSpojen(d) ? h("small", { class: "sitno" }, "🔗 spojiti 2 × 18 mm") : null,
             h("div", { class: "deo-trake-iv" }, ...IV.map(s => h("span", { class: k[s] ? (drugaBoja(k[s], d.materijal) ? "traka-druga" : "traka-ista") : "sitno" }, `${NAZ_IV[s]}: ${k[s] || "–"}`))));
         const uredi = h("button", { class: "kroj-dugme", onclick: () => {

@@ -70,12 +70,13 @@ export function tablePoMaterijalu(krojna, dezenZa = () => null, mere = {}) {
     const grupe = new Map();
     for (const r of krojna || []) {
         if (r.radna || /radna plo/i.test(r.materijal || "") || /^radna$/i.test(r.materijal || "")) continue;
-        const k = `${r.materijal}|${r.debljina}`;
+        const k = String(r.materijal);                                  // isti materijal = iste table (deo pogrešne debljine u modelu ne pravi posebnu tablu, kao Wintable)
         if (!grupe.has(k)) grupe.set(k, []);
         grupe.get(k).push(r);
     }
-    return [...grupe.entries()].map(([k, l]) => {
-        const [materijal, deb] = k.split("|"), d = dezenZa(materijal, Number(deb));
+    return [...grupe.entries()].map(([materijal, l]) => {
+        const brD = new Map(); for (const r of l) brD.set(r.debljina, (brD.get(r.debljina) || 0) + (r.kom || 1));
+        const deb = [...brD].sort((a, b) => b[1] - a[1])[0][0], d = dezenZa(materijal, Number(deb));
         const mr = (mere || {})[materijal];                             // ploča iz reslova (mera u mm iz pregleda krojne liste)
         const tabla = mr ? [mr[0] / 10, mr[1] / 10] : d && d.tabla && d.tabla[0] ? [d.tabla[0] / 10, d.tabla[1] / 10] : [280, 207];
         return { materijal, debljina: Number(deb), tabla, dezen: d, reslov: !!mr, ...slozi(l, tabla) };
@@ -85,11 +86,13 @@ export function tablePoMaterijalu(krojna, dezenZa = () => null, mere = {}) {
 // Obračun po tablama: stavke „Ploče“ (m², sa 15 % otpada) tog dezena se preračunaju na broj tabli za naplatu
 export function primeniTable(stavke, table) {
     if (!stavke || !table || !table.length) return stavke;
-    for (const t of table) {
-        const d = t.dezen; if (!d || d.j !== "m²") continue;
+    const poDezenu = new Map();                                          // više grupa istog dezena: naplata se sabira
+    for (const t of table) { const d = t.dezen; if (!d || d.j !== "m²") continue; const k = d.s + "|" + d.n; const z = poDezenu.get(k); if (z) z.naplataM2 += t.naplataM2 ?? t.zaNaplatu * t.tablaM2; else poDezenu.set(k, { dezen: d, naplataM2: t.naplataM2 ?? t.zaNaplatu * t.tablaM2 }); }
+    for (const t of poDezenu.values()) {
+        const d = t.dezen;
         const st = stavke.filter(s => s.grupa === "Ploče" && s.jed === "m²" && (s.naziv.includes(d.n) || s.naziv.includes(d.s + " ")));
         if (!st.length) continue;
-        const zbir = st.reduce((a, s) => a + s.kol, 0), cilj = t.zaNaplatu * t.tablaM2;
+        const zbir = st.reduce((a, s) => a + s.kol, 0), cilj = t.naplataM2;
         if (!(zbir > 0)) continue;
         const k = cilj / zbir;
         for (const s of st) { s.kol = Math.round(s.kol * k * 100) / 100; s.iznos = s.kol * s.cena; s.poTablama = true; }

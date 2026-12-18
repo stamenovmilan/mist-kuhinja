@@ -141,9 +141,9 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     }
     // kant po traci: ivice dužine (d1, d2) = dužina dela, ivice širine (s1, s2) = širina dela
     const kant = new Map();
-    for (const d of delovi) for (const [k, v] of Object.entries(jeSpojen(d) ? kantSpojenog(d) : d.kant || {})) if (v) kant.set(v, (kant.get(v) || 0) + (k[0] === "d" ? d.duzina : d.sirina) * d.kol / 100);
+    for (const d of delovi) for (const [k, v] of Object.entries(jeSpojen(d) ? kantSpojenog(d) : d.kant || {})) if (v) { const kk = v + "\u0001" + ((dezenZa(d.materijal || "") || {}).s || ""); kant.set(kk, (kant.get(kk) || 0) + (k[0] === "d" ? d.duzina : d.sirina) * d.kol / 100); }   // traka po ploči na kojoj je (kao Wintable)
     const KN = o.kant || {};
-    for (const [ime, m] of kant) { const n = norm(ime), cena = /pvc/.test(n) ? (KN.pvc || 100) : /2\/42|42/.test(n) ? (KN.abs242 || 400) : (KN.abs || 200); dodaj("Kant", ime, m, "m", cena); }
+    for (const [kk, m] of kant) { const [ime, sfP] = kk.split("\u0001"), dzP = sfP ? { s: sfP } : null, n = norm(ime), cena = /pvc/.test(n) ? (KN.pvc || 100) : /2\/42|42/.test(n) ? (KN.abs242 || 400) : (KN.abs || 200); dodaj("Kant", ime, m, "m", cena, undefined, dzP ? { sifra: dzP.s } : undefined); }
     // okov po pravilima + ručne izmene i dodatni artikli (🔩 Okov)
     const okov = new Map(okovIzDelova(delovi, o.pravilaOkova, o.pravilaSifre).map(x => [x.artikal, { ...x }]));
     // opcije projekta (⚙ Opcije): push umesto ručica, LED, aspirator, sudopera, pop-up šuko – pre ručnih izmena okova
