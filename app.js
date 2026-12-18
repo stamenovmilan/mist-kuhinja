@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.54.0";
+const VERZIJA = "1.55.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3928,6 +3928,21 @@ async function korakDezeniSpoljni(p) {
         }
         dz.kantFronta = v; await projekti.sacuvaj(p); poruka(`Kant frontova: ${v === "pvc" ? "PVC 0,5" : "ABS 2/22"} (${n} vrsta delova)`); posle();
     };
+    // vrh koraka: svaki dezen iz projekta (kom, m²) sa trakama koje su na njegovim pločama (metri) – dodir na dezen ga menja, dodir na traku je menja svuda
+    const spisakDezenaITraka = () => {
+        const grupe = new Map();
+        delovi.forEach((d, i) => { if (jeOgledalo(d)) return; const m = d.materijal || "(bez materijala)"; if (!grupe.has(m)) grupe.set(m, { idx: [], m2: 0, trake: new Map() }); const g = grupe.get(m); g.idx.push(i); g.m2 += d.duzina * d.sirina * (d.kol || 1) / 10000;
+            for (const [s, k] of Object.entries(d.kant || {})) if (k) g.trake.set(k, (g.trake.get(k) || 0) + (s[0] === "d" ? d.duzina : d.sirina) * (d.kol || 1) / 100); });
+        const br = v => String(Math.round(v * 10) / 10).replace(".", ",");
+        return h("section", { class: "karta spisak-dezena" }, h("h2", {}, `🎨 Dezeni i trake u projektu (${grupe.size})`),
+            ...[...grupe].sort((a, b) => b[1].m2 - a[1].m2).map(([m, g]) => { const d = dezenPoImenu(m, svi);
+                return h("div", { class: "sd-dezen" },
+                    h("div", { class: "izbor-rez", onclick: () => birac(imeMat(m), g.idx, TIPOVI_PLOCE.map(([k]) => k)) }, d ? h("img", { src: d.img || "ikone/logo.png", alt: "" }) : h("div", { class: "bez-slike" }),
+                        h("div", { style: "min-width:0" }, h("b", { style: "font-size:.85rem" }, imeMat(m)), h("span", { class: "sitno", style: "display:block" }, `${kom(g.idx)} kom · ${br(g.m2)} m² delova`)), h("span", { class: "sitno" }, "Zameni ›")),
+                    g.trake.size ? h("div", { class: "sd-trake" }, ...[...g.trake].sort((a, b) => b[1] - a[1]).map(([k, mm]) => h("div", { class: "el-red", style: "cursor:pointer", onclick: () => zameniTraku(k) },
+                        h("span", { class: "sd-boja", style: `background:${d && kantUDezenu(k, d.s) ? "#123a8c" : /abs/i.test(k) ? "#b3261e" : "#ff8f8f"}` }), h("span", { style: "flex:1" }, k), h("span", { class: "sitno" }, br(mm) + " m ›"))))
+                        : h("p", { class: "sitno sd-trake" }, "bez traka")); }));
+    };
     // sve trake u projektu (metri) – zamena jedne trake drugom svuda
     const trakeM = new Map();
     for (const d of delovi) for (const [s, k] of Object.entries(d.kant || {})) if (k) trakeM.set(k, (trakeM.get(k) || 0) + (s[0] === "d" ? d.duzina : d.sirina) * (d.kol || 1) / 100);
@@ -3996,14 +4011,13 @@ async function korakDezeniSpoljni(p) {
         ogl.length ? h("p", { class: "opis" }, `◩ Ogledalo (posebna stavka u obračunu, ${podesavanja().cenaOgledalaEur || 56} €/m²): ` + ogl.map(d => `${d.naziv} ${d.kol > 1 ? d.kol + " × " : ""}${mm(d)}`).join(", ")) : null,
         izost.length ? h("details", { class: "detalji" }, h("summary", {}, `⚠ Nisu uvučeni (${izost.reduce((a, d) => a + (d.kol || 1), 0)} kom) – materijal nije dezen iz cenovnika, ne obračunavaju se`),
             ...izost.map(d => h("div", { class: "sitno" }, `${d.naziv}${d.element ? " · " + d.element : ""} ${d.kol || 1} × ${mm(d)} – ${d.materijal || "(bez materijala)"}`))) : null,
-        h("p", { class: "opis" }, "Dezen se menja za sve delove iste uloge (prepoznato po nazivu dela i elementa)." + (window.sketchup ? " Izmena se odmah radi i u otvorenom SketchUp modelu." : "")),
+        spisakDezenaITraka(),
+        h("p", { class: "opis" }, "✎ Promena dezena po ulozi: dezen se menja za sve delove iste uloge (prepoznato po nazivu dela i elementa)." + (window.sketchup ? " Izmena se odmah radi i u otvorenom SketchUp modelu." : "")),
         h("section", { class: "karta" }, h("h2", {}, "🎨 Dezeni"), ...bez(...ULOGE_S.filter(([k]) => k !== "ostalo").map(([k, t]) => redUloge(k, t)))),
         h("section", { class: "karta" }, h("h2", {}, "🎗 Kant"),
             h("p", { class: "sitno" }, "Kant korpusa (PVC 0,5)"), h("div", { class: "cipovi" }, cip("boja korpusa", (dz.kantKorpusa || "korpus") !== "front", () => kantKorpusa("korpus")), cip("u dezenu fronta", dz.kantKorpusa === "front", () => kantKorpusa("front"))),
             h("p", { class: "sitno" }, "Kant frontova"), h("div", { class: "cipovi" }, cip("ABS 2/22", (dz.kantFronta || "abs") === "abs", () => kantFronta("abs")), cip("PVC 0,5", dz.kantFronta === "pvc", () => kantFronta("pvc"))),
-            h("details", { class: "detalji" }, h("summary", {}, `Sve trake (${trakeM.size}) – dodirnite traku da je zamenite`),
-                ...[...trakeM].sort((a, b) => b[1] - a[1]).map(([k, m]) => h("div", { class: "el-red", style: "cursor:pointer", onclick: () => zameniTraku(k) }, h("span", { style: "flex:1" }, k), h("span", { class: "sitno" }, String(Math.round(m * 10) / 10).replace(".", ",") + " m ›"))))),
-        redUloge("ostalo", "Ostali delovi (dodato u SketchUp-u)"),
+            h("p", { class: "sitno" }, "Pojedinačnu traku menjate dodirom na nju u spisku „Dezeni i trake u projektu“ (na vrhu).")),
         h("h2", {}, "📋 Delovi po dezenu i trake"),
         h("p", { class: "sitno" }, "Trake su kako su u SketchUp modelu. „✎ Trake“ – izbor trake za svaku ivicu (svetlo = traka boje ploče, ljubičasto = traka druge boje, isprekidano = bez trake); izmena ide i u otvoreni SketchUp model. Prelaz mišem (ili dodir) preko dela ga ističe na skici: korpus svetlo zeleno, ploča svetlo plavo, kant u dezenu ploče tamno plavo, kant druge boje svetlo crveno (PVC) ili tamno crveno (ABS)."),
         window.sketchup && window.sketchup.osvezi_skicu ? h("button", { class: "kroj-dugme", onclick: () => { projekatZaSkicu = p.id; poruka("🔄 Pravim skicu u SketchUp-u…"); window.sketchup.osvezi_skicu(""); } }, "🔄 Osveži skicu iz SketchUp-a" + (p.skice && p.skice.polozaj ? "" : " (za obeležavanje ploča)")) : null,
