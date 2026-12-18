@@ -849,8 +849,9 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         const { x0, x1, y0, y1, z0, z1 } = b;
         for (const f of [[[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
             [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]], [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]])
-            s.el("polygon", { points: tp(f), fill: "rgba(29,158,117,.22)", stroke: "#0f8a5f", "stroke-width": 3, "stroke-linejoin": "round" }, null, g);
+            s.el("polygon", { points: tp(f), fill: "rgba(140,225,140,.30)", stroke: "#3c9a3c", "stroke-width": 2, "stroke-linejoin": "round" }, null, g);
     }
+    s.mistT = T; s.mistKutije = kutije;                                      // za isticanje ploče u aplikaciji (lista ploča u Dezenima)
     return s;
 }
 

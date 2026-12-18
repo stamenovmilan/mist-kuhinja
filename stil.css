@@ -604,4 +604,13 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .deo-oblacic-kant { color: #ff8a89; font-weight: 600; }.traka-crvena-l { color: #ff8a89; font-weight: 600; }
 .deo-oblacic-korpus { display: block; width: 100%; max-height: 260px; margin: 4px 0; background: #fff; border-radius: 6px; }
 .ploce-grupa { border-top: 1px solid var(--ivica); padding: 4px 0; }
-.ploce-grupa > summary { cursor: pointer; font-weight: 600; padding: 6px 2px; color: #f0c76a; }
+.ploce-grupa > summary { cursor: pointer; font-weight: 600; padding: 6px 2px; color: #f0c76a; }.skica-kontejner { position: relative; }
+.skica-info { position: absolute; z-index: 6; pointer-events: none; max-width: min(320px, 58%); box-sizing: border-box; background: rgba(20,16,12,.93); color: #f1efe8; border: 2px solid #2b7bd0; border-radius: 10px; padding: 6px 9px; font-size: .76rem; line-height: 1.35; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.skica-strelica { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; overflow: visible; }
+.si-dezen { color: #f0c76a; font-weight: 600; }
+.si-naslov { margin-top: 3px; font-weight: 600; }
+.si-kant { display: flex; align-items: center; gap: 5px; }
+.si-boja { flex: 0 0 auto; width: 16px; height: 6px; border: 1px dashed #777; border-radius: 2px; }
+.si-legenda { margin-top: 4px; font-size: .68rem; color: #c9c4b8; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
+.si-legenda i { display: inline-block; width: 12px; height: 8px; border: 1px solid transparent; border-radius: 2px; }
+.skica-garderober svg { max-height: 46vh; }.skica-info { text-align: left; }
