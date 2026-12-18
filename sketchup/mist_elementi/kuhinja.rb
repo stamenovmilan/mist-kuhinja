@@ -560,7 +560,9 @@ Nova verzija je učitana (restart nije potreban).")
           end
         end
       end
-      skupi.call(model.entities, Geom::Transformation.new, nil)
+      izabrana = model.selection.grep(Sketchup::Group).select { |e| !e.get_attribute("mist", "prostor_projekat").to_s.empty? }
+      if izabrana.empty? then skupi.call(model.entities, Geom::Transformation.new, nil)
+      else izabrana.each { |e| skupi.call(e.entities, e.transformation, e.material) } end   # izabrana skica prostora: samo ona (može ih biti više u modelu)
       # pločice: vertikalne površine sa materijalom čije ime sadrži „pločice“ (ili keramika / tile) – nisu zid, iz njih se čitaju mere pločica
       plocica = ->(m) { m && "#{m.display_name} #{m.name}" =~ /plo[čc]ic|keramik|tile/i }
       kand = []; plk = []
@@ -582,8 +584,14 @@ Nova verzija je učitana (restart nije potreban).")
         c = Geom::Point3d.new(k[:pts].sum(&:x) / k[:pts].size, k[:pts].sum(&:y) / k[:pts].size, 0)
         (Geom::Vector3d.new(cx - c.x, cy - c.y, 0) % k[:n]) > 0
       end
-      unutra = kand.select(&ka_sredini)
-      plk = plk.select(&ka_sredini)
+      unutrasnji = ka_sredini
+      siroki = kand.select { |k| k[:pts].map { |q| q.x * k[:n].y - q.y * k[:n].x }.minmax.then { |a, b| cm.(b - a) >= 50 } }
+      if !siroki.empty? && siroki.all? { |k| (k[:n] % siroki[0][:n]).abs > 0.99 }          # samo jedan zid (ravna kuhinja): unutrašnja strana gleda ka kameri
+        kv = model.active_view.camera.direction; kv = Geom::Vector3d.new(kv.x, kv.y, 0)
+        unutrasnji = ->(k) { (k[:n] % kv) < 0 } if kv.valid? && kv.length > 0.01
+      end
+      unutra = kand.select(&unutrasnji)
+      plk = plk.select(&unutrasnji)
       # zidovi: lica iste ravni (ista normala i udaljenost) se spajaju
       grupe = {}
       unutra.each do |k|
@@ -683,8 +691,108 @@ Nova verzija je učitana (restart nije potreban).")
       UI.messagebox("Analiza prostora nije uspela:\n#{e.message}")
     end
 
-    def uvezi_sa_githuba
-      lista = (github("/contents/projekti") || []).select { |f| f["name"].to_s.end_with?(".mist") }
+    # ---------- skica prostora iz mera (aplikacija → SketchUp, samo na dugme u koraku Mere) ----------
+    # Crta se tako da je analiza prostora posle prepozna (i na drugom računaru): zidovi 10 cm (unutrašnja lica tačno na meri),
+    # prozori kao otvori, pločice (materijal „Pločice“ ispred zida), natpisi sa strelicom („voda i odvod“, „tro“/„mono“, „220 aspirator“, „led 220…“).
+    # paket: { id, naziv, visina, debljina, zidovi: [{ uloga, duzina, otvori:[{x0,x1,z0,z1}], plocice:{od,do,debljina}, oznake:[{tekst,x,z}] }] } – sve u cm
+    PRAVAC_ULOGE = { "levi" => [0, 1], "ceoni" => [1, 0], "desni" => [0, -1], "prednji" => [-1, 0] }
+    def nacrtaj_prostor(paket)
+      model = Sketchup.active_model
+      zidovi = (paket["zidovi"] || []).select { |z| z["duzina"].to_f > 0 }
+      raise "Nema zidova u merama." if zidovi.empty?
+      h = [paket["visina"].to_f, 150].max; t = (paket["debljina"] || 10).to_f
+      v3 = ->(a) { Geom::Vector3d.new(a[0], a[1], 0) }
+      # unutrašnji uglovi (lanac zidova: svaki sledeći počinje na kraju prethodnog), u cm
+      d = zidovi.map { |z| PRAVAC_ULOGE[z["uloga"]] || [1, 0] }
+      n = d.map { |a| [a[1], -a[0]] }                                    # normala ka prostoriji (desno od pravca)
+      p = [[0.0, 0.0]]
+      zidovi.each_with_index { |z, i| p << [p[i][0] + d[i][0] * z["duzina"].to_f, p[i][1] + d[i][1] * z["duzina"].to_f] }
+      q = p.each_with_index.map do |a, i|                                # spoljna strana zida (debljina t)
+        nn = [n[[i - 1, 0].max], n[[i, n.size - 1].min]].uniq
+        [a[0] - t * nn.sum { |x| x[0] }, a[1] - t * nn.sum { |x| x[1] }]
+      end
+      # pod: pravougaonik oko zidova; ravna kuhinja: 300 cm u prostoriju
+      xs = p.map { |a| a[0] }; ys = p.map { |a| a[1] }
+      x0, x1 = xs.minmax; y0, y1 = ys.minmax
+      if x1 - x0 < 1
+        if n[0][0] > 0 then x1 = x0 + 300 else x0 = x1 - 300 end
+      end
+      if y1 - y0 < 1
+        if n[0][1] > 0 then y1 = y0 + 300 else y0 = y1 - 300 end
+      end
+      # pored postojećeg crteža (ništa se ne briše): 2 m desno od svega u modelu
+      bb = model.bounds
+      lx0 = (q.map { |a| a[0] } + [x0]).min; ly0 = (q.map { |a| a[1] } + [y0]).min
+      pom = bb.valid? && !bb.empty? ? [bb.max.x.to_f * 2.54 + 200 - lx0, bb.min.y.to_f * 2.54 - ly0] : [-lx0, -ly0]
+      tc = ->(a, z = 0) { Geom::Point3d.new((a[0] + pom[0]).cm, (a[1] + pom[1]).cm, z.to_f.cm) }
+      model.start_operation("MiSt: skica prostora", true)
+      g = model.active_entities.add_group
+      g.name = "Prostor – #{paket['naziv']}"
+      g.set_attribute("mist", "prostor_projekat", paket["id"].to_s)
+      ents = g.entities
+      mz = model.materials["MiSt zid"] || model.materials.add("MiSt zid").tap { |m| m.color = Sketchup::Color.new(232, 228, 220) }
+      mp = model.materials["MiSt pod"] || model.materials.add("MiSt pod").tap { |m| m.color = Sketchup::Color.new(196, 178, 150) }
+      mpl = model.materials["Pločice"] || model.materials.add("Pločice").tap { |m| m.color = Sketchup::Color.new(170, 200, 214) }
+      # zidovi: jedna osnova (unutra p, spolja q) izvučena do plafona
+      zg = ents.add_group; zg.name = "Zidovi"; zg.material = mz
+      osn = zg.entities.add_face((p + q.reverse).map { |a| tc.(a) })
+      osn.reverse! if osn.normal.z < 0
+      osn.pushpull(h.cm)
+      # prozori: otvor kroz zid (unutrašnje i spoljno lice + špaletne)
+      zidovi.each_with_index do |z, i|
+        (z["otvori"] || []).each do |o|
+          a0 = [o["x0"].to_f, 0.5].max; a1 = [o["x1"].to_f, z["duzina"].to_f - 0.5].min
+          b0 = [o["z0"].to_f, 0.5].max; b1 = [o["z1"].to_f, h - 0.5].min
+          next if a1 - a0 < 5 || b1 - b0 < 5
+          tacka = ->(x, s) { [p[i][0] + d[i][0] * x - n[i][0] * s, p[i][1] + d[i][1] * x - n[i][1] * s] }
+          unutra = [[a0, b0], [a1, b0], [a1, b1], [a0, b1]].map { |x, zz| tc.(tacka.(x, 0), zz) }
+          spolja = [[a0, b0], [a1, b0], [a1, b1], [a0, b1]].map { |x, zz| tc.(tacka.(x, t), zz) }
+          [unutra, spolja].each { |r| (fc = zg.entities.add_face(r)) && fc.erase! }
+          4.times { |k| zg.entities.add_face(unutra[k], unutra[(k + 1) % 4], spolja[(k + 1) % 4], spolja[k]) }
+        end
+      end
+      # pod
+      pg = ents.add_group; pg.name = "Pod"; pg.material = mp
+      pf = pg.entities.add_face(tc.([x0, y0]), tc.([x1, y0]), tc.([x1, y1]), tc.([x0, y1]))
+      pf.reverse! if pf.normal.z < 0
+      # pločice (ispred zida za debljinu sa lepkom) i natpisi
+      zidovi.each_with_index do |z, i|
+        tacka = ->(x, s) { [p[i][0] + d[i][0] * x + n[i][0] * s, p[i][1] + d[i][1] * x + n[i][1] * s] }
+        pl = z["plocice"]
+        if pl && pl["do"].to_f > pl["od"].to_f
+          s = [pl["debljina"].to_f, 0.3].max; l = z["duzina"].to_f
+          tg = ents.add_group; tg.name = "Pločice"; tg.material = mpl
+          fc = tg.entities.add_face(tc.(tacka.(0, s), pl["od"]), tc.(tacka.(l, s), pl["od"]), tc.(tacka.(l, s), pl["do"]), tc.(tacka.(0, s), pl["do"]))
+          fc.reverse! if fc.normal % Geom::Vector3d.new(n[i][0], n[i][1], 0) < 0
+          (z["otvori"] || []).each do |o|                                  # pločice ne prekrivaju prozor
+            a0 = [o["x0"].to_f, 0.5].max; a1 = [o["x1"].to_f, l - 0.5].min
+            b0 = [o["z0"].to_f, pl["od"].to_f + 0.5].max; b1 = [o["z1"].to_f, pl["do"].to_f - 0.5].min
+            next if a1 - a0 < 1 || b1 - b0 < 1
+            r = tg.entities.add_face(tc.(tacka.(a0, s), b0), tc.(tacka.(a1, s), b0), tc.(tacka.(a1, s), b1), tc.(tacka.(a0, s), b1))
+            r.erase! if r
+          end
+        end
+        (z["oznake"] || []).each do |o|
+          ents.add_text(o["tekst"].to_s, tc.(tacka.(o["x"].to_f, 0.2), o["z"]), Geom::Vector3d.new(n[i][0] * 30.cm, n[i][1] * 30.cm, 20.cm))
+        end
+      end
+      # osnova za kuhinju (prvi zid, kao u analizi prostora): uvezena kuhinja ovog projekta staje tačno uz zidove
+      g.set_attribute("mist", "osnova", JSON.generate({ "zid" => "A", "pocetak" => [p[0][0] + pom[0], p[0][1] + pom[1], 0], "pravac" => d[0], "normala" => n[0] }))
+      model.commit_operation
+      # kamera gleda čeoni zid (tako analiza prostora prepoznaje uloge zidova), prostor ostaje izabran
+      c = Geom::Point3d.new(((x0 + x1) / 2 + pom[0]).cm, ((y0 + y1) / 2 + pom[1]).cm, 160.cm)
+      dub = [x1 - x0, y1 - y0].max
+      oko = Geom::Point3d.new(c.x, c.y - (dub * 1.3).cm, (h * 0.75).cm)
+      model.active_view.camera = Sketchup::Camera.new(oko, Geom::Point3d.new(c.x, c.y, (h * 0.4).cm), Z_AXIS)
+      model.selection.clear; model.selection.add(g)
+      model.active_view.zoom(g)
+      @dlg.execute_script("window.mistProstorNacrtan && window.mistProstorNacrtan(#{JSON.generate(paket['id'].to_s)})") if @dlg
+    rescue StandardError => e
+      model.abort_operation if model
+      UI.messagebox("Skica prostora nije nacrtana:\n#{e.message}")
+    end
+
+    def uvezi_sa_githuba      lista = (github("/contents/projekti") || []).select { |f| f["name"].to_s.end_with?(".mist") }
       return UI.messagebox("Na GitHub-u još nema projekata (fascikla projekti/).") if lista.empty?
       paketi = lista.first(60).map { |f| [f, JSON.parse(github("/contents/projekti/#{URI.encode_www_form_component(f['name'])}", :get, nil, true))] }
       paketi = paketi.select { |_, p| p["model"] && p["model"]["elementi"] }     # kupci (bez modela) se ne uvoze – samo kuhinje i garderoberi
@@ -1228,6 +1336,7 @@ Nova verzija je učitana (restart nije potreban).")
       @dlg.add_action_callback("github_veza") { |_c, json| github_veza_iz_aplikacije(json) }
       @dlg.add_action_callback("izaberi_korpus") { |_c, kljuc| izaberi_korpus(kljuc) }
       @dlg.add_action_callback("analiziraj_prostor") { |_c, pid| prostor_za_projekat(pid) }
+      @dlg.add_action_callback("nacrtaj_prostor") { |_c, json| t = UI.start_timer(0.2, false) { UI.stop_timer(t); nacrtaj_prostor(JSON.parse(json)) } }
       @dlg.add_action_callback("spreman") { |_c, _| javi_projekte_u_modelu; posalji_na_cekanju }
       @dlg.add_action_callback("prepoznaj_model") { |_c, _| prepoznaj_rucni_model }
       @dlg.add_action_callback("zameni_dezen") { |_c, json| zameni_dezen(JSON.parse(json)) }
@@ -1838,9 +1947,18 @@ Nova verzija je učitana (restart nije potreban).")
       out
     end
 
+    # skica prostora iz mera (nacrtaj_prostor) za ovaj projekat: osnova (prvi zid) sačuvana na grupi
+    def osnova_skice(ents, pid)
+      return nil if pid.empty?
+      g = ents.grep(Sketchup::Group).reverse.find { |e| e.get_attribute("mist", "prostor_projekat").to_s == pid }
+      g && (s = g.get_attribute("mist", "osnova")) ? JSON.parse(s) : nil
+    rescue StandardError
+      nil
+    end
     # zid kuhinje u modelu (pocetak, pravac, normala) ↔ isti zid u nacrtanom prostoru → transformacija cele kuhinje
     def postavi_na_zidove(koren, paket)
       osn = ((paket["projekat"] || {})["prostor"] || {})["osnova"]
+      osn ||= osnova_skice(Sketchup.active_model.entities, (paket["projekat"] || {})["id"].to_s)
       zm = (paket["model"]["zidovi"] || []).find { |z| z["kljuc"] == (osn || {})["zid"] }
       return unless osn && zm
       cmv = ->(a) { Geom::Point3d.new(a[0].to_f.cm, a[1].to_f.cm, (a[2] || 0).to_f.cm) }

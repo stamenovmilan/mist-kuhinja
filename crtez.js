@@ -932,8 +932,8 @@ export function crtajProstor(m, aktivna = null, potvrdjene = new Set()) {
         } }
         // voda i odvod
         if (m.voda != null && naZidu(m.vodaZid)) {
-            s.el("circle", { cx: X(m.voda), cy: y(50), r: 7, fill: "#2b7bd1", stroke: "#fff", "stroke-width": 2 });
-            s.el("text", { x: X(m.voda), y: y(50) - 12, "text-anchor": "middle", "font-size": 11, fill: "#2b7bd1" }, "voda");
+            s.el("circle", { cx: X(m.voda), cy: y(Number(m.vodaVisina ?? 50)), r: 7, fill: "#2b7bd1", stroke: "#fff", "stroke-width": 2 });
+            s.el("text", { x: X(m.voda), y: y(Number(m.vodaVisina ?? 50)) - 12, "text-anchor": "middle", "font-size": 11, fill: "#2b7bd1" }, "voda");
             kotaH(X(0), X(m.voda), y(28), "voda", m.voda);
         }
         // izvod za aspirator (na upisanoj visini od poda, inače pri vrhu zida)
@@ -946,8 +946,8 @@ export function crtajProstor(m, aktivna = null, potvrdjene = new Set()) {
         }
         // jaka struja (ploča)
         if (m.struja != null && naZidu(m.strujaZid)) {
-            s.el("rect", { x: X(m.struja) - 7, y: y(60) - 7, width: 14, height: 14, rx: 2, fill: "#e8912d", stroke: "#fff", "stroke-width": 2 });
-            s.el("text", { x: X(m.struja), y: y(60) - 12, "text-anchor": "middle", "font-size": 11, fill: "#c06d12" }, "struja");
+            s.el("rect", { x: X(m.struja) - 7, y: y(Number(m.strujaVisina ?? 60)) - 7, width: 14, height: 14, rx: 2, fill: "#e8912d", stroke: "#fff", "stroke-width": 2 });
+            s.el("text", { x: X(m.struja), y: y(Number(m.strujaVisina ?? 60)) - 12, "text-anchor": "middle", "font-size": 11, fill: "#c06d12" }, "struja");
             kotaH(X(0), X(m.struja), y(75), "struja", m.struja);
         }
         // stubovi (spreda: šrafirani pravougaonik od poda do plafona, kota položaja, širine i dubine)
@@ -1054,8 +1054,8 @@ export function crtajProstor3D(m, aktivna = null, potvrdjene = new Set()) {
         const z = naZidu(P("Zid")), o = P("Od") || 0, w = P("Sirina"), p0 = P("Parapet") || 90, p1 = Math.min(H - 25, p0 + (P("Visina") || 140));
         s.el("polygon", { points: tp([z.t(o, p0), z.t(o + w, p0), z.t(o + w, p1), z.t(o, p1)]), fill: "#dcecf7", stroke: "#5b8db3", "stroke-width": 1.5 });
     } }
-    if (m.voda != null) { const z = naZidu(m.vodaZid); tacka(z, m.voda, 50, "#2b7bd1", "voda"); kota(z.t(0, 25), z.t(m.voda, 25), "voda", m.voda, 16); }
-    if (m.struja != null) { const z = naZidu(m.strujaZid); tacka(z, m.struja, 80, "#e8912d", "struja"); kota(z.t(0, 100), z.t(m.struja, 100), "struja", m.struja); }
+    if (m.voda != null) { const z = naZidu(m.vodaZid); tacka(z, m.voda, Number(m.vodaVisina ?? 50), "#2b7bd1", "voda"); kota(z.t(0, 25), z.t(m.voda, 25), "voda", m.voda, 16); }
+    if (m.struja != null) { const z = naZidu(m.strujaZid); tacka(z, m.struja, Number(m.strujaVisina ?? 80), "#e8912d", "struja"); kota(z.t(0, 100), z.t(m.struja, 100), "struja", m.struja); }
     if (m.aspirator != null) { const z = naZidu(m.aspiratorZid), za = m.aspiratorVisina > 0 ? Math.min(m.aspiratorVisina, H - 5) : H - 45; tacka(z, m.aspirator, za, "#6d6f73", "aspirator"); kota(z.t(0, za - 20), z.t(m.aspirator, za - 20), "aspirator", m.aspirator, 16); }
     // stubovi: kvadar od poda do plafona, izlazi iz zida za dubinu stuba
     ["stub", "stub2"].filter(q => m[q + "Sirina"] > 0).forEach(q => {
