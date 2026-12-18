@@ -287,6 +287,9 @@ Object.assign(SLIKE, {
     vfVar: v => vfScena({ var_: v }),
     vfZid: (v, o) => SLIKE.zid(v, o),
     vfKraj: v => vfScena({ kraj: v }),
+    boksZidA: v => SLIKE.boksevi(v), boksZidB: v => SLIKE.boksevi(v), boksZidC: v => SLIKE.boksevi(v),
+    boksIznadProzora: v => r(2, 2, 60, 40, "#f3efe8", "#cfc6b8") + r(22, 17, 20, 24, "#cfe6f5", "#7aa7c4") + r(4, 4, 16, 10) + r(44, 4, 16, 10) + r(4, 15, 16, 18) + r(44, 15, 16, 18)
+        + (v === "da" ? r(21, 4, 22, 10, "#e9d3a8") + l(23, 12, 41, 12, "#3d2b14", 1.2) + t(32, 10.5, "boks", 5) : r(21, 4, 22, 11) + l(32, 4, 32, 15, "#3d2b14", .8) + t(32, 10.5, "vrata", 5)),
     frizZid: (v, o) => SLIKE.zid(v, o), stubZid: (v, o) => SLIKE.zid(v, o), plocaZid: (v, o) => v ? SLIKE.zid(v, o) : osnova(o && o.oblik === "U" ? "U" : "L"),
     frizKraj: v => vfScena({ kraj: v }), stubKraj: v => vfScena({ kraj: v }), plocaStrana: v => osnova("ravna", null, v),
     vfMaske: v => vfScena({ var_: "B", maske: v })

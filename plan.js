@@ -129,10 +129,11 @@ export function napraviPlan(o) {
             niz.splice(desno ? i + 1 : i, 0, e);
         }
     }
-    if (L) zidA.desno.push(element({ naziv: `Ugaoni element (slepi ugao) ${UGAO.donjiSirina}`, vrsta: "Donji ugaoni – slepi ugao", sirina: UGAO.donjiSirina,
-        frontCount: 1, slepiUgao: 1, slepoCm: UGAO.donjiSlepo, shelfCount: 1, ugao: true, slepoDesno: true }));
-    if (U) zidB.desno.push(element({ naziv: `Ugaoni element (slepi ugao) ${UGAO.donjiSirina}`, vrsta: "Donji ugaoni – slepi ugao", sirina: UGAO.donjiSirina,
-        frontCount: 1, slepiUgao: 1, slepoCm: UGAO.donjiSlepo, shelfCount: 1, ugao: true, slepoDesno: true }));
+    // ugaoni (slepi) element: slepi deo prati dubinu susednog zida – uži susedni zid (npr. 450) → slepo 450, ugaoni kraći za razliku
+    const ugaoni = sled => { const sl = Math.min(UGAO.donjiSlepo, radnaZida(sled)), w = Math.round((UGAO.donjiSirina - (UGAO.donjiSlepo - sl)) * 10) / 10;
+        return element({ naziv: `Ugaoni element (slepi ugao) ${w}`, vrsta: "Donji ugaoni – slepi ugao", sirina: w, frontCount: 1, slepiUgao: 1, slepoCm: sl, shelfCount: 1, ugao: true, slepoDesno: true }); };
+    if (L) zidA.desno.push(ugaoni("B"));
+    if (U) zidB.desno.push(ugaoni("C"));
 
     // Obavezni moduli: sudopera (+ mašina) i ploča/rerna; kod L na različitim zidovima
     const zidSudopere = L && o.sudoperaZid === "B" ? zidB : U && o.sudoperaZid === "C" ? zidC : zidA;
@@ -339,7 +340,7 @@ function plocaOdVisokog(z) {
 function zavrsi(zidovi, o) {
     for (const z of zidovi) { const dk = korpusDubinaZida(z.kljuc); if (dk < STANDARD.donjiDubina) z.donjiRed.forEach(e => { if (!e.kolona && e.tip !== "PLAKAR" && !e.visoki && !e.vertFioka && (e.dubina || STANDARD.donjiDubina) > dk) e.dubina = dk; }); }   // uža strana: plići korpusi tog zida
     const L = zidovi.length > 1;
-    const bz = Array.isArray(o.bokseviZidovi) && o.bokseviZidovi.length ? o.bokseviZidovi : o.bokseviZid && o.bokseviZid !== "svi" ? [o.bokseviZid] : null;
+    const bz = o.bokseviZid && o.bokseviZid !== "svi" ? [o.bokseviZid] : Array.isArray(o.bokseviZidovi) && o.bokseviZidovi.length ? o.bokseviZidovi : null;   // izbor u ⚙ Raspored ima prednost nad merama
     const imaBoks = z => !!z && STANDARD.boksevi && (!bz || bz.includes(z.kljuc));   // boksevi samo na izabranim zidovima
     zidovi.forEach((z, i) => { const sled = zidovi[i + 1];                          // ugao sa zidom bez bokseva: boksevi idu do fronta visećih tog zida (bez preklapanja)
         z.ugaoBezBokseva = imaBoks(z) && (z.pocetakGornji || 0) > 0 && i > 0 && !imaBoks(zidovi[i - 1]);
@@ -605,6 +606,8 @@ function okoProzora(z, o) {
         // korpusi do prozora (najbliži sa obe strane): deko maska 18 mm na strani prozora – prozor ostaje slobodan
         // maske prozora: ako iznad prozora ima korpusa – samo do njih (korpusi iznad prozora prelaze preko maski); inače do deko lajsne
         const od = Math.round((top + PROZOR_RAZMAK) * 10) / 10, vrh = od + DEKO + PROZOR_LAJSNA + 15 > vrhG ? vrhSve : vrhG, h = Math.round((vrh - od - DEKO - PROZOR_LAJSNA) * 10) / 10, iznad = h >= 15 && b - a >= 15;
+        const kaoBoks = vrh === vrhSve && vrh > vrhG && o.boksIznadProzora === "da" && STANDARD.boksevi && (o.bokseviZid && o.bokseviZid !== "svi" ? o.bokseviZid === z.kljuc : !o.bokseviZidovi || !o.bokseviZidovi.length || o.bokseviZidovi.includes(z.kljuc));   // visok prozor u liniji bokseva: iznad njega boks (pitanje u merama)
+        const dubIznad = kaoBoks ? STANDARD.boksDubina : STANDARD.gornjiDubina;
         const maska = x => ({ deko: true, gornjiDeko: true, prozorMaska: true, tip: "DEKO", naziv: "Bočna deko maska (do prozora)", vrsta: "Bočna deko maska", sirina: DEKO, x: Math.round(x * 10) / 10, zid: z.kljuc,
             zOd: gornjiDno(), visina: iznad ? Math.round((od - gornjiDno()) * 10) / 10 : STANDARD.gornjiVisina, dubina: STANDARD.gornjiDubina, frontCount: 0, drawerCount: 0, shelfCount: 0, kol: 1 });
         const korpusi = novi.filter(g => !g.deko && !g.iznadProzora && !g.iznadFrizidera && !g.ugao);
@@ -624,10 +627,10 @@ function okoProzora(z, o) {
         const xa = mL ? a - DEKO : a, w = Math.round(((mD ? b + DEKO : b) - xa) * 10) / 10;
         if (iznad) {
             novi.push({ deko: true, gornjiDeko: true, prozorDno: true, tip: "DEKO", naziv: "Donja deko maska (iznad prozora)", vrsta: "Donja deko maska", sirina: w, x: Math.round(xa * 10) / 10, zid: z.kljuc,
-                zOd: od, visina: DEKO, dubina: STANDARD.gornjiDubina, frontCount: 0, drawerCount: 0, shelfCount: 0, kol: 1 });
+                zOd: od, visina: DEKO, dubina: dubIznad, frontCount: 0, drawerCount: 0, shelfCount: 0, kol: 1 });
             const n = w > 100 ? 2 : 1, sir = Math.round(w / n * 10) / 10;          // širi od 1000 mm: dva korpusa
-            for (let i = 0; i < n; i++) novi.push(element({ naziv: `Gornji iznad prozora ${sir}`, vrsta: "Gornji iznad prozora", tip: "GORNJI", sirina: sir, visina: h,
-                dubina: STANDARD.gornjiDubina, frontCount: sir >= 60 ? 2 : 1, shelfCount: h >= 45 ? 1 : 0, zOd: Math.round((od + DEKO) * 10) / 10, iznadProzora: true, bezAspiratora: bezAsp, x: Math.round((xa + i * sir) * 10) / 10, zid: z.kljuc }));
+            for (let i = 0; i < n; i++) novi.push(element({ naziv: kaoBoks ? `Boks iznad prozora ${sir}` : `Gornji iznad prozora ${sir}`, vrsta: kaoBoks ? "Boks (klapna nagore)" : "Gornji iznad prozora", tip: "GORNJI", sirina: sir, visina: h,
+                ...(kaoBoks ? { boks: true, amortizer: true } : {}), dubina: dubIznad, frontCount: kaoBoks ? 1 : sir >= 60 ? 2 : 1, shelfCount: !kaoBoks && h >= 45 ? 1 : 0, zOd: Math.round((od + DEKO) * 10) / 10, iznadProzora: true, bezAspiratora: bezAsp, x: Math.round((xa + i * sir) * 10) / 10, zid: z.kljuc }));
         }
         z.gornjiRed = novi.sort((x, y) => x.x - y.x);
     }
