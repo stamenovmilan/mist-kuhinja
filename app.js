@@ -22,7 +22,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.48.0";
+const VERZIJA = "1.49.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3969,7 +3969,15 @@ async function korakDezeniSpoljni(p) {
                     h("option", { value: "" }, "– bez trake –"), ...[...new Set([...sveTrake, ...IV.map(x => k[x]).filter(Boolean)])].map(o => h("option", { value: o, selected: o === (k[s] || "") }, o)))))));
         } }, "✎ Trake");
         const dezenDela = h("button", { class: "kroj-dugme", title: "Promeni dezen samo za ovaj deo", onclick: () => birac(`${d.naziv}${d.element ? " · " + d.element : ""} (samo ovaj deo)`, [i]) }, "🎨 Dezen");
-        omot.append(h("div", { class: "deo-trake-red" }, skicaDela(d), opis, h("div", { class: "deo-dugmad" }, uredi, dezenDela)));
+        const obrisi = h("button", { class: "kroj-dugme deo-obrisi", title: "Obriši ovaj deo iz projekta (SketchUp model se ne menja)", onclick: () => {
+            const kol = d.kol || 1, ime = d.naziv + (d.element ? " · " + d.element : ""), skini = async n => {
+                (p.obrisaniDelovi = p.obrisaniDelovi || []).push({ ...snimakDela(d), kol: n, kant: { ...(d.kant || {}) }, datum: new Date().toISOString() });
+                if (n >= kol) p.delovi.splice(i, 1); else d.kol = kol - n;
+                await projekti.sacuvaj(p); l.remove(); poruka(`🗑 Obrisano: ${ime} (${n} kom)`); prikazi(); };
+            const l = otvoriList("🗑 Obriši deo: " + ime, h("p", { class: "opis" }, `${kol} × ${Math.round(d.duzina * 10)}×${Math.round(d.sirina * 10)}×${Math.round(d.debljina * 10)} mm · ${d.materijal || ""}. Deo se briše iz projekta (krojna lista, cena); SketchUp model ostaje kakav je.`),
+                h("div", { class: "red", style: "gap:.5rem;flex-wrap:wrap" }, kol > 1 ? h("button", { onclick: () => skini(1) }, "🗑 Obriši 1 kom") : null, h("button", { class: "opasno", onclick: () => skini(kol) }, kol > 1 ? `🗑 Obriši sve (${kol} kom)` : "🗑 Obriši deo"), h("button", { onclick: () => l.remove() }, "Odustani")));
+        } }, "🗑 Obriši");
+        omot.append(h("div", { class: "deo-trake-red" }, skicaDela(d), opis, h("div", { class: "deo-dugmad" }, uredi, dezenDela), obrisi));
         return omot;
     };
     const mats = [...new Set(delovi.map(d => d.materijal || "(bez materijala)"))];
