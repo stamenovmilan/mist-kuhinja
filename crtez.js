@@ -3,7 +3,7 @@
 //  • crtajBocno    – bočni presek sa visinama
 //  • crtajPerspektiva(…, "skica")  – perspektiva kao tehnički crtež: svetla pozadina, crvene kote, bez uređaja
 //  • crtajPerspektiva(…, "render") – 3D render: senčenje, uređaji (sudopera, ploča, rerna, aspirator, frižider), pločice, bela pozadina
-import { STANDARD, postaviMere, DEKO_MASKA_DUB, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba } from "./plan.js";
+import { STANDARD, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba } from "./plan.js";
 const imaOblogu = (plan, opts) => !!(opts && opts.obloga && plan.opcije && plan.opcije.obloga);   // nema pločica: obloga zida od iverice
 import { visineFrontovaFioka } from "./obracun.js";
 import { visineIzMera } from "./ilustracije.js";
@@ -62,6 +62,7 @@ function slikaDezena(im, d, vel) {
     return im;
 }
 // Sve mere se prikazuju u milimetrima, bez zareza (npr. 1122mm)
+const STAKLO_F = "#d3e6ee";                                            // staklena vrata visećih
 export const mm = cm => Math.round(cm * 10) + "mm";
 const dim = cm => String(Math.round(cm * 10));
 // Šifre dezena se NE pišu po frontovima (smetaju) – prikazuju se u traci ispod nacrta (app.js: trakaDezena)
@@ -231,19 +232,37 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             const sf = slepo ? slepo + 2 * S : 0;                       // gornji slepi: fiksni front 20 mm širi od slepog dela (u dezenu gornjih)
             if (sf) s.el("rect", { x: ugaoDesno ? x + w - sf : x, y: fy, width: sf, height: fh, fill: bezV ? B.unutra : e.boksDonji ? fE(e, front, fD) : fE(e, gornji || front, fG), stroke: B.linija, "stroke-width": 1.4 });
             const fx = ugaoDesno ? x : x + sf, fw = w - sf;
-            s.el("rect", { x: fx, y: fy, width: fw, height: fh, fill: bezV ? B.unutra : e.boksDonji ? fE(e, front, fD) : fE(e, gornji || front, fG), stroke: B.linija, "stroke-width": 1.4 });
+            s.el("rect", { x: fx, y: fy, width: fw, height: fh, fill: bezV && !e.otvoren ? B.unutra : e.boksDonji ? fE(e, front, fD) : fE(e, gornji || front, fG), stroke: B.linija, "stroke-width": 1.4 });
+            if (e.otvoren) s.el("rect", { x: fx + 1.8 * S, y: fy + 1.8 * S, width: Math.max(1, fw - 3.6 * S), height: Math.max(1, fh - 3.6 * S), fill: B.unutra, stroke: B.linija, "stroke-width": .8 });   // otvorena polica: ram u dezenu, unutra se vidi
+            if (e.staklo && !bezV) for (let i = 0, k = Math.max(1, e.frontCount || 1); i < k; i++) { const sx = fx + fw * i / k + 2 * S, sw = fw / k - 4 * S;   // staklena vrata: uski alu ram + staklo
+                s.el("rect", { x: fx + fw * i / k, y: fy, width: fw / k, height: fh, fill: "#b9bec2", stroke: B.linija, "stroke-width": 1.2 });
+                s.el("rect", { x: sx, y: fy + 2 * S, width: sw, height: fh - 4 * S, fill: STAKLO_F, stroke: B.linija, "stroke-width": .6 });
+                s.el("line", { x1: sx + sw * .2, y1: fy + fh * .45, x2: sx + sw * .6, y2: fy + fh * .15, stroke: "#fff", "stroke-width": 2 }); }
             if (fw > 20) natpis(fx + fw / 2, fy + fh * .45, gornji || front);
             const n = e.aspirator ? 1 : Math.max(1, e.frontCount || 1);
             if (!bezV) for (let i = 1; i < n; i++) s.el("line", { x1: fx + fw * i / n, x2: fx + fw * i / n, y1: fy, y2: fy + fh, stroke: B.linija, "stroke-width": 1.2 });
-            if (e.boks) rucica(fx + fw / 2, fy + fh - 8, Math.min(60, fw * .45), 0, true);           // boks: klapna nagore, ručica vodoravno dole
+            if (e.otvoren) { } else if (e.boks) rucica(fx + fw / 2, fy + fh - 8, Math.min(60, fw * .45), 0, true);           // boks: klapna nagore, ručica vodoravno dole
             else for (let i = 0; i < n; i++) { const xr = n === 1 ? (ugaoDesno ? fx + 8 : fx + fw - 8) : (i === 0 ? fx + fw / n - 8 : fx + fw * i / n + 8); rucica(xr, fy + fh - Math.min(22, fh / 2), 0, Math.min(26, fh * .5), false); }
             if (e.led) s.el("rect", { x: x + 4, y: y(GORNJI_DNO), width: Math.max(0, w - 8), height: 3, fill: B.led });
-            visinePolica(e).forEach(cm => { const yy = fy + fh - cm * S; s.el("line", { x1: fx + 3, x2: fx + fw - 3, y1: yy, y2: yy, stroke: B.linija, "stroke-width": bezV ? 2 : 1, "stroke-dasharray": bezV ? "none" : "5 4", opacity: bezV ? 1 : .75, "pointer-events": "none" }); });   // police (isprekidano; bez vrata pune)
+            visinePolica(e).forEach(cm => { const yy = fy + fh - cm * S; s.el("line", { x1: fx + 3, x2: fx + fw - 3, y1: yy, y2: yy, stroke: B.linija, "stroke-width": bezV || e.otvoren ? 2 : 1, "stroke-dasharray": bezV || e.otvoren || e.staklo ? "none" : "5 4", opacity: bezV || e.otvoren ? 1 : .75, "pointer-events": "none" }); });   // police (isprekidano; bez vrata, u otvorenoj polici i iza stakla pune)
             if (e.aspirator && e.maskaAsp) s.el("rect", { x: fx + 1, y: y(e.zOd), width: fw - 2, height: e.maskaAsp * S, fill: B.celik, stroke: B.linija, "stroke-width": 1 });   // maska aspiratora
         }
+        // prazno mesto umesto visećeg: isprekidan okvir, dodir otvara izbor (vrati viseći)
+        (z.praznaGornja || []).forEach((q, i) => { const iz = opts.izabranGornji === z.kljuc + ":P" + i; if (!opts.naKlikGornji) return;
+            s.el("rect", { x: X(q.x), y: y(q.zOd + q.visina), width: q.sirina * S, height: q.visina * S, fill: iz ? "rgba(210,50,45,.10)" : "none", stroke: iz ? B.kota : B.tanka, "stroke-width": iz ? 3 : 1, "stroke-dasharray": "6 5" });
+            s.el("text", { x: X(q.x + q.sirina / 2), y: y(q.zOd + q.visina / 2), "text-anchor": "middle", "font-size": 11, fill: B.tanka }, "prazno");
+            s.el("rect", { x: X(q.x), y: y(q.zOd + q.visina), width: q.sirina * S, height: q.visina * S, fill: "transparent", style: "cursor:pointer" }).addEventListener("click", () => opts.naKlikGornji(z.kljuc, "P" + i)); });
         // natpis radne ploče (jednom po zidu, iznad ploče)
         const dr = z.donjiRed.filter(e => (!e.prazno && e.tip !== "PLAKAR" && !e.visoki) || e.maska);
         if (NATPISI_NA_FRONTOVIMA && radna && dr.length) natpisi.push([X((Math.min(...dr.map(e => e.x)) + Math.max(...dr.map(e => e.x + e.sirina))) / 2), y(RADNA_VRH) - 9, "radna: " + radna.s]);
+        if (opts.preklapanje) for (const q of preklapanjaProzora(plan).filter(q => q.zid === z.kljuc)) {      // korpus prelazi u prozor: crveno (dozvoljeno)
+            s.el("rect", { x: X(q.x0), y: y(q.z1), width: (q.x1 - q.x0) * S, height: Math.max(3, (q.z1 - q.z0) * S), fill: "rgba(220,30,30,.45)", stroke: "#c01818", "stroke-width": 2, "pointer-events": "none" });
+            if (q.x1 - q.x0 > 25) s.el("text", { x: X((q.x0 + q.x1) / 2), y: y(q.z1) - 4, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "#c01818", "paint-order": "stroke", stroke: "#fff", "stroke-width": 3, "pointer-events": "none" }, `${q.mm}mm u prozoru`); }
+        if (opts.linije) {                                              // linije donje i gornje ivice donjih, visećih i bokseva – celom dužinom zida
+            const gd = GORNJI_DNO, gv = gd + STANDARD.gornjiVisina, imaG = z.gornjiRed.some(e => !e.deko), imaB = z.gornjiRed.some(e => e.boks);
+            [[STANDARD.nogice, "#2f7d32"], [RADNA_VRH, "#2f7d32"], ...(imaG ? [[gd, "#1f5fa8"], [gv, "#1f5fa8"]] : []), ...(imaB ? [[gv + 1.8, "#b25a00"], [gv + 1.8 + STANDARD.boksVisina, "#b25a00"]] : [])].forEach(([cm, boja], i) => {
+                s.el("line", { x1: X(0) - 8, x2: X(z.duzina) + 8, y1: y(cm), y2: y(cm), stroke: boja, "stroke-width": 1.6, "stroke-dasharray": "9 4", "pointer-events": "none" });
+                if (i !== 4) s.el("text", { x: X(z.duzina) + 10, y: y(cm) + 4, "font-size": 11, "font-weight": 600, fill: boja }, String(Math.round(cm * 10))); }); }
         // klik na korpus: izbor za izmenu širine; izabrani je obeležen
         z.donjiRed.forEach((e, i) => {
             if (e.deko) return;
@@ -265,6 +284,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
                 s.el("rect", { x: x - 2, y: gy - 2, width: w + 4, height: gh + 4, fill: "rgba(210,50,45,.10)", stroke: B.kota, "stroke-width": 3, "pointer-events": "none" });   // širina: u koti iznad (veća)
                 if (e.boks) s.el("text", { x: x + w / 2, y: gy + gh / 2 + 5, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: B.kota, "pointer-events": "none" }, mm(e.sirina));
             }
+            if (e.boks && opts.naKlikGornji && opts.izabranGornji !== z.kljuc + ":" + i) s.el("text", { x: x + w / 2, y: gy + gh / 2 + 4, "text-anchor": "middle", "font-size": 10, fill: B.kota, "paint-order": "stroke", stroke: "#fff", "stroke-width": 2.5, "pointer-events": "none" }, String(Math.round(e.sirina * 10)));   // širina svakog boksa
             if (opts.naKlikGornji) {
                 const r = s.el("rect", { x, y: gy, width: w, height: gh, fill: "transparent", style: "cursor:pointer" });
                 r.addEventListener("click", () => opts.naKlikGornji(z.kljuc, i));
@@ -276,7 +296,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             if (me) { const oz = `${plan.zidovi.length > 1 ? z.kljuc : ""}D${z.donjiRed.filter(q => !q.deko).indexOf(e) + 1}`, v = e.tip === "PLAKAR" || e.visoki ? e.visina + STANDARD.nogice : RADNA_VRH, w = e.sirina * S;
                 s.el("text", { x: X(e.x + e.sirina / 2), y: y(0) + 37, "text-anchor": "middle", "font-size": Math.min(10, w / 5.5), "font-weight": 700, fill: B.kota }, oz);
                 s.el("text", { x: X(e.x + e.sirina / 2), y: y(0) + 49, "text-anchor": "middle", "font-size": Math.min(9, w / 6.5), fill: B.kota }, `${Math.round(e.sirina * 10)}×${Math.round(v * 10)}`); } });
-        const zbir = z.donjiRed.reduce((a, e) => a + e.sirina, 0) + (z.pocetak || 0);
+        const zbir = z.donjiRed.reduce((a, e) => a + e.sirina, 0) + (z.pocetak || 0) + (z.krajUgla || 0);
         kotaH(X(0), X(z.duzina), y(0) + (me ? 70 : 46), zbir === z.duzina ? `ukupno ${mm(z.duzina)}` : `ukupno ${mm(zbir)} (zid ${mm(z.duzina)})`, 12);
         if (me) z.gornjiRed.forEach(e => { if (e.deko) return; const oz = `${plan.zidovi.length > 1 ? z.kljuc : ""}G${z.gornjiRed.filter(q => !q.deko).indexOf(e) + 1}`, dno = e.zOd ?? GORNJI_DNO, w = e.sirina * S, yy = y(dno) + 4;
             kotaH(X(e.x), X(e.x + e.sirina), yy + 6, "", 10);
@@ -372,6 +392,18 @@ export function crtajBocno(plan, front, gornji, radna, opts = {}) {
     return s;
 }
 
+// Brojevi kota se ne preklapaju: ako je mesto zauzeto, broj ide na najbliže slobodno (računa se sa stvarnom veličinom slova, i posle uvećanja na telefonu)
+export function razmestiKote(svgEl) {
+    const zauzeto = [];
+    svgEl.querySelectorAll("text[data-kota]").forEach(t => {
+        const [x0, y0] = t.getAttribute("data-kota").split(" ").map(Number), vel = Number(t.getAttribute("font-size")) || 12, w = t.textContent.length * vel * 0.56 + vel * 0.15, h = vel * 0.95;
+        const mesta = []; for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) mesta.push([i * w / 3, j * h / 2]);
+        mesta.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+        const [dx, dy] = mesta.find(([dx, dy]) => !zauzeto.some(z => Math.abs(z.x - x0 - dx) < (z.w + w) / 2 && Math.abs(z.y - y0 - dy) < (z.h + h) / 2)) || [0, 0];
+        zauzeto.push({ x: x0 + dx, y: y0 + dy, w, h }); t.setAttribute("x", (x0 + dx).toFixed(1)); t.setAttribute("y", (y0 + dy).toFixed(1));
+    });
+}
+
 // ======================= 3. PERSPEKTIVA (skica / render) =======================
 // Prostor: čeoni zid duž X (Y = 0), levi zid duž Y (X = 0), Z naviše; posmatrač spreda-desno, malo odozgo.
 export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", opts = {}) {
@@ -393,7 +425,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         const pom = gore ? (e.iznadFrizidera && e.dubina <= 58.5 ? TF + DEKO_MASKA_DUB - e.dubina : 0)        // korpus iznad frižidera: front u ravni sa maskama
             : (e.vrataPoVisini || e.frizMaska) ? TF                                                          // ugradni frižider i njegove maske naležu na pločice
             : TP > 0 && e.tip !== "PLAKAR" && !(e.deko && e.visoki) ? TP : 0;
-        const dub = e.vertFioka ? DEKO_MASKA_DUB : gore ? (e.iznadFrizidera || e.boks ? e.dubina : e.gornjiDeko ? GD + 2.3 : GD) : e.tip === "PLAKAR" ? DEKO_MASKA_DUB : e.deko ? DEKO_MASKA_DUB : D;   // visoki: front u ravni sa prednjom ivicom deko maski
+        const dub = e.vertFioka ? DEKO_MASKA_DUB : gore ? (e.boks ? e.dubina + (e.odZida || 0) : e.iznadFrizidera ? e.dubina : e.gornjiDeko ? GD + 2.3 : GD) : e.tip === "PLAKAR" ? DEKO_MASKA_DUB : e.deko ? DEKO_MASKA_DUB : D;   // visoki: front u ravni sa prednjom ivicom deko maski
         const z0 = e.vertFioka ? e.zOd : gore ? (e.zOd ?? GORNJI_DNO) : e.deko ? 0 : STANDARD.nogice, z1 = e.vertFioka ? e.zOd + e.visina : gore ? (e.zOd ?? GORNJI_DNO) + e.visina : e.tip === "PLAKAR" || (e.deko && e.visoki) ? STANDARD.nogice + e.visina : RADNA_VIS;
         if (L && z === zidA) {
             const y1 = z.duzina - e.x;
@@ -463,9 +495,9 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         const d = z.donjiRed.filter(e => (!e.prazno && e.tip !== "PLAKAR" && !e.visoki) || e.maska);
         if (!d.length) continue;
         const od = Math.min(...d.map(e => e.x)), do_ = Math.max(...d.map(e => e.x + e.sirina));
-        if (L && z === zidA) radne.push({ x0: TP, x1: 60 + TP, y0: Math.max(60 + TP, z.duzina - do_), y1: z.duzina - od, z0: RADNA_VIS, z1: RADNA_VRH, radna: true, zid: z });
-        else if (z === zidC) radne.push({ x0: Bd - 60 - TP, x1: Bd - TP, y0: Math.max(60 + TP, od), y1: do_, z0: RADNA_VIS, z1: RADNA_VRH, radna: true, zid: z });
-        else radne.push({ x0: L ? TP : od, x1: do_, y0: TP, y1: 60 + TP, z0: RADNA_VIS, z1: RADNA_VRH, radna: true, zid: z });
+        if (L && z === zidA) radne.push({ x0: TP, x1: 60 + TP, y0: zidN && z.duzina - do_ < 75 ? 60 + TP : z.duzina - do_, y1: z.duzina - od, z0: RADNA_VIS, z1: RADNA_VRH, radna: true, zid: z });
+        else if (z === zidC) radne.push({ x0: Bd - 60 - TP, x1: Bd - TP, y0: zidN && od < 75 ? 60 + TP : od, y1: do_, z0: RADNA_VIS, z1: RADNA_VRH, radna: true, zid: z });
+        else radne.push({ x0: L && od < 75 ? TP : od, x1: U && do_ > Bd - 75 ? Bd - TP : do_, y0: TP, y1: 60 + TP, z0: RADNA_VIS, z1: RADNA_VRH, radna: true, zid: z });
     }
 
     // Projekcija: ravna i L – kosa projekcija (spreda-desno); П – prava perspektiva sa kamerom spreda (vide se oba bočna zida iznutra)
@@ -585,6 +617,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
             stroke: render ? "#2b2d30" : B.linija, "stroke-width": render ? 3 : 2.4, "stroke-linecap": "round" }); };
     const panel = (b, u1, u2, za, zb, fill, extra = {}) => poli([naFrontu(b, u1, za), naFrontu(b, u2, za), naFrontu(b, u2, zb), naFrontu(b, u1, zb)], fill, extra);
     const detalji = b => {
+        if (b.e.otvoren) return;                                                    // otvorena polica: bez vrata i ručica
         const e = b.e, sir = b.frontX || b.frontXm ? (b.y1 - b.y0) : (b.x1 - b.x0), dz = b.z1 - b.z0, rel = cm => cm / sir;
         if (e.maskaPloca) return;
         const fH = e.visina - 59.5;                                                 // front fioke ispod rerne (niša 595 mm odozgo)
@@ -741,10 +774,13 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         const pr = prednja(b);                                                    // cokla se crta posebno (traka po zidu, samo vidljivi deo)
         const bezV = !!opts.bezVrata;                                                // bez frontova: vidi se unutrašnjost (fioke samo kao linije)
         for (const [pts, k] of lica(b)) { poli(pts, k === pr ? (bezV ? B.unutra : f) : B.korpus); senka(pts, k === pr ? (pr === "y1" ? (bezV ? .12 : 0) : .1) : senkaLica[k]); }
+        if ((e.otvoren || (e.staklo && !bezV)) && vidi(b)[pr] !== false) { const sir = b.frontX || b.frontXm ? y1 - y0 : x1 - x0, k = e.otvoren ? 1 : Math.max(1, e.frontCount || 1), o = e.otvoren ? 1.8 : 2;   // otvorena polica: unutrašnjost; staklena vrata: alu ram + staklo
+            for (let i = 0; i < k; i++) { if (e.staklo) panel(b, i / k, (i + 1) / k, z0, z1, "#b9bec2"); panel(b, i / k + o / sir, (i + 1) / k - o / sir, z0 + o, z1 - o, e.otvoren ? B.unutra : STAKLO_F, { "stroke-width": .7 }); } }
         if (b.gore && e.led) s.el("polygon", { points: tp([[x0 + 2, y1 - 2, z0], [x1 - 2, y1 - 2, z0], [x1 - 2, y1 - 5, z0], [x0 + 2, y1 - 5, z0]]), fill: B.led });
-        if ((bezV || !render) && !e.rerna && !e.vrataPoVisini) visinePolica(e).forEach(cm => {                         // skica: police isprekidano; bez vrata: pune
+        const vidiSe = bezV || e.otvoren || e.staklo;                                // police se vide: bez vrata, u otvorenoj polici i iza stakla
+        if ((vidiSe || !render) && !e.rerna && !e.vrataPoVisini) visinePolica(e).forEach(cm => {                         // skica: police isprekidano; bez vrata: pune
             const [a1, a2] = [T(...naFrontu(b, 0.03, b.z0 + cm)), T(...naFrontu(b, 0.97, b.z0 + cm))];
-            s.el("line", { x1: a1[0], y1: a1[1], x2: a2[0], y2: a2[1], stroke: B.linija, "stroke-width": bezV ? 2 : .9, "stroke-dasharray": bezV ? "none" : "5 4", opacity: bezV ? 1 : .7 });
+            s.el("line", { x1: a1[0], y1: a1[1], x2: a2[0], y2: a2[1], stroke: B.linija, "stroke-width": vidiSe ? 2 : .9, "stroke-dasharray": vidiSe ? "none" : "5 4", opacity: vidiSe ? 1 : .7 });
         });
         if (!bezV || (e.drawerCount && !e.frontCount)) detalji(b);
         if (NATPISI_NA_FRONTOVIMA && !render && !e.maskaPloca) {                      // natpis dezena na frontu
@@ -761,14 +797,14 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         const ul = uloga(z);
         for (let [a, b2] of seg) {
             if (ul === "levo") {                                                   // levi zid: y = dužina − x; do linije cokle čeonog zida
-                const ya = Math.max(zidN ? Dc : 0, z.duzina - b2), yb = z.duzina - a;
+                const ya = zidN && z.duzina - b2 < 75 ? Dc : z.duzina - b2, yb = z.duzina - a;
                 if (yb > ya) poli([[Dc, ya, 0], [Dc, yb, 0], [Dc, yb, hC], [Dc, ya, hC]], fD, { stroke: B.linija, "stroke-width": .5 });
             } else if (ul === "desno") {                                           // desni zid: x = čeoni − dubina
-                const ya = Math.max(zidN ? Dc : 0, a), yb = b2;
+                const ya = zidN && a < 75 ? Dc : a, yb = b2;
                 if (yb > ya) poli([[Bd - Dc, ya, 0], [Bd - Dc, yb, 0], [Bd - Dc, yb, hC], [Bd - Dc, ya, hC]], fD, { stroke: B.linija, "stroke-width": .5 });
             } else {                                                               // čeoni / ravna
-                if (L && a <= (z.pocetak || 0) + 0.5) a = Dc;                       // spaja se sa coklom levog zida
-                if (U && b2 >= Bd - 0.5) b2 = Bd - Dc;                              // i desnog
+                if (L && a < 75) a = Dc;                       // spaja se sa coklom levog zida
+                if (U && b2 > Bd - 75) b2 = Bd - Dc;                              // i desnog
                 if (b2 > a) poli([[a, Dc, 0], [b2, Dc, 0], [b2, Dc, hC], [a, Dc, hC]], fD, { stroke: B.linija, "stroke-width": .5 });
             }
         }
@@ -825,21 +861,22 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
             const [ax, ay] = T(...a), [bx, by] = T(...b);
             s.el("line", { x1: ax, y1: ay, x2: bx, y2: by, stroke: B.kota, "stroke-width": 1 });
             [[ax, ay], [bx, by]].forEach(([x, y]) => s.el("circle", { cx: x, cy: y, r: 1.8, fill: B.kota }));
-            s.el("text", { x: (ax + bx) / 2, y: (ay + by) / 2 - 5, "text-anchor": "middle", "font-size": vel, fill: B.kota, "font-family": "system-ui, sans-serif", "paint-order": "stroke", stroke: B.papir, "stroke-width": 3 }, tekst);
+            const tx = (ax + bx) / 2, ty = (ay + by) / 2 - 5;
+            s.el("text", { x: tx, y: ty, "data-kota": `${tx} ${ty}`, "text-anchor": "middle", "font-size": vel, fill: B.kota, "font-family": "system-ui, sans-serif", "paint-order": "stroke", stroke: B.papir, "stroke-width": 3 }, tekst);
         };
         const gornjaZ = vrhKuhinje() + 14;
         for (const z of plan.zidovi) {
             if (z === zidC) {
                 kota([Bd, 0, gornjaZ], [Bd, z.duzina, gornjaZ], mm(z.duzina), 17);
-                for (const e of z.donjiRed) if (!e.deko) kota([Bd - D - 16, e.x, 0], [Bd - D - 16, e.x + e.sirina, 0], String(Math.round(e.sirina * 10)), 14);
+                for (const e of [...z.donjiRed].reverse()) if (!e.deko) kota([Bd - D - 16, e.x + (e.ugao ? e.slepoCm || 0 : 0), 0], [Bd - D - 16, e.x + e.sirina, 0], String(Math.round(e.sirina * 10)), 14);
             } else if (L && z === zidA) {
                 kota([0, z.duzina, gornjaZ], [0, 0, gornjaZ], mm(z.duzina), 17);
                 for (const e of z.donjiRed) { if (e.deko) continue; const y1 = z.duzina - e.x, vid = e.ugao ? e.sirina - (e.slepoCm || 0) : e.sirina;   // ugao: kota samo na vidljivom delu
                     kota([D + 16, y1, 0], [D + 16, y1 - vid, 0], String(Math.round(e.sirina * 10)), 14); }
             } else {
                 kota([0, 0, gornjaZ], [z.duzina, 0, gornjaZ], mm(z.duzina), 17);
-                for (const e of z.donjiRed) { if (e.deko) continue; const vid = e.ugao && U ? e.sirina - (e.slepoCm || 0) : e.sirina;
-                    kota([e.x, D + 16, 0], [e.x + vid, D + 16, 0], String(Math.round(e.sirina * 10)), 14); }
+                for (const e of z.donjiRed) { if (e.deko) continue; const lev = e.ugao && e.slepoDesno === false ? e.slepoCm || 0 : 0, vid = e.ugao && U && !lev ? e.sirina - (e.slepoCm || 0) : e.sirina;
+                    kota([e.x + lev, D + 16, 0], [e.x + vid, D + 16, 0], String(Math.round(e.sirina * 10)), 14); }
             }
         }
         const zB = zidN || plan.zidovi[plan.zidovi.length - 1], kx = U ? Bd / 2 : zB.duzina + 14;
@@ -849,6 +886,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         if (plan.gornjiRed.length && !U) kota([kx, GD, GORNJI_DNO], [kx, GD, GORNJI_DNO + STANDARD.gornjiVisina], String(STANDARD.gornjiVisina * 10), 14);
         const tall = kutije.filter(b => b.e && b.e.tip === "PLAKAR");
         if (tall.length) { const t = tall[0]; kota([t.frontX ? t.x1 + 4 : t.x1 + 4, t.y1, 0], [t.frontX ? t.x1 + 4 : t.x1 + 4, t.y1, t.z1], String(Math.round(t.z1 * 10)), 14); }
+        razmestiKote(s);
         crtajNatpise(s, natpisi3d.map(([x, yy, t]) => [x, yy, t]), 13);
     }
     // obeležavanje korpusa (prelaz preko ploče u listi „Ploče po dezenu i kant“): skriven zeleni okvir svakog korpusa, prikazuje se po data-kl
@@ -872,6 +910,8 @@ const NAZIV_KOTE = { visina: "visina", duzina: "zid", duzina2: "zid", duzina3: "
     plocice: "pločice od", plociceVisina: "pločice", voda: "voda", struja: "struja", aspirator: "aspirator", aspiratorVisina: "aspirator", stubOd: "stub", stubSirina: "širina stuba", stub2Od: "stub", stub2Sirina: "širina stuba", ledOd: "LED" };
 const sNazivom = (k, t, mesto = 1e9) => (NAZIV_KOTE[k] && (NAZIV_KOTE[k].length + t.length + 1) * 7 < mesto ? NAZIV_KOTE[k] + " " : "") + t;   // naziv samo ako staje uz kotu
 export function crtajProstor(m, aktivna = null, potvrdjene = new Set()) {
+    const samoVisine = ["radnaVisina", "gornjiVisina", "boksVisina"].includes(aktivna);                // podešavanje visina: bez ostalih kota, da se linije jasno vide
+    if (samoVisine) m = { ...m, voda: null, struja: null, aspirator: null, led: "nema" };
     const S = 1.15, razmak = 60, H = Math.max(200, m.visina || 260);
     const vise = m.oblik === "L" || m.oblik === "U";
     const nz = m.nazivi || [];
@@ -879,11 +919,12 @@ export function crtajProstor(m, aktivna = null, potvrdjene = new Set()) {
     if (vise) zidovi.push({ k: "B", naziv: nz[1] || "Čeoni zid", duzina: m.duzina2 || 240 });
     if (m.oblik === "U") zidovi.push({ k: "C", naziv: nz[2] || "Desni zid", duzina: m.duzina3 || 240 });
     const ukupno = zidovi.reduce((a, z) => a + z.duzina, 0) + razmak * (zidovi.length - 1);
-    const s = svg(ukupno * S + 330, H * S + 120);                         // desno: visine elemenata (radna, viseći, boks)
+    const s = svg(ukupno * S + (samoVisine ? 420 : 330), H * S + 120);                         // desno: visine elemenata (radna, viseći, boks)
     const y = cm => 50 + (H - cm) * S;
     const boja = k => k === aktivna ? B.kota : potvrdjene.has(k) ? "#2f7d32" : B.tanka;
     const tekstMere = (k, v) => (potvrdjene.has(k) || k === aktivna ? "" : "≈ ") + mm(v);
     const kotaH = (x1, x2, yy, k, v) => {
+        if (samoVisine && !/^duzina/.test(k)) return;
         const c = boja(k), w = k === aktivna ? 2.4 : 1;
         if (k === aktivna) s.el("rect", { x: Math.min(x1, x2) - 4, y: yy - 20, width: Math.abs(x2 - x1) + 8, height: 28, rx: 5, fill: "rgba(210,50,45,.10)" });
         s.el("line", { x1, x2, y1: yy, y2: yy, stroke: c, "stroke-width": w });
@@ -891,6 +932,7 @@ export function crtajProstor(m, aktivna = null, potvrdjene = new Set()) {
         s.el("text", { x: (x1 + x2) / 2, y: yy - 5, "text-anchor": "middle", "font-size": k === aktivna ? 15 : 12, "font-weight": k === aktivna ? 700 : 400, fill: c, "font-family": "system-ui, sans-serif" }, sNazivom(k, tekstMere(k, v), Math.abs(x2 - x1)));
     };
     const kotaV = (xx, cm1, cm2, k, v) => {
+        if (samoVisine && k !== "visina") return;
         const c = boja(k), w = k === aktivna ? 2.4 : 1;
         if (k === aktivna) s.el("rect", { x: xx - 22, y: y(cm2) - 4, width: 30, height: (cm2 - cm1) * S + 8, rx: 5, fill: "rgba(210,50,45,.10)" });
         s.el("line", { x1: xx, x2: xx, y1: y(cm1), y2: y(cm2), stroke: c, "stroke-width": w });
@@ -930,6 +972,17 @@ export function crtajProstor(m, aktivna = null, potvrdjene = new Set()) {
             kotaV(X(o + w) + 30, 0, p0, K("Parapet"), p0);
             kotaV(X(o + w) + 30, p0, p1, K("Visina"), p1 - p0);
         } }
+        // visine: linije radne ploče, visećih i bokseva; gde prelaze u prozor – crveno (dozvoljeno)
+        if (["radnaVisina", "gornjiVisina", "boksVisina"].includes(aktivna)) {
+            const ve = visineIzMera(m), gv = ve.dno + ve.gornji, imaB = ve.boks > 0 && m["boksZid" + z.k] !== "ne";
+            for (const sf of ["", "2", "3"]) { const P = q => m["prozor" + sf + q]; if (!(P("Sirina") > 0 && naZidu(P("Zid")))) continue;
+                const p0 = Number(P("Parapet") ?? 90), p1 = p0 + (P("Visina") || 140), o = P("Od") || 0;
+                for (const [a, b, sta] of [[0, ve.radna, "donji"], ...(imaB && m.boksIznadProzora !== "ne" && p1 + 3.8 <= H - 2.8 - 15 ? [[gv + 1.8, gv + 1.8 + ve.boks, "boks"]] : [])]) { const c = Math.max(a, p0), d = Math.min(b, p1); if (d - c < 0.05) continue;
+                    s.el("rect", { x: X(o), y: y(d), width: P("Sirina") * S, height: Math.max(3, (d - c) * S), fill: "rgba(220,30,30,.45)", stroke: "#c01818", "stroke-width": 2 });
+                    s.el("text", { x: X(o + P("Sirina") / 2), y: y(d) - 5, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "#c01818", "paint-order": "stroke", stroke: "#fff", "stroke-width": 3 }, `${sta} ${mm(d - c)} u prozoru`); } }
+            [[ve.radna, "#2f7d32"], ...(m.gornji !== false ? [[ve.dno, "#1f5fa8"], [gv, "#1f5fa8"]] : []), ...(imaB ? [[gv + 1.8, "#b25a00"], [gv + 1.8 + ve.boks, "#b25a00"]] : [])].forEach(([cm, c]) =>
+                s.el("line", { x1: X(0) - 8, x2: X(z.duzina) + 8, y1: y(cm), y2: y(cm), stroke: c, "stroke-width": 1.8, "stroke-dasharray": "9 4" }));
+        }
         // voda i odvod
         if (m.voda != null && naZidu(m.vodaZid)) {
             s.el("circle", { cx: X(m.voda), cy: y(Number(m.vodaVisina ?? 50)), r: 7, fill: "#2b7bd1", stroke: "#fff", "stroke-width": 2 });

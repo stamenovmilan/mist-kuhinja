@@ -7,7 +7,7 @@ import { OTPAD, zavrsiObracun, KONSTR, kutijaFioke, visinaStraniceFioke } from "
 export const G = {
     D: 1.8, LES: 0.3,
     zazorZid: 0.7,            // od zida do bočne lajsne/maske (sa svake strane)
-    visinaOduzmi: 2,          // visina prostora − 20 mm
+    visinaOduzmi: 1,          // visina prostora − 10 mm (osnovno pravilo 19.12.)
     cokla: 10, coklaUvucena: 3,
     lajsnaGore: 20,           // položena gornja deko lajsna (obični), klizni + mehanizam
     bocnaLajsna: 10,          // vertikalna deko lajsna uz zid (obični), klizni 20 + mehanizam
@@ -336,7 +336,7 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
 export function crtajGarderober(plan, model, { saVratima = false, boje = {}, naKlik = null, izabran = null, mereElemenata = false } = {}) {   // naKlik(zid, i): izbor korpusa klikom u nacrtu spreda
     const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");
     const el = (tag, a, txt) => { const x = document.createElementNS(NS, tag); for (const k in a) x.setAttribute(k, a[k]); if (txt != null) x.textContent = txt; s.append(x); return x; };
-    const razmak = 30, sir = plan.zidovi.reduce((a, z) => a + z.duzina, 0) + razmak * (plan.zidovi.length - 1), H = plan.H + 2;
+    const razmak = 30, sir = plan.zidovi.reduce((a, z) => a + z.duzina, 0) + razmak * (plan.zidovi.length - 1), H = plan.H + G.visinaOduzmi;
     const dodH = mereElemenata ? 22 : 0;                                   // PDF montaže: ispod svakog korpusa oznaka i mere š × v (mm)
     s.setAttribute("viewBox", `-10 -14 ${sir + 20} ${H + 50 + dodH}`); s.setAttribute("class", "crtez-garderobera");
     const fr = boje.front || "#d9c4a0", ko = boje.korpus || "#f4f1ec";

@@ -1,6 +1,7 @@
 // Ilustracije pitanja (pravilo korisnika: svako pitanje u aplikaciji je ilustrovano).
 // ilu(kljuc, vrednost, opts) → <svg class="ilu"> za izabranu vrednost pitanja (ili null ako pitanje nema sliku).
 // Veličina se podešava u stil.css (u dugmetu ~2em, uz padajući izbor ~ 7vh, veliki crtež uz meru ~ 28vh) – crtež ne gura tekst.
+import { predlogBoksa, BOKS_H_MIN, MONTAZA_GORE } from "./plan.js";
 const DRVO = "#d2a964", IVICA = "#6b4f2a", RADNA = "#8a8f96", ZID = "#b4b2a9", APARAT = "#5f5e5a", ISTAK = "#d2322d", SVETLO = "#f5c542", BELO = "#f4f1ea", METAL = "#c9ccd1";
 const r = (x, y, w, h, f = DRVO, s = IVICA, ext = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" stroke="${s}" stroke-width=".8" ${ext}/>`;
 const l = (x1, y1, x2, y2, s = IVICA, w = 1, ext = "") => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${s}" stroke-width="${w}" stroke-linecap="round" ${ext}/>`;
@@ -27,6 +28,7 @@ function presek({ boks = false, gornji = true, plafon = false, isticanje = null,
     if (isticanje === "razmak") s += kota(24, 14.5, 24, 22) + t(40, 20, vrednost || "600");
     if (isticanje === "gornji") s += kota(22, plafon ? 1.5 : 8, 22, 14.5) + t(38, 13, vrednost || (plafon ? "plafon" : "720"));
     if (isticanje === "gornjiDub") s += kota(5.6, 17, 17.8, 17) + t(32, 19, vrednost || "300");
+    if (isticanje === "boks") s += kota(26, 1.2, 26, 6.5) + t(40, 7, vrednost);
     if (isticanje === "boksDub") s += kota(5.6, 3.9, 21.8, 3.9) + t(36, 7, vrednost || "450");
     return s;
 }
@@ -69,6 +71,7 @@ const SLIKE = {
     // mere i raspored kuhinje
     radnaVisina: v => presek({ isticanje: "radna", vrednost: mm(v) }),
     razmak: v => presek({ isticanje: "razmak", vrednost: mm(v) }),
+    boksVisina: v => v > 0 ? presek({ boks: true, isticanje: "boks", vrednost: mm(v) }) : null,
     gornjiVisina: v => presek({ isticanje: "gornji", plafon: v === "plafon", vrednost: v === "plafon" ? "plafon" : mm(v) }),
     gornjiDubina: v => presek({ isticanje: "gornjiDub", vrednost: mm(v) }),
     boksevi: v => presek({ boks: da(v) }) + (da(v) ? kvacica : l(32, 2, 60, 2, ZID, 1) + t(46, 9, "bez boksa", 6, ISTAK)),
@@ -180,6 +183,15 @@ export function ilu(kljuc, vrednost, opts = {}) {
     svg.innerHTML = telo;
     return svg;
 }
+// ugao odozgo: L = levi ugao (levi i čeoni zid), D = desni ugao (čeoni i desni zid); drugi = slepi korpus je na drugom zidu ugla
+function slepiOdozgo(ugao, drugi, U) {
+    const x0 = 5, x1 = 59, g = 5, d = 11, S = "#e8b9a5", z = r(2, 2, 60, 3, ZID, ZID) + (ugao === "L" || U ? r(2, 2, 3, 40, ZID, ZID) : "") + (ugao === "D" || U ? r(59, 2, 3, 40, ZID, ZID) : "");
+    const naCeonom = ugao === "L" ? drugi : !drugi, lev = ugao === "L", bx = lev ? x0 : x1 - d, drugaS = lev ? x1 - d : x0;
+    const ceo = naCeonom ? [lev ? x0 : x1 - 20, 20] : [lev ? x0 + d + 1 : x1 - d - 21, 20], boc = naCeonom ? [g + d + 1, 14] : [g, 20];
+    const ost = lev ? [ceo[0] + ceo[1], U ? x1 - d : x1] : [U ? x0 + d : x0, ceo[0]];
+    return z + r(ost[0], g, Math.max(2, ost[1] - ost[0]), d) + r(bx, boc[0] + boc[1], d, 40 - boc[0] - boc[1]) + (U ? r(drugaS, g + (ugao ? 0 : 0), d, 35, DRVO, IVICA) : "")
+        + r(ceo[0], g, ceo[1], d, naCeonom ? S : DRVO, naCeonom ? ISTAK : IVICA) + r(bx, boc[0], d, boc[1], naCeonom ? DRVO : S, naCeonom ? IVICA : ISTAK) + t(naCeonom ? ceo[0] + (lev ? 13 : 7) : bx + (lev ? 17 : -6), naCeonom ? 23 : 22, "slepi", 5.5);
+}
 export const imaIlu = kljuc => !!SLIKE[ALIAS[kljuc] || kljuc];
 // dodatne slike za jedan korpus i garderober (vrednosti true/false)
 Object.assign(SLIKE, {
@@ -191,8 +203,11 @@ Object.assign(SLIKE, {
 export function visineIzMera(m = {}) {
     const r = v => Math.round(v * 10) / 10, H = Number(m.visina) || 260, radna = m.radnaVisina ?? m.plocice ?? 85;
     const dno = m.plocice ? m.plocice + (m.plociceVisina || 60) : radna + 60;
-    const slob = H - 2 - 1.8 - dno;                                                  // plafon − 20 mm montaža − 18 mm deko lajsna
-    if (m.boksevi === "da") { const s = slob - 1.8, auto = r(Math.min(50, Math.max(30, s / 3))), boks = m.boksVisina > 0 ? Math.min(50, Math.max(30, m.boksVisina)) : auto; return { H, radna, dno, boks, boksAuto: auto, gornji: r(s - boks), slob: r(s) }; }
+    const vrhMax = H - MONTAZA_GORE - 1.8, slob = vrhMax - dno;                       // plafon − 10 mm − 18 mm deko lajsna
+    if (m.boksevi === "da") { const s = slob - 1.8,
+        topovi = m.boksIznadProzora === "ne" ? [] : ["", "2", "3"].filter((sf, i) => Number(m["prozor" + sf + "Sirina"]) > 0 && (i === 0 || (Number(m.prozora) || 1) > i) && m["boksZid" + (m["prozor" + sf + "Zid"] || "A")] !== "ne")
+            .map(sf => (Number(m["prozor" + sf + "Parapet"]) || 90) + (Number(m["prozor" + sf + "Visina"]) || 140)),
+        auto = predlogBoksa(s, vrhMax, topovi), boks = m.boksVisina > 0 ? Math.min(Math.max(BOKS_H_MIN, s - 30), Math.max(BOKS_H_MIN, m.boksVisina)) : auto; return { H, radna, dno, boks, boksAuto: auto, gornji: r(s - boks), slob: r(s) }; }
     return { H, radna, dno, boks: 0, boksAuto: 0, gornji: m.gornjiVisina ?? 72, slob: r(slob) };
 }
 const RAZMERA = new Set(["visina", "radnaDubina", "radnaVisina", "gornjiVisina", "boksVisina", "boksDubina", "boksevi", "plocice", "plociceVisina", "plociceVrh", "plociceDebljina", "frizSirina", "frizVisina", "frizDubina", "frizider"]);
@@ -212,7 +227,7 @@ function presekURazmeri(kljuc, m) {
     const rd = Number(m.radnaDubina) || 60;
     o += r(0, Y(v.radna - 4), rd - 2, v.radna - 14, DRVO, IVICA) + r(0, Y(v.radna), rd + 2, 4, RADNA, "#5f646b") + r(4, Y(10), 50, 10, "#3a3d42", "#2a2c30");   // donji, radna, cokla
     if (m.gornji !== false) o += r(0, Y(zG + v.gornji), gD, v.gornji, DRVO, IVICA);
-    if (v.boks) o += r(0, Y(zB - 1.8), gD, 1.8, DRVO, IVICA) + r(0, Y(zB + v.boks), bD, v.boks, DRVO, IVICA);
+    if (v.boks) o += r(0, Y(zB - 1.8), gD, 1.8, DRVO, IVICA) + r(5, Y(zB + v.boks), bD - 5, v.boks, DRVO, IVICA);   // boks 50 mm od zida
     o += r(0, Y((v.boks ? zB + v.boks : zG + v.gornji) + 1.8), (v.boks ? bD : gD) + 2, 1.8, DRVO, IVICA);       // deko lajsna
     const akt = { plociceVisina: "plocice", plociceVrh: "plocice", plociceDebljina: "plocice", boksevi: "boksVisina", boksDubina: "boksDub" }[kljuc] || kljuc;
     // kota sa nazivom (npr. „viseći 779“): izabrana mera crvena, deblja i veća
@@ -288,6 +303,24 @@ Object.assign(SLIKE, {
     vfZid: (v, o) => SLIKE.zid(v, o),
     vfKraj: v => vfScena({ kraj: v }),
     boksZidA: v => SLIKE.boksevi(v), boksZidB: v => SLIKE.boksevi(v), boksZidC: v => SLIKE.boksevi(v),
+    // pogled odozgo: crveno = slepi korpus; prvi ili drugi zid ugla (uloge zidova: levo / nazad / desno)
+    slepiAB: (v, o = {}) => slepiOdozgo((o.uloge || [])[0] === "nazad" ? "D" : "L", v === "B", o.oblik === "U"),
+    slepiBC: v => slepiOdozgo("D", v === "C", true),
+    masinaStrana: v => pod + radnaSpreda(4, 56) + (v === "levo" ? r(12, 23, 18, 17, "#e8b9a5", ISTAK) + r(30, 23, 22, 17) : r(12, 23, 22, 17) + r(34, 23, 18, 17, "#e8b9a5", ISTAK))
+        + t(v === "levo" ? 21 : 43, 33, "maš.", 5) + t(v === "levo" ? 41 : 23, 33, "sudop.", 5, IVICA),
+    zamenaGornjeg: v => { const m = r(24, 8, 16, 20, v === "polica" ? "#efe6d4" : v === "staklo" ? "#d3e6ee" : DRVO, ISTAK);   // srednji viseći: šta je na njegovom mestu
+        return r(6, 8, 18, 20) + r(40, 8, 18, 20) + (v === "prazno" ? '<rect x="25.5" y="8" width="13" height="20" fill="none" stroke="' + ISTAK + '" stroke-dasharray="2 2"/>' + r(24, 7, 1.5, 21, ISTAK, ISTAK) + r(38.5, 7, 1.5, 21, ISTAK, ISTAK)
+            : m + (v === "polica" ? l(24, 15, 40, 15) + l(24, 21, 40, 21) : v === "staklo" ? l(24, 15, 40, 15, "#8fa9b5") + l(24, 21, 40, 21, "#8fa9b5") + l(28, 18, 35, 10, "#fff", 1.6) : l(32, 8, 32, 28))) + pod; },
+    anker: oblik => {                                                     // SketchUp: gde se klikne (levi donji ugao kuhinje na podu, uz zid)
+        const L = oblik === "L" || oblik === "U", x = 18, tacka = c(x, 30, 3.4, ISTAK, "#fff", 1.2) + c(x, 30, 6, "none", ISTAK, 1);
+        return (L ? p("M18 3 L3 9 V42 L18 30 Z", "#e9e4da", ZID, .8) : "") + p("M18 3 H61 V30 H18 Z", "#f3efe8", ZID, .8)
+            + p("M18 30 H61 V42 H" + (L ? 3 : 18) + " Z", "#e2d6c0", ZID, .6)
+            + p("M18 20 H58 V30 H18 Z", DRVO, IVICA, .8) + l(31, 20, 31, 30) + l(44, 20, 44, 30) + p("M18 18.5 H58 V20 H18 Z", RADNA, "#5d6167", .5)
+            + (L ? p("M18 20 L7 27.5 V38.8 L18 30 Z", DRVO, IVICA, .8) + p("M18 18.5 L7 26 V27.5 L18 20 Z", RADNA, "#5d6167", .5) : "")
+            + tacka + p("M19.5 31.5 L19.5 41 L22 38.8 L23.6 42.2 L25.2 41.4 L23.6 38.2 L26.8 38 Z", "#fff", "#111", .9); },
+    boksDelovi: v => { const n = Math.max(1, Number(v) || 1), w = 52 / n; let s = r(6, 22, 52, 14, "#efe6d4"); for (let i = 0; i < n; i++) s += r(6 + i * w, 8, w, 13, "#e9c77f", ISTAK) + l(6 + i * w + w / 2 - 3, 18.5, 6 + i * w + w / 2 + 3, 18.5, "#3d2b14", 1.4); return s; },
+    boksUgao: v => r(2, 2, 60, 40, "#f3efe8", "#cfc6b8") + r(2, 2, 2, 40, ZID, ZID) + (v === "front" ? r(4, 4, 14, 30) + r(18, 4, 16, 30) + r(34, 4, 14, 30) + r(18, 4, 30, 9, "#e8b9a5", ISTAK)
+        : v === "ugaoni" ? r(4, 4, 44, 9, "#e8b9a5", ISTAK) + r(4, 15, 14, 19) + r(48, 4, 14, 30) : r(4, 4, 44, 9, "#e8b9a5", ISTAK) + r(4, 15, 14, 19) + r(48, 15, 14, 19)),
     boksIznadProzora: v => r(2, 2, 60, 40, "#f3efe8", "#cfc6b8") + r(22, 17, 20, 24, "#cfe6f5", "#7aa7c4") + r(4, 4, 16, 10) + r(44, 4, 16, 10) + r(4, 15, 16, 18) + r(44, 15, 16, 18)
         + (v === "da" ? r(21, 4, 22, 10, "#e9d3a8") + l(23, 12, 41, 12, "#3d2b14", 1.2) + t(32, 10.5, "boks", 5) : r(21, 4, 22, 11) + l(32, 4, 32, 15, "#3d2b14", .8) + t(32, 10.5, "vrata", 5)),
     frizZid: (v, o) => SLIKE.zid(v, o), stubZid: (v, o) => SLIKE.zid(v, o), plocaZid: (v, o) => v ? SLIKE.zid(v, o) : osnova(o && o.oblik === "U" ? "U" : "L"),

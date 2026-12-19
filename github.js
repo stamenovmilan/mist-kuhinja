@@ -13,7 +13,9 @@ function veza() {
 const b64 = tekst => { const b = new TextEncoder().encode(tekst); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
 async function zahtev(put, o = {}) {
     const { repo, zaglavlje } = veza();
-    const r = await fetch(`${API}/repos/${repo}${put}`, { cache: "no-store", ...o, headers: { ...zaglavlje, ...(o.headers || {}) } });   // uvek svež odgovor (inače zapamćen „ne postoji“ → upis bez sha)
+    // prekid kad veza „visi“ (loš signal), da sledeća sinhronizacija ne čeka
+    const prekid = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(o.method === "PUT" || o.sirovo ? 180000 : 30000) } : {};
+    const r = await fetch(`${API}/repos/${repo}${put}`, { cache: "no-store", ...prekid, ...o, headers: { ...zaglavlje, ...(o.headers || {}) } });   // uvek svež odgovor (inače zapamćen „ne postoji“ → upis bez sha)
     if (r.status === 404 && o.prazno404) return null;
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(r.status === 401 ? "token nije ispravan" : r.status === 404 ? "repozitorijum nije pronađen (ili token nema pristup)" : (j.message || "GitHub " + r.status)); }
     return o.sirovo ? r.text() : r.json();

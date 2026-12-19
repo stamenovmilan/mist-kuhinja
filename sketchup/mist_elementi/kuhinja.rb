@@ -255,20 +255,46 @@ Nova verzija je učitana (restart nije potreban).")
 
     # ---------- ručno nacrtana kuhinja → projekat „Iz SketchUp-a“ u aplikaciji (krojna lista, okov po pravilima, ponuda) ----------
     # Svaka ploča (grupa/komponenta sa površinama) postaje deo: mere (najduža = dužina), materijal, kant po ivicama (materijal bočnih strana).
+    # razmera po osi dela (grupa razvučena alatom Scale): mera u modelu = mera definicije × razmera svih grupa iznad
+    def razmera_ose(tr, osa)
+      ORIGIN.transform(tr).distance(Geom::Point3d.new(osa.x, osa.y, osa.z).transform(tr)).to_f
+    end
+
+    # mere ploče kako su u nacrtu, od najveće: [[mera, osa definicije], …]
+    def ose_dela(defn, tr)
+      bb = defn.bounds
+      mere = [[bb.width, X_AXIS], [bb.height, Y_AXIS], [bb.depth, Z_AXIS]]
+      # ploča nacrtana ukoso u svojoj grupi: okvir po osama je veći od ploče – meri se po njenim ivicama
+      velika = defn.entities.grep(Sketchup::Face).max_by(&:area)
+      if velika
+        n = velika.normal
+        t = velika.outer_loop.vertices.map(&:position)
+        iv = t.each_with_index.map { |q, i| t[(i + 1) % t.size] - q }.select { |v| v.length > 0 }
+        ose = [X_AXIS, Y_AXIS, Z_AXIS]
+        unless iv.empty? || (ose.any? { |o| n.parallel?(o) } && iv.any? { |v| ose.any? { |o| v.parallel?(o) } })
+          a = iv.max_by(&:length).normalize
+          c = n.normalize
+          sve = defn.entities.grep(Sketchup::Face).flat_map { |x| x.outer_loop.vertices.map(&:position) }
+          mere = [a, c * a, c].map { |o| r = sve.map { |q| (q - ORIGIN) % o }; [r.max - r.min, o] }
+        end
+      end
+      mere.map { |v, o| [v.to_f * razmera_ose(tr, o), o] }.sort_by { |v, _| -v }
+    end
+
     def delovi_modela(model)
-      cm = ->(v) { (v.to_f * 2.54).round(1) }
+      cm = ->(v) { (v.to_f * 2.54).round(2) }
       delovi = {}
-      obidji = lambda do |ents, roditelj, mat_roditelja|
+      obidji = lambda do |ents, roditelj, mat_roditelja, tr|
         ents.each do |e|
           next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
           next if skriven?(e)
           defn = e.respond_to?(:definition) ? e.definition : e.entities.parent
+          t2 = tr * e.transformation
           lica = defn.entities.grep(Sketchup::Face)
           ime = e.name.to_s.empty? ? defn.name.to_s : e.name.to_s
           mat_e = e.material || mat_roditelja
           if lica.size >= 6 && defn.entities.grep(Sketchup::Group).empty? && defn.entities.grep(Sketchup::ComponentInstance).empty?
-            bb = defn.bounds
-            ose = [[bb.width, X_AXIS], [bb.height, Y_AXIS], [bb.depth, Z_AXIS]].sort_by { |v, _| -v }
+            ose = ose_dela(defn, t2)
             duz_osa, sir_osa = ose[0][1], ose[1][1]
             velike = lica.sort_by { |x| -x.area }.first(2)
             mat = (velike.map(&:material).compact.first || mat_e)
@@ -289,12 +315,12 @@ Nova verzija je učitana (restart nije potreban).")
             kljuc = [d["naziv"], d["duzina"], d["sirina"], d["debljina"], d["materijal"], kant.sort].to_s
             if delovi[kljuc] then delovi[kljuc]["kol"] += 1 else delovi[kljuc] = d end
           else
-            obidji.call(defn.entities, ime, mat_e)
+            obidji.call(defn.entities, ime, mat_e, t2)
           end
         end
       end
       izbor = model.selection.to_a.select { |e| e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance) }
-      obidji.call(izbor.empty? ? model.active_entities : izbor, "", nil)
+      obidji.call(izbor.empty? ? model.active_entities : izbor, "", nil, model.edit_transform)
       delovi.values
     end
 
@@ -319,7 +345,7 @@ Nova verzija je učitana (restart nije potreban).")
     # položaj svake ploče na slici skice (0..1 od širine/visine slike): velike strane i bočne strane po ivicama d1/d2/s1/s2
     # (isti redosled kao pri učitavanju: prvo strane sa trakom) – aplikacija pri prelazu mišem preko dela ističe deo i trake na skici
     def polozaj_delova(model, view, ents, elementi = nil)   # elementi (niz): grupe sa merama (cm, po osama sveta) i okvirom na slici – za skicu spreda sa merama u PDF-u
-      cm = ->(v) { (v.to_f * 2.54).round(1) }
+      cm = ->(v) { (v.to_f * 2.54).round(2) }
       # položaj na slici (0..1) računa se iz kamere (oko, cilj, ugao, razmera), ne iz piksela ekrana – ne zavisi od uvećanja ekrana u Windows-u
       cam = view.camera
       ar = (cam.aspect_ratio.to_f rescue 0.0)
@@ -365,8 +391,7 @@ Nova verzija je učitana (restart nije potreban).")
           mat_e = e.material || mat_r
           if lica.size >= 6 && defn.entities.grep(Sketchup::Group).empty? && defn.entities.grep(Sketchup::ComponentInstance).empty?
             ime = (e.name.to_s.empty? ? defn.name.to_s : e.name.to_s).sub(/#\d+\z/, "")
-            bb = defn.bounds
-            ose = [[bb.width, X_AXIS], [bb.height, Y_AXIS], [bb.depth, Z_AXIS]].sort_by { |v, _| -v }
+            ose = ose_dela(defn, t2)
             velike = lica.sort_by { |x| -x.area }.first(2)
             mat = velike.map(&:material).compact.first || mat_e
             ima = ->(x) { x.material && x.material != mat }
@@ -400,10 +425,11 @@ Nova verzija je učitana (restart nije potreban).")
 
     # ploče u prostoru (cm, ose modela) za skicu koju crta aplikacija: lica ploče (velika i ivice d1..s2), korpus (g) i nazivi grupa
     def ploce_3d(model, ents)
-      c3 = ->(q) { [(q.x.to_f * 2.54).round(1), (q.y.to_f * 2.54).round(1), (q.z.to_f * 2.54).round(1)] }
-      cm = ->(v) { (v.to_f * 2.54).round(1) }
+      c3 = ->(q) { [q.x, q.y, q.z].map { |v| (v.to_f * 2.54).round(3) } }   # tačke na 0,01 mm: mere u aplikaciji su iste kao u modelu
+      cm = ->(v) { (v.to_f * 2.54).round(2) }
       out = []
       grupe = {}
+      roditelji = {}                                                      # id grupe → id nadgrupe (fioka → korpus → kuhinja)
       obidji = lambda do |lista, tr, mat_r, rod|
         lista.each do |e|
           next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
@@ -414,8 +440,7 @@ Nova verzija je učitana (restart nije potreban).")
           mat_e = e.material || mat_r
           ime = (e.name.to_s.empty? ? defn.name.to_s : e.name.to_s).sub(/#\d+\z/, "")
           if lica.size >= 6 && defn.entities.grep(Sketchup::Group).empty? && defn.entities.grep(Sketchup::ComponentInstance).empty?
-            bb = defn.bounds
-            ose = [[bb.width, X_AXIS], [bb.height, Y_AXIS], [bb.depth, Z_AXIS]].sort_by { |v, _| -v }
+            ose = ose_dela(defn, t2)
             velike = lica.sort_by { |x| -x.area }.first(2)
             mat = velike.map(&:material).compact.first || mat_e
             ima = ->(x) { x.material && x.material != mat }
@@ -427,15 +452,16 @@ Nova verzija je učitana (restart nije potreban).")
               str = str.select { |x| ima.(x) } + str.reject { |x| ima.(x) }
               str.first(2).each_with_index { |f, i| iv["#{sl}#{i + 1}"] = poli.(f) }
             end
-            out << { "k" => [ime, *ose.map { |v, _| (cm.(v) * 10).round }].join("|"), "g" => (rod ? rod.entityID : 0), "p" => velike.map { |f| poli.(f) }, "iv" => iv }
+            out << { "k" => [ime, *ose.map { |v, _| (cm.(v) * 10).round }].join("|"), "g" => (rod ? rod.entityID : 0), "m" => ose.map { |v, _| cm.(v) }, "p" => velike.map { |f| poli.(f) }, "iv" => iv }
           else
             grupe[e.entityID.to_s] = ime
+            roditelji[e.entityID.to_s] = rod.entityID if rod
             obidji.call(defn.entities.to_a, t2, mat_e, e)
           end
         end
       end
       obidji.call(ents, model.edit_transform, nil, nil)
-      { "ploce" => out, "grupe" => grupe }
+      { "ploce" => out, "grupe" => grupe, "roditelji" => roditelji }
     rescue StandardError => e
       puts "MiSt ploče 3D: #{e.message}"
       nil
@@ -447,7 +473,7 @@ Nova verzija je učitana (restart nije potreban).")
       return nil if ents.empty?
       bb = Geom::BoundingBox.new
       ents.each { |e| bb.add(e.bounds) }
-      cm = ->(v) { (v.to_f * 2.54).round(1) }
+      cm = ->(v) { (v.to_f * 2.54).round(2) }
       mere = { "sirina" => cm.(bb.width), "dubina" => cm.(bb.height), "visina" => cm.(bb.depth) }
       cam = view.camera
       stara = [cam.eye, cam.target, cam.up, cam.perspective?, cam.perspective? ? cam.fov : cam.height]
@@ -484,7 +510,7 @@ Nova verzija je učitana (restart nije potreban).")
         model.selection.add(stari_izbor.select(&:valid?)) unless stari_izbor.empty?
       end
       p3 = ploce_3d(model, ents)
-      { "slike" => slike, "mere" => mere, "pv" => 3, "ploce3d" => p3 && p3["ploce"], "grupe" => p3 && p3["grupe"] }
+      { "slike" => slike, "mere" => mere, "pv" => 4, "ploce3d" => p3 && p3["ploce"], "grupe" => p3 && p3["grupe"], "roditelji" => p3 && p3["roditelji"] }
     rescue StandardError => e
       puts "MiSt skica: #{e.message}"
       nil
@@ -792,7 +818,8 @@ Nova verzija je učitana (restart nije potreban).")
       UI.messagebox("Skica prostora nije nacrtana:\n#{e.message}")
     end
 
-    def uvezi_sa_githuba      lista = (github("/contents/projekti") || []).select { |f| f["name"].to_s.end_with?(".mist") }
+    def uvezi_sa_githuba
+      lista = (github("/contents/projekti") || []).select { |f| f["name"].to_s.end_with?(".mist") }
       return UI.messagebox("Na GitHub-u još nema projekata (fascikla projekti/).") if lista.empty?
       paketi = lista.first(60).map { |f| [f, JSON.parse(github("/contents/projekti/#{URI.encode_www_form_component(f['name'])}", :get, nil, true))] }
       paketi = paketi.select { |_, p| p["model"] && p["model"]["elementi"] }     # kupci (bez modela) se ne uvoze – samo kuhinje i garderoberi
@@ -951,7 +978,8 @@ Nova verzija je učitana (restart nije potreban).")
     end
 
     # ---------- uvoz u model ----------
-    def uvezi_paket(paket)
+    # mesto: transformacija kuhinje sa kliknute anker tačke; bez nje nov uvoz prvo traži klik (izmena postojeće kuhinje ne pita)
+    def uvezi_paket(paket, mesto = nil)
       m = paket["model"]
       raise "Projekat još nema raspored (u aplikaciji izaberite raspored i dezene)." unless m && m["elementi"]
       model = Sketchup.active_model
@@ -963,8 +991,18 @@ Nova verzija je učitana (restart nije potreban).")
       zidovi = (m["zidovi"] || []).map { |z| [z["kljuc"], z] }.to_h
       koren = (paket["zameni"] && !pid.empty?) ? nadji_koren(pid) : nil
       postojao = !koren.nil?
+      unless postojao || mesto
+        if paket["zameni"]                            # izmena iz aplikacije, a kuhinja (još) nije u modelu
+          if @anker_alat && @anker_alat.pid == pid then @anker_alat.novi_paket(paket) else javi_projekte_u_modelu end
+          return
+        end
+        return pokreni_anker(paket)
+      end
+      # izmena: otvorena grupa se zatvori pa posle ponovo otvori – dok je otvorena, SketchUp mere vodi u svetu, pa bi delovi pomerene kuhinje otišli na pogrešno mesto
+      otvoreno = postojao ? (model.active_path || []).to_a : []
+      @tiho = true
+      begin model.active_path = nil rescue nil end
       model.start_operation(postojao ? "MiSt: izmena kuhinje" : "MiSt: uvoz kuhinje", true)
-      begin model.active_path = nil rescue nil end unless postojao   # nov uvoz uvek u model; izmena ne dira otvorenu grupu ni kameru
       @bez_teksture = []
       mats = materijali(model, m)
       broj = 0
@@ -1012,7 +1050,6 @@ Nova verzija je učitana (restart nije potreban).")
         end
         postojece.each { |id, grupe| za_brisanje.concat(grupe) unless id.empty? }   # jedinice kojih više nema (grupe koje je korisnik sam dodao ostaju)
         unless za_brisanje.empty?
-          begin model.active_path = nil if (model.active_path || []).any? { |e| za_brisanje.include?(e) } rescue nil end   # ne brisati grupu koja je otvorena
           ents.erase_entities(za_brisanje)
         end
         jedinice = crtaj
@@ -1065,22 +1102,30 @@ Nova verzija je učitana (restart nije potreban).")
       model.set_attribute("mist", "ponuda", JSON.generate(paket["ponuda"])) if paket["ponuda"]
       model.set_attribute("mist", "projekat_id", (paket["projekat"] || {})["id"].to_s)
       javi_bez_teksture
-      postavi_na_zidove(koren, paket) unless postojao      # samo pri prvom uvozu: kuhinja tačno uz nacrtane zidove (izmena ne pomera kuhinju)
+      koren.transformation = mesto unless postojao          # samo pri prvom uvozu: anker tačka; izmena nikad ne pomera kuhinju
       model.commit_operation
+      unless otvoreno.empty?
+        begin model.active_path = otvoreno.all?(&:valid?) ? otvoreno : put_do_korena(koren) rescue nil end
+      end
+      @tiho = false
       if postojao
         puts "MiSt Nameštaj: izmena – nepromenjeno #{zadrzano}, pomereno #{pomereno}, ponovo nacrtano #{jedinice.size}"
         izaberi_korpus(paket["izaberi"]) if paket["izaberi"]
       elsif paket["zameni"]
         begin model.active_path = [koren] rescue nil end
         izaberi_korpus(paket["izaberi"]) if paket["izaberi"]
+        javi_projekte_u_modelu
       else
+        javi_projekte_u_modelu
         begin model.active_path = [koren] rescue nil end  # kuhinja je otvorena: klik bira korpus (grupu), ne celu kuhinju
-        model.active_view.zoom(koren)
-        UI.messagebox("Uvezen#{vrsta == 'kuhinja' ? 'a' : ''} #{vrsta} „#{naziv}“: #{m['elementi'].size} elemenata, #{broj} ploča.\nKlik na korpus u modelu bira ga i u aplikaciji MiSt Nameštaj (korak 4).\nOpenCutList: Extensions → OpenCutList → Lista (materijali i kantovi su podešeni).")
+        UI.messagebox("Uvezen#{vrsta == 'kuhinja' ? 'a' : ''} #{vrsta} „#{naziv}“: #{m['elementi'].size} elemenata, #{broj} ploča.\nKlik na korpus u modelu bira ga i u aplikaciji MiSt Nameštaj (korak 4).\nIzmene iz aplikacije se crtaju od iste anker tačke.\nOpenCutList: Extensions → OpenCutList → Lista (materijali i kantovi su podešeni).")
       end
     rescue StandardError => e
       model.abort_operation if model
       UI.messagebox("Uvoz nije uspeo:\n#{e.message}")
+      javi_projekte_u_modelu
+    ensure
+      @tiho = false
     end
 
     # materijali: ploče (dezeni, debljina) i kantovi – sa atributima za OpenCutList i cenama (atribut „mist“)
@@ -1124,6 +1169,10 @@ Nova verzija je učitana (restart nije potreban).")
         "description" => d["opis"].to_s.empty? ? "#{d['naziv']} (#{d['sifra']}) – #{broj_mm(deb)} mm" : d["opis"].to_s,
         "url" => d["url"].to_s
       }.each { |a, v| mat.set_attribute(OCL, a, v) }
+      if kljuc.to_s == "staklo"                        # staklena vrata visećih: providno
+        mat.color = Sketchup::Color.new(190, 215, 225)
+        mat.alpha = 0.4
+      end
       mat.set_attribute(OCL, "uuid", SecureRandom.uuid) if mat.get_attribute(OCL, "uuid").to_s.empty?
       mat.set_attribute("mist", "vrsta", "ploca")
       mat.set_attribute("mist", "sifra", d["sifra"].to_s)
@@ -1331,6 +1380,7 @@ Nova verzija je učitana (restart nije potreban).")
       @dlg = UI::HtmlDialog.new(dialog_title: "MiSt Nameštaj", preferences_key: "MiSt_Kuhinja_prozor", width: 1360, height: 860,
                                 min_width: 400, min_height: 560, resizable: true, style: UI::HtmlDialog::STYLE_WINDOW)
       @dlg.add_action_callback("uvezi") { |_c, json| uvezi_paket(JSON.parse(json)) }
+      @dlg.add_action_callback("anker") { |_c, pid| premesti_na_anker(pid) }   # postojeća kuhinja na novu anker tačku
       @dlg.add_action_callback("posalji_skp") { |_c, id| t = UI.start_timer(0.2, false) { UI.stop_timer(t); posalji_skp(id) } }   # stop: poruka u tajmeru ga inače ponavlja
       @dlg.add_action_callback("uvezi_skp") { |_c, json| t = UI.start_timer(0.2, false) { UI.stop_timer(t); uvezi_skp(json) } }
       @dlg.add_action_callback("github_veza") { |_c, json| github_veza_iz_aplikacije(json) }
@@ -1398,7 +1448,7 @@ Nova verzija je učitana (restart nije potreban).")
     # prvo bočne strane koje već imaju traku (redom), pa one bez trake; prazno = bez trake (strana dobija materijal ploče)
     def promeni_kant(paket)
       model = Sketchup.active_model
-      cm = ->(v) { (v.to_f * 2.54).round(1) }
+      cm = ->(v) { (v.to_f * 2.54).round(2) }
       cilj = (paket["delovi"] || []).map { |x| [x["naziv"].to_s, x["materijal"].to_s, [x["duzina"], x["sirina"], x["debljina"]].map(&:to_f).sort.reverse] }
       return 0 if cilj.empty?
       novi_kant = paket["kant"] || {}
@@ -1406,17 +1456,17 @@ Nova verzija je učitana (restart nije potreban).")
       km = {}
       n = 0
       model.start_operation("MiSt: kant dela", true)
-      obidji = lambda do |ents, mat_r|
+      obidji = lambda do |ents, mat_r, tr|
         ents.each do |e|
           next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
           next if skriven?(e)
           defn = e.respond_to?(:definition) ? e.definition : e.entities.parent
+          t2 = tr * e.transformation
           lica = defn.entities.grep(Sketchup::Face)
           mat_e = e.material || mat_r
           if lica.size >= 6 && defn.entities.grep(Sketchup::Group).empty? && defn.entities.grep(Sketchup::ComponentInstance).empty?
             ime = (e.name.to_s.empty? ? defn.name.to_s : e.name.to_s).sub(/#\d+\z/, "")
-            bb = defn.bounds
-            ose = [[bb.width, X_AXIS], [bb.height, Y_AXIS], [bb.depth, Z_AXIS]].sort_by { |v, _| -v }
+            ose = ose_dela(defn, t2)
             mere = ose.map { |v, _| cm.(v) }
             velike = lica.sort_by { |x| -x.area }.first(2)
             mat = velike.map(&:material).compact.first || mat_e
@@ -1436,18 +1486,18 @@ Nova verzija je učitana (restart nije potreban).")
             end
             n += 1
           else
-            obidji.call(defn.entities, mat_e)
+            obidji.call(defn.entities, mat_e, t2)
           end
         end
       end
-      obidji.call(model.entities, nil)
+      obidji.call(model.entities, nil, Geom::Transformation.new)
       model.commit_operation
       n
     end
 
     def zameni_delove(paket)
       model = Sketchup.active_model
-      cm = ->(v) { (v.to_f * 2.54).round(1) }
+      cm = ->(v) { (v.to_f * 2.54).round(2) }
       cilj = (paket["delovi"] || []).map { |x| [x["naziv"].to_s, x["materijal"].to_s, [x["duzina"], x["sirina"], x["debljina"]].map(&:to_f).sort.reverse] }
       return 0 if cilj.empty?
       kantovi = paket["kantovi"] || {}
@@ -1457,17 +1507,17 @@ Nova verzija je učitana (restart nije potreban).")
       novi = paket["novo"] ? ploca_materijal(model, paket["novo"]) : nil
       km = {}
       n = 0
-      obidji = lambda do |ents, mat_r|
+      obidji = lambda do |ents, mat_r, tr|
         ents.each do |e|
           next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
           next if skriven?(e)
           defn = e.respond_to?(:definition) ? e.definition : e.entities.parent
+          t2 = tr * e.transformation
           lica = defn.entities.grep(Sketchup::Face)
           mat_e = e.material || mat_r
           if lica.size >= 6 && defn.entities.grep(Sketchup::Group).empty? && defn.entities.grep(Sketchup::ComponentInstance).empty?
             ime = (e.name.to_s.empty? ? defn.name.to_s : e.name.to_s).sub(/#\d+\z/, "")
-            bb = defn.bounds
-            mere = [bb.width, bb.height, bb.depth].map { |v| cm.(v) }.sort.reverse
+            mere = ose_dela(defn, t2).map { |v, _| cm.(v) }
             velike = lica.sort_by { |x| -x.area }.first(2)
             mat = velike.map(&:material).compact.first || mat_e
             ime_mat = mat ? mat.display_name : ""
@@ -1483,11 +1533,11 @@ Nova verzija je učitana (restart nije potreban).")
             end
             n += 1
           else
-            obidji.call(defn.entities, mat_e)
+            obidji.call(defn.entities, mat_e, t2)
           end
         end
       end
-      obidji.call(model.entities, nil)
+      obidji.call(model.entities, nil, Geom::Transformation.new)
       model.commit_operation
       javi_bez_teksture
       n
@@ -1955,29 +2005,194 @@ Nova verzija je učitana (restart nije potreban).")
     rescue StandardError
       nil
     end
-    # zid kuhinje u modelu (pocetak, pravac, normala) ↔ isti zid u nacrtanom prostoru → transformacija cele kuhinje
-    def postavi_na_zidove(koren, paket)
-      osn = ((paket["projekat"] || {})["prostor"] || {})["osnova"]
-      osn ||= osnova_skice(Sketchup.active_model.entities, (paket["projekat"] || {})["id"].to_s)
-      zm = (paket["model"]["zidovi"] || []).find { |z| z["kljuc"] == (osn || {})["zid"] }
-      return unless osn && zm
-      cmv = ->(a) { Geom::Point3d.new(a[0].to_f.cm, a[1].to_f.cm, (a[2] || 0).to_f.cm) }
-      tw = Geom::Transformation.axes(cmv.(osn["pocetak"]), Geom::Vector3d.new(osn["pravac"][0], osn["pravac"][1], 0), Geom::Vector3d.new(osn["normala"][0], osn["normala"][1], 0), Z_AXIS)
-      desno = Z_AXIS * Geom::Vector3d.new(osn["normala"][0], osn["normala"][1], 0)
-      if desno.dot(Geom::Vector3d.new(osn["pravac"][0], osn["pravac"][1], 0)) > 0
-        # nova analiza prostora (pravac udesno, kao u aplikaciji): zid modela (ogledan kao ploče) ↔ nacrtani zid
-        zp, zn = ogledalo(zm["pravac"]), ogledalo(zm["normala"])
-        tm = Geom::Transformation.axes(cmv.(ogledalo(zm["pocetak"])), Geom::Vector3d.new(zp[0], zp[1], 0), Geom::Vector3d.new(zn[0], zn[1], 0), Z_AXIS)
-        koren.transformation = tw * tm.inverse
-      else
-        # stara analiza (pre 1.27.0): kuhinja ostaje postavljena kao ranije
-        tm = Geom::Transformation.axes(cmv.(zm["pocetak"]), Geom::Vector3d.new(zm["pravac"][0], zm["pravac"][1], 0), Geom::Vector3d.new(zm["normala"][0], zm["normala"][1], 0), Z_AXIS)
-        koren.transformation = tw * tm.inverse * Geom::Transformation.scaling(-1, 1, 1)
-      end
-    rescue StandardError
-      nil
+    # ---------- anker tačka ----------
+    # Anker = levi donji ugao kuhinje na podu (sa nogicama), uz zid: kod L i П ugao levog i čeonog zida, kod ravne levi kraj zida.
+    # U aplikaciji je to uvek tačka 0,0, pa izmene (širine, dužine, oblik) rastu od nje i kuhinja se ne pomera.
+    # napred = pravac u koji gledaju frontovi čeonog zida (vodoravan); z tačke = pod
+    def anker_transformacija(tacka, napred)
+      n = Geom::Vector3d.new(napred[0].to_f, napred[1].to_f, 0)
+      # kuhinja u svojim osama: napred +Y, udesno −X (vidi ogledalo)
+      Geom::Transformation.axes(tacka, Geom::Vector3d.new(n.y, -n.x, 0).normalize, n.normalize, Z_AXIS)
     end
 
+    # početni pravac: po nacrtanom prostoru, inače ka kameri (kuhinja se vidi spreda)
+    def anker_napred(paket)
+      pr = paket["projekat"] || {}
+      osn = (pr["prostor"] || {})["osnova"] || osnova_skice(Sketchup.active_model.entities, pr["id"].to_s)
+      zidovi = (paket["model"] || {})["zidovi"] || []
+      zm = zidovi.find { |z| z["kljuc"] == (osn || {})["zid"] }
+      if osn && zm && osn["normala"]
+        ceoni = zidovi.find { |z| z["uloga"] == "nazad" } || zidovi[0]
+        a, b, w = ogledalo(zm["normala"]), ogledalo(ceoni["normala"]), osn["normala"].map(&:to_f)
+        c, s = a[0] * b[0] + a[1] * b[1], a[0] * b[1] - a[1] * b[0]        # ugao od tog zida do čeonog
+        return [w[0] * c - w[1] * s, w[0] * s + w[1] * c]
+      end
+      k = Sketchup.active_model.active_view.camera
+      v = [k.eye.x.to_f - k.target.x.to_f, k.eye.y.to_f - k.target.y.to_f]
+      v = [-k.up.x.to_f, -k.up.y.to_f] if v[0].abs + v[1].abs < 0.001     # pogled odozgo
+      v[0].abs > v[1].abs ? [v[0] <=> 0, 0] : [0, v[1] > 0 ? 1 : -1]
+    rescue StandardError
+      [0, -1]
+    end
+
+    # obris kuhinje za prikaz uz miš: okvir svakog elementa (u osama kuhinje), parovi tačaka za linije
+    def anker_obris(paket)
+      m = paket["model"] || {}
+      zidovi = (m["zidovi"] || []).map { |z| [z["kljuc"], z] }.to_h
+      (m["elementi"] || []).flat_map do |el|
+        b = (el["delovi"] || []).map { |d| d["box"].map(&:to_f) }
+        next [] if b.empty?
+        z = zidovi[el["zid"]] || { "pocetak" => [0, 0], "pravac" => [1, 0], "normala" => [0, 1] }
+        po, pr, no = ogledalo(z["pocetak"]), ogledalo(z["pravac"]), ogledalo(z["normala"])
+        x = [b.map { |q| q[0] }.min, b.map { |q| q[1] }.max].map { |v| v + el["x"].to_f }
+        y = [b.map { |q| q[2] }.min, b.map { |q| q[3] }.max]
+        h = [b.map { |q| q[4] }.min, b.map { |q| q[5] }.max]
+        t = ->(i, j, k) { Geom::Point3d.new((po[0] + pr[0] * x[i] + no[0] * y[j]).cm, (po[1] + pr[1] * x[i] + no[1] * y[j]).cm, h[k].cm) }
+        [0, 1].flat_map { |i| [0, 1].flat_map { |j| [t.(0, i, j), t.(1, i, j), t.(i, 0, j), t.(i, 1, j), t.(i, j, 0), t.(i, j, 1)] } }
+      end
+    end
+
+    def pokreni_anker(paket, koren = nil)
+      model = Sketchup.active_model
+      begin model.active_path = nil rescue nil end
+      alat = AnkerAlat.new(paket, koren)
+      @anker_alat = nil                              # prethodni nezavršen klik se tiho zamenjuje
+      model.select_tool(alat)
+      @anker_alat = alat
+      Sketchup.focus if Sketchup.respond_to?(:focus)
+    end
+
+    # klik na anker: nov uvoz se crta tu, a postojeća kuhinja se samo premesti
+    def anker_kliknut(alat, tacka, napred)
+      @anker_alat = nil
+      tr = anker_transformacija(tacka, napred)
+      Sketchup.active_model.select_tool(nil)
+      javi_anker(alat.pid, "postavljeno")
+      t = UI.start_timer(0.05, false) do
+        UI.stop_timer(t)                              # poruka u tajmeru ga inače ponavlja
+        if alat.koren then premesti_koren(alat.koren, tr) else uvezi_paket(alat.paket, tr) end
+      end
+    end
+
+    def anker_prekinut(alat)
+      return unless @anker_alat.equal?(alat)
+      @anker_alat = nil
+      javi_anker(alat.pid, "odustao")
+      javi_projekte_u_modelu                          # neuvezena kuhinja nije u modelu: aplikacija ne šalje izmene
+    end
+
+    def javi_anker(pid, stanje)
+      @dlg.execute_script("window.mistAnker && window.mistAnker(#{JSON.generate(pid.to_s)}, #{JSON.generate(stanje)})") if @dlg
+    end
+
+    # kuhinja koja je već u modelu → nova anker tačka (aplikacija i meni)
+    def premesti_na_anker(pid = nil)
+      koren = nadji_koren(pid.to_s.empty? ? nil : pid.to_s)
+      paket = koren ? JSON.parse(koren.get_attribute("mist", "paket").to_s) : nil
+      unless paket
+        javi_anker(pid, "odustao")
+        return UI.messagebox("U modelu nema kuhinje iz aplikacije MiSt Nameštaj.\nPrvo je uvezite (⬇ Uvezi u SketchUp).")
+      end
+      pokreni_anker(paket, koren)
+    rescue StandardError => e
+      UI.messagebox("Premeštanje nije uspelo:\n#{e.message}")
+    end
+
+    def premesti_koren(koren, tr)
+      raise "Kuhinja više nije u modelu." unless koren.valid?
+      model = Sketchup.active_model
+      put = put_do_korena(koren)[0...-1]               # kuhinja u drugoj grupi: tačka sveta → ose te grupe
+      van = put.inject(Geom::Transformation.new) { |a, g| a * g.transformation }
+      model.start_operation("MiSt: anker tačka", true)
+      koren.transformation = van.inverse * tr
+      model.commit_operation
+    rescue StandardError => e
+      begin model.abort_operation rescue nil end if model
+      UI.messagebox("Premeštanje nije uspelo:\n#{e.message}")
+    end
+
+    # Alat: obris kuhinje prati miš, klik postavlja anker; ← → okreću za 90°, Esc odustaje
+    class AnkerAlat
+      attr_reader :paket, :koren, :pid
+      def initialize(paket, koren = nil)
+        @koren = koren
+        @pid = (paket["projekat"] || {})["id"].to_s
+        @napred = MiSt::Kuhinja.anker_napred(paket)
+        novi_paket(paket)
+      end
+
+      def novi_paket(paket)
+        @paket = paket.reject { |k, _| k == "zameni" }    # još nije u modelu: i posle izmene u aplikaciji ovo je nov uvoz
+        @obris = MiSt::Kuhinja.anker_obris(paket)
+      end
+
+      def activate
+        @ip = Sketchup::InputPoint.new
+        uputstvo
+        Sketchup.active_model.active_view.invalidate
+      end
+
+      def resume(view)
+        uputstvo
+        view.invalidate
+      end
+
+      def deactivate(view)
+        view.invalidate
+        MiSt::Kuhinja.anker_prekinut(self)
+      end
+
+      def onMouseMove(_flags, x, y, view)
+        @ip.pick(view, x, y)
+        view.tooltip = @ip.tooltip
+        view.invalidate
+      end
+
+      def onLButtonDown(_flags, x, y, view)
+        @ip.pick(view, x, y)
+        MiSt::Kuhinja.anker_kliknut(self, @ip.position, @napred) if @ip.valid?
+      end
+
+      def onKeyDown(key, _repeat, _flags, view)
+        if key == VK_LEFT then @napred = [-@napred[1], @napred[0]]
+        elsif key == VK_RIGHT then @napred = [@napred[1], -@napred[0]]
+        else return false
+        end
+        view.invalidate
+        true
+      end
+
+      def onCancel(_reason, _view)
+        Sketchup.active_model.select_tool(nil)
+      end
+
+      def getExtents
+        bb = Geom::BoundingBox.new
+        bb.add(tacke) if @ip && @ip.valid? && !@obris.empty?
+        bb
+      end
+
+      def draw(view)
+        return unless @ip && @ip.valid?
+        @ip.draw(view)
+        view.line_width = 2
+        view.line_stipple = ""
+        view.drawing_color = Sketchup::Color.new(210, 50, 45)
+        view.draw(GL_LINES, tacke) unless @obris.empty?
+        view.draw_points([@ip.position], 14, 2, Sketchup::Color.new(210, 50, 45))
+      end
+
+      private
+
+      def tacke
+        tr = MiSt::Kuhinja.anker_transformacija(@ip.position, @napred)
+        @obris.map { |p| p.transform(tr) }
+      end
+
+      def uputstvo
+        Sketchup.status_text = "MiSt: kliknite LEVI DONJI UGAO kuhinje na podu, uz zid (kod L i П ugao dva zida).  ← → okreću kuhinju,  Esc odustaje."
+      end
+    end
     # ---------- izbor korpusa: SketchUp <-> aplikacija ----------
     def koren_kuhinje(pid = nil)
       nadji_koren(pid)
@@ -2058,6 +2273,7 @@ Nova verzija je učitana (restart nije potreban).")
       meni.add_separator
       meni.add_item("Uvezi projekat iz fajla (.mist)…") { MiSt::Kuhinja.uvezi_iz_fajla }
       meni.add_item("Uvezi projekat sa GitHub-a…") { MiSt::Kuhinja.uvezi_sa_githuba }
+      meni.add_item("📍 Premesti kuhinju na anker tačku (klik)…") { MiSt::Kuhinja.premesti_na_anker }
       meni.add_item("Preuzmi model sa GitHub-a i ubaci u SketchUp…") { MiSt::Kuhinja.preuzmi_model_sa_githuba }
       meni.add_item("Pošalji projekat iz modela na GitHub") { MiSt::Kuhinja.posalji_na_github }
       meni.add_separator
