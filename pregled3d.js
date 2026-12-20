@@ -8,13 +8,13 @@ export const mm1 = cm => { const v = Math.round(cm * 100) / 10; return (Number.i
 const pl = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const raz = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const jed = a => { const d = Math.hypot(...a) || 1; return a.map(v => v / d); };
-const normala = f => {
+export const normala = f => {
     const n = [0, 0, 0];
     for (let i = 0; i < f.length; i++) { const a = f[i], b = f[(i + 1) % f.length]; n[0] += (a[1] - b[1]) * (a[2] + b[2]); n[1] += (a[2] - b[2]) * (a[0] + b[0]); n[2] += (a[0] - b[0]) * (a[1] + b[1]); }
     return jed(n);
 };
 // mnogougao → trouglovi (radi i za ploče sa isečenim uglom)
-function trouglovi(f) {
+export function trouglovi(f) {
     const n = normala(f), o = [0, 1, 2].sort((a, b) => Math.abs(n[b]) - Math.abs(n[a]))[0], [u, v] = [0, 1, 2].filter(i => i !== o), q = f.map(t => [t[u], t[v]]);
     const kr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     const pov = q.reduce((s, a, i) => { const b = q[(i + 1) % q.length]; return s + a[0] * b[1] - a[1] * b[0]; }, 0), zn = pov < 0 ? -1 : 1, idx = f.map((_, i) => i), out = [];
@@ -32,7 +32,7 @@ function trouglovi(f) {
     return out;
 }
 // sve strane ploče: dve velike i bočne po ivicama (izvlačenje velike strane do druge)
-function stranePloce(p) {
+export function stranePloce(p) {
     const [A, B] = p.p || [];
     if (!A || A.length < 3) return Object.values(p.iv || {});
     if (!B) return [A, ...Object.values(p.iv || {})];
@@ -119,7 +119,7 @@ function osaGrupe(ploce, zadat) {
     return { f, u, ok: [...op(u), ...op(f), ...op([0, 0, 1])] };
 }
 // spisak: ploče svake grupe sa podgrupama, nivo, smer fronta i mere; omotač cele kuhinje (jedna grupa oko svih) se preskače
-function stablo({ ploce, grupe }) {
+export function stablo({ ploce, grupe }) {
     const G = new Map(grupe.map(g => [g.id, g]));
     for (const g of grupe) { const bilo = new Set([g.id]); let r = G.get(g.rod); while (r) { if (bilo.has(r.id)) { g.rod = null; break; } bilo.add(r.id); r = G.get(r.rod); } if (g.rod && !G.has(g.rod)) g.rod = null; }
     const deca = id => grupe.filter(g => g.rod === id), skupi = g => [...ploce.filter(x => x.g === g.id), ...deca(g.id).flatMap(skupi)];
@@ -165,7 +165,7 @@ const POCETAK = { yaw: 0.5, pitch: 0.36, zum: 1, px: 0, py: 0 };
 
 // Prikaz. podaci: { ploce, grupe }; naIzbor(grupa ili null), naPlocu(ploca ili null, klik), bojaKanta(traka, ploca) → "#rrggbb", uvecaj(id grupe)
 // vraća element; el.v3 = { lista, izaberi(id), istakni(ploca ili null), nadji(uslov), osvezi(), stanje }
-export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKanta = () => "#e24b4a", pocetni = null, klasa = "", uvecaj = null } = {}) {
+export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKanta = () => "#e24b4a", pocetni = null, klasa = "", uvecaj = null, zaKupca = null } = {}) {
     const ploce = podaci.ploce, lista = stablo(podaci), vrhovi = lista.filter(g => g.nivo === 0), sve = { id: null, naziv: "Sve zajedno", ploce, nivo: 0, ...osaGrupe(ploce, [0, -1]) };
     const ugaoSve = vrhovi.reduce((s, g) => s + (g.f[0] > 0.7 ? g.ploce.length : g.f[0] < -0.7 ? -g.ploce.length : 0), 0) < 0 ? -0.5 : 0.5;   // cela kuhinja: pogled iz prostorije, da se vide frontovi na oba zida
     const S = { g: sve, istaknuta: null, okolina: "providno", frontovi: true, mere: true, ...POCETAK, yaw: ugaoSve };
@@ -353,7 +353,6 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     const dug = (t, f, n) => elem("button", { type: "button", class: "p3-dugme", title: n, "aria-label": n, onclick: f }, t);
     const okl = [["providno", "Providno", "Ostali elementi providni"], ["sakrij", "Samo on", "Vidi se samo izabrani element"], ["sve", "Sve", "Svi elementi vidljivi"]].map(([v, t, n]) => { const b = dug(t, () => { S.okolina = v; stanje(); osvezi(); }, n); b.dataset.v = v; return b; });
     const fr = dug("Frontovi", () => { S.frontovi = !S.frontovi; stanje(); osvezi(); }, "Frontovi: vidljivi ili providni (vidi se unutrašnjost)"), me = dug("Mere", () => { S.mere = !S.mere; stanje(); osvezi(); }, "Mere na crtežu");
-    const pogled = (yaw, pitch) => () => { Object.assign(S, { yaw, pitch, zum: 1, px: 0, py: 0 }); osvezi(); };
     function stanje() {
         const ok = S.g.ok; izborEl.value = S.g.id == null ? "" : S.g.id;
         for (const [g, b] of stavke) { const a = g === S.g; b.classList.toggle("aktivan", a); b.setAttribute("aria-selected", a); if (a && b.isConnected && stubac.clientHeight && (b.offsetTop < stubac.scrollTop || b.offsetTop + b.offsetHeight > stubac.scrollTop + stubac.clientHeight)) stubac.scrollTop = b.offsetTop - stubac.clientHeight / 2; }
@@ -362,7 +361,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     }
     const omot = elem("div", { class: "p3 " + klasa },
         elem("div", { class: "p3-red p3-biraj" }, dug("‹", () => korak(-1), "Prethodni element"), izborEl, dug("›", () => korak(1), "Sledeći element"), uvecaj ? dug("⤢", () => uvecaj(S.g.id), "Preko celog ekrana") : null),
-        elem("div", { class: "p3-red p3-alati" }, dug("3D", pocetak, "Početni pogled"), dug("Spreda", pogled(0, 0), "Spreda"), dug("Levo", pogled(-Math.PI / 2, 0), "Sa leve strane"), dug("Desno", pogled(Math.PI / 2, 0), "Sa desne strane"), dug("Pozadi", pogled(Math.PI, 0), "Otpozadi"), dug("Odozgo", pogled(0, 1.55), "Odozgo"), elem("span", { class: "p3-razmak" }), ...okl, elem("span", { class: "p3-razmak" }), fr, me),
+        elem("div", { class: "p3-red p3-alati" }, dug("3D", pocetak, "Početni pogled"), elem("span", { class: "p3-razmak" }), ...okl, elem("span", { class: "p3-razmak" }), fr, me, zaKupca ? elem("span", { class: "p3-razmak" }) : null, zaKupca ? elem("button", { type: "button", class: "p3-dugme p3-kupac", title: "Prikaz za kupca: samo 3D, sa dezenima, uređajima i prostorijom", onclick: () => zaKupca() }, "👤 Za kupca") : null),
         elem("div", { class: "p3-sredina" }, stubac, okvir), info);
     if (pocetni != null) { const g = lista.find(q => q.id === String(pocetni)); if (g) S.g = g; }
     stanje();

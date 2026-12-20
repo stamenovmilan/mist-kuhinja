@@ -793,3 +793,29 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
     .ekran-telo[data-korak="spoljni"] .van-liste button:not(.ikona-dugme) { min-height: 28px; padding: 2px 8px; font-size: .76rem; }
 }
 @container (max-width: 560px) { .p3-alati { flex-wrap: wrap; } .p3-razmak { display: none; } }
+/* ---------- 👤 Za kupca: samo 3D ---------- */
+.list.list-kupac { inset: 0; transform: none; width: 100%; max-width: none; height: 100%; border: 0; border-radius: 0; }
+.list-kupac .list-telo { padding: 0; overflow: hidden !important; gap: 0; }
+.k3 { position: relative; flex: 1 1 auto; min-height: 0; background: #eae7e2; overflow: hidden; }
+.k3-platno { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: none; }
+.k3-platno:active { cursor: grabbing; }
+.k3-traka { position: absolute; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0 10px; pointer-events: none; }
+.k3-traka .p3-dugme { pointer-events: auto; box-shadow: 0 2px 10px rgba(0,0,0,.28); }
+.k3-uputstvo { position: absolute; left: 0; right: 0; top: 8px; margin: 0; text-align: center; font-size: 12px; color: #5d554b; pointer-events: none; }
+.p3-kupac, .cip-kupac { border-color: var(--hrast) !important; color: var(--hrast); font-weight: 700; }
+/* donji red kad je izabrana ploča: levo njen korpus, desno samo ta ploča sa kantovima */
+.skica-red-3d[hidden] { display: none !important; }
+.skica-red-ploca figure { margin: 0; min-width: 0; min-height: 0; height: 24vh; background: #fbfaf7; border-radius: 8px; overflow: hidden; }
+.p3-mini { height: 100%; gap: 0; }
+.p3-mini > .p3-red, .p3-mini .p3-stubac, .p3-mini > .p3-info { display: none !important; }
+.p3-mini .p3-sredina { flex: 1 1 0; } .p3-mini .p3-sredina > .p3-okvir { height: 100% !important; min-height: 0; border: 0; }
+.komad-crtez { width: 100%; height: 100%; background: #fbfaf7; border-radius: 8px; }
+.komad-crtez svg { display: block; width: 100%; height: 100%; }
+.komad-nazad { position: absolute; right: 4px; top: 4px; min-height: 26px; min-width: 30px; padding: 0 8px; }
+.p3-komad:not(:empty) { margin-bottom: 6px; } .p3-komad .komad-crtez { height: auto; }
+@media (max-width: 699px) { .skica-red-ploca { grid-template-columns: minmax(0, 1fr); } .skica-red-ploca figure { height: auto; aspect-ratio: 660 / 320; } }
+@media (min-width: 1000px) {
+    .ekran-telo[data-korak="spoljni"] .skica-red-3d { flex-basis: 29cqh; }
+    .ekran-telo[data-korak="spoljni"] .skica-red-3d .skica-3d { height: 29cqh; }
+    .ekran-telo[data-korak="spoljni"] .skica-red-ploca figure { height: 29cqh; }
+}
