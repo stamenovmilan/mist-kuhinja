@@ -601,10 +601,21 @@ Nova verzija je učitana (restart nije potreban).")
       paket = (JSON.parse(json.to_s) rescue {})
       paket = {} unless paket.is_a?(Hash)
       model = Sketchup.active_model
-      20.times { break unless model.active_path; model.close_active }      # otvorena grupa se zatvara da bi se videla cela kuhinja (model se ne menja)
       deo = ->(e) { (e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)) && !skriven?(e) }
-      svi = model.entities.to_a.select(&deo)
       koren = Array(paket["koren"])
+      # otvorena grupa sa sakrivenim ostatkom modela (Hide rest of model): čita se samo ono što se vidi – sadržaj otvorene grupe, bez sakrivenih delova
+      izolovano = model.active_path && !model.active_path.empty? && ((model.rendering_options["InactiveHidden"] rescue false) == true)
+      if izolovano
+        vidljivi = model.active_entities.to_a.select(&deo)
+        return UI.messagebox("Skica nije napravljena – u otvorenoj grupi nema vidljivih delova.") if vidljivi.empty?
+        skice = skice_modela(model, vidljivi)
+        return UI.messagebox("Skica nije napravljena – u otvorenoj grupi nema delova.") unless skice
+        skice["koren"] = koren.empty? ? nil : koren                         # sledeće osvežavanje (bez izolacije) čita istu kuhinju kao ranije
+        @dlg.execute_script("window.mistSkica && window.mistSkica(#{JSON.generate(JSON.generate(skice))})") if @dlg
+        return
+      end
+      20.times { break unless model.active_path; model.close_active }      # otvorena grupa se zatvara da bi se videla cela kuhinja (model se ne menja)
+      svi = model.entities.to_a.select(&deo)
       zadati = koren.empty? ? [] : svi.select { |e| koren.include?(e.persistent_id) }
       if zadati.empty?
         izbor = model.selection.to_a.select(&deo)

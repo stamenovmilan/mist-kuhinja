@@ -597,7 +597,8 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .traka-druga { color: #b9a4ff; font-weight: 600; }
 .deo-trake .kroj-ivice { margin-top: 6px; }.skica-fig { position: relative; }
 .skica-isticanje { position: absolute; display: none; pointer-events: none; object-fit: contain; border-radius: 8px; }
-.deo-trake:hover { background: rgba(29,158,117,.12); }.deo-trake.izabran { background: rgba(29,158,117,.25); outline: 2px solid #1d9e75; outline-offset: -2px; border-radius: 6px; }
+.deo-trake:hover { background: rgba(29,158,117,.12); }
+.deo-trake.u-korpusu { background: rgba(60, 180, 90, .16); box-shadow: inset 4px 0 0 #3cb45a; border-radius: 6px; }   /* ploče izabranog korpusa (klik na 3D skici) */.deo-trake.izabran { background: rgba(29,158,117,.25); outline: 2px solid #1d9e75; outline-offset: -2px; border-radius: 6px; }
 .deo-dezen { font-size: .8rem; color: var(--zlato, #d9a441); }
 .skica-natpis { position: fixed; z-index: 50; display: none; pointer-events: none; max-width: 320px; background: rgba(20,16,12,.94); color: #f1efe8; border: 1px solid #1d9e75; border-radius: 8px; padding: 6px 9px; font-size: .8rem; line-height: 1.35; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
 .skica-natpis-tr { display: flex; flex-wrap: wrap; gap: 0 10px; }
@@ -857,6 +858,28 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .donja-dugme { display: block; margin: 3px 0; }
 .donja-napomena { color: #9fd6a8; }
 .barski-sl svg { display: block; width: 100%; max-width: 330px; margin: 0 auto; }
+/* okov projekta: pregledna lista sa − / + */
+.okov-lista { container-type: inline-size; display: flex; flex-direction: column; border: 1px solid var(--ivica); border-radius: 12px; overflow: hidden; }
+.okov-red { display: grid; grid-template-columns: 1fr auto 92px; gap: 10px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--ivica); }
+.okov-red:first-child { border-top: none; }
+.okov-red:nth-child(even) { background: rgba(255,255,255,.03); }
+.okov-red.rucno { box-shadow: inset 4px 0 0 #d9a441; }
+.okov-ime { min-width: 0; } .okov-ime b { display: block; font-weight: 600; } .okov-ime small { color: var(--mu); }
+.okov-stepen { display: flex; align-items: center; gap: 4px; }
+.okov-stepen button { width: 36px; height: 36px; padding: 0; border-radius: 10px; font-size: 1.2rem; line-height: 1; justify-content: center; }
+.okov-stepen input { width: 4.2em; height: 36px; text-align: center; padding: 4px; }
+.okov-stepen .sitno { width: 2.4em; }
+.okov-iznos { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.okov-zbir { display: flex; justify-content: space-between; align-items: center; padding: 10px 4px; }
+.okov-zbir b { color: var(--zlato, #d9a441); }
+.okov-dodaj { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
+.okov-dodaj-red { display: flex; gap: 6px; }
+.okov-trazi { flex: 1; min-width: 0; min-height: 40px; } .okov-kol { width: 5em; text-align: center; }
+@container (max-width: 460px) {
+  .okov-red { grid-template-columns: 1fr auto; row-gap: 4px; }
+  .okov-iznos { grid-column: 2; grid-row: 1; }
+  .okov-stepen { grid-column: 1 / -1; }
+}
 .stavka-ponuda { border: 1px solid var(--ivica); border-radius: 10px; padding: 4px 10px 8px; margin-bottom: 8px; }
 .stavka-ponuda .obr-red { border-bottom: 0; padding: 6px 0 2px; }
 .stavka-ponuda .avans-deo { margin-top: 2px; }
