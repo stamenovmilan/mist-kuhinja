@@ -272,7 +272,7 @@ const PROVERA = () => { try { const gl = document.createElement("canvas").getCon
 // Vraća element; el.k3 = { otvoriSve(da), slika() → Blob, zatvori(), stanje }
 export function prikazKupca(podaci, opcije = {}) {
     const omot = document.createElement("div"); omot.className = "k3";
-    if (!PROVERA()) { omot.innerHTML = `<p class="opis">Ovaj uređaj ne podržava prikaz za kupca (WebGL 2). Otvorite ga na drugom računaru ili telefonu.</p>`; omot.k3 = { otvoriSve() { }, slika: async () => null, zatvori() { }, stanje: {} }; return omot; }
+    if (!PROVERA()) { omot.innerHTML = `<p class="opis">Ovaj uređaj ne podržava prikaz za kupca (WebGL 2). Otvorite ga na drugom računaru ili telefonu.</p>`; omot.k3 = { otvoriSve() { }, slika: async () => null, gotovaSlika: async () => null, zatvori() { }, stanje: {} }; return omot; }
     const sc = napraviScenu(podaci, opcije), platno = document.createElement("canvas"); platno.className = "k3-platno"; platno.tabIndex = 0; platno.setAttribute("aria-label", "3D prikaz za kupca"); omot.append(platno);
     const gl = platno.getContext("webgl2", { antialias: false, alpha: false, preserveDrawingBuffer: true }); gl.getExtension("EXT_color_buffer_float"); gl.getExtension("OES_texture_float_linear");
     const an = gl.getExtension("EXT_texture_filter_anisotropic");
@@ -283,7 +283,7 @@ export function prikazKupca(podaci, opcije = {}) {
 
     // slike dezena → teksture (dok se slika ne učita: jednobojno)
     const tek = new Map(), prazna = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, prazna); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
-    let mrtav = false;
+    let mrtav = false; const cekaSlike = [];
     const uTeksturu = (c, ponovi) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, !ponovi); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, ponovi ? gl.REPEAT : gl.MIRRORED_REPEAT);   // ogledalo: bez vidljivog spoja slike
         if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); return t; };
@@ -304,7 +304,7 @@ export function prikazKupca(podaci, opcije = {}) {
         } catch (e) { }
     }
     // tela istog materijala u jednom crtanju; providna poslednja
-    const grupe = new Map(); for (const t of sc.tela) { const k = t.zid ? t.zid : t.senka ? "n" : "p", r = grupe.get(t.mat) || grupe.set(t.mat, new Map()).get(t.mat); if (!r.has(k)) r.set(k, []); r.get(k).push(t); if (t.mat.slika || t.mat.dezen) tekstura(t.mat); }
+    const grupe = new Map(); for (const t of sc.tela) { const k = t.zid ? t.zid : t.senka ? "n" : "p", r = grupe.get(t.mat) || grupe.set(t.mat, new Map()).get(t.mat); if (!r.has(k)) r.set(k, []); r.get(k).push(t); if (t.mat.slika || t.mat.dezen) cekaSlike.push(tekstura(t.mat)); }
     const red = [...grupe].flatMap(([mat, r]) => [...r].map(([k, l]) => ({ mat, l, zid: typeof k === "object" ? k : null, senka: k === "n" && !(mat.alfa < 1) }))).sort((a, b) => (b.senka - a.senka) || ((a.mat.alfa || 1) < 1) - ((b.mat.alfa || 1) < 1));
     const bafer = gl.createBuffer(); let sveV = new Float32Array(sc.tela.reduce((s, t) => s + t.v.length, 0)), brSenke = 0;
     function sloziGeometriju() {                                            // pomerena vrata i fioke
@@ -415,9 +415,15 @@ export function prikazKupca(podaci, opcije = {}) {
     const bO = dug("🚪 Otvori sve", "Otvori ili zatvori sva vrata i fioke", () => otvoriSve(!otvoreno())), bR = dug("Ručke", "Prikaži ili sakrij ručke", () => { S.rucke = !S.rucke; S.slozi = true; javi(); iznova(); }), bZ = dug("Zidovi", "Prikaži ili sakrij zidove", () => { S.bezZidova = !S.bezZidova; javi(); iznova(); });
     const javi = () => { bO.textContent = otvoreno() ? "🚪 Zatvori sve" : "🚪 Otvori sve"; bO.classList.toggle("aktivan", otvoreno()); bR.classList.toggle("aktivan", S.rucke); bZ.classList.toggle("aktivan", !S.bezZidova); };
     const slika = () => new Promise(ok => platno.toBlob(ok, "image/jpeg", 0.93));
+    // za štampu: sačeka slike dezena i nacrta do kraja (i kad prikaz nije na ekranu)
+    const gotovaSlika = async () => {
+        await Promise.race([Promise.allSettled(cekaSlike), new Promise(ok => setTimeout(ok, 15000))]); uzorak = 0;
+        for (let i = 0; i < 400 && !mrtav && (uzorak < UZORAKA || S.slozi); i++) { cancelAnimationFrame(zakazano); kadar(performance.now()); await new Promise(ok => setTimeout(ok)); }
+        return mrtav || uzorak < UZORAKA ? null : slika();
+    };
     const bS = dug("📷 Slika", "Sačuvaj sliku za kupca", async () => { const b = await slika(); if (!b) return; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${String(opcije.naziv || "kuhinja").replace(/[\\/:*?"<>|]+/g, " ").trim()} - 3D.jpg`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
     const traka = document.createElement("div"); traka.className = "k3-traka"; traka.append(...[sc.pokreti.length ? bO : null, sc.tela.some(t => t.rucka) ? bR : null, sc.zidovi.length ? bZ : null, dug("↺ Početak", "Početni pogled", pocetak), bS].filter(Boolean)); omot.append(traka); javi();
     S.slozi = true; zakazi();
-    omot.k3 = { otvoriSve, slika, zatvori, pocetak, stanje: S, scena: sc, uzorci: () => uzorak, iznova };
+    omot.k3 = { otvoriSve, slika, gotovaSlika, zatvori, pocetak, stanje: S, scena: sc, uzorci: () => uzorak, iznova };
     return omot;
 }

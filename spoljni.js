@@ -1,7 +1,7 @@
 // Projekat „Iz SketchUp-a / CSV“: kuhinja nacrtana ručno u SketchUp-u ili krojna lista iz OpenCutList-a (CSV).
 // Delovi → ploče (m² po materijalu, sa otpadom), kant (m po kant traci), okov po pravilima prepoznavanja (kao obračun naplate).
 // delovi: [{ naziv, element, kol, duzina, sirina, debljina (cm), materijal, kant: { d1, d2, s1, s2 } }]
-import { OTPAD, zavrsiObracun } from "./obracun.js";
+import { OTPAD, zavrsiObracun, pushKlizaci } from "./obracun.js";
 
 // ---------- Pravila prepoznavanja okova po nazivu dela (⚙ Podešavanja → Pravila okova) ----------
 export const PRAVILA_OSNOVNA = {
@@ -153,7 +153,7 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     const okov = new Map(okovIzDelova(delovi, o.pravilaOkova, o.pravilaSifre).map(x => [x.artikal, { ...x }]));
     // opcije projekta (⚙ Opcije): push umesto ručica, LED, aspirator, sudopera, pop-up šuko – pre ručnih izmena okova
     const opc = o.opcijeS || {}, postavi = (art, kol, jed = "kom") => { if (kol > 0) okov.set(art, { artikal: art, kol, jed }); else okov.delete(art); };
-    if (opc.otvaranje === "push") { const fr = (okov.get("Ručica") || {}).kol || 0; postavi("Ručica", 0); postavi("Šraf za ručicu", 0); postavi("Push sistem za vrata", fr); }   // push: po jedan umesto svake ručice
+    if (opc.otvaranje === "push") { const fr = (okov.get("Ručica") || {}).kol || 0; postavi("Ručica", 0); postavi("Šraf za ručicu", 0); postavi("Push sistem za vrata", fr); pushKlizaci(okov); }   // push: po jedan umesto svake ručice, a fioke dobijaju push klizače
     if (opc.led === "ne") { postavi("LED traka (po m)", 0); postavi("LED profil (po m)", 0); }
     else if (Number(opc.led) > 0) { postavi("LED traka (po m)", Number(opc.led), "m"); postavi("LED profil (po m)", Number(opc.led), "m"); }
     if ((okov.get("LED traka (po m)") || {}).kol > 0) { postavi("LED napajanje 12V", 1); if (opc.ledDaljinski) postavi("Daljinska kontrola LED", 1); }

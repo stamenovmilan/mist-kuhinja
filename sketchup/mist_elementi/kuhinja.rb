@@ -2283,6 +2283,194 @@ Nova verzija je učitana (restart nije potreban).")
         Sketchup.status_text = "MiSt: kliknite LEVI DONJI UGAO kuhinje na podu, uz zid (kod L i П ugao dva zida).  ← → okreću kuhinju,  Esc odustaje."
       end
     end
+    # ---------- klik na ploču: dezen i trake ----------
+    # put: [grupa/komponenta, …, ploča] od modela do ploče; tr: ploča → model. Ista pravila kao učitavanje u aplikaciju (ploce_3d), ništa se ne menja.
+    def podaci_ploce(put, tr)
+      e = put.last
+      defn = e.respond_to?(:definition) ? e.definition : e.entities.parent
+      lica = defn.entities.grep(Sketchup::Face)
+      ime = ->(x) { (x.name.to_s.empty? ? (x.respond_to?(:definition) ? x.definition.name.to_s : "") : x.name.to_s).sub(/#\d+\z/, "") }
+      mat_e = put.reverse.map(&:material).compact.first
+      osn = { "naziv" => ime.(e), "element" => put.size > 1 ? ime.(put[-2]) : "" }
+      unless lica.size >= 6 && defn.entities.grep(Sketchup::Group).empty? && defn.entities.grep(Sketchup::ComponentInstance).empty?
+        return osn.merge("ploca" => false, "dezen" => mat_e ? mat_e.display_name : "", "boja" => mat_e, "ivice" => [])
+      end
+      ose = ose_dela(defn, tr)
+      velike = lica.sort_by { |x| -x.area }.first(2)
+      mat = materijal_ploce(e, velike, mat_e)
+      ogl = ([mat_e] + velike.flat_map { |x| [x.material, x.back_material] }).compact.find { |m| m.display_name =~ /mirror|ogledal/i }
+      ima = ->(x) { x.material && x.material != mat && !velike.map(&:material).include?(x.material) }
+      poli = ->(f) { f.outer_loop.vertices.map { |v| v.position.transform(tr) } }
+      mm = ose.map { |v, _| (v.to_f * 254).round / 10.0 }
+      ivice = []
+      [[ose[1][1], 0, "duža"], [ose[0][1], 1, "kraća"]].each do |osa, i, vrsta|
+        str = (lica - velike).select { |x| x.normal.parallel?(osa) }
+        str = str.select { |x| ima.(x) } + str.reject { |x| ima.(x) }
+        str.first(2).each { |f| ivice << { "broj" => ivice.size + 1, "vrsta" => vrsta, "mera" => mm[i], "traka" => ima.(f) ? f.material.display_name : nil, "tacke" => poli.(f) } }
+      end
+      d2 = druga_strana(velike, mat_e, mat)
+      osn.merge("ploca" => true, "mere" => mm, "dezen" => (ogl || mat) ? (ogl || mat).display_name : "", "boja" => ogl || mat, "druga" => ogl ? nil : d2, "ivice" => ivice, "strane" => velike.map { |f| poli.(f) })
+    end
+
+    def mera_tekst(v) v == v.round ? v.round.to_s : v.to_s.sub(".", ",") end
+
+    # redovi natpisa: [[tekst, :naslov | :opis | :traka | :bez | :upozorenje], …]
+    def redovi_ploce(d)
+      r = [[d["naziv"].empty? ? "Ploča" : d["naziv"], :naslov]]
+      pod = [d["element"], d["mere"] && d["mere"].map { |v| mera_tekst(v) }.join(" × ") + " mm"].compact.reject(&:empty?).join(" · ")
+      r << [pod, :opis] unless pod.empty?
+      r << ["Dezen: " + (d["dezen"].empty? ? "nema (ploča nije obojena)" : d["dezen"]), d["dezen"].empty? ? :upozorenje : :dezen]
+      r << ["Druga strana: " + d["druga"], :upozorenje] if d["druga"]
+      return r << ["Ovo nije obična ploča (poseban oblik ili više delova u istoj grupi).", :upozorenje] unless d["ploca"]
+      if d["ivice"].none? { |i| i["traka"] }
+        r << ["Trake: nema ni na jednoj ivici", :bez]
+      else
+        d["ivice"].each { |i| r << ["#{i['broj']}  #{i['vrsta']} #{mera_tekst(i['mera'])} mm: #{i['traka'] || 'bez trake'}", i["traka"] ? :traka : :bez] }
+      end
+      r
+    end
+
+    def pokazi_podatke_ploce
+      model = Sketchup.active_model
+      return unless model
+      if @alat_podaci then model.select_tool(nil)
+      else model.select_tool(PodaciAlat.new)
+      end
+    end
+
+    def alat_podaci(v = :citaj) v == :citaj ? @alat_podaci : (@alat_podaci = v) end
+
+    # Alat: klik na ploču pokazuje natpis (dezen, trake) i obeležava ivice sa trakom; model se ne menja
+    class PodaciAlat
+      BOJE = { naslov: [255, 255, 255], opis: [190, 182, 170], dezen: [240, 200, 120], traka: [130, 225, 160], bez: [170, 165, 158], upozorenje: [255, 150, 130] }.freeze
+
+      def activate
+        MiSt::Kuhinja.alat_podaci(self)
+        m = Sketchup.active_model
+        m.close_active while m.active_path        # tačke i materijali se čitaju od modela naniže
+        uputstvo
+        m.active_view.invalidate
+      end
+
+      def deactivate(view)
+        MiSt::Kuhinja.alat_podaci(nil)
+        view.invalidate
+      end
+
+      def resume(view)
+        uputstvo
+        view.invalidate
+      end
+
+      def onCancel(_razlog, view)
+        if @d
+          @d = nil
+          view.invalidate
+        else
+          Sketchup.active_model.select_tool(nil)
+        end
+      end
+
+      def onLButtonDown(_flags, x, y, view)
+        nadjena = nadji(view, x, y)
+        @d = nadjena && MiSt::Kuhinja.podaci_ploce(*nadjena)
+        @redovi = @d && MiSt::Kuhinja.redovi_ploce(@d)
+        @mesto = [x, y]
+        Sketchup.status_text = @redovi ? @redovi.map(&:first).join("  |  ") : "MiSt: ovde nema ploče – kliknite na ploču."
+        view.invalidate
+      rescue StandardError => e
+        @d = nil
+        Sketchup.status_text = "MiSt: ploča nije pročitana (#{e.message})"
+        view.invalidate
+      end
+
+      # ploča ispod miša: [put grupa do ploče, transformacija]
+      def nadji(view, x, y)
+        ph = view.pick_helper
+        ph.do_pick(x, y)
+        lice = ph.picked_face
+        i = (0...ph.count).find { |k| (p = ph.path_at(k)) && lice && p.last == lice } || (ph.count > 0 ? 0 : nil)
+        return nil unless i
+        put = ph.path_at(i).select { |q| q.is_a?(Sketchup::Group) || q.is_a?(Sketchup::ComponentInstance) }
+        return nil if put.empty?
+        [put, put.map(&:transformation).inject { |a, b| a * b }]
+      end
+
+      def draw(view)
+        return unless @d
+        na = ->(t) { t.map { |q| s = view.screen_coords(q); Geom::Point3d.new(s.x, s.y, 0) } }
+        view.line_stipple = ""
+        view.line_width = 2
+        view.drawing_color = Sketchup::Color.new(31, 111, 181)
+        (@d["strane"] || []).each { |t| view.draw2d(GL_LINE_LOOP, na.(t)) }
+        imaju = @d["ivice"].any? { |i| i["traka"] }
+        @d["ivice"].each do |i|
+          t = na.(i["tacke"])
+          if i["traka"]
+            view.drawing_color = Sketchup::Color.new(46, 160, 90, 170)
+            view.draw2d(GL_POLYGON, t)
+            view.line_width = 4
+            view.drawing_color = Sketchup::Color.new(30, 130, 70)
+            view.draw2d(GL_LINE_LOOP, t)
+          end
+          krug(view, t, i) if imaju
+        end
+        natpis(view)
+      end
+
+      private
+
+      def uputstvo
+        Sketchup.status_text = "MiSt: kliknite na ploču – pokazuje dezen i trake. Esc sklanja natpis, još jednom Esc gasi alat."
+      end
+
+      def krug(view, t, i)
+        cx = t.sum(&:x) / t.size
+        cy = t.sum(&:y) / t.size
+        k = (0...20).map { |a| Geom::Point3d.new(cx + 10 * Math.cos(a * Math::PI / 10), cy + 10 * Math.sin(a * Math::PI / 10), 0) }
+        view.drawing_color = i["traka"] ? Sketchup::Color.new(30, 130, 70) : Sketchup::Color.new(120, 115, 108)
+        view.draw2d(GL_POLYGON, k)
+        pisi(view, cx - 4, cy - 8, i["broj"].to_s, [255, 255, 255], true)
+      end
+
+      def pisi(view, x, y, tekst, boja, deblje = false)
+        view.draw_text(Geom::Point3d.new(x, y, 0), tekst, size: 10, bold: deblje, color: Sketchup::Color.new(*boja))
+      end
+
+      def sirina(view, tekst, deblje)
+        b = view.respond_to?(:text_bounds) ? view.text_bounds(Geom::Point3d.new(0, 0, 0), tekst, size: 10, bold: deblje) : nil
+        b ? b.width.to_f : tekst.length * 7.5
+      rescue StandardError
+        tekst.length * 7.5
+      end
+
+      def natpis(view)
+        red = 20
+        w = @redovi.map { |t, v| sirina(view, t, v == :naslov) }.max + 24
+        w += 22 if @d["boja"]
+        h = @redovi.size * red + 16
+        x = [[@mesto[0] + 26, view.vpwidth - w - 8].min, 8].max
+        y = [[@mesto[1] + 16, view.vpheight - h - 8].min, 8].max
+        p4 = ->(a, b, c, d) { [[a, b], [c, b], [c, d], [a, d]].map { |q| Geom::Point3d.new(q[0], q[1], 0) } }
+        view.drawing_color = Sketchup::Color.new(28, 23, 18, 235)
+        view.draw2d(GL_POLYGON, p4.(x, y, x + w, y + h))
+        view.line_width = 2
+        view.drawing_color = Sketchup::Color.new(210, 169, 100)
+        view.draw2d(GL_LINE_LOOP, p4.(x, y, x + w, y + h))
+        @redovi.each_with_index do |(t, v), i|
+          tx = x + 12
+          ty = y + 8 + i * red
+          if t.start_with?("Dezen:") && @d["boja"]
+            c = @d["boja"].color
+            view.drawing_color = Sketchup::Color.new(c.red, c.green, c.blue)
+            view.draw2d(GL_POLYGON, p4.(tx, ty + 1, tx + 14, ty + 15))
+            tx += 20
+          end
+          pisi(view, tx, ty, t, BOJE[v], v == :naslov)
+        end
+      end
+    end
+
     # ---------- izbor korpusa: SketchUp <-> aplikacija ----------
     def koren_kuhinje(pid = nil)
       nadji_koren(pid)

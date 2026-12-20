@@ -11,9 +11,14 @@ async function podrazumevani() {
 }
 const lokalni = () => { try { return JSON.parse(localStorage.getItem(KLJUC) || "null"); } catch (e) { return null; } };
 // { cene: { artikal: cena }, nazivi: { artikal: naziv za PDF }, jedinice: { artikal: "kom" | "m" | … }, izmenjeno: ISO }
+// push klizač (fioka bez ručke): dok mu se ne upiše cena, vredi običan klizač iste dužine + push sistem
+function saPushKlizacima(cene) {
+    for (const [art, c] of Object.entries(cene)) if (/^Klizač \d+ mm \(po paru\)$/.test(art) && cene["Push " + art.replace("K", "k")] == null) cene["Push " + art.replace("K", "k")] = c + (cene["Push sistem za vrata"] || 0);
+    return cene;
+}
 export async function cenovnik() {
     const l = lokalni() || {};
-    return { cene: { ...(await podrazumevani()), ...(l.cene || {}) }, nazivi: l.nazivi || {}, jedinice: l.jedinice || {}, samoOvde: l.samoOvde || [], izmenjeno: l.izmenjeno || null };
+    return { cene: saPushKlizacima({ ...(await podrazumevani()), ...(l.cene || {}) }), nazivi: l.nazivi || {}, jedinice: l.jedinice || {}, samoOvde: l.samoOvde || [], izmenjeno: l.izmenjeno || null };
 }
 export async function ceneArtikala() { return (await cenovnik()).cene; }
 export async function sacuvajCenovnik(c, { naGithub = true } = {}) {

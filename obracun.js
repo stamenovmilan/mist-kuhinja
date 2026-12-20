@@ -26,6 +26,13 @@ let LESONIT = 0.3;               // debljina lesonita (HDF) na dnu fioke, cm
 let POLICA_SIRE = 0.1, POLICA_DUB = 1;   // polica: 1 mm uža od raspona između stranica, 10 mm kraća od slobodne dubine
 const FIOKA_RERNE = 50;          // cm, dubina fioke ispod rerne (klizač 500 mm)
 // dužina klizača (= dubina kutije fioke) prati dubinu korpusa: najduži standardni klizač iza koga ostaje bar 10 mm slobodno (front upušten – puno koleno – oduzima svoju debljinu)
+// bez ručki: fioka dobija push klizač umesto običnog (iste dužine), a push magnet za nju se ne računa – ostaje samo za vrata
+export function pushKlizaci(okov) {
+    let fioka = 0;
+    for (const [art, r] of [...okov]) { const m = /^Klizač (\d+) mm \(po paru\)$/.exec(art); if (!m || !(r.kol > 0)) continue;
+        okov.delete(art); okov.set(`Push klizač ${m[1]} mm (po paru)`, { ...r, artikal: `Push klizač ${m[1]} mm (po paru)`, naziv: `Push klizač za fioku (bez ručke) ${m[1]} mm, par` }); fioka += r.kol; }
+    const p = okov.get("Push sistem za vrata"); if (p && fioka) { p.kol = Math.max(0, p.kol - fioka); if (!p.kol) okov.delete("Push sistem za vrata"); }
+}
 export const KLIZACI = [550, 500, 450, 400, 350, 300, 250];   // mm
 export const klizacFioke = e => { const slobodno = ((Number(e.dubina) || 56) - (Number(e.uvucenFront) || 0) - 1) * 10; return KLIZACI.find(k => k <= slobodno + 1e-6) || 250; };
 let KLIZAC_ZAZOR = 2.6;          // kutija fioke je uža od unutrašnjosti korpusa za klizače (2 × 13 mm)
@@ -257,6 +264,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
         const r = okov.get(kljuc) || { naziv: s.naziv, kol: 0, jed: s.jedinica };
         r.kol += s.kol; okov.set(kljuc, r);
     }
+    if (o.rucice === false) pushKlizaci(okov);
     // ručne izmene okova u projektu (🔩 Okov u koraku 6): ispravljena količina automatskog artikla (0 = bez njega) i dodatni artikli iz cenovnika
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
     for (const x of o.dodatniOkov || []) {
