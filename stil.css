@@ -837,3 +837,21 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .polje .avans-unos select { flex: 0 0 84px; width: 84px; }
 .obr-ostalo > div { gap: 8px; background: #8f3a2a; color: #fff; }
 .obr-ostalo.placeno > div { background: #2e7d4f; }
+/* sve trake odjednom, donja ploca spoja */
+.dezen-akcije { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; flex: 0 1 auto; }
+.sve-ivice { grid-column: 1 / -1; }
+.trake-pre-posle { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 8px 0; }
+.trake-sl { flex: 0 1 190px; text-align: center; }
+.trake-sl svg { display: block; width: 100%; }
+.donja-sl svg { display: block; width: 100%; max-width: 560px; margin: 0 auto; }
+.donja-izbor { display: flex; justify-content: flex-start; align-items: center; gap: 10px; width: 100%; text-align: left; margin-top: 6px; }
+.donja-izbor img, .donja-izbor .bez-slike { width: 46px; height: 46px; object-fit: cover; border-radius: 6px; flex: 0 0 46px; }
+.donja-izbor small { display: block; font-weight: 400; opacity: .85; }
+.donja-izbor.aktivan { outline: 2px solid var(--hrast); }
+.donja-dugme { display: block; margin: 3px 0; }
+.donja-napomena { color: #9fd6a8; }
+.barski-sl svg { display: block; width: 100%; max-width: 330px; margin: 0 auto; }
+.stavka-ponuda { border: 1px solid var(--ivica); border-radius: 10px; padding: 4px 10px 8px; margin-bottom: 8px; }
+.stavka-ponuda .obr-red { border-bottom: 0; padding: 6px 0 2px; }
+.stavka-ponuda .avans-deo { margin-top: 2px; }
+.stavka-ostalo { justify-content: space-between; align-items: center; margin-top: 6px; gap: 8px; }

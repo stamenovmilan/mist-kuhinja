@@ -1,7 +1,7 @@
 // Projekat „Iz SketchUp-a / CSV“: kuhinja nacrtana ručno u SketchUp-u ili krojna lista iz OpenCutList-a (CSV).
 // Delovi → ploče (m² po materijalu, sa otpadom), kant (m po kant traci), okov po pravilima prepoznavanja (kao obračun naplate).
 // delovi: [{ naziv, element, kol, duzina, sirina, debljina (cm), materijal, kant: { d1, d2, s1, s2 } }]
-import { OTPAD, zavrsiObracun, pushKlizaci } from "./obracun.js";
+import { OTPAD, zavrsiObracun, pushKlizaci, BARSKI } from "./obracun.js";
 
 // ---------- Pravila prepoznavanja okova po nazivu dela (⚙ Podešavanja → Pravila okova) ----------
 export const PRAVILA_OSNOVNA = {
@@ -60,11 +60,16 @@ export const jePloca = d => !jeOgledalo(d) && !(Number(d.debljina) > 6) && !(!d.
 export const jeSpojen = d => Math.abs((Number(d.debljina) || 0) - 3.6) < 0.15;
 export const kant242 = mat => { const s = String(mat || "").split(" - ")[0].trim(); return s ? s + " ABS 2/42" : "ABS 2/42"; };   // isti naziv kao u SketchUp-u: „šifra ABS 2/42“
 const kantSpojenog = d => { const k = {}; for (const [i, v] of Object.entries(d.kant || {})) if (v) k[i] = v; return k; };   // traka tačno iz nacrta (boja i vrsta)
+// donja (skrivena) ploča spoja u drugom dezenu (d.donja = naziv materijala iz projekta); prazno = obe ploče su isti dezen
+export const donjaPloca = d => jeSpojen(d) && d.donja && d.donja !== d.materijal ? d.donja : "";
 export const NAPOMENA_SPOJENO = "SPOJITI po 2 kom (2×18 = 36 mm), kant posle spajanja";
 // zaMasinu: kant se ne šalje mašini za komade od 18 mm (kantuje se spojeni deo)
 export function krojnaSpoljnog(delovi, { zaMasinu = false } = {}) {
     delovi = (delovi || []).filter(jePloca);
-    return (delovi || []).map(d => jeSpojen(d)
+    return (delovi || []).flatMap(d => donjaPloca(d)
+        ? [{ ...d, naziv: `${d.naziv} – GORNJA ploča, SPOJITI sa donjom (${donjaPloca(d)}), kant posle spajanja`, kratko: `GORNJA SPOJ ${d.naziv}`, kom: d.kol, debljina: 1.8, kant: zaMasinu ? {} : kantSpojenog(d), spoj: "gornja" },
+            { ...d, naziv: `${d.naziv} – DONJA ploča za spajanje, bez kanta`, kratko: `DONJA SPOJ ${d.naziv}`, kom: d.kol, debljina: 1.8, kant: {}, materijal: donjaPloca(d), spoj: "donja", mat2: undefined, matSU: undefined }]
+        : jeSpojen(d)
         ? { ...d, naziv: `${d.naziv} – ${NAPOMENA_SPOJENO}`, kol: d.kol * 2, kom: d.kol * 2, debljina: 1.8, kant: zaMasinu ? {} : kantSpojenog(d), spojeno: true }
         : { ...d, kom: d.kol });
 }
@@ -97,7 +102,9 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
         if (ima("sink", n) && !sadrzi(d.element, P.sink.keyword)) r.sil += kol;   // MiSt: sudopera po grupi (gore)
         if (ima("bottom", n) && !/visokar|stub/.test(norm(d.element))) r.nog += (+P.bottom.legs || 0) * kol;
         if (ima("wallBottom", n)) { const f = +P.wallBottom.factor || 0; r.s680 += f * kol; r.tipl += f * kol; r.nos += f * kol; visecaDno += d.duzina * kol; }
-        if (/^klapna/.test(norm(n))) r[d.duzina > 60 ? "am80" : "am60"] = (r[d.duzina > 60 ? "am80" : "am60"] || 0) + 2 * kol;   // klapna (boks): 2 gasna amortizera, širi od 60 cm = 80 N
+        const naDole = /front|vrata|klapn/.test(norm(n)) && !/fiok/.test(norm(n)) && /obara|obaraj|na ?dole|barsk|\bbar\b|\btv (vrata|front|klapn)|(vrata|front|klapna) tv\b/.test(norm(n) + " " + norm(d.element).replace(/\btv\b|\bbar\b/g, ""));   // vrata koja se obaraju na dole: 2 barska amortizera
+        if (naDole) r.barski = (r.barski || 0) + 2 * kol;
+        else if (/^klapna/.test(norm(n))) r[d.duzina > 60 ? "am80" : "am60"] = (r[d.duzina > 60 ? "am80" : "am60"] || 0) + 2 * kol;   // klapna (boks): 2 gasna amortizera, širi od 60 cm = 80 N
         if (sadrzi(n, "radna")) radna += d.duzina * kol;
         if (ima("aspirator", n)) asp = true;
     }
@@ -107,7 +114,7 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
     dodaj("Klap šarka ravna", C(r.sarke)); dodaj("Ručica", C(fr)); dodaj("Šraf za ručicu", C(fr * 2));
     Object.keys(kl).sort((a, b) => a - b).forEach(m => dodaj(`Klizač ${m} mm (po paru)`, C(kl[m]), "par"));
     dodaj("Pinovi za police", C(r.polica * (+P.shelf.pins || 0))); dodaj("Silikon sanitarni", C(r.sil)); dodaj("Nogica PVC 100mm", C(r.nog));
-    dodaj("Amortizer 60N", C(r.am60 || 0)); dodaj("Amortizer 80N", C(r.am80 || 0));
+    dodaj("Amortizer 60N", C(r.am60 || 0)); dodaj("Amortizer 80N", C(r.am80 || 0)); dodaj(BARSKI, C(r.barski || 0));
     dodaj("Nosač viseći", C(r.nos)); dodaj("Šraf 6x80", C(r.s680)); dodaj("DuoPower tipla 10×80", C(r.tipl));
     dodaj("Šraf 4x50", C(r.s450)); dodaj("Šraf 4x30", C(r.s430)); dodaj("Šraf 4x18", C(r.s418));
     if (visecaDno > 0) { const m = Math.round(visecaDno / 100 * 1.25 * 10) / 10; dodaj("LED traka (po m)", m, "m"); dodaj("LED profil (po m)", m, "m"); }
@@ -129,12 +136,13 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     const st = [], dodaj = (grupa, naziv, kol, jed, cena, artikal, x) => { if (kol > 0) st.push({ grupa, naziv, artikal, kol: Math.round(kol * 100) / 100, jed, cena, iznos: kol * cena, ...x }); };   // x.sifra: šifra dezena (obračun po dezenima)
     const nemaCene = [];
     // ploče po materijalu: dezen se prepoznaje po šifri iz naziva materijala (npr. „1715 BS …“, „W908 SM …“)
-    const debMat = new Map(); for (const d of delovi) { const k = d.materijal || "(bez materijala)"; debMat.set(k, Math.max(debMat.get(k) || 0, Number(d.debljina) || 0)); }
+    const debMat = new Map(); for (const d of delovi) { const k = d.materijal || "(bez materijala)"; debMat.set(k, Math.max(debMat.get(k) || 0, jeSpojen(d) ? 1.8 : Number(d.debljina) || 0)); }
     const dezenZa = ime => { const n = norm(ime), db = debMat.get(ime) || 1.8, tip = db >= 2.5 ? "R" : db <= 1.3 ? "C" : "F";   // ista šifra kao univer i kao radna ploča: bira se po debljini dela, pa po punom nazivu
         const k = (baza || []).filter(d => d.s && n.includes(norm(d.s))), poz = d => (d.n && n.includes(norm(d.n)) ? 4 : 0) + ((tip === "F" ? d.m !== "R" && d.m !== "C" : d.m === tip) ? 2 : 0);
         return k.sort((a, b) => poz(b) - poz(a) || b.s.length - a.s.length)[0] || null; };
     const poMat = new Map();
-    for (const d of delovi) { const k = d.materijal || "(bez materijala)"; poMat.set(k, (poMat.get(k) || 0) + d.duzina * d.sirina * d.kol * (jeSpojen(d) ? 2 : 1) / 10000); }
+    for (const d of delovi) { const k = d.materijal || "(bez materijala)", dno = donjaPloca(d), m2 = d.duzina * d.sirina * d.kol / 10000;
+        poMat.set(k, (poMat.get(k) || 0) + m2 * (jeSpojen(d) && !dno ? 2 : 1)); if (dno) poMat.set(dno, (poMat.get(dno) || 0) + m2); }
     for (const [mat, m2] of poMat) {
         const dz = dezenZa(mat);
         if (!dz) { nemaCene.push("ploča: " + mat); dodaj("Ploče", mat, m2 * (1 + OTPAD), "m²", 0); continue; }
@@ -167,7 +175,7 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     for (const [art, r] of okov) { const c = cene[art] ?? (/^Amortizer \d+N$/.test(art) ? cene["Amortizer"] : undefined); if (c == null) { nemaCene.push(art); continue; } if (r.kol > 0) st.push({ grupa: "Okov", naziv: (o.naziviArtikala || {})[art] || art, artikal: art, kol: r.kol, jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!r.rucno }); }
     if (o.tableZa && !o.table) try { o = { ...o, table: o.tableZa(krojnaSpoljnog(delovi), []) }; } catch (e) { console.error(e); }
     const { materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, uv, fin } = zavrsiObracun(st, o);
-    const sp = spojeniPregled(delovi), napomeneIzrade = sp.komada ? [`Spojeni delovi 36 mm: ${sp.komada} kom (svaki od 2 iverice po 18 mm – u krojnoj listi duplo). Kant ABS 2/42 u dezenu iverice: ${String(sp.kantM).replace(".", ",")} m.`] : [];
+    const sp = spojeniPregled(delovi), napomeneIzrade = sp.komada ? [`Spojeni delovi 36 mm: ${sp.komada} kom (svaki od 2 iverice po 18 mm – u krojnoj listi duplo). Kant ABS 2/42 u dezenu iverice: ${String(sp.kantM).replace(".", ",")} m.`, ...delovi.filter(donjaPloca).map(d => `Donja ploča spoja u drugom dezenu: ${d.naziv} ${Math.round(d.duzina * 10)}×${Math.round(d.sirina * 10)} mm, ${d.kol} kom – gornja ${d.materijal}, donja ${donjaPloca(d)} (bez kanta).`)] : [];
     const dm = cm => cm ? String(Math.round(cm * 10)) : "?";
     const uredjaji = (o.uredjajiSifre || []).filter(u => u && u.sifra).map(u => `${u.oznaka || u.vrsta}: ${u.proizvodjac ? u.proizvodjac + " " : ""}${u.sifra}` + (u.sirinaCm ? ` – ${dm(u.sirinaCm)} × ${dm(u.visinaCm)} × ${dm(u.dubinaCm)} mm` : "") + (u.nisaSirinaCm ? `, niša ${dm(u.nisaSirinaCm)} × ${dm(u.nisaVisinaCm)} × ${dm(u.nisaDubinaCm)} mm` : ""));
     return { stavke: st, nemaCene, uredjaji, napomeneIzrade, materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, ukupnoEur: kurs ? ukupno / kurs : null, fin,

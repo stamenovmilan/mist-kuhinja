@@ -304,7 +304,7 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
     const naziv = { korpus: "Korpus", front: "Frontovi, maske, lajsne i cokla", hdf: "Leđa i dno fioka" };
     for (const [k, v] of Object.entries(m2)) { const d = mat[k]; if (!d) continue; dodaj("Ploče", `${naziv[k] || k}: ${d.n}`, v * (1 + OTPAD), "m²", d.c, { sifra: d.s }); }
     const KN = o.kant || {};
-    for (const [ime, m] of Object.entries(kant)) { const c = /^PVC/i.test(ime) ? (KN.pvc || 100) : (KN.abs || 200); dodaj("Kant", ime, m, "m", c); }
+    for (const [ime, m] of Object.entries(kant)) { const c = /\bPVC\b/i.test(ime) ? (KN.pvc || 100) : (KN.abs || 200); dodaj("Kant", ime, m, "m", c); }
     // okov
     const okov = new Map(), plus = (art, kol, jed = "kom") => { if (kol > 0) { const r = okov.get(art) || { kol: 0, jed }; r.kol += kol; okov.set(art, r); } };
     const korpusi = model.elementi.filter(e => e.kljuc), vrata = model.elementi.flatMap(e => e.delovi.filter(d => /^vrata/.test(d.naziv)));

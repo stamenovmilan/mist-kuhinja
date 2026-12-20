@@ -9,6 +9,7 @@ import { STANDARD, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GOR
 export const KANT = { pvc: 100, abs: 200, abs242: 400 };       // din po metru (kant + kantovanje)
 export const PREVOZ_DIN_KM = 60;
 export const OTPAD = 0.15;                                      // otpad pri krojenju ploča (15 %)
+export const BARSKI = "Amortizer barski";                        // za vrata koja se obaraju na dole (TV setovi, bar)
 const UREDJAJI = new Set(["Aspirator PIO 650 2MIX"]);           // uređaj, ne okov: samo u napomeni
 const D = 1.8;                                                // debljina ploče (cm)
 
