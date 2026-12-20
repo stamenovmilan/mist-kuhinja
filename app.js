@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.74.0";
+const VERZIJA = "1.75.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -1032,6 +1032,26 @@ function postaviPodnaslov(p) {
 }
 const podnaslovPdf = (p, prefiks = "") => [prefiks, ...linijeNaslova(p)].filter(Boolean).join("\n");
 const nazadNaKupca = p => p.kupacId ? `#/k/${p.kupacId}` : "#/";
+// 💰 cena uvek sveža: posle svakog čuvanja stavke (dezen, trake, okov, opcije, uređaji…) cena se preračuna i osveži svuda gde je na ekranu
+const sacuvajProjekat = projekti.sacuvaj, cenaTajmeri = new Map();
+projekti.sacuvaj = async p => { const r = await sacuvajProjekat(p); if (p && p.id && p.vrsta !== "kupac") { clearTimeout(cenaTajmeri.get(p.id)); cenaTajmeri.set(p.id, setTimeout(() => osveziCenu(p.id), 250)); } return r; };
+async function osveziCenu(id) {
+    if (!document.querySelector(`[data-cena="${id}"]`)) return;
+    const p = await projekti.uzmi(id), r = p && await obracunStavke(p).catch(() => null); if (!r) return;
+    for (const e of document.querySelectorAll(`[data-cena="${id}"]`)) e.textContent = din(r.ukupno);
+    for (const e of document.querySelectorAll(`[data-cena-eur="${id}"]`)) e.textContent = r.kurs ? `≈ ${eur(r.ukupno / r.kurs)}` : "";
+}
+// cena otvorene stavke gore desno (pored oblačića): uvek sveža, menja se posle svake izmene
+const cenaGore = h("span", { id: "cena-gore", class: "cena-gore", hidden: true, title: "Orijentaciona cena ove stavke (osvežava se posle svake izmene)" });
+$("#mreza")?.before(cenaGore);
+async function postaviCenuGore() {
+    const id = (location.hash.match(/^#\/p\/([^/]+)/) || [])[1], p = id && await projekti.uzmi(decodeURIComponent(id));
+    if (!p || p.vrsta === "kupac") { cenaGore.hidden = true; cenaGore.removeAttribute("data-cena"); return; }
+    cenaGore.dataset.cena = p.id; const r = await obracunStavke(p).catch(() => null);
+    if (cenaGore.dataset.cena !== p.id) return;
+    cenaGore.hidden = !r; if (r) cenaGore.textContent = din(r.ukupno);
+}
+window.addEventListener("hashchange", () => setTimeout(postaviCenuGore, 300)); setTimeout(postaviCenuGore, 800);
 const stavkeKupca = async id => (await projekti.sve()).filter(x => x.kupacId === id).sort((a, b) => (a.napravljen || "").localeCompare(b.napravljen || ""));
 // podaci kupca se prepisuju u svaku stavku (ponuda, PDF-ovi, prevoz), da stavka radi i sama (SketchUp, drugi uređaj)
 function podaciKupcaUStavku(k, p) { p.kupacId = k.id; p.kupacNaziv = k.naziv || ""; for (const f of KUPAC_POLJA) p[f] = k[f] ?? null; }
@@ -2622,7 +2642,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
         sacuvaj();
         if (!ponuda) osveziUSketchupu(p, () => kljucIzbora());              // kuhinja je u SketchUp modelu: posle izmene se odmah ponovo crta
         rezultatKratko.replaceChildren(h("div", { class: "ukupno" },
-            h("span", { class: "sitno" }, "Orijentaciona cena"), h("b", {}, din(r.ukupno)),
+            h("span", { class: "sitno" }, "Orijentaciona cena"), h("b", { "data-cena": p.id }, din(r.ukupno)),
             r.kurs ? h("span", { class: "sitno" }, `≈ ${eur(r.ukupno / r.kurs)} · kurs NBS ${String(r.kurs).replace(".", ",")}`) : null,
             h("span", { class: "sitno" }, `raspon ${dinEur(r.raspon[0], r.kurs)} – ${dinEur(r.raspon[1], r.kurs)}` + (m.privremeno ? " · ⚠ bez izabranih dezena" : ""))),
             h("p", { class: "uputstvo-crteza", style: "margin-top:4px" }, "ℹ Približna ponuda – stvarna posle mera na licu mesta i razrade nacrta (🧮 Obračun)."));
@@ -4822,7 +4842,7 @@ async function ekranSpoljni(p, korak) {
         const alat = (ik, t, fn) => h("button", { onclick: fn }, h("span", {}, ik), h("span", {}, t));
         p.poslednjiObracun = { ukupno: Math.round(r.ukupno), raspon: r.raspon, datum: new Date().toISOString() }; sacuvaj();
         telo = h("div", {},
-            h("div", { class: "ukupno" }, h("span", { class: "sitno" }, "Orijentaciona cena"), h("b", {}, din(r.ukupno)), r.kurs ? h("span", { class: "sitno" }, `≈ ${eur(r.ukupno / r.kurs)}`) : null),
+            h("div", { class: "ukupno" }, h("span", { class: "sitno" }, "Orijentaciona cena"), h("b", { "data-cena": p.id }, din(r.ukupno)), h("span", { class: "sitno", "data-cena-eur": p.id }, r.kurs ? `≈ ${eur(r.ukupno / r.kurs)}` : "")),
             r.nemaCene.length ? h("p", { class: "opis upozorenje" }, "Bez cene: " + r.nemaCene.join(", ") + " (dezen nije prepoznat po šifri ili artikla nema u cenovniku).") : null,
             dugmeSacuvaj(p),
             h("div", { class: "alati" },
@@ -4979,7 +4999,7 @@ async function ekranGarderober(p, korak) {
             const alat = (ik, t, fn) => h("button", { onclick: fn }, h("span", {}, ik), h("span", {}, t));
             p.poslednjiObracun = { ukupno: Math.round(r.ukupno), raspon: r.raspon, datum: new Date().toISOString() }; sacuvaj();
             telo = h("div", {},
-                h("div", { class: "ukupno" }, h("span", { class: "sitno" }, "Orijentaciona cena (bez prevoza – prevoz je kod kupca)"), h("b", {}, din(r.ukupno)), r.kurs ? h("span", { class: "sitno" }, `≈ ${eur(r.ukupno / r.kurs)}`) : null),
+                h("div", { class: "ukupno" }, h("span", { class: "sitno" }, "Orijentaciona cena (bez prevoza – prevoz je kod kupca)"), h("b", { "data-cena": p.id }, din(r.ukupno)), h("span", { class: "sitno", "data-cena-eur": p.id }, r.kurs ? `≈ ${eur(r.ukupno / r.kurs)}` : "")),
                 d.m.privremeno ? h("p", { class: "opis upozorenje" }, "Dezen frontova nije izabran – cena je sa W908 (korak 4).") : null,
                 r.nemaCene.length ? h("p", { class: "opis upozorenje" }, "Bez cene u cenovniku: " + r.nemaCene.join(", ")) : null,
                 h("section", { class: "karta" }, h("div", { class: "cipovi" }, dugmeVrata(prikazi)), crtez(!PREGLED.bezVrata)),
