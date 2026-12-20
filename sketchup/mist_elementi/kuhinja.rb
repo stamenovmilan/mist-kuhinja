@@ -429,6 +429,7 @@ Nova verzija je učitana (restart nije potreban).")
       cm = ->(v) { (v.to_f * 2.54).round(2) }
       out = []
       grupe = {}
+      novi_id = 2_000_000_000                                             # kopije istog elementa: grupe u njima imaju isti entityID, pa svaka sledeća dobija svoj broj
       roditelji = {}                                                      # id grupe → id nadgrupe (fioka → korpus → kuhinja)
       obidji = lambda do |lista, tr, mat_r, rod|
         lista.each do |e|
@@ -445,18 +446,22 @@ Nova verzija je učitana (restart nije potreban).")
             mat = velike.map(&:material).compact.first || mat_e
             ima = ->(x) { x.material && x.material != mat }
             poli = ->(f) { f.outer_loop.vertices.map { |v| c3.(v.position.transform(t2)) } }
+            kant = {}
+            ogl = ([mat_e] + velike.flat_map { |x| [x.material, x.back_material] }).compact.find { |m| m.display_name =~ /mirror|ogledal/i }
             bocne = lica - velike
             iv = {}
             [["d", ose[1][1]], ["s", ose[0][1]]].each do |sl, osa|
               str = bocne.select { |x| x.normal.parallel?(osa) }
               str = str.select { |x| ima.(x) } + str.reject { |x| ima.(x) }
-              str.first(2).each_with_index { |f, i| iv["#{sl}#{i + 1}"] = poli.(f) }
+              str.first(2).each_with_index { |f, i| iv["#{sl}#{i + 1}"] = poli.(f); kant["#{sl}#{i + 1}"] = f.material.display_name if ima.(f) }
             end
-            out << { "k" => [ime, *ose.map { |v, _| (cm.(v) * 10).round }].join("|"), "g" => (rod ? rod.entityID : 0), "m" => ose.map { |v, _| cm.(v) }, "p" => velike.map { |f| poli.(f) }, "iv" => iv }
+            mat = ogl if ogl
+            out << { "k" => [ime, *ose.map { |v, _| (cm.(v) * 10).round }].join("|"), "g" => (rod || 0), "mat" => (mat ? mat.display_name : ""), "kant" => kant, "m" => ose.map { |v, _| cm.(v) }, "p" => velike.map { |f| poli.(f) }, "iv" => iv }
           else
-            grupe[e.entityID.to_s] = ime
-            roditelji[e.entityID.to_s] = rod.entityID if rod
-            obidji.call(defn.entities.to_a, t2, mat_e, e)
+            id = grupe.key?(e.entityID.to_s) ? (novi_id += 1) : e.entityID
+            grupe[id.to_s] = ime
+            roditelji[id.to_s] = rod if rod
+            obidji.call(defn.entities.to_a, t2, mat_e, id)
           end
         end
       end
@@ -1522,6 +1527,7 @@ Nova verzija je učitana (restart nije potreban).")
             mat = velike.map(&:material).compact.first || mat_e
             ime_mat = mat ? mat.display_name : ""
             next unless cilj.any? { |nz, mt, dm| nz == ime && mt == ime_mat && dm.zip(mere).all? { |a, b| (a - b).abs < 0.15 } }
+            e.material = novi if novi && !mat                              # ploča bez materijala dobija dezen
             if novi && mat
               e.material = novi if e.material == mat
               lica.each { |f| f.material = novi if f.material == mat }
