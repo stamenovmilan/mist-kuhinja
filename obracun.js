@@ -344,6 +344,10 @@ export function obracunaj(plan, mat, cene, o = {}) {
 // Ručni iznos važi svuda (ekran, ponuda, PDF-ovi): stavke grupe se srazmerno preračunaju da im zbir bude upisani iznos.
 export const PROCENTI_ZARADE = [20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100];
 export function zavrsiObracun(st, o = {}) {
+    // ručni iznosi (ploče, okov, prevoz) važe samo za kupca: obračun je uvek stvaran, a cena za kupca ide uz njega (fin.kupac)
+    const imaRucno = ["rucnoPlocasti", "rucnoOkov", "rucnoPrevoz"].some(k => o[k] != null && o[k] !== "" && isFinite(Number(o[k])));
+    let kupac = null;
+    if (imaRucno && !o.zaKupca) { const k = zavrsiObracun(st.map(s => ({ ...s })), { ...o, zaKupca: true }); kupac = { ukupno: k.ukupno, materijal: k.materijal, izrada: k.izrada, prevoz: k.prevoz, fin: k.fin }; o = { ...o, rucnoPlocasti: null, rucnoOkov: null, rucnoPrevoz: null }; }
     if (o.table) primeniTable(st, o.table);                         // ploče po broju tabli 2800 × 2070 (višak > pola table se ne naplaćuje)
     dodajFinansije(st, o);                                          // uvećanje okova i ostali materijali (staklo, metal, …)
     // Uvećanje cene (podešavanja): na ukupnu cenu ili samo na materijal; kupac vidi samo konačne iznose
@@ -376,6 +380,7 @@ export function zavrsiObracun(st, o = {}) {
         tapacirani: ost("Tapacirani elementi"), izradaProjekta, prevoz, dodatno, autoPlocasti, autoOkov, autoPrevoz };
     fin.ostalo = fin.staklo + fin.metal + fin.plast + fin.tapacirani + prevoz + dodatno + izradaProjekta;
     fin.materijalZbirno = fin.plocasti + fin.okov + fin.ostalo;      // materijal zbirno bez zarade (kao u obračunu naplate)
+    if (kupac && Math.abs(kupac.ukupno - ukupno) >= 1) fin.kupac = kupac;
     return { materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, uv, fin };
 }
 // Iz obračuna naplate (🛠 u koraku 6): uvećanje okova u % i ostali materijali (paušalni iznosi) – ulaze u osnovicu za izradu (zaradu)

@@ -891,3 +891,9 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 @media (max-width: 420px) { .cena-gore { font-size: .74rem; padding: 2px 7px; } }
 .traka .brend { min-width: 0; flex: 0 1 auto; overflow: hidden; } .traka .brend span { min-width: 0; overflow: hidden; } .traka .brend span, .traka .brend small { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }   /* naziv se skraćuje, cena gore ostaje cela */
 @media (max-width: 420px) { body:has(.cena-gore:not([hidden])) #verzija { display: none; } }
+/* dve cene gore: za kupca (ručni iznosi) i stvarna */
+.cena-gore.dve-cene{display:inline-flex;flex-direction:column;line-height:1.1;padding-top:2px;padding-bottom:2px;font-size:.78em;text-align:right}
+.cena-gore .cg-stvarno{opacity:.85}
+.za-kupca:empty{display:none}
+.za-kupca{color:#e8b86b}
+.obr-kupac{border-style:dashed;opacity:.95}
