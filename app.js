@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.73.0";
+const VERZIJA = "1.74.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -4676,22 +4676,23 @@ async function korakDezeniSpoljni(p) {
             jeSpojen(d) ? h("button", { class: "kroj-dugme donja-dugme", onclick: () => zameniDonjuPlocu(p, svi, d, glavniDezen("korpus"), prikazi) }, donjaPloca(d) ? "⬇ Promeni donju ploču" : "⬇ Donja ploča u drugom dezenu") : null,
             d.mat2 && d.mat2 !== d.materijal && dezenPoImenu(d.mat2, svi) !== dezenPoImenu(d.materijal || "", svi) ? h("small", { class: "upozorenje" }, `⚠ u SketchUp-u je druga strana ploče „${d.mat2}“ – uzeta je spoljna strana`) : null,
             h("div", { class: "deo-trake-iv" }, ...[...IV.reduce((m, s) => m.set(k[s] || "", [...(m.get(k[s] || "") || []), NAZ_IV[s]]), new Map())].map(([t, l]) => h("span", { class: t ? (drugaBoja(t, d.materijal) ? "traka-druga" : "traka-ista") : "sitno" }, `${l.join(" ")}: ${t || "–"}`))));
+        // ✎ trake po ivicama: izbor se samo priprema, čuva se (i šalje u SketchUp) tek na „✓ U redu“; „Otkaži“ ne menja ništa
         const uredi = h("button", { class: "kroj-dugme ikona-dugme", title: "Trake po ivicama", "aria-label": "Trake po ivicama", onclick: () => {
             if (omot.querySelector(".kroj-ivice")) { omot.querySelector(".kroj-ivice").remove(); return; }
-            const sveIvice = h("label", { class: "kroj-ivica sve-ivice" }, h("span", { class: "sitno" }, "Sve 4 ivice odjednom"), h("select", { onchange: async e => {
-                const v = e.target.value; if (v === "?") return; const stari = snimciDela(d), nk = v ? Object.fromEntries(IV.map(s => [s, v])) : {}; d.kant = nk; await projekti.sacuvaj(p);
-                if (window.sketchup && window.sketchup.promeni_kant) { const dzK = svi.filter(x => x.s && v.startsWith(x.s + " ")).sort((a, b) => b.s.length - a.s.length)[0]; window.sketchup.promeni_kant(JSON.stringify({ delovi: stari, kant: nk, kantovi: dzK ? kantoviDezena(dzK) : {} })); }
-                poruka(`🎗 ${d.naziv}: sve ivice ${v || "bez trake"}` + (window.sketchup ? " (i u SketchUp modelu)" : "")); omot.replaceWith(redDela(i)); osveziGreske(); } },
-                h("option", { value: "?" }, "– izaberi traku –"), h("option", { value: "" }, "bez trake"), ...sveTrake.map(o => h("option", { value: o }, o))));
+            const nacrt = { ...(d.kant || {}) }, ponuda = [...new Set([...sveTrake, ...IV.map(x => k[x]).filter(Boolean)])], polja = {};
+            const ok = h("button", { class: "glavno kroj-ok", disabled: true, onclick: async () => {
+                const stari = snimciDela(d), nk = Object.fromEntries(IV.filter(s => nacrt[s]).map(s => [s, nacrt[s]])); d.kant = nk; await projekti.sacuvaj(p);
+                const v = Object.values(nk).find(Boolean) || "", dzK = svi.filter(x => x.s && v.startsWith(x.s + " ")).sort((a, b) => b.s.length - a.s.length)[0];
+                if (window.sketchup && window.sketchup.promeni_kant) window.sketchup.promeni_kant(JSON.stringify({ delovi: stari, kant: nk, kantovi: dzK ? kantoviDezena(dzK) : {} }));
+                poruka(`🎗 ${d.naziv}: trake sačuvane` + (window.sketchup ? " (i u SketchUp modelu)" : "")); omot.replaceWith(redDela(i)); osveziGreske(); } }, "✓ U redu");
+            const promenjeno = () => { ok.disabled = IV.every(s => (nacrt[s] || "") === (k[s] || "")); };
+            const sveIvice = h("label", { class: "kroj-ivica sve-ivice" }, h("span", { class: "sitno" }, "Sve 4 ivice odjednom"), h("select", { onchange: e => {
+                const v = e.target.value; if (v === "?") return; for (const s of IV) { nacrt[s] = v; polja[s].value = v; } promenjeno(); } },
+                h("option", { value: "?" }, "– izaberi traku –"), h("option", { value: "" }, "bez trake"), ...ponuda.map(o => h("option", { value: o }, o))));
             omot.append(h("div", { class: "kroj-ivice" }, sveIvice, ...IV.map(s => h("label", { class: "kroj-ivica" }, h("span", { class: "sitno" }, NAZ_IV[s] + (s[0] === "d" ? " (dužina)" : " (širina)")),
-                h("select", { onchange: async e => {
-                    const stari = snimciDela(d), nk = { ...(d.kant || {}) };
-                    if (e.target.value) nk[s] = e.target.value; else delete nk[s];
-                    d.kant = nk; await projekti.sacuvaj(p);
-                    if (window.sketchup && window.sketchup.promeni_kant) { const v = e.target.value, dzK = svi.filter(x => x.s && v.startsWith(x.s + " ")).sort((a, b) => b.s.length - a.s.length)[0]; window.sketchup.promeni_kant(JSON.stringify({ delovi: stari, kant: nk, kantovi: dzK ? kantoviDezena(dzK) : {} })); }
-                    poruka(`🎗 ${d.naziv}: ${NAZ_IV[s]} ${e.target.value || "bez trake"}` + (window.sketchup ? " (i u SketchUp modelu)" : ""));
-                    omot.replaceWith(redDela(i)); osveziGreske(); } },
-                    h("option", { value: "" }, "– bez trake –"), ...[...new Set([...sveTrake, ...IV.map(x => k[x]).filter(Boolean)])].map(o => h("option", { value: o, selected: o === (k[s] || "") }, o)))))));
+                polja[s] = h("select", { onchange: e => { nacrt[s] = e.target.value; promenjeno(); } },
+                    h("option", { value: "" }, "– bez trake –"), ...ponuda.map(o => h("option", { value: o, selected: o === (k[s] || "") }, o))))),
+                h("div", { class: "kroj-ok-red" }, h("button", { class: "kroj-dugme", onclick: () => omot.querySelector(".kroj-ivice").remove() }, "Otkaži"), ok)));
         } }, "✎");
         const dezenDela = h("button", { class: "kroj-dugme ikona-dugme", "aria-label": "Promeni dezen", title: "Promeni dezen samo za ovaj deo", onclick: () => birac(`${d.naziv}${d.element ? " · " + d.element : ""} (samo ovaj deo)`, [i]) }, "🎨");
         const obrisi = h("button", { class: "kroj-dugme deo-obrisi ikona-dugme", "aria-label": "Obriši deo", title: "Obriši ovaj deo iz projekta (SketchUp model se ne menja)", onclick: () => {
@@ -4774,9 +4775,11 @@ async function korakDezeniSpoljni(p) {
         const pokazi = d => { ploca3dPod = null; const rd = redoviDelova.get(kljucSkice(d));   // ploča i na skici i u listi (red označen, lista skroluje do njega)
             if (rd && !rd.el.offsetParent && filterKorpusa) { filterKorpusa = null; primeniFilterKorpusa(false); const v = skice3dNaEkranu.find(s => s.v3 && s.svg.isConnected); if (v) v.v3.izaberi(null, { tiho: true }); }
             const s = rd && rd.el.closest("section"); if (s && s.rasiri && s.classList.contains("skupljen")) s.rasiri();
-            if (rd) oznaciRed({ redovi: [rd], d: rd.d, x: null }); else istakniDeoNaSkici(d); };
+            if (rd) oznaciRed({ redovi: [rd], d: rd.d, x: null }); else istakniDeoNaSkici(d);
+            const ur = rd && rd.el.isConnected && !rd.el.querySelector(".kroj-ivice") && rd.el.querySelector('button[title="Trake po ivicama"]'); if (ur) ur.click();   // ploča u listi odmah otvorena za izmenu traka (čuva se na „✓ U redu“)
+            if (rd) setTimeout(() => rd.el.scrollIntoView({ block: "center", behavior: "smooth" }), 50); };
         return h("section", { class: "karta greske-ploca" }, h("h2", {}, `⚠ Greške na pločama (${l.length})`),
-            h("p", { class: "sitno" }, "Klik na ploču je prikaže na skici. „✓ U redu“ – greška je proverena i sklanja se sa spiska."),
+            h("p", { class: "sitno" }, "Klik na ploču je prikaže na skici i otvori u listi za izmenu traka. „✓ U redu“ – greška je proverena i sklanja se sa spiska."),
             h("div", { class: "greske-lista" }, ...l.map(g => h("div", { class: "greska-red" }, h("button", { class: "greska-tekst", onclick: () => pokazi(g.d) }, h("b", {}, g.d.naziv + (elementiDela(g.d) ? " · " + elementiDela(g.d) : "")), ` ${mm(g.d)} mm – ${g.tekst}`),
                 h("button", { class: "kroj-dugme", onclick: () => uRedu(g.k) }, "✓ U redu")))),
             sakriveno ? h("button", { class: "kroj-dugme", onclick: async () => { p.greskeOk = []; await projekti.sacuvaj(p); prikazi(); } }, `↺ Prikaži i označene „U redu“ (${sakriveno})`) : null);

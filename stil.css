@@ -884,3 +884,5 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .stavka-ponuda .obr-red { border-bottom: 0; padding: 6px 0 2px; }
 .stavka-ponuda .avans-deo { margin-top: 2px; }
 .stavka-ostalo { justify-content: space-between; align-items: center; margin-top: 6px; gap: 8px; }
+.kroj-ok-red { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }   /* ✎ trake: Otkaži / U redu */
+.kroj-ok-red .kroj-ok { min-width: 120px; } .kroj-ok-red .kroj-ok:disabled { opacity: .45; }
