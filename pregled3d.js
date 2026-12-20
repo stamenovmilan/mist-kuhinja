@@ -284,13 +284,13 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     const osvezi = () => { if (zakazano) return; zakazano = true; requestAnimationFrame(() => { zakazano = false; crtaj(); }); };
     new ResizeObserver(osvezi).observe(platno);
     // ploča ispod tačke: zrak kroz ekran, najbliža vidljiva strana
-    function podTackom(cx, cy) {
+    function podTackom(cx, cy, medju = S.g.ploce) {
         if (!K) return null;
         const b = platno.getBoundingClientRect(), X = cx - b.left, Y = cy - b.top, s = (X - K.W / 2 - S.px) / K.sk + K.cx, v = -(Y - K.H / 2 - S.py) / K.sk + K.cy, o = [0, 1, 2].map(i => K.r[i] * s + K.g[i] * v);
         let naj = null;
-        for (const x of S.g.ploce) {
+        for (const x of medju) {
             if (!S.frontovi && x.vrsta === "front") continue;
-            for (const f of x._s) {
+            for (const f of x._s || []) {
                 const n = normala(f), q = pl(n, K.d); if (Math.abs(q) < 1e-6) continue;
                 const t = pl(raz(f[0], o), n) / q; if (naj && t >= naj.t) continue;
                 const P = f.map(K.P); let un = false;
@@ -301,7 +301,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         return naj && naj.x;
     }
     // miš i prsti
-    const prsti = new Map(); let poc = null, pomereno = false, dodir = 0, ceka = false, pod = null;
+    const prsti = new Map(); let poc = null, pomereno = false, dodir = 0, dodirG = [0, 0], ceka = false, pod = null;
     const javiPlocu = (x, klik) => { if (!naPlocu || x === pod && !klik) return; pod = x; naPlocu(x, klik); };
     const kreni = o => { poc = { t: [...prsti.values()].map(q => [...q]), yaw: S.yaw, pitch: S.pitch, zum: S.zum, px: S.px, py: S.py, ...o }; };
     const naZum = (z, X, Y, od) => { const n = Math.max(0.4, Math.min(14, z)), k = n / od.zum, cx = X - platno.clientWidth / 2, cy = Y - platno.clientHeight / 2; return { zum: n, px: cx - (cx - od.px) * k, py: cy - (cy - od.py) * k }; };
@@ -338,9 +338,12 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         if (!prsti.has(e.pointerId)) return;
         prsti.delete(e.pointerId); if (prsti.size) { kreni({ pan: false, taster: poc.taster }); return; }
         if (pomereno || e.type !== "pointerup" || poc.taster !== 0) return;
-        const sad = Date.now(); if (sad - dodir < 320) { dodir = 0; pocetak(); return; } dodir = sad;
+        const sad = Date.now(); if (sad - dodir < 320 && Math.hypot(e.clientX - dodirG[0], e.clientY - dodirG[1]) < 12) { dodir = 0; pocetak(); return; } dodir = sad; dodirG = [e.clientX, e.clientY];   // dupli klik samo na istom mestu
         const x = podTackom(e.clientX, e.clientY);
         if (x && S.g === sve && vrhovi.length > 1) { izaberi(vrhPloce(x).id); return; }                                              // klik na element u celoj kuhinji: prikaži samo njega
+        // izabran je jedan element, a kliknut je drugi (providan ili vidljiv): odmah se prelazi na njega, bez vraćanja na „Sve“
+        if (S.g !== sve && !prati && S.okolina !== "sakrij") { const y = S.okolina === "sve" ? podTackom(e.clientX, e.clientY, ploce) : x || podTackom(e.clientX, e.clientY, ploce);
+            if (y && !S.g.ploce.includes(y)) { const g = vrhPloce(y); if (g && g !== S.g) { izaberi(g.id); return; } } }
         javiPlocu(x, true);
     };
     platno.addEventListener("pointerup", pusti); platno.addEventListener("pointercancel", pusti);

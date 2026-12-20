@@ -416,11 +416,11 @@ nav.koraci, .dno-omot, .donji-red { flex-shrink: 0; }
 }
 /* 🧮 Obračun (po principu obračuna naplate) */
 .obracun-naplate .karta { background: var(--karta); }
-.fin-mreza { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 14px; }
+.fin-mreza { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 4px 14px; align-items: end; }
 @media (max-width: 760px) { .fin-mreza { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .fin-mreza label.polje { font-size: .8rem; margin: 0 0 8px; }
-.fin-unos { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
-.fin-unos input { flex: 1 1 auto; min-width: 0; text-align: right; font-weight: 700; margin-top: 0 !important; }
+.fin-unos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+.fin-unos input { flex: 1 1 84px; width: 84px; min-width: 84px; padding-left: 8px; padding-right: 10px; text-align: right; font-weight: 700; margin-top: 0 !important; }
 .fin-unos select.fin-proc, .obracun-naplate select.fin-proc { flex: 0 0 auto; width: 5.4em; min-height: 42px; padding: 6px 4px; border-radius: 10px; border: 1px solid var(--ivica); background: var(--karta2); color: var(--tx); font: inherit; font-weight: 600; margin-top: 0; }
 .fin-unos button.vrati { min-height: 38px; padding: 4px 10px; color: var(--hrast); }
 .obr-red { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--ivica); font-weight: 600; }
