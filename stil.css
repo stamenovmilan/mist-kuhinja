@@ -251,6 +251,12 @@ button, .dugme { min-height: 40px; padding: 8px 12px; }
 .izbor-zidova { padding: 6px 10px; flex: 0 0 auto; }
 .tlocrt { display: block; width: 100%; height: 150px; }
 .upozorenje { color: var(--crveno); }
+.greske-ploca { border: 1px solid #d2322d; background: rgba(210, 50, 45, .10); }
+.greske-ploca h2 { color: #ff6b63; }
+.greske-lista { max-height: 340px; overflow-y: auto; }
+.greska-red { display: flex; gap: 8px; align-items: center; border-top: 1px solid rgba(210, 50, 45, .3); padding: 5px 0; }
+.greska-red .greska-tekst { display: block; flex: 1; min-width: 0; text-align: left; background: none; border: 0; color: #ff6b63; font-size: .85rem; padding: 4px 0; cursor: pointer; white-space: normal; }
+.greska-red .greska-tekst:hover { text-decoration: underline; }
 /* koraci: svi u jednom redu, iste veličine (broj + naziv) */
 .koraci { display: grid; grid-template-columns: repeat(var(--n, 7), minmax(0, 1fr)); gap: 4px; }
 .koraci a, .koraci span.zakljucan { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 0; height: 44px; padding: 2px 0; border-radius: 10px; line-height: 1.1; }

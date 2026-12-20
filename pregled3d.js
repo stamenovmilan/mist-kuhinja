@@ -92,7 +92,7 @@ export function podaciSkice(p3, nazivi = {}, roditelji = null, opisPloce = () =>
 function osaGrupe(ploce, zadat) {
     const t = tackePloca(ploce);
     if (!t.length) return { f: [0, -1, 0], u: [1, 0, 0], ok: [0, 0, 0, 0, 0, 0] };
-    let f = zadat ? jed([zadat[0], zadat[1], 0]) : null;
+    let f = zadat ? jed([zadat[0], zadat[1], 0]) : null, nagadjano = false;
     if (!f) {
         const c = [0, 1].map(i => (Math.min(...t.map(q => q[i])) + Math.max(...t.map(q => q[i]))) / 2), zbir = [];
         const glas = (poly, tez) => {
@@ -107,7 +107,7 @@ function osaGrupe(ploce, zadat) {
         zbir.sort((a, b) => b.w - a.w);
         if (zbir[0]) f = zbir[0].n;
         else {                                                              // bez frontova i kanta: najduža vodoravna ivica daje osu, lice je strana bliža posmatraču
-            let naj = [0, 1, 0];
+            let naj = [0, 1, 0]; nagadjano = true;
             for (const x of ploce) for (const q of (x.p || []).slice(0, 1)) q.forEach((a, i) => { const b = q[(i + 1) % q.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (Math.abs(b[2] - a[2]) < 0.01 && d > naj[0]) naj = [d, b[0] - a[0], b[1] - a[1]]; });
             f = jed([naj[2], -naj[1], 0]);
             if (Math.abs(f[1]) < Math.abs(f[0])) f = [f[1], -f[0], 0];
@@ -116,7 +116,7 @@ function osaGrupe(ploce, zadat) {
     }
     f = f.map(v => Math.abs(v) < 1e-6 ? 0 : v);
     const u = [-f[1], f[0], 0], op = o => { const v = t.map(q => pl(q, o)); return [Math.min(...v), Math.max(...v)]; };
-    return { f, u, ok: [...op(u), ...op(f), ...op([0, 0, 1])] };
+    return { f, u, ok: [...op(u), ...op(f), ...op([0, 0, 1])], nagadjano };
 }
 // spisak: ploče svake grupe sa podgrupama, nivo, smer fronta i mere; omotač cele kuhinje (jedna grupa oko svih) se preskače
 export function stablo({ ploce, grupe }) {
@@ -124,6 +124,12 @@ export function stablo({ ploce, grupe }) {
     for (const g of grupe) { const bilo = new Set([g.id]); let r = G.get(g.rod); while (r) { if (bilo.has(r.id)) { g.rod = null; break; } bilo.add(r.id); r = G.get(r.rod); } if (g.rod && !G.has(g.rod)) g.rod = null; }
     const deca = id => grupe.filter(g => g.rod === id), skupi = g => [...ploce.filter(x => x.g === g.id), ...deca(g.id).flatMap(skupi)];
     for (const g of grupe) { g.ploce = skupi(g); Object.assign(g, osaGrupe(g.ploce, g.front)); }
+    // element bez frontova i kanta (otvorene police): lice je strana okrenuta ka sredini kuhinje (prostoriji), ne zidu
+    const sveT = tackePloca(ploce), C = sveT.length ? [0, 1].map(i => sveT.reduce((a, q) => a + q[i], 0) / sveT.length) : [0, 0];
+    for (const g of grupe) if (g.nagadjano && g.ploce.length) {
+        let naj = [0, 1, 0]; for (const x of g.ploce) for (const q of (x.p || []).slice(0, 1)) q.forEach((a, i) => { const b = q[(i + 1) % q.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (Math.abs(b[2] - a[2]) < 0.01 && d > naj[0]) naj = [d, b[0] - a[0], b[1] - a[1]]; });
+        let f = jed([naj[2], -naj[1], 0]); const t = tackePloca(g.ploce), s = [0, 1].map(i => t.reduce((a, q) => a + q[i], 0) / t.length), k = f[0] * (C[0] - s[0]) + f[1] * (C[1] - s[1]);   // širina duž najduže vodoravne ivice
+        if (Math.abs(k) > 15 ? k < 0 : f[1] > 0) f = f.map(x => -x); Object.assign(g, osaGrupe(g.ploce, f)); }
     let vrh = grupe.filter(g => !g.rod && g.ploce.length);
     // omotač (cela kuhinja u jednoj grupi, i kad su pored nje drugi elementi) nije element: u spisku su njegovi elementi, a ploče direktno u njemu (radna, cokla, maske) svaka za sebe
     const omotac = g => { const d = deca(g.id).filter(x => x.ploce.length && !/fiok/i.test(x.naziv)); if (d.length < 2) return false;
@@ -342,6 +348,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         const x = podTackom(e.clientX, e.clientY);
         if (x && S.g === sve && vrhovi.length > 1) { izaberi(vrhPloce(x).id); return; }                                              // klik na element u celoj kuhinji: prikaži samo njega
         // izabran je jedan element, a kliknut je drugi (providan ili vidljiv): odmah se prelazi na njega, bez vraćanja na „Sve“
+        if (!x && !prati && (S.okolina === "sakrij" || !podTackom(e.clientX, e.clientY, ploce))) { if (S.g !== sve) izaberi(null); javiPlocu(null, true); return; }   // klik na prazno (belo): sve ploče i sve liste
         if (S.g !== sve && !prati && S.okolina !== "sakrij") { const y = S.okolina === "sve" ? podTackom(e.clientX, e.clientY, ploce) : x || podTackom(e.clientX, e.clientY, ploce);
             if (y && !S.g.ploce.includes(y)) { const g = vrhPloce(y); if (g && g !== S.g) { izaberi(g.id); return; } } }
         javiPlocu(x, true);
@@ -362,7 +369,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     function izaberi(id, { tiho = false } = {}) {
         const g = id == null ? sve : lista.find(q => q.id === String(id));
         if (!g || g === S.g) return g || null;
-        Object.assign(S, { g, istaknuta: null }, prati ? { zum: 1, px: 0, py: 0 } : {}); pod = null; stanje(); osvezi();
+        Object.assign(S, { g, istaknuta: null }, prati ? { zum: 1, px: 0, py: 0, yaw: POCETAK.yaw * 0.6, pitch: POCETAK.pitch } : {}); pod = null; stanje(); osvezi();   // mala skica: front uvek ka posmatraču
         if (!tiho) naIzbor(g === sve ? null : g);
         return g;
     }

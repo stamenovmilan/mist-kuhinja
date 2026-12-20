@@ -534,11 +534,37 @@ Nova verzija je učitana (restart nije potreban).")
         model.selection.add(stari_izbor.select(&:valid?)) unless stari_izbor.empty?
       end
       p3 = ploce_3d(model, ents)
-      { "slike" => slike, "mere" => mere, "pv" => 4, "ploce3d" => p3 && p3["ploce"], "grupe" => p3 && p3["grupe"], "roditelji" => p3 && p3["roditelji"], "koren" => (izbor.empty? ? nil : ents.map(&:persistent_id)), "prostor" => prostor_skice(model, p3) }
+      { "slike" => slike, "mere" => mere, "pv" => 4, "ploce3d" => p3 && p3["ploce"], "grupe" => p3 && p3["grupe"], "roditelji" => p3 && p3["roditelji"], "koren" => (izbor.empty? ? nil : ents.map(&:persistent_id)), "prostor" => prostor_skice(model, p3), "app" => app_iz_modela(ents) }
     rescue StandardError => e
       puts "MiSt skica: #{e.message}"
       nil
     end
+    # kuhinja poslata iz aplikacije nosi ceo projekat (mere, prostor, prozori, uređaji) – aplikacija iz njega posle sama prepozna prostor i frižider, i na drugom računaru
+    def app_iz_modela(ents)
+      out = []
+      obidji = lambda do |lista, tr, dub|
+        lista.each do |e|
+          next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
+          t2 = tr * e.transformation
+          s = e.get_attribute("mist", "paket").to_s
+          if !s.empty?
+            pk = (JSON.parse(s) rescue nil)
+            next unless pk.is_a?(Hash) && pk["projekat"].is_a?(Hash)
+            pr = pk["projekat"].reject { |k, _| %w[delovi skice slike].include?(k) }
+            out << { "projekat" => pr, "zidovi" => ((pk["model"] || {})["zidovi"] || []), "t" => t2.to_a }
+          elsif dub < 2
+            defn = e.respond_to?(:definition) ? e.definition : e.entities.parent
+            obidji.call(defn.entities.to_a, t2, dub + 1)
+          end
+        end
+      end
+      obidji.call(ents, Geom::Transformation.new, 0)
+      out
+    rescue StandardError => e
+      puts "MiSt prostor iz aplikacije: #{e.message}"
+      []
+    end
+
     # izvoz delova modela u fajl za aplikaciju (telefon, Windows): „📂 Otvori fajl“ u aplikaciji pravi projekat sa krojnom listom, okovom i ponudom
     def izvezi_delove_json
       model = Sketchup.active_model
