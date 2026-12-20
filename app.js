@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.64.0";
+const VERZIJA = "1.65.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -989,7 +989,7 @@ function karticaIsporuke(k, sacuvaj) {
         const isp = k.avansDatum ? datumIsporuke(k.avansDatum) : null;
         telo.replaceChildren(
             h("label", { class: "cek-red" }, h("input", { type: "checkbox", checked: !!k.avansUplacen, onchange: e => { k.avansUplacen = e.target.checked; if (k.avansUplacen && !k.avansDatum) k.avansDatum = danasIso(); sacuvaj(); crtaj(); } }), " 💶 Avans 70% uplaćen"),
-            k.avansUplacen ? h("label", { class: "polje" }, "Datum uplate avansa", h("input", { type: "date", value: k.avansDatum || "", onchange: e => { k.avansDatum = e.target.value; sacuvaj(); crtaj(); } })) : null,
+            k.avansUplacen ? h("label", { class: "polje" }, "Datum uplate avansa", h("input", { type: "date", value: k.avansDatum || "", onchange: e => { k.avansDatum = e.target.value; sacuvaj(); crtaj(); } })) : "",
             h("div", { class: "obr-red" }, h("span", {}, "📦 Datum isporuke"), h("b", {}, isp ? datum(isp.toISOString()) : "posle uplate avansa")),
             h("p", { class: "sitno" }, `Računa se ${RADNIH_DANA} radnih dana od uplate avansa (bez subote, nedelje i državnih praznika). Kupcu u izveštajima piše samo: „${ROK_TEKST}“.`),
             h("label", { class: "cek-red" }, h("input", { type: "checkbox", checked: !!k.zavrsen, onchange: async e => { k.zavrsen = e.target.checked; k.zavrsenDatum = k.zavrsen ? danasIso() : null; await zakljucajKupca(k); sacuvaj(); crtaj(); } }), " ✅ Projekat završen" + (k.zavrsen && k.zavrsenDatum ? ` (${datum(k.zavrsenDatum)})` : "")));
@@ -997,6 +997,38 @@ function karticaIsporuke(k, sacuvaj) {
     crtaj();
     return h("section", { class: "karta" }, h("h2", {}, "💶 Avans i isporuka"), telo);
 }
+// ===== 💶 Dat avans i ostatak za plaćanje: jedan iznos po kupcu (ceo projekat sa prevozom); stari projekti bez kupca ga nose sami =====
+const avansDin = k => { const i = Number(k && k.avansIznos) || 0; return k && k.avansValuta === "eur" ? i * (Number(k.avansKurs) || Number(podesavanja().kursEur) || 0) : i; };   // evri po kursu na dan upisa
+const opisAvansa = k => k.avansValuta === "eur" ? `${Math.round(k.avansIznos).toLocaleString("sr-RS")} € × ${String(k.avansKurs || podesavanja().kursEur || "?").replace(".", ",")}` : "";
+async function ukupnoKupca(k, p, r) {                                      // sve stavke + prevoz; otvorena stavka ima već izračunat obračun
+    const rez = await Promise.all((await stavkeKupca(k.id)).map(x => p && x.id === p.id ? r : obracunStavke(x).catch(() => null)));
+    return rez.reduce((a, x) => a + (x ? x.ukupno : 0), 0) + prevozKupca(k);
+}
+function avansPolja(k, ukupno, sacuvaj, ceo = false) {
+    const ostatak = h("div"), kurs = Number(podesavanja().kursEur) || 0, n0 = v => Math.round(v || 0).toLocaleString("sr-RS");
+    const crtaj = () => { const a = avansDin(k), o = ukupno - a; ostatak.replaceChildren(
+        ceo ? h("div", { class: "obr-red" }, h("span", {}, "Ceo projekat kupca", h("small", {}, "sve stavke i prevoz")), h("b", {}, n0(ukupno) + " Din")) : "",
+        a > 0 ? h("div", { class: "obr-red" }, h("span", {}, "Dat avans", h("small", {}, [opisAvansa(k), ukupno > 0 ? `${Math.round(a / ukupno * 100)} % cene` : ""].filter(Boolean).join(" · "))), h("b", {}, "− " + n0(a) + " Din")) : "",
+        h("div", { class: "obr-ukupno obr-ostalo" + (a > 0 && Math.round(o) <= 0 ? " placeno" : "") }, ...[["Din", o], ...(kurs ? [["Eur", o / kurs]] : [])].map(([v, x]) => h("div", {}, h("span", {}, (o < -0.5 ? "PREPLAĆENO " : a > 0 && o < 0.5 ? "PLAĆENO, ostalo " : "OSTALO ") + v), h("b", {}, n0(Math.abs(x))))))); };
+    const upisi = () => { k.avansIznos = iznos.value === "" ? null : Math.max(0, Number(iznos.value) || 0); k.avansValuta = valuta.value; k.avansKurs = valuta.value === "eur" ? kurs || null : null; sacuvaj(); crtaj(); };
+    const iznos = h("input", { type: "number", inputmode: "numeric", min: "0", value: k.avansIznos ?? "", placeholder: "0", onchange: upisi });
+    const valuta = h("select", { "aria-label": "Valuta avansa", onchange: upisi }, ...[["din", "Din"], ["eur", "€"]].map(([v, t]) => h("option", { value: v, selected: (k.avansValuta || "din") === v }, t)));
+    crtaj();
+    return h("div", { class: "avans-deo" }, h("label", { class: "polje" }, "💶 Dat avans (koliko je kupac već platio)", h("div", { class: "red avans-unos" }, iznos, valuta)), ostatak);
+}
+// u 🧮 Obračunu stavke: isti avans kao kod kupca
+function avansStavke(p, r) {
+    const el = h("div"); (async () => {
+        const k = p.kupacId ? await projekti.uzmi(p.kupacId) : null;
+        if (!k) { el.replaceChildren(avansPolja(p, r.ukupno, () => projekti.sacuvaj(p))); return; }
+        const u = await ukupnoKupca(k, p, r); el.replaceChildren(avansPolja(k, u, () => projekti.sacuvaj(k), Math.abs(u - r.ukupno) >= 1));
+    })().catch(e => console.error(e));
+    return h("section", { class: "karta" }, h("h2", {}, "Avans i ostatak"), el);
+}
+// redovi za PDF (samo kad je avans upisan)
+const redoviAvansa = (k, ukupno, kurs, ceo = false) => { const a = avansDin(k), o = ukupno - a; if (!(a > 0)) return [];
+    return [...(ceo ? [["Ceo projekat (sve stavke i prevoz)", din0(ukupno) + " Din"]] : []), ["Dat avans" + (opisAvansa(k) ? ` (${opisAvansa(k)})` : ""), "- " + din0(a) + " Din"],
+        { podebljano: true, celije: [o < -0.5 ? "PREPLAĆENO" : o < 0.5 ? "SVE PLAĆENO" : "OSTALO ZA PLAĆANJE", din0(Math.abs(o)) + " Din" + (kurs ? ` (~ ${din0(Math.abs(o) / kurs)} €)` : "")] }]; };
 // ===== Kupac (projekat): ime, telefon, lokacija, rok – i stavke: kuhinje, garderoberi (više puta) =====
 const KUPAC_POLJA = ["telefon", "rok", "lokacija"];
 const ikonaStavke = p => p.vrsta === "garderober" ? "Garderober" : p.vrsta === "spoljni" ? "Iz SketchUp-a" : "Kuhinja";
@@ -1187,6 +1219,7 @@ async function ekranKupac(id) {
             ...stavke.map((x, i) => h("div", { class: "obr-red" }, h("span", {}, x.naziv || ikonaStavke(x)), h("b", {}, rezultati[i] ? din(rezultati[i].ukupno) : "–"))),
             h("div", { class: "obr-red" }, h("span", {}, "Prevoz (jednom za ceo projekat)", co.km ? h("small", {}, `${String(co.km).replace(".", ",")} km`) : null), h("b", {}, din(prevoz))),
             h("div", { class: "obr-ukupno" }, h("div", {}, h("span", {}, "UKUPNO Din"), h("b", {}, din(zbir + prevoz).replace(" RSD", ""))), h("div", {}, h("span", {}, "UKUPNO Eur"), h("b", {}, kurs ? eur((zbir + prevoz) / kurs) : "–"))),
+            avansPolja(k, zbir + prevoz, sacuvaj),
             h("details", { class: "detalji" }, h("summary", {}, "🛣 Prevoz (km, spratovi)"),
                 h("div", { class: "dve" }, broj("Kilometara (u jednom pravcu)", "km"), broj("Spratova bez lifta", "sprat"), broj("Cena po spratu (din)", "spratCena"), broj("Prevoz ručno (din, prazno = automatski)", "rucnoPrevoz"))),
             h("button", { onclick: async e => { e.target.disabled = true; try { await stampaZbirne(k, stavke, rezultati, prevoz); } catch (er) { poruka("PDF nije uspeo: " + er.message); } e.target.disabled = false; } }, "🧾 Zbirna ponuda (PDF)")));
@@ -1218,7 +1251,7 @@ async function stampaZbirne(k, stavke, rezultati, prevoz) {
         ...stavke.map((x, i) => [x.naziv || ikonaStavke(x), rezultati[i] ? din0(rezultati[i].ukupno) + " Din" : "nije završena"]),
         [`Prevoz${k.ceneOpcije && k.ceneOpcije.km ? ` (${String(k.ceneOpcije.km).replace(".", ",")} km)` : ""}`, din0(prevoz) + " Din"],
         { podebljano: true, celije: ["UKUPNO Din", din0(zbir + prevoz) + " Din"] },
-        ...(kurs ? [{ podebljano: true, celije: ["UKUPNO Eur (orijentaciono)", `~ ${din0((zbir + prevoz) / kurs)} € (kurs ${String(kurs).replace(".", ",")})`] }] : [])] } });
+        ...(kurs ? [{ podebljano: true, celije: ["UKUPNO Eur (orijentaciono)", `~ ${din0((zbir + prevoz) / kurs)} € (kurs ${String(kurs).replace(".", ",")})`] }] : []), ...redoviAvansa(k, zbir + prevoz, kurs)] } });
     b.push(...blokTabli(rezultati.flatMap(r => (r && r.table) || []), { kupac: true }));
     sacuvajBlob(await pdfDokument({ naslov: "MiSt Enterijer", podnaslov: podnaslovPdf(k, "ZBIRNA PONUDA ZA KUPCA"), logo, blokovi: b }), imeFajla(k, "pdf", "Zbirna ponuda"));
    
@@ -2523,7 +2556,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
             r.kurs ? h("span", { class: "sitno" }, `≈ ${eur(r.ukupno / r.kurs)} · kurs NBS ${String(r.kurs).replace(".", ",")}`) : null,
             h("span", { class: "sitno" }, `raspon ${dinEur(r.raspon[0], r.kurs)} – ${dinEur(r.raspon[1], r.kurs)}` + (m.privremeno ? " · ⚠ bez izabranih dezena" : ""))),
             h("p", { class: "uputstvo-crteza", style: "margin-top:4px" }, "ℹ Približna ponuda – stvarna posle mera na licu mesta i razrade nacrta (🧮 Obračun)."));
-        obracunEl.replaceChildren(karticaObracuna(r, co, () => { sacuvaj(); preracunaj(); }, pomocPrevoza));
+        obracunEl.replaceChildren(karticaObracuna(r, co, () => { sacuvaj(); preracunaj(); }, avansStavke(p, r), pomocPrevoza));
         rezultat.replaceChildren(...bez(
             napomenaPonude(),
             m.privremeno ? h("p", { class: "opis" }, "⚠ Dezeni nisu izabrani – cena je izračunata sa belom W908 i najpovoljnijom radnom pločom. Izaberite dezene u koraku 3.") : null,
@@ -4627,7 +4660,7 @@ async function ekranSpoljni(p, korak) {
                         onchange: e => { co[k] = e.target.value === "" ? null : Number(e.target.value); if (k === "km") co.kmRucno = e.target.value !== ""; sacuvaj(); crtaj(); } }));
                     const pomoc = h("details", { class: "detalji" }, h("summary", {}, "🛣 Prevoz (km, spratovi) i ostale naplate"),
                         h("div", { class: "dve" }, brojO("Kilometara (u jednom pravcu)", "km"), brojO("Spratova bez lifta", "sprat"), brojO("Cena po spratu (din)", "spratCena"), brojO("Ostale naplate (din)", "dodatno")));
-                    const crtaj = async () => { const r2 = await obracunSpoljnog(p); el.replaceChildren(...r2.napomeneIzrade.map(t => h("p", { class: "opis upozorenje" }, "🔗 " + t)), karticaObracuna(r2, co, () => { sacuvaj(); crtaj(); }, pomoc,
+                    const crtaj = async () => { const r2 = await obracunSpoljnog(p); el.replaceChildren(...r2.napomeneIzrade.map(t => h("p", { class: "opis upozorenje" }, "🔗 " + t)), karticaObracuna(r2, co, () => { sacuvaj(); crtaj(); }, avansStavke(p, r2), pomoc,
                         h("details", { class: "detalji" }, h("summary", {}, `Sve stavke (${r2.stavke.length})`), h("table", { class: "stavke" }, h("tbody", {}, ...r2.stavke.map(x => h("tr", {}, h("td", {}, x.naziv), h("td", {}, `${String(x.kol).replace(".", ",")} ${x.jed}`), h("td", {}, din(x.iznos))))))))); };
                     const l = otvoriList("🧮 Obračun", el); l.zatvori = prikazi; crtaj(); }),
                 alat("⚙", "Opcije", () => { const l = otvoriList("⚙ Opcije", karticaOpcijaSpoljnog(p)); l.zatvori = prikazi; }),
@@ -4783,7 +4816,7 @@ async function ekranGarderober(p, korak) {
                     alat("🔩", "Okov", () => otvoriList("🔩 Okov projekta", karticaOkova(p, co, () => { sacuvaj(); }))),
                     alat("🧮", "Obračun", () => {
                         const el = h("div");
-                        const crtaj = async () => { const r2 = (await podaciGarderobera(p)).r; el.replaceChildren(karticaObracuna(r2, co, () => { sacuvaj(); crtaj(); },
+                        const crtaj = async () => { const r2 = (await podaciGarderobera(p)).r; el.replaceChildren(karticaObracuna(r2, co, () => { sacuvaj(); crtaj(); }, avansStavke(p, r2),
                             h("details", { class: "detalji" }, h("summary", {}, `Sve stavke (${r2.stavke.length})`), h("table", { class: "stavke" }, h("tbody", {}, ...r2.stavke.map(x => h("tr", {}, h("td", {}, x.naziv), h("td", {}, `${String(x.kol).replace(".", ",")} ${x.jed}`), h("td", {}, din(x.iznos))))))))); };
                         const l = otvoriList("🧮 Obračun", el); l.zatvori = prikazi; crtaj(); }),
                     alat("🧊", "Elementi 3D", () => otvoriElemente3d(p)),
@@ -5064,7 +5097,7 @@ async function stampaPonude(p, m, zadnji, interno) {
     if (!interno) b.push(...await crteziZaKupca(p, m, plan));
     else b.push(...blokoviNabavke(await nabavkaSaIzmenama(p, r)));
     const grupe = [...new Set(r.stavke.map(x => x.grupa))], zbir = g => r.stavke.filter(x => x.grupa === g).reduce((a, x) => a + x.iznos, 0);
-    const fz = r.fin || {};
+    const fz = r.fin || {}, vlasnik = (p.kupacId && await projekti.uzmi(p.kupacId)) || p, zaPlacanje = vlasnik === p ? r.ukupno : avansDin(vlasnik) > 0 ? await ukupnoKupca(vlasnik, p, r) : 0, avansR = redoviAvansa(vlasnik, zaPlacanje, r.kurs, Math.abs(zaPlacanje - r.ukupno) >= 1);
     const nasl = { naslov: interno ? "Obračun" : "Cena", zajedno: true };
     if (interno && r.fin) b.push({ ...nasl, tabela: { kolone: [[800, false], [280, true]], redovi: [
         ["1. Pločasti materijali sa kantom" + (p.ceneOpcije?.rucnoPlocasti != null ? " (ručno)" : ""), din0(fz.plocasti) + " Din"],
@@ -5076,7 +5109,7 @@ async function stampaPonude(p, m, zadnji, interno) {
         { podebljano: true, celije: ["Materijal zbirno", din0(fz.materijalZbirno) + " Din"] },
         [`Zarada (${r.procenat}%)`, din0(r.izrada) + " Din"],
         { podebljano: true, celije: ["UKUPNO Din", din0(r.ukupno) + " Din"] },
-        ...(r.kurs ? [{ podebljano: true, celije: ["UKUPNO Eur", `${din0(r.ukupno / r.kurs)} € (kurs ${String(r.kurs).replace(".", ",")})`] }] : [])] } });
+        ...(r.kurs ? [{ podebljano: true, celije: ["UKUPNO Eur", `${din0(r.ukupno / r.kurs)} € (kurs ${String(r.kurs).replace(".", ",")})`] }] : []), ...avansR] } });
     else b.push({ ...nasl, tabela: { kolone: [[800, false], [280, true]], redovi: [
         ...grupe.map(g => [g, din0(zbir(g)) + " Din"]),
         { podebljano: true, celije: [interno ? "Zbir materijala (osnovica za zaradu)" : "Zbir materijala", din0(r.materijal) + " Din"] },
@@ -5085,7 +5118,7 @@ async function stampaPonude(p, m, zadnji, interno) {
         ...(r.dodatno ? [["Dodatne naplate", din0(r.dodatno) + " Din"]] : []),
         ...(r.izradaProjekta ? [["Izrada projekta", din0(r.izradaProjekta) + " Din"]] : []),
         { podebljano: true, celije: ["UKUPNO Din", din0(r.ukupno) + " Din"] },
-        ...(r.kurs ? [{ podebljano: true, celije: [interno ? "UKUPNO Eur" : "UKUPNO Eur (orijentaciono)", `${interno ? "" : "~ "}${din0(r.ukupno / r.kurs)} € (kurs ${String(r.kurs).replace(".", ",")})`] }] : [])] } });
+        ...(r.kurs ? [{ podebljano: true, celije: [interno ? "UKUPNO Eur" : "UKUPNO Eur (orijentaciono)", `${interno ? "" : "~ "}${din0(r.ukupno / r.kurs)} € (kurs ${String(r.kurs).replace(".", ",")})`] }] : []), ...avansR] } });
     b.push(...blokTabli(interno && (p.krojnaIzmene || p.krojnaTable) ? (p.krojnaIzmene ? (await nabavkaSaIzmenama(p, r)).table : tableIzKrojne(await krojnaOsnovna(p), [], p.krojnaTable)) : r.table, { kupac: !interno }));
     if (!interno) {
         if (p.komentar) b.push({ naslov: "Komentar" }, { tekst: p.komentar, okvir: true });

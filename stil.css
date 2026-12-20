@@ -830,3 +830,10 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 /* prozor posle osvežavanja iz SketchUp-a */
 .osv-grupa h3 { margin: 0 0 4px; font-size: .95rem; } .osv-red { padding: 5px 0; border-top: 1px solid var(--ivica); font-size: .86rem; } .osv-red b { display: block; } .osv-red s { color: var(--mu); } .osv-red strong { color: #9fd6a8; }
 .osv-slika svg { display: block; width: min(100%, 420px); margin: 0 auto; }
+/* avans i ostatak */
+.avans-deo { margin-top: 12px; }
+.polje .avans-unos { display: flex; flex-wrap: nowrap; gap: 8px; }
+.polje .avans-unos input { flex: 1 1 0; width: 0; min-width: 0; text-align: right; }
+.polje .avans-unos select { flex: 0 0 84px; width: 84px; }
+.obr-ostalo > div { gap: 8px; background: #8f3a2a; color: #fff; }
+.obr-ostalo.placeno > div { background: #2e7d4f; }
