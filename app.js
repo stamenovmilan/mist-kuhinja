@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.63.0";
+const VERZIJA = "1.64.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -4096,7 +4096,7 @@ function karticaSkice3d(p) {
         if (x && zadnja === x.src && !redPloce.hidden) return; zadnja = x ? x.src : null;
         const svi = dezeniZaOblacic || [], dz = dezenPoImenu(d.materijal || "", svi);
         redSkica.hidden = true; redPloce.hidden = false;
-        if (!mini) { const iz = izvor3dSkice(p, svi); mini = pregled3d(iz.podaci, { bojaKanta: iz.boja, klasa: "p3-mini", naPlocu: (q, klik) => { const rd = klik && q && redoviDelova.get(q.src.k); if (rd) oznaciRed({ redovi: [rd], d: rd.d, x: q.src }); if (klik) ploca3dPod = null; } });
+        if (!mini) { const iz = izvor3dSkice(p, svi); mini = pregled3d(iz.podaci, { bojaKanta: iz.boja, klasa: "p3-mini", prati: true, naPlocu: (q, klik) => { const rd = klik && q && redoviDelova.get(q.src.k); if (rd) oznaciRed({ redovi: [rd], d: rd.d, x: q.src }); if (klik) ploca3dPod = null; } });
             mini.v3.stanje.okolina = "sakrij"; mestoKorpusa.replaceChildren(mini, natpisK); dezeni().then(b => obojPloce(mini, iz.dezenZa)); }
         const q = x && mini.v3.nadji(w => w.src === x.src); if (q) { mini.v3.izaberi(null, { tiho: true }); mini.v3.istakni(q); }
         mestoKorpusa.style.visibility = q ? "" : "hidden"; natpisK.textContent = q ? "Korpus: " + mini.v3.stanje.g.naziv : "";
@@ -4106,7 +4106,7 @@ function karticaSkice3d(p) {
     // 3D: pregled elemenata – izabrani element ceo, ostali providni; izbor elementa u listi ostavlja samo njegove ploče
     const fig3d = () => {
         const iz = izvor3dSkice(p, dezeniZaOblacic || []), izaberiF = g => { filterKorpusa = g ? { p: p.id, g: g.id, ime: g.naziv, kljucevi: new Set(g.ploce.map(x => x.src.k)) } : null; primeniFilterKorpusa(false); };
-        const el = pregled3d(iz.podaci, { pocetni: filterKorpusa ? filterKorpusa.g : null, bojaKanta: iz.boja, naIzbor: izaberiF, zaKupca: () => kupacSkice(p), uvecaj: id => dezeni().then(b => otvori3d(izvor3dSkice(p, b.dezeni), { pocetni: id, zaKupca: () => kupacSkice(p) })),
+        const el = pregled3d(iz.podaci, { pocetni: filterKorpusa ? filterKorpusa.g : null, bojaKanta: iz.boja, pamti: p.id, naIzbor: izaberiF, zaKupca: () => kupacSkice(p), uvecaj: id => dezeni().then(b => otvori3d(izvor3dSkice(p, b.dezeni), { pocetni: id, zaKupca: () => kupacSkice(p) })),
             naPlocu: (x, klik) => { if (!redoviDelova.size) { if (klik) el.v3.istakni(el.v3.stanje.istaknuta === x ? null : x, { skok: false }); return; }
                 const rd = x && redoviDelova.get(x.src.k); if (klik && rd) { const s = rd.el.closest("section"); if (s && s.rasiri && s.classList.contains("skupljen")) s.rasiri(); } oznaciRed(rd ? { redovi: [rd], d: rd.d, x: x.src } : null); ploca3dPod = null; } });
         const kont = h("figure", { class: "skica-fig skica-3d-fig" }, el);

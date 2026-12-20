@@ -163,12 +163,14 @@ const rgb = (h, a = 1) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 2
 const elem = (t, a = {}, ...d) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a)) if (v != null) { if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); } e.append(...d.filter(x => x != null)); return e; };
 const POCETAK = { yaw: 0.5, pitch: 0.36, zum: 1, px: 0, py: 0 };
 
-// Prikaz. podaci: { ploce, grupe }; naIzbor(grupa ili null), naPlocu(ploca ili null, klik), bojaKanta(traka, ploca) → "#rrggbb", uvecaj(id grupe)
+// pogled po projektu (dok je aplikacija otvorena): ponovno crtanje ekrana ne vraća zum i položaj
+const POGLEDI = new Map();
+// Prikaz. prati: pogled se sam namešta na izabrani element (samo mala skica korpusa); inače zum i položaj menja samo korisnik. podaci: { ploce, grupe }; naIzbor(grupa ili null), naPlocu(ploca ili null, klik), bojaKanta(traka, ploca) → "#rrggbb", uvecaj(id grupe)
 // vraća element; el.v3 = { lista, izaberi(id), istakni(ploca ili null), nadji(uslov), osvezi(), stanje }
-export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKanta = () => "#e24b4a", pocetni = null, klasa = "", uvecaj = null, zaKupca = null } = {}) {
+export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKanta = () => "#e24b4a", pocetni = null, klasa = "", uvecaj = null, zaKupca = null, prati = false, pamti = null } = {}) {
     const ploce = podaci.ploce, lista = stablo(podaci), vrhovi = lista.filter(g => g.nivo === 0), sve = { id: null, naziv: "Sve zajedno", ploce, nivo: 0, ...osaGrupe(ploce, [0, -1]) };
     const ugaoSve = vrhovi.reduce((s, g) => s + (g.f[0] > 0.7 ? g.ploce.length : g.f[0] < -0.7 ? -g.ploce.length : 0), 0) < 0 ? -0.5 : 0.5;   // cela kuhinja: pogled iz prostorije, da se vide frontovi na oba zida
-    const S = { g: sve, istaknuta: null, okolina: "providno", frontovi: true, mere: true, ...POCETAK, yaw: ugaoSve };
+    const S = { g: sve, istaknuta: null, okolina: "providno", frontovi: true, mere: true, ...POCETAK, yaw: ugaoSve, ...(POGLEDI.get(pamti) || {}) };
     const vrhPloce = x => vrhovi.find(g => g.ploce.includes(x));
     // trouglovi i ivice svih ploča u jednom nizu; svaka ploča pamti svoj deo
     const V = [], L = [];
@@ -184,7 +186,16 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     const Va = new Float32Array(V), La = new Float32Array(L), moje = {}, sveTacke = tackePloca(ploce);
     const platno = elem("canvas", { class: "p3-platno", tabindex: "0", "aria-label": "3D pregled elementa" }), okvir = elem("div", { class: "p3-okvir" }, platno);
     let K = null;
+    // razmera cele skice je stalna: ne zavisi od izabranog elementa, kota ni ugla (staje i spreda i iz početnog ugla)
+    const C0 = [0, 1, 2].map(i => { let a = Infinity, b = -Infinity; for (const q of sveTacke) { if (q[i] < a) a = q[i]; if (q[i] > b) b = q[i]; } return (a + b) / 2; });
+    const opseg = [0, ugaoSve].reduce((o, y) => { const a = Math.atan2(sve.u[1], sve.u[0]) + y, c = Math.cos(a), s = Math.sin(a), cp = Math.cos(POCETAK.pitch), sp = Math.sin(POCETAK.pitch);
+        for (const q of sveTacke) { const v = [q[0] - C0[0], q[1] - C0[1], q[2] - C0[2]]; o = [Math.max(o[0], Math.abs(pl(v, [c, s, 0]))), Math.max(o[1], Math.abs(pl(v, [-s * sp, c * sp, cp])))]; } return o; }, [1, 1]);
     function kamera(W, H) {
+        if (!prati) {
+            const ug = Math.atan2(sve.u[1], sve.u[0]) + S.yaw, c = Math.cos(ug), s = Math.sin(ug), cp = Math.cos(S.pitch), sp = Math.sin(S.pitch), r = [c, s, 0], d = [-s * cp, c * cp, -sp], g = [-s * sp, c * sp, cp];
+            const sk = Math.min((W / 2 - Math.min(58, W * 0.13)) / opseg[0], (H / 2 - 42) / opseg[1]) * S.zum, cx = pl(C0, r), cy = pl(C0, g); let z0 = Infinity, z1 = -Infinity; for (const q of sveTacke) { const w = pl(q, d); if (w < z0) z0 = w; if (w > z1) z1 = w; }
+            return { r, d, g, sk, W, H, cx, cy, z0, zr: Math.max(1, z1 - z0), P: q => [W / 2 + S.px + (pl(q, r) - cx) * sk, H / 2 + S.py - (pl(q, g) - cy) * sk, pl(q, d)] };
+        }
         const ug = Math.atan2(S.g.u[1], S.g.u[0]) + S.yaw, c = Math.cos(ug), s = Math.sin(ug), cp = Math.cos(S.pitch), sp = Math.sin(S.pitch);
         const r = [c, s, 0], d = [-s * cp, c * cp, -sp], g = [-s * sp, c * sp, cp];                                                   // desno, pravac gledanja, gore
         const t = S.g === sve ? [...sveTacke] : tackePloca(S.g.ploce), { u, f, ok } = S.g, op = (l, v) => { let a = Infinity, b = -Infinity; for (const q of l) { const w = pl(q, v); if (w < a) a = w; if (w > b) b = w; } return [a, b]; };
@@ -193,6 +204,8 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         const sk = Math.min((W - 2 * mx) / Math.max(1, x1 - x0), (H - 2 * my) / Math.max(1, y1 - y0)) * S.zum, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, [z0, z1] = op(sveTacke, d);
         return { r, d, g, sk, W, H, cx, cy, z0, zr: Math.max(1, z1 - z0), P: q => [W / 2 + S.px + (pl(q, r) - cx) * sk, H / 2 + S.py - (pl(q, g) - cy) * sk, pl(q, d)] };
     }
+    // okretanje oko izabranog elementa: on ostaje na svom mestu na ekranu
+    const osaOkretanja = () => { if (prati || S.g === sve) return null; const { u, f, ok } = S.g, a = (ok[0] + ok[1]) / 2, b = (ok[2] + ok[3]) / 2; return [u[0] * a + f[0] * b, u[1] * a + f[1] * b, (ok[4] + ok[5]) / 2]; };
     function crtajGl(X, k, dpr) {
         const { gl, c, lice, lin } = X, W = platno.width, H = platno.height;
         if (c.width < W || c.height < H) { c.width = Math.max(c.width, W); c.height = Math.max(c.height, H); }
@@ -263,7 +276,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         const W = platno.clientWidth, H = platno.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1);
         if (!W || !H) return;
         if (platno.width !== Math.round(W * dpr) || platno.height !== Math.round(H * dpr)) { platno.width = Math.round(W * dpr); platno.height = Math.round(H * dpr); }
-        K = kamera(W, H);
+        K = kamera(W, H); if (pamti) POGLEDI.set(pamti, { yaw: S.yaw, pitch: S.pitch, zum: S.zum, px: S.px, py: S.py });
         const X = glx(), x = X ? crtajGl(X, K, dpr) : crtaj2d(K, dpr);
         if (S.mere) kote(x, K);
     }
@@ -293,7 +306,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     const kreni = o => { poc = { t: [...prsti.values()].map(q => [...q]), yaw: S.yaw, pitch: S.pitch, zum: S.zum, px: S.px, py: S.py, ...o }; };
     const naZum = (z, X, Y, od) => { const n = Math.max(0.4, Math.min(14, z)), k = n / od.zum, cx = X - platno.clientWidth / 2, cy = Y - platno.clientHeight / 2; return { zum: n, px: cx - (cx - od.px) * k, py: cy - (cy - od.py) * k }; };
     const tac = e => { const b = platno.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
-    const pocetak = () => { Object.assign(S, POCETAK, S.g === sve ? { yaw: ugaoSve } : {}); osvezi(); };
+    const pocetak = () => { Object.assign(S, POCETAK, S.g === sve || !prati ? { yaw: ugaoSve } : {}); osvezi(); };
     platno.addEventListener("mousedown", e => { if (e.button === 1) e.preventDefault(); });                                          // srednji taster: bez klizanja strane
     platno.addEventListener("auxclick", e => e.preventDefault()); platno.addEventListener("contextmenu", e => e.preventDefault());
     platno.addEventListener("pointerdown", e => {
@@ -313,7 +326,8 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
             const dx = t[0][0] - poc.t[0][0], dy = t[0][1] - poc.t[0][1]; if (!pomereno && Math.hypot(dx, dy) < 5) return;
             if (!pomereno) javiPlocu(null, false);
             pomereno = true;
-            if (poc.pan) { S.px = poc.px + dx; S.py = poc.py + dy; } else { S.yaw = poc.yaw - dx * 0.009; S.pitch = Math.max(-1.55, Math.min(1.55, poc.pitch + dy * 0.008)); }
+            if (poc.pan) { S.px = poc.px + dx; S.py = poc.py + dy; } else { S.yaw = poc.yaw - dx * 0.009; S.pitch = Math.max(-1.55, Math.min(1.55, poc.pitch + dy * 0.008));
+                const c = osaOkretanja(); if (c) { const W = platno.clientWidth, H = platno.clientHeight, b = { yaw: S.yaw, pitch: S.pitch }; Object.assign(S, { yaw: poc.yaw, pitch: poc.pitch, px: poc.px, py: poc.py }); const p0 = kamera(W, H).P(c); Object.assign(S, b); const p1 = kamera(W, H).P(c); S.px += p0[0] - p1[0]; S.py += p0[1] - p1[1]; } }
         } else if (t.length >= 2 && poc.t.length >= 2) {
             pomereno = true; const [a, b] = t, [c, d] = poc.t, r0 = Math.hypot(c[0] - d[0], c[1] - d[1]), r1 = Math.hypot(a[0] - b[0], a[1] - b[1]); if (r0 < 8) return;
             Object.assign(S, naZum(poc.zum * r1 / r0, (c[0] + d[0]) / 2, (c[1] + d[1]) / 2, poc)); S.px += (a[0] + b[0] - c[0] - d[0]) / 2; S.py += (a[1] + b[1] - c[1] - d[1]) / 2;
@@ -333,7 +347,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     platno.addEventListener("pointerleave", () => { if (!prsti.size) javiPlocu(null, false); });
     platno.addEventListener("wheel", e => { e.preventDefault(); const [X, Y] = tac(e); Object.assign(S, naZum(S.zum * Math.exp(-Math.sign(e.deltaY) * Math.min(120, Math.abs(e.deltaY)) * 0.0015), X, Y, S)); osvezi(); }, { passive: false });
     platno.addEventListener("keydown", e => { const s = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (s) { e.preventDefault(); korak(s); } });
-    // izbor elementa: pogled se sam namesti na ceo element (ugao ostaje kako ga je korisnik okrenuo)
+    // izbor elementa: pogled ostaje gde ga je korisnik ostavio (samo mala skica korpusa – prati – namešta se na element)
     let rb = 0;
     const izborEl = elem("select", { class: "p3-izbor", "aria-label": "Element", onchange: e => izaberi(e.target.value || null) }, elem("option", { value: "" }, `▦ ${sve.naziv} (${vrhovi.length} elemenata)`),
         ...lista.map(g => elem("option", { value: g.id }, g.nivo ? "\u00a0".repeat(g.nivo * 4) + "└ " + g.naziv : `${++rb}. ${g.naziv}`)));
@@ -345,7 +359,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     function izaberi(id, { tiho = false } = {}) {
         const g = id == null ? sve : lista.find(q => q.id === String(id));
         if (!g || g === S.g) return g || null;
-        Object.assign(S, { g, istaknuta: null, zum: 1, px: 0, py: 0 }); pod = null; stanje(); osvezi();
+        Object.assign(S, { g, istaknuta: null }, prati ? { zum: 1, px: 0, py: 0 } : {}); pod = null; stanje(); osvezi();
         if (!tiho) naIzbor(g === sve ? null : g);
         return g;
     }
@@ -361,7 +375,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     }
     const omot = elem("div", { class: "p3 " + klasa },
         elem("div", { class: "p3-red p3-biraj" }, dug("‹", () => korak(-1), "Prethodni element"), izborEl, dug("›", () => korak(1), "Sledeći element"), uvecaj ? dug("⤢", () => uvecaj(S.g.id), "Preko celog ekrana") : null),
-        elem("div", { class: "p3-red p3-alati" }, dug("3D", pocetak, "Početni pogled"), elem("span", { class: "p3-razmak" }), ...okl, elem("span", { class: "p3-razmak" }), fr, me, zaKupca ? elem("span", { class: "p3-razmak" }) : null, zaKupca ? elem("button", { type: "button", class: "p3-dugme p3-kupac", title: "Prikaz za kupca: samo 3D, sa dezenima, uređajima i prostorijom", onclick: () => zaKupca() }, "👤 Za kupca") : null),
+        elem("div", { class: "p3-red p3-alati" }, dug("3D", pocetak, "Početni pogled: cela skica"), elem("span", { class: "p3-razmak" }), ...okl, elem("span", { class: "p3-razmak" }), fr, me, zaKupca ? elem("span", { class: "p3-razmak" }) : null, zaKupca ? elem("button", { type: "button", class: "p3-dugme p3-kupac", title: "Prikaz za kupca: samo 3D, sa dezenima, uređajima i prostorijom", onclick: () => zaKupca() }, "👤 Za kupca") : null),
         elem("div", { class: "p3-sredina" }, stubac, okvir), info);
     if (pocetni != null) { const g = lista.find(q => q.id === String(pocetni)); if (g) S.g = g; }
     stanje();
