@@ -273,7 +273,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             }
             if (opts.naKlik) {
                 const r = s.el("rect", { x, y: y(vH), width: w, height: vH * S, fill: "transparent", style: "cursor:pointer" });
-                r.addEventListener("click", () => opts.naKlik(z.kljuc, i));
+                r.addEventListener("click", ev => opts.naKlik(z.kljuc, i, ev));
             }
         });
         // dodir na gornji element: izbor (vrata 1 ili 2)
@@ -287,7 +287,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             if (e.boks && opts.naKlikGornji && opts.izabranGornji !== z.kljuc + ":" + i) s.el("text", { x: x + w / 2, y: gy + gh / 2 + 4, "text-anchor": "middle", "font-size": 10, fill: B.kota, "paint-order": "stroke", stroke: "#fff", "stroke-width": 2.5, "pointer-events": "none" }, String(Math.round(e.sirina * 10)));   // širina svakog boksa
             if (opts.naKlikGornji) {
                 const r = s.el("rect", { x, y: gy, width: w, height: gh, fill: "transparent", style: "cursor:pointer" });
-                r.addEventListener("click", () => opts.naKlikGornji(z.kljuc, i));
+                r.addEventListener("click", ev => opts.naKlikGornji(z.kljuc, i, ev));
             }
         });
         // kote ispod: širina svakog korpusa, pa ukupno; iznad: dužina zida
