@@ -281,6 +281,25 @@ Nova verzija je učitana (restart nije potreban).")
       mere.map { |v, o| [v.to_f * razmera_ose(tr, o), o] }.sort_by { |v, _| -v }
     end
 
+    # materijal ploče kako se vidi: kad su dve velike strane različito obojene, važi spoljna (dalja od sredine korpusa) – npr. front prefarban samo spreda
+    def materijal_ploce(e, velike, mat_e)
+      a, b = velike
+      ma = (a && a.material) || mat_e
+      mb = (b && b.material) || mat_e
+      return ma || mb if a.nil? || b.nil? || ma.nil? || mb.nil? || ma == mb
+      rod = e.parent
+      return velike.map(&:material).compact.first || mat_e unless rod.is_a?(Sketchup::ComponentDefinition)
+      ca = a.bounds.center.transform(e.transformation)
+      cb = b.bounds.center.transform(e.transformation)
+      sredina = Geom::Point3d.linear_combination(0.5, ca, 0.5, cb)
+      ((sredina - rod.bounds.center) % (cb - ca)).to_f > 0 ? mb : ma
+    end
+
+    # naziv materijala druge velike strane, ako se razlikuje (aplikacija upozorava)
+    def druga_strana(velike, mat_e, mat)
+      velike.map { |f| f.material || mat_e }.compact.map(&:display_name).find { |n| mat && n != mat.display_name }
+    end
+
     def delovi_modela(model)
       cm = ->(v) { (v.to_f * 2.54).round(2) }
       delovi = {}
@@ -297,7 +316,7 @@ Nova verzija je učitana (restart nije potreban).")
             ose = ose_dela(defn, t2)
             duz_osa, sir_osa = ose[0][1], ose[1][1]
             velike = lica.sort_by { |x| -x.area }.first(2)
-            mat = (velike.map(&:material).compact.first || mat_e)
+            mat = materijal_ploce(e, velike, mat_e)
             ogl = ([mat_e] + velike.flat_map { |x| [x.material, x.back_material] }).compact.find { |m| m.display_name =~ /mirror|ogledal/i }
             mat = ogl if ogl   # ogledalo (materijal „Mirror“ na bilo kojoj strani) – aplikacija ga vodi kao posebnu stavku
             kant = {}
@@ -305,13 +324,13 @@ Nova verzija je učitana (restart nije potreban).")
               next if velike.include?(x)
               n = x.normal
               km = x.material
-              next unless km && km != mat
+              next unless km && km != mat && !velike.map(&:material).include?(km)
               if n.parallel?(sir_osa) then kant[kant.key?("d1") ? "d2" : "d1"] = km.display_name
               elsif n.parallel?(duz_osa) then kant[kant.key?("s1") ? "s2" : "s1"] = km.display_name
               end
             end
             d = { "naziv" => ime.sub(/#\d+\z/, ""), "element" => roditelj.to_s, "kol" => 1, "duzina" => cm.(ose[0][0]), "sirina" => cm.(ose[1][0]),
-                  "debljina" => cm.(ose[2][0]), "materijal" => mat ? mat.display_name : "", "kant" => kant }
+                  "debljina" => cm.(ose[2][0]), "materijal" => mat ? mat.display_name : "", "mat2" => druga_strana(velike, mat_e, mat), "kant" => kant }
             kljuc = [d["naziv"], d["duzina"], d["sirina"], d["debljina"], d["materijal"], kant.sort].to_s
             if delovi[kljuc] then delovi[kljuc]["kol"] += 1 else delovi[kljuc] = d end
           else
@@ -393,8 +412,8 @@ Nova verzija je učitana (restart nije potreban).")
             ime = (e.name.to_s.empty? ? defn.name.to_s : e.name.to_s).sub(/#\d+\z/, "")
             ose = ose_dela(defn, t2)
             velike = lica.sort_by { |x| -x.area }.first(2)
-            mat = velike.map(&:material).compact.first || mat_e
-            ima = ->(x) { x.material && x.material != mat }
+            mat = materijal_ploce(e, velike, mat_e)
+            ima = ->(x) { x.material && x.material != mat && !velike.map(&:material).include?(x.material) }
             bocne = lica - velike
             iv = {}
             [["d", ose[1][1]], ["s", ose[0][1]]].each do |sl, osa|
@@ -443,8 +462,8 @@ Nova verzija je učitana (restart nije potreban).")
           if lica.size >= 6 && defn.entities.grep(Sketchup::Group).empty? && defn.entities.grep(Sketchup::ComponentInstance).empty?
             ose = ose_dela(defn, t2)
             velike = lica.sort_by { |x| -x.area }.first(2)
-            mat = velike.map(&:material).compact.first || mat_e
-            ima = ->(x) { x.material && x.material != mat }
+            mat = materijal_ploce(e, velike, mat_e)
+            ima = ->(x) { x.material && x.material != mat && !velike.map(&:material).include?(x.material) }
             poli = ->(f) { f.outer_loop.vertices.map { |v| c3.(v.position.transform(t2)) } }
             kant = {}
             ogl = ([mat_e] + velike.flat_map { |x| [x.material, x.back_material] }).compact.find { |m| m.display_name =~ /mirror|ogledal/i }
@@ -456,7 +475,7 @@ Nova verzija je učitana (restart nije potreban).")
               str.first(2).each_with_index { |f, i| iv["#{sl}#{i + 1}"] = poli.(f); kant["#{sl}#{i + 1}"] = f.material.display_name if ima.(f) }
             end
             mat = ogl if ogl
-            out << { "k" => [ime, *ose.map { |v, _| (cm.(v) * 10).round }].join("|"), "g" => (rod || 0), "mat" => (mat ? mat.display_name : ""), "kant" => kant, "m" => ose.map { |v, _| cm.(v) }, "p" => velike.map { |f| poli.(f) }, "iv" => iv }
+            out << { "k" => [ime, *ose.map { |v, _| (cm.(v) * 10).round }].join("|"), "g" => (rod || 0), "mat" => (mat ? mat.display_name : ""), "mat2" => druga_strana(velike, mat_e, mat), "kant" => kant, "m" => ose.map { |v, _| cm.(v) }, "p" => velike.map { |f| poli.(f) }, "iv" => iv }
           else
             id = grupe.key?(e.entityID.to_s) ? (novi_id += 1) : e.entityID
             grupe[id.to_s] = ime
@@ -471,9 +490,9 @@ Nova verzija je učitana (restart nije potreban).")
       puts "MiSt ploče 3D: #{e.message}"
       nil
     end
-    def skice_modela(model)
+    def skice_modela(model, zadati = nil)                                 # zadati: grupe koje se čitaju (osvežavanje), inače izbor ili ceo model
       view = model.active_view
-      izbor = model.selection.to_a.select { |e| e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance) }
+      izbor = zadati || model.selection.to_a.select { |e| e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance) }
       ents = izbor.empty? ? model.active_entities.to_a.select { |e| (e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)) && !skriven?(e) } : izbor
       return nil if ents.empty?
       bb = Geom::BoundingBox.new
@@ -515,7 +534,7 @@ Nova verzija je učitana (restart nije potreban).")
         model.selection.add(stari_izbor.select(&:valid?)) unless stari_izbor.empty?
       end
       p3 = ploce_3d(model, ents)
-      { "slike" => slike, "mere" => mere, "pv" => 4, "ploce3d" => p3 && p3["ploce"], "grupe" => p3 && p3["grupe"], "roditelji" => p3 && p3["roditelji"] }
+      { "slike" => slike, "mere" => mere, "pv" => 4, "ploce3d" => p3 && p3["ploce"], "grupe" => p3 && p3["grupe"], "roditelji" => p3 && p3["roditelji"], "koren" => (izbor.empty? ? nil : ents.map(&:persistent_id)), "prostor" => prostor_skice(model, p3) }
     rescue StandardError => e
       puts "MiSt skica: #{e.message}"
       nil
@@ -551,8 +570,23 @@ Nova verzija je učitana (restart nije potreban).")
       end
     end
 
-    def osvezi_skicu
-      skice = skice_modela(Sketchup.active_model)
+    # osvežavanje projekta: čita iste grupe kao pri prvom uvozu (koren), inače ceo model; slučajno izabran deo se ne uzima kao cela kuhinja
+    def osvezi_skicu(json = nil)
+      paket = (JSON.parse(json.to_s) rescue {})
+      paket = {} unless paket.is_a?(Hash)
+      model = Sketchup.active_model
+      20.times { break unless model.active_path; model.close_active }      # otvorena grupa se zatvara da bi se videla cela kuhinja (model se ne menja)
+      deo = ->(e) { (e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)) && !skriven?(e) }
+      svi = model.entities.to_a.select(&deo)
+      koren = Array(paket["koren"])
+      zadati = koren.empty? ? [] : svi.select { |e| koren.include?(e.persistent_id) }
+      if zadati.empty?
+        izbor = model.selection.to_a.select(&deo)
+        p3 = izbor.empty? ? nil : ploce_3d(model, izbor)
+        zadati = p3 && p3["ploce"].size >= [paket["ploca"].to_i * 0.6, 1].max ? izbor : svi
+      end
+      skice = skice_modela(model, zadati)
+      skice["koren"] = nil if skice && koren.empty? && zadati.equal?(svi)
       return UI.messagebox("Skica nije napravljena – u modelu (ili izboru) nema delova.") unless skice
       @dlg.execute_script("window.mistSkica && window.mistSkica(#{JSON.generate(JSON.generate(skice))})") if @dlg
     rescue StandardError => e
@@ -575,9 +609,10 @@ Nova verzija je učitana (restart nije potreban).")
     # Zidovi: unutrašnja vertikalna lica (visina ≥ 150 cm, širina ≥ 50 cm); otvori (prozori, vrata) iz unutrašnjih petlji lica;
     # natpisi (Text sa strelicom: „voda i odvod“, „tro“, „mono“, „220 aspirator“, „led 220 na prekidač“) – tačka na zidu.
     # Pravac zida = normala × Z (isti smer kao u modelu kuhinje), položaj = od početka zida u tom smeru; sve u cm.
-    def analiza_prostora(model)
+    # za_skicu: prostor uz postojeći nacrt kuhinje (prikaz za kupca) – ploče i uređaji nisu zidovi; sredina = sredina kuhinje (unutrašnja strana zida gleda ka njoj)
+    def analiza_prostora(model, za_skicu = false, sredina = nil)
       cm = ->(v) { (v.to_f * 2.54).round(1) }
-      lica = []; tekstovi = []
+      lica = []; tekstovi = []; prozori = []
       # materijal se nasleđuje sa grupe/komponente na površine bez svog materijala
       skupi = lambda do |ents, tr, mat|
         ents.each do |e|
@@ -587,12 +622,20 @@ Nova verzija je učitana (restart nije potreban).")
             next if e.get_attribute("mist", "projekat_id")            # uvezena kuhinja nije deo prostora
             next if skriven?(e)
             d = e.respond_to?(:definition) ? e.definition : e.entities.parent
+            if za_skicu
+              ime = "#{e.name} #{d.name}"; t2 = tr * e.transformation
+              if ime =~ /prozor|window|balkon|ulazna vrata|sobna vrata/i
+                prozori << (0..7).map { |i| d.bounds.corner(i).transform(t2) }
+                next
+              end
+              next if nije_prostor?(d, t2, e.material || mat, ime)
+            end
             skupi.call(d.entities, tr * e.transformation, e.material || mat)
           end
         end
       end
       izabrana = model.selection.grep(Sketchup::Group).select { |e| !e.get_attribute("mist", "prostor_projekat").to_s.empty? }
-      if izabrana.empty? then skupi.call(model.entities, Geom::Transformation.new, nil)
+      if izabrana.empty? || za_skicu then skupi.call(model.entities, Geom::Transformation.new, nil)
       else izabrana.each { |e| skupi.call(e.entities, e.transformation, e.material) } end   # izabrana skica prostora: samo ona (može ih biti više u modelu)
       # pločice: vertikalne površine sa materijalom čije ime sadrži „pločice“ (ili keramika / tile) – nisu zid, iz njih se čitaju mere pločica
       plocica = ->(m) { m && "#{m.display_name} #{m.name}" =~ /plo[čc]ic|keramik|tile/i }
@@ -603,7 +646,7 @@ Nova verzija je učitana (restart nije potreban).")
         next unless n.z.abs < 0.02
         pts = fc.outer_loop.vertices.map { |v| v.position.transform(tr) }
         zmin, zmax = pts.map(&:z).minmax
-        x = { f: fc, tr: tr, n: Geom::Vector3d.new(n.x, n.y, 0).normalize, pts: pts, zmin: zmin, zmax: zmax }
+        x = { f: fc, tr: tr, n: Geom::Vector3d.new(n.x, n.y, 0).normalize, pts: pts, zmin: zmin, zmax: zmax, mat: mat }
         if plocica.(mat) then plk << x if cm.(zmax - zmin) >= 5
         elsif cm.(zmax - zmin) >= 30 then kand << x                      # zid iznad pločica može biti niži od 150 cm (visina se proverava za ceo zid)
         end
@@ -611,13 +654,14 @@ Nova verzija je učitana (restart nije potreban).")
       raise "U modelu nema zidova (vertikalnih površina višlih od 150 cm)." if kand.empty?
       sve = kand.flat_map { |k| k[:pts] }
       cx = sve.sum(&:x) / sve.size; cy = sve.sum(&:y) / sve.size
+      cx, cy = sredina if sredina
       ka_sredini = lambda do |k|
         c = Geom::Point3d.new(k[:pts].sum(&:x) / k[:pts].size, k[:pts].sum(&:y) / k[:pts].size, 0)
         (Geom::Vector3d.new(cx - c.x, cy - c.y, 0) % k[:n]) > 0
       end
       unutrasnji = ka_sredini
       siroki = kand.select { |k| k[:pts].map { |q| q.x * k[:n].y - q.y * k[:n].x }.minmax.then { |a, b| cm.(b - a) >= 50 } }
-      if !siroki.empty? && siroki.all? { |k| (k[:n] % siroki[0][:n]).abs > 0.99 }          # samo jedan zid (ravna kuhinja): unutrašnja strana gleda ka kameri
+      if !sredina && !siroki.empty? && siroki.all? { |k| (k[:n] % siroki[0][:n]).abs > 0.99 }          # samo jedan zid (ravna kuhinja): unutrašnja strana gleda ka kameri
         kv = model.active_view.camera.direction; kv = Geom::Vector3d.new(kv.x, kv.y, 0)
         unutrasnji = ->(k) { (k[:n] % kv) < 0 } if kv.valid? && kv.length > 0.01
       end
@@ -664,12 +708,25 @@ Nova verzija je učitana (restart nije potreban).")
         unless pl.empty?
           dz = ravan.(gl[0]); tp = pl.flat_map { |k| k[:pts] }; xs = tp.map { |q| x_od.(q) }
           plocice = { "debljina" => cm.(pl.map { |k| ravan.(k) - dz }.max), "od" => cm.(pl.map { |k| k[:zmin] }.min - pod), "do" => cm.(pl.map { |k| k[:zmax] }.max - pod),
-                      "x0" => xs.min, "x1" => xs.max }
+                      "x0" => xs.min, "x1" => xs.max, "boja" => boja_hex(pl[0][:mat]) }
         end
         { "duzina" => cm.(b - a), "visina" => cm.(gl.map { |k| k[:zmax] }.max - pod), "pocetak" => [cm.(pocetak.x), cm.(pocetak.y), cm.(pod)],
-          "pravac" => [p.x.round(4), p.y.round(4)], "normala" => [n.x.round(4), n.y.round(4)], "otvori" => otvori, "oznake" => [], "plocice" => plocice,
+          "pravac" => [p.x.round(4), p.y.round(4)], "normala" => [n.x.round(4), n.y.round(4)], "otvori" => otvori, "oznake" => [], "plocice" => plocice, "boja" => boja_hex(gl[0][:mat]),
           "_d" => pocetak.x * n.x + pocetak.y * n.y, "_n" => n, "_p" => p, "_poc" => pocetak }
       end.select { |z| z["duzina"] >= 50 }
+      if za_skicu                                         # prozor nacrtan kao grupa: otvor na najbližem zidu (ako zid već nema otvor na tom mestu)
+        prozori.each do |ug|
+          c = Geom::Point3d.new(ug.sum(&:x) / 8, ug.sum(&:y) / 8, 0)
+          na = zidovi.select { |w| s = cm.((c.x - w["_poc"].x) * w["_p"].x + (c.y - w["_poc"].y) * w["_p"].y); s > 0 && s < w["duzina"] }
+          w = na.min_by { |q| ((c.x * q["_n"].x + c.y * q["_n"].y) - q["_d"]).abs }
+          next unless w && cm.(((c.x * w["_n"].x + c.y * w["_n"].y) - w["_d"]).abs) <= 40
+          xs = ug.map { |q| cm.((q.x - w["_poc"].x) * w["_p"].x + (q.y - w["_poc"].y) * w["_p"].y) }; zs = ug.map { |q| cm.(q.z - pod) }
+          o = { "x0" => [xs.min, 0].max, "x1" => [xs.max, w["duzina"]].min, "z0" => [zs.min, 0].max, "z1" => [zs.max, w["visina"]].min }
+          next if w["otvori"].any? { |q| q["x0"] < o["x1"] && q["x1"] > o["x0"] && q["z0"] < o["z1"] && q["z1"] > o["z0"] }
+          w["otvori"] << o if o["x1"] - o["x0"] > 20 && o["z1"] - o["z0"] > 20
+        end
+        return zidovi.map { |w| w.reject { |k, _| k.start_with?("_") } }
+      end
       # natpisi: tačka strelice na najbližem zidu (do 20 cm od ravni)
       tekstovi.each do |tx, tr|
         next unless tx.point
@@ -700,6 +757,33 @@ Nova verzija je učitana (restart nije potreban).")
       end
       cisti = ->(w) { w.reject { |k, _| k.start_with?("_") } }
       { "format" => "mist-prostor", "visina" => zidovi.map { |w| w["visina"] }.max, "zidovi" => uloge.transform_values(&cisti), "izabrani" => izabrani }
+    end
+
+    def boja_hex(mat)
+      return nil unless mat
+      c = mat.color
+      format("#%02x%02x%02x", c.red, c.green, c.blue)
+    end
+
+    # deo nameštaja ili uređaj (ne zid): tanka ploča, uređaj po nazivu, ili pun blok veličine ormara
+    def nije_prostor?(defn, tr, mat, ime)
+      return false if "#{ime} #{mat ? mat.display_name : ''}" =~ /plo[čc]ic|keramik|tile/i
+      return true if ime =~ VRSTE_DELA.find { |v, _| v == "uredjaj" }[1]
+      lica = defn.entities.grep(Sketchup::Face)
+      return false if lica.size < 6 || !defn.entities.grep(Sketchup::Group).empty? || !defn.entities.grep(Sketchup::ComponentInstance).empty?
+      m = ose_dela(defn, tr).map { |v, _| v * 2.54 }
+      m[2] <= 6 || (m[2] > 35 && m[1] < 120)
+    end
+
+    # zidovi, otvori i pločice iz modela za prikaz za kupca (cm, ose modela); nil ako prostor nije nacrtan
+    def prostor_skice(model, p3)
+      t = ((p3 && p3["ploce"]) || []).select { |x| x["m"].min <= 6 && x["mat"].to_s != "" }.flat_map { |x| x["p"].flatten(1) }
+      return nil if t.empty?
+      xs = t.map { |q| q[0] }.minmax; ys = t.map { |q| q[1] }.minmax
+      analiza_prostora(model, true, [xs.sum / 2 / 2.54, ys.sum / 2 / 2.54])
+    rescue StandardError => e
+      puts "MiSt prostor za skicu: #{e.message}"
+      nil
     end
 
     # korak 2 u aplikaciji: prostor iz aktivnog modela za postojeći projekat
@@ -1397,7 +1481,7 @@ Nova verzija je učitana (restart nije potreban).")
       @dlg.add_action_callback("zameni_dezen") { |_c, json| zameni_dezen(JSON.parse(json)) }
       @dlg.add_action_callback("zameni_delove") { |_c, json| zameni_delove(JSON.parse(json)) }
       @dlg.add_action_callback("promeni_kant") { |_c, json| promeni_kant(JSON.parse(json)) }
-      @dlg.add_action_callback("osvezi_skicu") { |_c, _x| t = UI.start_timer(0.2, false) { UI.stop_timer(t); osvezi_skicu } }   # nova skica (sa položajem ploča) za otvoreni projekat
+      @dlg.add_action_callback("osvezi_skicu") { |_c, x| t = UI.start_timer(0.2, false) { UI.stop_timer(t); osvezi_skicu(x) } }   # nova skica (sa položajem ploča) za otvoreni projekat
       @dlg.add_action_callback("ubaci_dezen") { |_c, json| ubaci_dezen(JSON.parse(json)) }
       @dlg.add_action_callback("materijali_modela") { |_c, _j| @dlg.execute_script("window.mistMaterijaliModela && window.mistMaterijaliModela(#{JSON.generate(materijali_modela)})") }
       @dlg.set_on_closed { ukloni_posmatraca }
@@ -1474,11 +1558,11 @@ Nova verzija je učitana (restart nije potreban).")
             ose = ose_dela(defn, t2)
             mere = ose.map { |v, _| cm.(v) }
             velike = lica.sort_by { |x| -x.area }.first(2)
-            mat = velike.map(&:material).compact.first || mat_e
+            mat = materijal_ploce(e, velike, mat_e)
             ime_mat = mat ? mat.display_name : ""
             next unless cilj.any? { |nz, mt, dm| nz == ime && mt == ime_mat && dm.zip(mere).all? { |a, b| (a - b).abs < 0.15 } }
             bocne = lica - velike
-            ima = ->(x) { x.material && x.material != mat }
+            ima = ->(x) { x.material && x.material != mat && !velike.map(&:material).include?(x.material) }
             [["d", ose[1][1]], ["s", ose[0][1]]].each do |sl, osa|
               str = bocne.select { |x| x.normal.parallel?(osa) }
               str = str.select { |x| ima.(x) } + str.reject { |x| ima.(x) }
@@ -1524,7 +1608,7 @@ Nova verzija je učitana (restart nije potreban).")
             ime = (e.name.to_s.empty? ? defn.name.to_s : e.name.to_s).sub(/#\d+\z/, "")
             mere = ose_dela(defn, t2).map { |v, _| cm.(v) }
             velike = lica.sort_by { |x| -x.area }.first(2)
-            mat = velike.map(&:material).compact.first || mat_e
+            mat = materijal_ploce(e, velike, mat_e)
             ime_mat = mat ? mat.display_name : ""
             next unless cilj.any? { |nz, mt, dm| nz == ime && mt == ime_mat && dm.zip(mere).all? { |a, b| (a - b).abs < 0.15 } }
             e.material = novi if novi && !mat                              # ploča bez materijala dobija dezen

@@ -23,8 +23,8 @@ const slikaPoda = () => platno2d(1024, 1024, (x, W, H) => {
             x.fillStyle = "rgba(70,50,34,.55)"; x.fillRect(x0, i * red, 1.6, red); }
         x.fillStyle = "rgba(70,50,34,.55)"; x.fillRect(0, i * red, W, 1.6); }
 });
-const slikaPlocica = () => platno2d(600, 400, (x, W, H) => {               // 30 × 10 cm, pomereno za pola
-    x.fillStyle = "#cfcac1"; x.fillRect(0, 0, W, H); x.fillStyle = "#f4f2ed";
+const slikaPlocica = boja => platno2d(600, 400, (x, W, H) => {               // 30 × 10 cm, pomereno za pola
+    x.fillStyle = "#cfcac1"; x.fillRect(0, 0, W, H); x.fillStyle = boja || "#f4f2ed";
     for (let i = 0; i < 2; i++) for (let k = -1; k < 2; k++) x.fillRect(k * W + (i ? W / 2 : 0) + 2, i * H / 2 + 2, W - 4, H / 2 - 4);
 });
 const slikaPloce = (mala, indukcija) => platno2d(mala ? 300 : 580, 510, (x, W, H) => {
@@ -43,6 +43,7 @@ const MAT = {
 // ---------- scena ----------
 // telo = { mat, v: [x, y, z, nx, ny, nz, u, v …], pokret, senka, zid }
 function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor = null, plan = null, rucke = true, uredjaji = {} } = {}) {
+    const izModela = prostor && prostor.skica && prostor.skica.length ? prostor.skica : null, podModela = izModela ? Math.min(...izModela.map(z => z.P0[2])) : 0;   // prostor nacrtan u SketchUp-u
     const lista = stablo(podaci), vrhovi = lista.filter(g => g.nivo === 0), tela = [], pokreti = [], poMat = new Map();
     const dezenMat = d => { if (!poMat.has(d)) poMat.set(d, { dezen: d, boja: "#e7e0d3", sjaj: /gloss|sjaj|\bPG\b|\bHG\b|high/i.test(`${d.s} ${d.n}`) ? 0.9 : 0.16 }); return poMat.get(d); };
     const telo = (mat, ost = {}) => { const t = { mat, v: [], pokret: null, senka: true, ...ost }; tela.push(t); return t; };
@@ -114,7 +115,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
 
     const og = plan && plan.opcije || uredjaji, jeMala = og.ploca === "mala", ind = og.plocaTip !== "obicna", planEl = new Map(); let imaPlocu = false;
     if (plan) for (const z of plan.zidovi || []) (z.donjiRed || []).forEach((e, i) => planEl.set(`${z.kljuc}:d:${i}`, e));
-    const najnize = prostor && prostor.zidovi ? 0 : Math.min(...podaci.ploce.flatMap(x => (x.p || []).flat().map(q => q[2])));
+    const najnize = izModela ? podModela : prostor && prostor.zidovi ? 0 : Math.min(...podaci.ploce.flatMap(x => (x.p || []).flat().map(q => q[2])));
     const naRadnu = (g, b) => { const P = okvirG(g), s = (g.ok[0] + g.ok[1]) / 2; return gornja(P(s, g.ok[2] + b, 0), g.ok[4] + 20); };
     for (const g of lista) {
         const P = okvirG(g), [a0, a1, b0, b1, z0, z1] = g.ok, n = g.naziv || "", e = g.el && planEl.get(g.el.kljuc), W = a1 - a0, s = (a0 + a1) / 2, bf = g.ploce.some(x => x.vrsta === "front") ? b1 : b1 + 2;
@@ -193,9 +194,12 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
 
     // ---------- prostorija ----------
     const tacke = podaci.ploce.flatMap(x => (x.p || []).flat()), op = (v, l = tacke) => { let a = Infinity, b = -Infinity; for (const q of l) { const s = sk(q, v); if (s < a) a = s; if (s > b) b = s; } return [a, b]; };
-    const [X0, X1] = op([1, 0, 0]), [Y0, Y1] = op([0, 1, 0]), [Z0, Z1] = op([0, 0, 1]), dno = Math.min(Z0, prostor && prostor.zidovi ? 0 : Z0), zidovi = [];
+    const [X0, X1] = op([1, 0, 0]), [Y0, Y1] = op([0, 1, 0]), [Z0, Z1] = op([0, 0, 1]), dno = Math.min(Z0, izModela ? podModela : prostor && prostor.zidovi ? 0 : Z0), zidovi = [];
 
-    if (prostor && prostor.zidovi && prostor.zidovi[0] && prostor.zidovi[0].pocetak) {
+    if (izModela) {
+        for (const z of izModela) zidovi.push({ P: (a, b, v) => [0, 1, 2].map(i => z.P0[i] + z.u[i] * a + z.n[i] * b + (i === 2 ? v : 0)), n: z.n, a0: 0, a1: z.duzina, H: z.visina, boja: z.boja, prozori: z.otvori.map(o => [o.x0, o.x1, o.z0, o.z1]),
+            pl: z.plocice && z.plocice.do > z.plocice.od ? z.plocice : null });
+    } else if (prostor && prostor.zidovi && prostor.zidovi[0] && prostor.zidovi[0].pocetak) {
         const H = Math.max(prostor.visina || 260, Z1 + 1);
         for (const z of prostor.zidovi) { const pz = (prostor.prozori || []).filter(p => p && p.zid === z.kljuc && p.sirina > 0).map(p => { const a = Number(p.parapet) || 90; return [p.x, p.x + p.sirina, a, Math.min(H - 5, a + (Number(p.visina) || 140))]; });
             const u = [z.pravac[0], -z.pravac[1], 0], t = q => prostor.zidovi.some(w => w !== z && Math.abs(sk([w.normala[0], -w.normala[1], 0], u) - q) < 0.1);   // slobodan kraj zida: zid se nastavlja (prostorija), u uglu staje
@@ -210,12 +214,15 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
             zidovi.push({ P: (a, b, z) => [w.u[0] * a + w.f[0] * (w.b + b), w.u[1] * a + w.f[1] * (w.b + b), z + dno], n: w.f, a0, a1, H: Math.max(260, Z1 - dno + 12), prozori: [] }); }
     }
     for (const w of zidovi) {
-        const t = telo(MAT.zid, { senka: false, zid: w }); for (const [a, b, c, d] of oduzmi([w.a0, w.a1, 0, w.H], w.prozori)) kutija(t, w.P, a, b, -12, -0.05, c, d);
+        const t = telo(w.boja ? { ...MAT.zid, boja: w.boja } : MAT.zid, { senka: false, zid: w }); for (const [a, b, c, d] of oduzmi([w.a0, w.a1, 0, w.H], w.prozori)) kutija(t, w.P, a, b, -12, -0.05, c, d);
         for (const [a, b, c, d] of w.prozori) {                             // prozor: okvir, krila, staklo, daska i dnevno svetlo iza
+            if (c < 15) { const v = telo(MAT.okvir, { zid: w, senka: false }); kutija(v, w.P, a, b, -9, -5, c, d); for (const [p, q, r] of [[a - 7, a, d], [b, b + 7, d]]) kutija(v, w.P, p, q, -0.05, 1.5, c, r + 7); kutija(v, w.P, a, b, -0.05, 1.5, d, d + 7); continue; }   // vrata
             const o = telo(MAT.okvir, { zid: w, senka: false }), k = (p, q, r, s) => kutija(o, w.P, p, q, -9, -4, r, s), m = (a + b) / 2;
             k(a, b, c, c + 5); k(a, b, d - 5, d); k(a, a + 5, c, d); k(b - 5, b, c, d); if (b - a > 80) k(m - 4, m + 4, c, d); kutija(o, w.P, a - 3, b + 3, -5, 2.5, c - 2.5, c);
             lice(telo(MAT.dan, { zid: w, senka: false }), [w.P(a, -8, c), w.P(b, -8, c), w.P(b, -8, d), w.P(a, -8, d)]);
         }
+        if (w.pl) { const T = telo(w.pl.boja ? { ...MAT.plocice, slika: () => slikaPlocica(w.pl.boja), kljuc: "plocice" + w.pl.boja } : MAT.plocice, { zid: w, senka: false });
+            for (const [p, q, r, s] of oduzmi([w.pl.x0, w.pl.x1, w.pl.od, w.pl.do], w.prozori.map(([i, j, l, v]) => [i - 3, j + 3, l - 2.5, v]))) kutija(T, w.P, p, q, 0, Math.max(0.6, w.pl.debljina), r, s, [0, 0, 1]); }
         if (prostor && prostor.plocice) for (const [a, b, z] of prostor.plocice.filter(q => q.zid === w.kljuc).map(q => [q.od, q.do, q])) { const T = telo(MAT.plocice, { zid: w, senka: false });
             for (const [p, q, r, s] of oduzmi([a, b, z.z0, z.z1], w.prozori.map(([i, j, l, v]) => [i - 3, j + 3, l - 2.5, v]))) kutija(T, w.P, p, q, 0, Math.max(0.6, z.deb), r, s, [0, 0, 1]); }
     }
@@ -272,7 +279,7 @@ export function prikazKupca(podaci, opcije = {}) {
     const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); const u = {}; return { p, u: n => n in u ? u[n] : u[n] = gl.getUniformLocation(p, n) }; };
     const G = prog(VS, FS), SE = prog(VSS, FSS), ZB = prog(VSP, FSZ), KR = prog(VSP, FSK);
     const [X0, X1, Y0, Y1, Z0, Z1] = sc.ok, C = [(X0 + X1) / 2, (Y0 + Y1) / 2, (Z0 + Z1) / 2], Rs = Math.hypot(X1 - X0, Y1 - Y0, Z1 - Z0) / 2 + 12;
-    const POC = { yaw: sc.yaw, pitch: 0.16, zum: 1, cilj: [C[0], C[1], Z0 + (Z1 - Z0) * 0.47] }, S = { ...POC, cilj: [...POC.cilj], rucke: true };
+    const POC = { yaw: sc.yaw, pitch: 0.16, zum: 1, cilj: [C[0], C[1], Z0 + (Z1 - Z0) * 0.47] }, S = { ...POC, cilj: [...POC.cilj], rucke: opcije.ruckeVidljive !== false };
 
     // slike dezena → teksture (dok se slika ne učita: jednobojno)
     const tek = new Map(), prazna = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, prazna); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));

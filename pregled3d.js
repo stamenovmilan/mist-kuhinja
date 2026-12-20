@@ -80,7 +80,7 @@ function roditeljiPoOkviru(grupe, ploce) {
 export function podaciSkice(p3, nazivi = {}, roditelji = null, opisPloce = () => ({})) {
     const ploce = p3.map(x => {
         const [n, a, b, c] = String(x.k).split("|");
-        return { g: String(x.g || 0), p: x.p, iv: x.iv || {}, naziv: n, kant: {}, mere: (x.m || [a / 10, b / 10, c / 10]).map(Number), vrsta: "korpus", src: x, ...opisPloce(x) };
+        return { g: String(x.g || 0), p: x.p, iv: x.iv || {}, naziv: n.split("¦")[0], kant: {}, mere: (x.m || [a / 10, b / 10, c / 10]).map(Number), vrsta: "korpus", src: x, ...opisPloce(x) };
     });
     const ids = new Set(ploce.map(x => x.g));
     if (roditelji) for (const id of [...ids]) { let r = roditelji[id]; while (r && !ids.has(String(r))) { ids.add(String(r)); r = roditelji[r]; } }

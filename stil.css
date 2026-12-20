@@ -819,3 +819,14 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
     .ekran-telo[data-korak="spoljni"] .skica-red-3d .skica-3d { height: 29cqh; }
     .ekran-telo[data-korak="spoljni"] .skica-red-ploca figure { height: 29cqh; }
 }
+/* lista delova: svaki dezen se skuplja i širi */
+.delovi-vrh { justify-content: space-between; align-items: center; gap: 8px; } .delovi-vrh h2 { margin: 6px 0; }
+.delovi-naslov .dezen-skupi { flex: 1 1 auto; justify-content: flex-start; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; background: transparent; border: 0; padding: 4px 2px; min-height: 36px; color: inherit; }
+.dezen-skupi > span:last-child { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; } .dezen-skupi b { display: block; font-size: .88rem; color: var(--hrast, #d8a85b); }
+.dezen-strelica { flex: 0 0 auto; width: 1.1em; font-size: 1rem; color: var(--hrast, #d8a85b); transition: transform .15s; }
+.skupljen:not(.filtrirano) .dezen-strelica { transform: rotate(-90deg); }
+.skupljen:not(.filtrirano) > .deo-trake { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .dezen-strelica { transition: none; } }
+/* prozor posle osvežavanja iz SketchUp-a */
+.osv-grupa h3 { margin: 0 0 4px; font-size: .95rem; } .osv-red { padding: 5px 0; border-top: 1px solid var(--ivica); font-size: .86rem; } .osv-red b { display: block; } .osv-red s { color: var(--mu); } .osv-red strong { color: #9fd6a8; }
+.osv-slika svg { display: block; width: min(100%, 420px); margin: 0 auto; }
