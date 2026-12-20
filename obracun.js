@@ -243,10 +243,15 @@ export function obracunaj(plan, mat, cene, o = {}) {
     if (mat.gornji) dodaj("Ploče", `Frontovi – gornji: ${mat.gornji.n}`, sOtpadom(frontGornjiM2), "m²", mat.gornji.c, { sifra: mat.gornji.s });
     for (const { d, m2: m2x } of Object.values(poElementu)) dodaj("Ploče", `Frontovi i maske izabranih elemenata: ${d.n}`, sOtpadom(m2x), "m²", d.c, { sifra: d.s });
     if (mat.hdf) dodaj("Ploče", `Leđa i dno fioka: ${mat.hdf.n}`, sOtpadom(ledjaM2), "m²", mat.hdf.c, { sifra: mat.hdf.s });
+    // ručne izmene traka po pločama (dodata / uklonjena traka): metri po vrsti kanta se dodaju ili oduzimaju
+    const kd = o.kantDelta || {}; let a242 = o.abs242m || 0;
+    if (kd.pvc) { korpusKant += kd.pvc; if (korpusKant < 0) { dekoKant = Math.max(0, dekoKant + korpusKant); korpusKant = 0; } }
+    if (kd.abs) frontKant = Math.max(0, frontKant + kd.abs);
+    if (kd.abs242) a242 = Math.max(0, a242 + kd.abs242);
     dodaj("Kant", "PVC kant korpusa (vidne ivice)", korpusKant, "m", KN.pvc, { sifra: mat.korpus.s });
     dodaj("Kant", "ABS kant frontova 2 mm (u dezenu)", frontKant, "m", KN.abs, { sifra: mat.front.s });
     dodaj("Kant", "PVC kant deko obloga 0,5 mm (u dezenu: maske, lajsne, cokla)", dekoKant, "m", KN.pvc, { sifra: mat.front.s });
-    if (o.abs242m) dodaj("Kant", "ABS 2/42 (po dizajnu)", o.abs242m, "m", KN.abs242);
+    if (a242) dodaj("Kant", "ABS 2/42 (po dizajnu)", a242, "m", KN.abs242);
 
     // Radna ploča: dužina donjeg reda (bez visokara), zaokruženo na 10 cm
     const donjaDuz = plan.elementi.filter(e => e.tip === "DONJI" || (e.deko && !e.visoki)).reduce((a, e) => a + e.sirina * e.kol, 0)

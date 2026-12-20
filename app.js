@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.75.0";
+const VERZIJA = "1.76.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -1047,9 +1047,14 @@ $("#mreza")?.before(cenaGore);
 async function postaviCenuGore() {
     const id = (location.hash.match(/^#\/p\/([^/]+)/) || [])[1], p = id && await projekti.uzmi(decodeURIComponent(id));
     if (!p || p.vrsta === "kupac") { cenaGore.hidden = true; cenaGore.removeAttribute("data-cena"); return; }
+    const novo = cenaGore.dataset.cena !== p.id;
     cenaGore.dataset.cena = p.id; const r = await obracunStavke(p).catch(() => null);
     if (cenaGore.dataset.cena !== p.id) return;
     cenaGore.hidden = !r; if (r) cenaGore.textContent = din(r.ukupno);
+    // provera cene pri svakom otvaranju projekta: ako se cena promenila (cenovnik, dezeni, trake, pravila), zapamti novu i javi
+    if (novo && r) { const staro = p.poslednjiObracun && p.poslednjiObracun.ukupno, sada = Math.round(r.ukupno);
+        if (staro != null && Math.abs(staro - sada) >= 1) poruka(`💰 Cena proverena i osvežena: ${din(staro)} → ${din(sada)}`);
+        if (staro == null || Math.abs(staro - sada) >= 1) { p.poslednjiObracun = { ...(p.poslednjiObracun || {}), ukupno: sada, raspon: r.raspon || (p.poslednjiObracun || {}).raspon, datum: new Date().toISOString() }; await projekti.sacuvajTiho(p); } }
 }
 window.addEventListener("hashchange", () => setTimeout(postaviCenuGore, 300)); setTimeout(postaviCenuGore, 800);
 const stavkeKupca = async id => (await projekti.sve()).filter(x => x.kupacId === id).sort((a, b) => (a.napravljen || "").localeCompare(b.napravljen || ""));
@@ -2140,6 +2145,16 @@ function kljuceviPloca(elementi) {
     for (const el of elementi || []) { const n = {}; for (const d of el.delovi || []) { if (!d.box) continue; const b = (n[d.naziv] = (n[d.naziv] || 0) + 1); out.push({ el, d, kljuc: `${el.kljuc || el.naziv}|${d.naziv}|${b}` }); } }
     return out;
 }
+// kuhinja: koliko metara kanta po vrsti (PVC, ABS, ABS 2/42) se promenilo ručnim izmenama traka po pločama – ide u obračun (cena prati dodatu/uklonjenu traku)
+function kantDeltaKuhinje(plan, m, izmene) {
+    if (!izmene || !Object.keys(izmene).length) return null;
+    try { const kn = obracunIzPodesavanja().kant || {}, metri = lista => { const o = { pvc: 0, abs: 0, abs242: 0 };
+            for (const r of lista) for (const [s, v] of Object.entries(r.kant || {})) { if (!v || /radna/i.test(v)) continue; const t = /pvc/i.test(v) ? "pvc" : /2\/42|\b42\b/.test(v) ? "abs242" : "abs"; o[t] += (s[0] === "d" ? r.duzina : r.sirina) * (r.kom || 1) / 1000; }
+            return o; };
+        const pre = metri(krojnaListaT(modelKuhinjeT(plan, m, kn))), posle = metri(krojnaListaT(primeniKantIzmene(modelKuhinjeT(plan, m, kn), izmene)));
+        return { pvc: posle.pvc - pre.pvc, abs: posle.abs - pre.abs, abs242: posle.abs242 - pre.abs242 }; }
+    catch (e) { return null; }
+}
 // izmene: { ključ: { kant: {d1..s2}, kantovi: { ime trake: opis za SketchUp } } } – primenjuje se na model posle pravljenja (krojna, ponuda, Uvezi u SketchUp)
 function primeniKantIzmene(model, izmene) {
     if (!model || !izmene || !Object.keys(izmene).length) return model;
@@ -2636,7 +2651,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
         }));
         elementiLista.replaceChildren(listaElemenata(plan));
         opcijeL.hidden = po.oblik !== "L" && po.oblik !== "U";
-        const r = obracunaj(plan, m, cene, { ...co, ...obracunIzPodesavanja(), rucice: po.rucice, ploca: po.ploca, plocaTip: po.plocaTip, uredjajiSifre: uredjajiSaSifrom(p) });
+        const r = obracunaj(plan, m, cene, { ...co, ...obracunIzPodesavanja(), rucice: po.rucice, ploca: po.ploca, plocaTip: po.plocaTip, uredjajiSifre: uredjajiSaSifrom(p), kantDelta: kantDeltaKuhinje(plan, m, p.kantIzmene) });
         p.poslednjiObracun = { ukupno: Math.round(r.ukupno), raspon: r.raspon, datum: new Date().toISOString() };
         preracunaj.zadnji = { plan, r };                                   // za PDF izveštaj i krojnu listu
         sacuvaj();
@@ -5268,7 +5283,7 @@ async function podaciStampe(p, m, zadnji) {
     if (p.vrsta === "spoljni") return { plan: null, r: await obracunSpoljnog(p), logo: await ucitajLogo(), s: podesavanja(), datum: new Date().toLocaleDateString("sr-RS") };
     if (p.vrsta === "garderober") return { plan: null, r: (await podaciGarderobera(p)).r, logo: await ucitajLogo(), s: podesavanja(), datum: new Date().toLocaleDateString("sr-RS") };
     const plan = (zadnji && zadnji.plan) || planProjekta(p);
-    const r = (zadnji && zadnji.r) || obracunaj(plan, m, await ceneOkova(), { ...opcijeCene(p), ...obracunIzPodesavanja(), rucice: (p.planOpcije || {}).rucice, ploca: (p.planOpcije || {}).ploca, plocaTip: (p.planOpcije || {}).plocaTip, uredjajiSifre: uredjajiSaSifrom(p) });
+    const r = (zadnji && zadnji.r) || obracunaj(plan, m, await ceneOkova(), { ...opcijeCene(p), ...obracunIzPodesavanja(), kantDelta: kantDeltaKuhinje(plan, m, p.kantIzmene), rucice: (p.planOpcije || {}).rucice, ploca: (p.planOpcije || {}).ploca, plocaTip: (p.planOpcije || {}).plocaTip, uredjajiSifre: uredjajiSaSifrom(p) });
     return { plan, r, logo: await ucitajLogo(), s: podesavanja(), datum: new Date().toLocaleDateString("sr-RS") };
 }
 // spoljne mere za sve PDF izveštaje (mm): SketchUp skica, garderober (zidovi, dubina, visina), kuhinja (zidovi, visina prostora)
@@ -5682,7 +5697,7 @@ async function paketProjekta(p, { saSlikama = true } = {}) {
     else try {
         const baza = await dezeni(), m = materijal(p, baza), plan = planProjekta(p);
         model = primeniKantIzmene(modelKuhinje(plan, m, obracunIzPodesavanja().kant || {}), p.kantIzmene); krojna = krojnaLista(model);
-        const r = obracunaj(plan, m, await ceneOkova(), { ...opcijeCene(p), ...obracunIzPodesavanja(), rucice: (p.planOpcije || {}).rucice, ploca: (p.planOpcije || {}).ploca, plocaTip: (p.planOpcije || {}).plocaTip });
+        const r = obracunaj(plan, m, await ceneOkova(), { ...opcijeCene(p), ...obracunIzPodesavanja(), kantDelta: kantDeltaKuhinje(plan, m, p.kantIzmene), rucice: (p.planOpcije || {}).rucice, ploca: (p.planOpcije || {}).ploca, plocaTip: (p.planOpcije || {}).plocaTip });
         ponuda = { stavke: r.stavke, izrada: r.izrada, prevoz: r.prevoz, ukupno: r.ukupno, kurs: r.kurs, ukupnoEur: r.ukupnoEur, napomeneIzrade: r.napomeneIzrade, kantovi: { pvc: obracunIzPodesavanja().kant?.pvc, abs: obracunIzPodesavanja().kant?.abs } };
     } catch (e) { /* projekat još nema raspored */ }
     const sl = saSlikama ? await slike.zaProjekat(p.id) : [];
