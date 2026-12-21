@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.82.4";
+const VERZIJA = "1.82.5";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3388,6 +3388,12 @@ async function korakPredlog(p, sl, deo = "raspored") {
             crtezi,
             h("div", { class: "alati" },
                 alat("⚙", "Raspored", listRaspored),
+                alat("▮", "Deko maske", () => otvoriList("▮ Deko maske",               // sve deko maske na jednom mestu (traženo 21.12.)
+                    h("div", { class: "dve" },
+                        izbor("Završna maska na kraju kuhinje", "zavrsnaMaska", [["obe", "donja i viseća"], ["cela", "jedna od poda do vrha"], ["donji", "samo donja"]]),
+                        po.gornji !== false && po.boksevi && po.oblik !== "ravna" ? izbor("Boksevi uz ugao (u uglu maska 50 mm)", "boksPodela", [["jednako", "jednako podeli"], ["prati", "prate viseće"]]) : null),
+                    h("p", { class: "opis" }, "Na plićoj strani kuhinje i završna maska je plića. "
+                        + (po.boksevi ? "U uglu bokseva idu sami: prednja maska 50 mm (dezen fronta) i zadnja (dezen korpusa), kant sa sve 4 strane; maska ispod bokseva pokriva ugao; gornja deko lajsna je u dezenu fronta boksa." : "")))),
                 alat("↕", "Visine", () => { preracunaj.izabran = preracunaj.izabranGornji = null; otvoriList("↕ Visine svih korpusa", karticaVisina()); }),
                 alat("🔌", "Uređaji", () => otvoriList("🔌 Uređaji", karticaUredjaja(p, po, () => { p.rucniRaspored = null; sacuvaj(); prikazi(); }))),
                 alat("🧊", "Elementi 3D", () => otvoriElemente3d(p)),

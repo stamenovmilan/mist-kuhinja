@@ -1,6 +1,6 @@
 // Radi i bez interneta: cela aplikacija je sačuvana na uređaju (jedna verzija u celini), slike dezena u posebnom kešu koji ostaje i posle nove verzije.
 // Nova verzija se preuzima u pozadini; tek kad je ceo skup fajlova stigao, zamenjuje staru.
-const VERZIJA = "1.82.4", KES = "mist-kuhinja-" + VERZIJA, SLIKE = "mist-slike";
+const VERZIJA = "1.82.5", KES = "mist-kuhinja-" + VERZIJA, SLIKE = "mist-slike";
 const OSNOVA = ["./", "index.html", "stil.css", "app.js", "baza.js", "okov.js", "plan.js", "crtez.js", "obracun.js", "tabla.js", "ai.js", "ai-direktno.js", "ai-upiti.js", "podesavanja.js", "ai-besplatno.js", "izvestaj.js", "model3d.js", "github.js", "laser.js", "cenovnik.js", "spoljni.js", "garderober.js", "ilustracije.js", "izrada.js", "pregled3d.js", "kupac3d.js", "podaci/cene-okova.json", "manifest.webmanifest", "podaci/dezeni.json", "ikone/logo.png", "ikone/ikona-192.png", "ikone/ikona-512.png"];
 const ADRESE = new Set(OSNOVA.map(u => new URL(u, self.registration.scope).pathname));
 
