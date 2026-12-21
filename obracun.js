@@ -276,8 +276,8 @@ export function obracunaj(plan, mat, cene, o = {}) {
         + ugloviPlana(plan.zidovi || []).reduce((a, u) => a + Math.max(0, (u.drugi ? u.z.krajUgla - radnaZida(u.s.kljuc) : (u.s.pocetak || 0) - radnaZida(u.z.kljuc)) - (STANDARD.plociceIza || 0)), 0);   // do ploče susednog zida; radna ploča ide i preko stuba (useca se oko njega)
     const radnaM = Math.max(0, Math.ceil((donjaDuz + (pd.radna || 0) * 100) / 10) / 10);   // pd.radna: izbačena radna ploča (m)
     if (mat.radna) {
-        const kolR = mat.radna.j === "m²" ? radnaM * 0.6 : radnaM;
-        dodaj("Radna ploča", `Radna ploča: ${mat.radna.n}`, kolR, mat.radna.j, mat.radna.c, { sifra: mat.radna.s });
+        const naplM = naplataRadne(radnaM), kolR = mat.radna.j === "m²" ? naplM * 0.6 : naplM;   // komad 4 m: naplaćuje se pola (2 m) ili cela – zbir svih zidova (izbor korisnika 21.12.)
+        dodaj("Radna ploča", `Radna ploča: ${mat.radna.n} (${opisRadne(radnaM)})`, kolR, mat.radna.j, mat.radna.c, { sifra: mat.radna.s });
     }
 
     // Okov po pravilima iz SketchUp dodatka i aplikacije
@@ -365,6 +365,11 @@ export function obracunaj(plan, mat, cene, o = {}) {
 // Finansije 1–8: pločasti materijali sa kantom (auto ili ručno), zbir okova (+%, auto ili ručno), staklo, metal, plastifikacija, tapacirani, izrada projekta, prevoz (auto iz km i spratova ili ručno).
 // Zarada (%) se računa na materijal (pločasti + okov + staklo, metal, plastifikacija, tapacirani); prevoz i izrada projekta su bez zarade.
 // Ručni iznos važi svuda (ekran, ponuda, PDF-ovi): stavke grupe se srazmerno preračunaju da im zbir bude upisani iznos.
+// Radna ploča dolazi u komadu od 4 m; prodaje se pola (2 m) ili cela. Sve dužine kuhinje se saberu, pa se zaokruži naviše na pola ploče:
+// 3,5 m → 1 ploča (4 m), 4,5 m → 1,5 ploča (6 m) – pravilo korisnika 21.12.
+export const RADNA_KOMAD = 4;
+export const naplataRadne = m => m > 0 ? Math.ceil(m / (RADNA_KOMAD / 2) - 1e-9) * (RADNA_KOMAD / 2) : 0;
+export const opisRadne = m => { const n = naplataRadne(m), br = v => String(Math.round(v * 100) / 100).replace(".", ","); return `${br(m)} m → naplata ${br(n / RADNA_KOMAD)} × ploča od ${RADNA_KOMAD} m`; };
 export const PROCENTI_ZARADE = [20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100];
 export function zavrsiObracun(st, o = {}) {
     // ručni iznosi (ploče, okov, prevoz) važe samo za kupca: obračun je uvek stvaran, a cena za kupca ide uz njega (fin.kupac)

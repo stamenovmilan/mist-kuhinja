@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.91.0";
+const VERZIJA = "1.92.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -1240,6 +1240,36 @@ async function pretvoriUKupce() {
         await projekti.sacuvaj(p);
     }
 }
+// Prevoz stavki kupca (izbor A, 21.12.): prvi projekat kupca nosi prevoz – njegove km su km kupca (isto polje), prevoz je u njegovoj stavci „Prevoz“
+// i u njegovom UKUPNO; kod kupca se ne dodaje još jednom. Ostali projekti kupca nemaju prevoz.
+const POLJA_PREVOZA = ["km", "sprat", "spratCena", "rucnoPrevoz"];
+async function postaviNosiocaPrevoza(kupacId) {
+    if (!kupacId) return null;
+    const k = await projekti.uzmi(kupacId); if (!k) return null;
+    const kco = k.ceneOpcije || {}, stavke = (await projekti.sve()).filter(x => x.kupacId === kupacId && x.vrsta !== "kupac").sort((a, b) => String(a.napravljen || "").localeCompare(String(b.napravljen || "")));
+    for (const [i, x] of stavke.entries()) {
+        const nosi = i === 0, co = x.ceneOpcije = x.ceneOpcije || {}; let izm = !!x.nosiPrevoz !== nosi; x.nosiPrevoz = nosi;
+        if (nosi) for (const f of POLJA_PREVOZA) if ((co[f] ?? null) !== (kco[f] ?? null)) { co[f] = kco[f] ?? null; izm = true; }
+        if (izm) await sacuvajProjekat0(x);
+    }
+    return stavke[0] || null;
+}
+// km upisane u projektu koji nosi prevoz idu i kupcu (jedno mesto za prevoz)
+async function prevozUKupca(p) {
+    try { const k = await projekti.uzmi(p.kupacId); if (!k) return; const kco = k.ceneOpcije = k.ceneOpcije || {}, co = p.ceneOpcije || {}; let izm = false;
+        for (const f of POLJA_PREVOZA) if ((kco[f] ?? null) !== (co[f] ?? null)) { kco[f] = co[f] ?? null; izm = true; }
+        if (izm) await sacuvajProjekat0(k); } catch (e) { console.error(e); }
+}
+// 🛣 prevoz u Obračunu projekta (kuhinja kupca, SketchUp projekat, garderober, TV set): iznos se računa dok se kucaju km i upisuje u stavku „Prevoz“
+function pomocPrevozaStavke(p, co, posle) {
+    if (p.kupacId && !p.nosiPrevoz) return h("p", { class: "opis" }, "🛣 Prevoz je u prvom projektu ovog kupca (računa se jednom za ceo posao).");
+    const uz = h("p", { class: "opis" }, tekstPrevoza(co));
+    const br = (naslov, k) => h("label", { class: "polje" }, naslov, h("input", { type: "number", inputmode: "numeric", min: "0", value: co[k] ?? "",
+        oninput: e => { co[k] = e.target.value === "" ? null : Number(e.target.value); uz.textContent = tekstPrevoza(co); },
+        onchange: e => { co[k] = e.target.value === "" ? null : Number(e.target.value); if (k === "km") co.kmRucno = e.target.value !== ""; posle(); } }));
+    return h("details", { class: "detalji", open: true }, h("summary", {}, "🛣 Prevoz (km, spratovi)" + (p.kupacId ? " – zajednički za ceo posao kupca" : "")),
+        h("div", { class: "dve" }, br("Kilometara (u jednom pravcu)", "km"), br("Spratova bez lifta", "sprat"), br("Cena po spratu (din)", "spratCena"), p.kupacId ? null : br("Ostale naplate (din)", "dodatno")), uz);
+}
 // iznos prevoza dok se kucaju km (traženo 21.12.): „= 7.200 Din (60 km × 2 × 60 din)“
 function tekstPrevoza(co) { const pr = prevozKupca({ ceneOpcije: co }); return `Prevoz = ${din(pr)} (${String(co.km || 0).replace(".", ",")} km × 2 × ${podesavanja().prevozDinKm || 60} din${Number(co.sprat) ? ` + ${co.sprat} sprat × ${co.spratCena || 0} din` : ""})`; }
 // Prevoz se računa jednom po kupcu (lokacija kupca): km × 2 × din/km + spratovi bez lifta (ili ručno upisan iznos)
@@ -1281,7 +1311,8 @@ async function ekranKupac(id) {
         }, err => { lok.textContent = "Lokacija nije dobijena: " + (err.code === 1 ? "niste dozvolili pristup lokaciji." : err.message); dugmeLok.disabled = false; },
         { enableHighAccuracy: true, timeout: 15000 });
     } }, "📍 Uzmi lokaciju");
-    const stavke = await stavkeKupca(k.id);
+    await postaviNosiocaPrevoza(k.id);   // prvi projekat kupca nosi prevoz (izbor A, 21.12.)
+    const stavke = await stavkeKupca(k.id), nosilac = stavke.find(x => x.nosiPrevoz) || null;
     if (stavke.length === 1 && Number(k.avansIznos) > 0 && !(Number(stavke[0].avansIznos) > 0)) {   // avans upisan kod kupca dok je avans bio samo zajednički: kupac ima jednu stavku, pa pripada njoj
         for (const f of ["avansIznos", "avansValuta", "avansKurs"]) { stavke[0][f] = k[f]; delete k[f]; }
         await projekti.sacuvaj(stavke[0]); await projekti.sacuvaj(k); }
@@ -1300,27 +1331,28 @@ async function ekranKupac(id) {
     listaEl.replaceChildren(...kartice.map(x => x.el));
     // prevoz se računa dok se kuca (traženo 21.12.): iznos odmah u redu „Prevoz“ i u UKUPNO; meni ostaje otvoren
     const uzivo = {}, prevozOtvoren = { v: false };
-    const pisiPrevoz = () => { const pr = prevozKupca(k), zbir = rezultati.reduce((a, r) => a + (r ? r.ukupno : 0), 0), kurs = podesavanja().kursEur;
+    const pisiPrevoz = () => { const pr = prevozKupca(k), rn = nosilac ? rezultati[stavke.indexOf(nosilac)] : null, zbir = rezultati.reduce((a, r) => a + (r ? r.ukupno : 0), 0) - (rn ? rn.prevoz || 0 : 0), kurs = podesavanja().kursEur;   // prevoz je u UKUPNO projekta koji ga nosi
         if (uzivo.prevoz) uzivo.prevoz.textContent = din(pr); if (uzivo.km) uzivo.km.textContent = co.km ? `${String(co.km).replace(".", ",")} km` : "";
         if (uzivo.ukDin) uzivo.ukDin.textContent = din(zbir + pr).replace(" RSD", ""); if (uzivo.ukEur) uzivo.ukEur.textContent = kurs ? eur((zbir + pr) / kurs) : "–";
         if (uzivo.pomoc) uzivo.pomoc.textContent = `= ${din(pr)} (${String(co.km || 0).replace(".", ",")} km × 2 × ${podesavanja().prevozDinKm || 60} din${Number(co.sprat) ? ` + ${co.sprat} sprat × ${co.spratCena || 0} din` : ""})`; };
     const broj = (naslov, f, attrs = {}) => h("label", { class: "polje" }, naslov, h("input", { type: "number", inputmode: "numeric", min: "0", value: co[f] ?? "", ...attrs,
         oninput: e => { co[f] = e.target.value === "" ? null : Number(e.target.value); if (f === "km") co.kmRucno = e.target.value !== ""; pisiPrevoz(); },
-        onchange: e => { co[f] = e.target.value === "" ? null : Number(e.target.value); if (f === "km") co.kmRucno = e.target.value !== ""; sacuvaj(); crtajCenu(); } }));
+        onchange: e => { co[f] = e.target.value === "" ? null : Number(e.target.value); if (f === "km") co.kmRucno = e.target.value !== ""; sacuvaj(); if (nosilac) { const nco = nosilac.ceneOpcije = nosilac.ceneOpcije || {}; for (const q of POLJA_PREVOZA) nco[q] = co[q] ?? null; sacuvajProjekat0(nosilac); rezultati = []; } crtajCenu(); } }));
     let rezultati = [];
     const crtajCenu = async () => {
+        if (nosilac) { const nco = nosilac.ceneOpcije = nosilac.ceneOpcije || {}; let r0 = false; for (const q of POLJA_PREVOZA) if ((nco[q] ?? null) !== (co[q] ?? null)) { nco[q] = co[q] ?? null; r0 = true; } if (r0) { await sacuvajProjekat0(nosilac); rezultati = []; } }   // km kupca (i iz lokacije) → projekat koji nosi prevoz
         if (!rezultati.length) rezultati = await Promise.all(stavke.map(x => obracunStavke(x).catch(() => null)));
         rezultati.forEach((r, i) => { kartice[i].iznos.textContent = r ? `${ikonaStavke(stavke[i])} · ${din(r.ukupno)}` : `${ikonaStavke(stavke[i])} · još nije završena`; });
-        const prevoz = prevozKupca(k), zbir = rezultati.reduce((a, r) => a + (r ? r.ukupno : 0), 0), kurs = podesavanja().kursEur, svegaAvans = avansDin(avansSvega(k, stavke)), ost = rezultati.reduce((a, r) => a + ukupnoZaKupca(r), 0) + prevozKupca(k, true) - svegaAvans;
+        const prevozSve = prevozKupca(k), prevoz = nosilac ? 0 : prevozSve, zbir = rezultati.reduce((a, r) => a + (r ? r.ukupno : 0), 0), kurs = podesavanja().kursEur, svegaAvans = avansDin(avansSvega(k, stavke)), ost = rezultati.reduce((a, r) => a + ukupnoZaKupca(r), 0) + (nosilac ? 0 : prevozKupca(k, true)) - svegaAvans;   // prevoz je već u projektu koji ga nosi
         cenaEl.replaceChildren(h("section", { class: "karta" }, h("h2", {}, "Ponude i avansi"),
             ...stavke.map((x, i) => { const r = rezultati[i], a = avansDin(x), o = r ? ukupnoZaKupca(r) - a : 0; return h("div", { class: "stavka-ponuda" },
                 h("div", { class: "obr-red" }, h("span", {}, x.naziv || ikonaStavke(x)), h("b", {}, r ? din(r.ukupno) : "–")),
                 avansPolja(x, 0, async () => { await projekti.sacuvaj(x); crtajCenu(); }, { naslov: "💶 Avans za ovu stavku", samoUnos: true }),
                 r ? h("div", { class: "red stavka-ostalo" }, h("span", {}, a > 0 && Math.abs(o) < 0.5 ? "✅ Sve plaćeno" : o < 0 ? "Preplaćeno: " : "Ostalo: ", Math.abs(o) >= 0.5 ? h("b", {}, din(Math.abs(o)) + (kurs ? ` · ${eur(Math.abs(o) / kurs)}` : "")) : null),
                     h("button", { class: "kroj-dugme", onclick: async e => { const b = e.currentTarget; b.disabled = true; poruka("🧾 Pravim ponudu…"); try { await stampaPonude(x, x.vrsta === "spoljni" || x.vrsta === "garderober" ? {} : materijal(x, await dezeni()), null, false); } catch (er) { poruka("PDF nije uspeo: " + er.message); } b.disabled = false; } }, "🧾 Ponuda (PDF)")) : null); }),
-            h("div", { class: "obr-red" }, h("span", {}, "Prevoz (jednom za ceo projekat)", uzivo.km = h("small", {}, co.km ? `${String(co.km).replace(".", ",")} km` : "")), uzivo.prevoz = h("b", {}, din(prevoz))),
+            h("div", { class: "obr-red" }, h("span", {}, nosilac ? `Prevoz (u stavci „${nosilac.naziv || ikonaStavke(nosilac)}“)` : "Prevoz (jednom za ceo projekat)", uzivo.km = h("small", {}, co.km ? `${String(co.km).replace(".", ",")} km` : "")), uzivo.prevoz = h("b", {}, din(prevozSve))),
             h("div", { class: "obr-ukupno" }, h("div", {}, h("span", {}, "UKUPNO Din"), uzivo.ukDin = h("b", {}, din(zbir + prevoz).replace(" RSD", ""))), h("div", {}, h("span", {}, "UKUPNO Eur"), uzivo.ukEur = h("b", {}, kurs ? eur((zbir + prevoz) / kurs) : "–"))),
-            (() => { const zk = rezultati.reduce((a, r) => a + (r ? (r.fin && r.fin.kupac ? r.fin.kupac.ukupno : r.ukupno) : 0), 0) + prevozKupca(k, true); return Math.abs(zk - zbir - prevoz) >= 1 ? h("div", { class: "obr-ukupno obr-kupac", title: "Sa ručno upisanim iznosima – ide samo u štampu za kupca" }, h("div", {}, h("span", {}, "👤 ZA KUPCA Din"), h("b", {}, din(zk).replace(" RSD", ""))), h("div", {}, h("span", {}, "👤 ZA KUPCA Eur"), h("b", {}, kurs ? eur(zk / kurs) : "–"))) : null; })(),
+            (() => { const zk = rezultati.reduce((a, r) => a + (r ? (r.fin && r.fin.kupac ? r.fin.kupac.ukupno : r.ukupno) : 0), 0) + (nosilac ? 0 : prevozKupca(k, true)); return Math.abs(zk - zbir - prevoz) >= 1 ? h("div", { class: "obr-ukupno obr-kupac", title: "Sa ručno upisanim iznosima – ide samo u štampu za kupca" }, h("div", {}, h("span", {}, "👤 ZA KUPCA Din"), h("b", {}, din(zk).replace(" RSD", ""))), h("div", {}, h("span", {}, "👤 ZA KUPCA Eur"), h("b", {}, kurs ? eur(zk / kurs) : "–"))) : null; })(),
             svegaAvans > 0 ? h("div", { class: "obr-red" }, h("span", {}, "Dat avans ukupno"), h("b", {}, "− " + din(svegaAvans))) : null,
             svegaAvans > 0 ? h("div", { class: "obr-ukupno obr-ostalo" + (Math.round(ost) <= 0 ? " placeno" : "") }, ...[[ost < -0.5 ? "PREPLAĆENO Din" : "OSTALO Din", din(Math.abs(ost)).replace(" RSD", "")], [ost < -0.5 ? "PREPLAĆENO Eur" : "OSTALO Eur", kurs ? eur(Math.abs(ost) / kurs) : "–"]].map(([t, v]) => h("div", {}, h("span", {}, t), h("b", {}, v)))) : null,
             h("details", { class: "detalji", open: avansDin(k) > 0 }, h("summary", {}, "💶 Zajednički avans (za ceo projekat, ne za jednu stavku)"),
@@ -1444,6 +1476,7 @@ function gotov(p, k, brSlika) {
     return false;
 }
 async function ekranProjekat(id, korak) {
+    const p0 = await projekti.uzmi(id); if (p0 && p0.kupacId) await postaviNosiocaPrevoza(p0.kupacId);   // prvi projekat kupca nosi prevoz (izbor A, 21.12.)
     const p = await projekti.uzmi(id);
     if (!p) { location.hash = "#/"; return; }
     if (p.vrsta === "spoljni") return ekranSpoljni(p, korak);
@@ -2773,7 +2806,8 @@ const OPCIJE_CENE = { procenat: 30, km: null, sprat: 0, spratCena: 0, dodatno: 0
 function opcijeCene(p) {
     const co = { ...OPCIJE_CENE, ...(p.ceneOpcije || {}) };
     if (!co.procenatRucno) co.procenat = podesavanja().procenat;
-    if (p.kupacId) { co.km = 0; co.sprat = 0; co.rucnoPrevoz = null; co.kmRucno = true; }   // stavka kupca: prevoz se računa jednom, kod kupca
+    if (p.kupacId && !p.nosiPrevoz) { co.km = 0; co.sprat = 0; co.rucnoPrevoz = null; co.kmRucno = true; }   // stavka kupca: prevoz je samo u prvom projektu kupca (izbor A, 21.12.)
+    else if (p.kupacId) co.kmRucno = true;   // prvi projekat kupca: km kupca (ne računa se put iz lokacije projekta)
     return co;
 }
 const kljucLokacije = l => l ? `${l.lat.toFixed(4)},${l.lon.toFixed(4)}` : "";
@@ -3610,7 +3644,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
         catch (e) { putTxt.textContent = "Put nije izračunat: " + e.message + ". Upišite km ručno."; }
         putDugme.disabled = false;
     } }, "🛣 Izračunaj put");
-    const pomocPrevoza = p.kupacId ? h("p", { class: "opis" }, "🛣 Prevoz se računa jednom za ceo projekat – kod kupca (zbirna ponuda).") : h("details", { class: "detalji" }, h("summary", {}, "🛣 Prevoz (km, spratovi) i ostale naplate"),
+    const pomocPrevoza = p.kupacId ? pomocPrevozaStavke(p, co, () => { sacuvaj(); preracunaj(); }) : h("details", { class: "detalji" }, h("summary", {}, "🛣 Prevoz (km, spratovi) i ostale naplate"),
         h("div", { class: "red" }, putDugme, putTxt),
         h("div", { class: "dve" },
             broj("Kilometara (u jednom pravcu)", "km", co, { min: "0", step: "1" }),
@@ -5335,7 +5369,7 @@ function zameniDonjuPlocu(p, svi, d, predlog, posle) {
 // ploče modela kuhinje postaju „delovi“ i skica (p3) privremenog projekta; izmene (trake, dezen dela, 🗑) se vraćaju u kuhinju kao p.kantIzmene / p.dezeni
 let levoKuhinje = "ploce", bezSketchupIzmena = false;
 const sacuvajProjekat0 = projekti.sacuvaj.bind(projekti);
-projekti.sacuvaj = x => x && x.__kuhinja ? x.__kuhinja.sacuvaj() : sacuvajProjekat0(x);
+projekti.sacuvaj = x => { if (x && x.__kuhinja) return x.__kuhinja.sacuvaj(); if (x && x.nosiPrevoz && x.kupacId) prevozUKupca(x); return sacuvajProjekat0(x); };   // projekat koji nosi prevoz: km i kupcu
 // ===== 📺 TV set kao poseban projekat kupca (21.12.): elementi (boks, polica, maska, lamele) → ploče kao projekat iz SketchUp-a =====
 // Iznutra je projekat „spoljni“ sa p.tvset: koraci 4–7 su isti kao kod uvučenog projekta. Kad se promene elementi, ploče se ponovo naprave,
 // a izmene traka / dezena po ploči (isti ključ) i obrisane ploče ostaju. Početni raspored: kao model korisnika; maska po veličini TV-a (inči).
@@ -5863,7 +5897,7 @@ async function ekranSpoljni(p, korak) {
                     const el = h("div"), uzivoP = h("p", { class: "opis" }, tekstPrevoza(co)), brojO = (naslov, k) => h("label", { class: "polje" }, naslov, h("input", { type: "number", inputmode: "numeric", min: "0", value: co[k] ?? "",
                         oninput: e => { if (!["km", "sprat", "spratCena"].includes(k)) return; co[k] = e.target.value === "" ? null : Number(e.target.value); uzivoP.textContent = tekstPrevoza(co); },
                         onchange: e => { co[k] = e.target.value === "" ? null : Number(e.target.value); if (k === "km") co.kmRucno = e.target.value !== ""; sacuvaj(); crtaj(); } }));
-                    const pomoc = h("details", { class: "detalji" }, h("summary", {}, "🛣 Prevoz (km, spratovi) i ostale naplate"),
+                    const pomoc = p.kupacId ? pomocPrevozaStavke(p, co, () => { sacuvaj(); crtaj(); }) : h("details", { class: "detalji" }, h("summary", {}, "🛣 Prevoz (km, spratovi) i ostale naplate"),   // stavka kupca: prevoz zajednički (izbor A)
                         h("div", { class: "dve" }, brojO("Kilometara (u jednom pravcu)", "km"), brojO("Spratova bez lifta", "sprat"), brojO("Cena po spratu (din)", "spratCena"), brojO("Ostale naplate (din)", "dodatno")), uzivoP);
                     const crtaj = async () => { const r2 = await obracunSpoljnog(p); el.replaceChildren(karticaObracuna(r2, co, () => { sacuvaj(); crtaj(); }, { prevoz: pomoc }, avansStavke(p, r2))); };
                     const l = otvoriList("🧮 Obračun", el); l.zatvori = prikazi; crtaj(); }),
@@ -6032,7 +6066,7 @@ async function ekranGarderober(p, korak) {
                     alat("🔩", "Okov", () => { let izm = false; const l = otvoriList("🔩 Okov projekta", karticaOkova(p, co, () => { izm = true; return sacuvaj(); })); l.zatvori = () => { if (izm) prikazi(); }; }),
                     alat("🧮", "Obračun", () => {
                         const el = h("div");
-                        const crtaj = async () => { const r2 = (await podaciGarderobera(p)).r; el.replaceChildren(karticaObracuna(r2, co, () => { sacuvaj(); crtaj(); }, avansStavke(p, r2))); };
+                        const crtaj = async () => { const r2 = (await podaciGarderobera(p)).r; el.replaceChildren(karticaObracuna(r2, co, () => { sacuvaj(); crtaj(); }, { prevoz: pomocPrevozaStavke(p, co, () => { sacuvaj(); crtaj(); }) }, avansStavke(p, r2))); };   // prevoz i u garderoberu (21.12.)
                         const l = otvoriList("🧮 Obračun", el); l.zatvori = prikazi; crtaj(); }),
                     alat("🧊", "Elementi 3D", () => otvoriElemente3d(p)),
                     alat("🖨", "Štampa", () => otvoriList("🖨 Štampa i PDF", karticaStampe(p, d.m, () => null)))),
