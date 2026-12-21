@@ -359,6 +359,10 @@ const TAMNO = "#5f5e5a";
 SLIKE.boksBoja = v => r(6, 3, 52, 8, v === "donji" ? TAMNO : v === "poseban" ? DRVO : BELO, IVICA) + r(6, 12, 52, 12, BELO, IVICA) + l(2, 27, 62, 27, ZID, .8) + r(6, 28, 52, 13, TAMNO, IVICA) + l(2, 42, 62, 42, ZID, 1.2);
 // uvučen projekat, promena širine korpusa: na koju stranu raste (desno = leva ivica ostaje, levo = desna ostaje, obe = sredina ostaje)
 SLIKE.sidroSirine = v => { const x = v === "levo" ? 26 : v === "sredina" ? 20 : 14, d = v === "sredina" ? 6 : 12; return r(x, 8, 24, 30, BELO, IVICA) + (v !== "levo" ? r(x + 24, 8, d, 30, DRVO, IVICA) : "") + (v !== "desno" ? r(x - d, 8, d, 30, DRVO, IVICA) : "") + l(2, 40, 62, 40, ZID, 1.2); };
+// 📺 TV set (21.12.): širina zida, veličina TV-a (inči) i vrste elemenata
+SLIKE.tvZid = () => l(4, 40, 60, 40, ZID, 1.2) + r(6, 30, 52, 8, DRVO, IVICA) + r(18, 8, 28, 16, "#2b2b2b", IVICA) + l(6, 4, 58, 4, ISTAK, 1) + l(6, 2, 6, 6, ISTAK, 1) + l(58, 2, 58, 6, ISTAK, 1);
+SLIKE.tvInci = () => r(10, 6, 44, 26, "#2b2b2b", IVICA) + l(12, 30, 52, 8, ISTAK, 1.2) + t(32, 41, "inči", 6, IVICA);
+SLIKE.tvVrsta = v => l(4, 41, 60, 41, ZID, 1.2) + (v === "boks" ? r(6, 28, 52, 10, DRVO, IVICA) + l(32, 28, 32, 38, IVICA, .6) : v === "polica" ? r(24, 4, 16, 34, DRVO, IVICA) + l(24, 14, 40, 14, IVICA, .6) + l(24, 24, 40, 24, IVICA, .6) : v === "maska" ? r(10, 8, 44, 24, BELO, IVICA) + r(16, 12, 32, 16, "#2b2b2b", "#2b2b2b") : [0, 1, 2, 3, 4, 5].map(i => r(18 + i * 5, 4, 3, 34, DRVO, IVICA)).join(""));
 SLIKE.kantKorpusa = v => { const G = "#c9a06a", w = v === "front";   // viseći (front svetao drvo) gore, donji (tamni front) dole; debela ivica = kant korpusa
     const k = (x, y, W, H, f) => `<rect x="${x}" y="${y}" width="${W}" height="${H}" fill="${BELO}" stroke="${w ? f : "#d8d4ca"}" stroke-width="2.4"/>` + r(x + W + 1.5, y, 2.5, H, f, IVICA);
     return k(10, 4, 34, 15, G) + t(27, 13, "viseći", 4.5, IVICA) + l(2, 27, 62, 27, ZID, .8) + k(10, 28, 34, 13, TAMNO) + t(27, 36, "donji", 4.5, IVICA) + l(2, 42, 62, 42, ZID, 1.2); };
