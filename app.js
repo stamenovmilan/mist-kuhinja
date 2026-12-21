@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.93.0";
+const VERZIJA = "1.94.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -4530,12 +4530,32 @@ async function osveziKuhinjuIzModela(p, nova) {
             if (Math.abs(D[1]) >= 0.1) re.dubinaRucna = r1((e.dubina || 0) + D[1]);
             if (Math.abs(D[0]) >= 0.1) sirinaDonjegSaSusedima(p.rucniRaspored, zi, i, r1(e.sirina + D[0]), po.smerSirine);
         }
+        osveziUSketchupu.zadnji[p.id] = JSON.stringify([p.rucniRaspored, p.planOpcije, p.dezeni, p.mere && p.mere.visina, p.kantIzmene]);   // preuzeto IZ modela: aplikacija ga ne šalje nazad sama (21.12.)
         await projekti.sacuvaj(p); l.remove(); prikazi();
         poruka(`⬇ Iz SketchUp-a preuzeto: ${prave.length} izmena` + (nijeMoguce ? ` · ⚠ ${nijeMoguce} korpusa – tu meru (visina/dubina) promenite u aplikaciji (⚙ Raspored ili Mere)` : ""));
     };
     const l = otvoriList("⬇ Izmene iz SketchUp-a",
         h("p", { class: "opis" }, prave.length ? `U modelu je ${prave.length} izmena u odnosu na aplikaciju. „⬇ Preuzmi sve“ ih upisuje u raspored, nacrt, 3D, krojnu listu i cenu.` : "Model je isti kao kuhinja u aplikaciji – nema šta da se preuzme."),
         lista, prave.length ? h("div", { class: "red" }, h("button", { class: "glavno", onclick: preuzmi }, "⬇ Preuzmi sve"), h("button", { onclick: () => l.remove() }, "Odustani")) : null);
+}
+// ⬇ Osveži iz SketchUp-a – kuhinja / garderober iz aplikacije (izbor A, 21.12. – zamenjuje preuzimanje po korpusima):
+// projekat postaje isti kao uvučen iz SketchUp-a (sve ploče tačno iz modela), a kuhinja iz aplikacije ostaje sačuvana kao kopija.
+async function kuhinjaUSpoljni(p, nova) {
+    const ime = p.naziv || ikonaStavke(p);
+    const ok = await new Promise(res => { let g = false; const kraj = v => { if (g) return; g = true; l.remove(); res(v); };
+        const l = otvoriList("⬇ Preuzmi kuhinju iz SketchUp modela",
+            h("p", { class: "opis" }, `Sve ploče se uzimaju tačno iz modela (${(nova.ploce3d || []).length} ploča), isto kao kod projekata uvučenih iz SketchUp-a: krojna lista, cena, Raspored i Dezeni su posle po modelu. Raspored dalje menjate u SketchUp-u ili kartom „📦 Korpus“.`),
+            h("p", { class: "opis" }, `Kuhinja iz aplikacije ostaje sačuvana kao kopija „${ime} (iz aplikacije)“ kod istog kupca.`),
+            h("div", { class: "red", style: "gap:.5rem;flex-wrap:wrap" }, h("button", { class: "glavno", onclick: () => kraj(true) }, "⬇ Preuzmi iz modela"), h("button", { onclick: () => kraj(false) }, "Odustani")));
+        l.zatvori = () => kraj(false); });
+    if (!ok) { poruka("Ništa nije promenjeno."); return; }
+    const kop = JSON.parse(JSON.stringify(p)); kop.id = noviId(); kop.naziv = ime + " (iz aplikacije)"; kop.napravljen = new Date().toISOString(); delete kop.nosiPrevoz;
+    for (const v of Object.values(kop.kantIzmene || {})) if (v) delete v.mere;   // mere ploča iz ranijeg preuzimanja po korpusima nisu pouzdane
+    await sacuvajProjekat0(kop);
+    for (const s of await slike.zaProjekat(p.id)) await slike.dodaj(kop.id, s.blob);   // slike prostora i u kopiji
+    p.izAplikacije = { vrsta: p.vrsta || "kuhinja", kopija: kop.id, datum: new Date().toISOString() };
+    p.vrsta = "spoljni"; p.izvor = "SketchUp (" + (p.izAplikacije.vrsta === "garderober" ? "garderober" : "kuhinja") + " iz aplikacije)"; p.delovi = []; p.kantIzmene = {}; p.izostavljeni = []; p.obrisaniDelovi = [];
+    await osveziIzModela(p, nova);
 }
 async function osveziKuhinjuStaro(p, nova) {   // stariji dodatak (bez oznaka korpusa): samo trake po nazivu i meri
     const baza = await dezeni(), { modelKuhinje } = await import("./model3d.js");
@@ -4577,6 +4597,7 @@ async function osveziIzModela(p, nova) {
         if (n) n.donja = (r.delovi.find(x => dzId(x.materijal) === dzId(s.donja)) || { materijal: s.donja }).materijal; }
     p.delovi = r.delovi; p.izostavljeni = r.izostavljeni; dodeliRazlike(p); autoSkica.add(p.id); await primeni();
     if (!razlike.length) { poruka("✓ Osveženo iz SketchUp-a – lista je ista kao u modelu."); return; }
+    if (!pre.delovi.length && p.izAplikacije) { poruka(`✓ Preuzeto iz SketchUp modela: ${broj(r.delovi)} ploča. Kopija iz aplikacije je kod kupca.`); return; }   // prvo preuzimanje kuhinje iz aplikacije: bez spiska „nove ploče“
     const vrati = async () => { for (const s of await slike.zaProjekat(p.id)) await slike.obrisi(s.id); for (const s of stareSlike) await slike.dodaj(p.id, s.blob);
         p.delovi = pre.delovi; p.izostavljeni = pre.izostavljeni; p.skice = pre.skice; if (!p.skice) delete p.skice; await primeni(); poruka("↩ Vraćeno kako je bilo pre osvežavanja."); };
     const N = { "🎨": "dezeni", "📏": "mere", "🎗": "trake", "#": "broj komada", "➕": "nove ploče", "➖": "obrisane iz modela" };
@@ -4602,7 +4623,7 @@ window.mistSkica = async json => {
     const puno = punoOsvezavanje; punoOsvezavanje = null;
     try { const p = projekatZaSkicu && await projekti.uzmi(projekatZaSkicu); if (!p) return;
         const pogled = p.skice && p.skice.pogled, novaSkica = JSON.parse(json);
-        if (puno === p.id && p.vrsta !== "spoljni" && Array.isArray(novaSkica.ploce3d) && novaSkica.ploce3d.length) { await osveziKuhinjuIzModela(p, novaSkica); return; }   // kuhinja iz aplikacije: raspored ostaje (A)
+        if (puno === p.id && p.vrsta !== "spoljni" && Array.isArray(novaSkica.ploce3d) && novaSkica.ploce3d.length) { await kuhinjaUSpoljni(p, novaSkica); return; }   // kuhinja / garderober iz aplikacije: projekat postaje kao uvučen, sve iz modela (izbor A, 21.12.)
         if (puno === p.id && Array.isArray(novaSkica.ploce3d) && novaSkica.ploce3d.length && novaSkica.ploce3d.every(x => x.m && x.mat != null)) { await osveziIzModela(p, novaSkica); return; }
         if (Array.isArray(novaSkica.ploce3d) && novaSkica.ploce3d.length && (p.delovi || []).length) {   // u SketchUp-u je otvoren drugi model: skica ovog projekta ostaje kakva je
             const kl = new Set(uskladiKljuceve(p, novaSkica.ploce3d).map(x => x.k)), ima = p.delovi.filter(d => kl.has(kljucSkice(d))).length;
