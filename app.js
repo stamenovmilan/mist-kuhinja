@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.86.0";
+const VERZIJA = "1.86.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -2959,8 +2959,12 @@ async function korakPredlog(p, sl, deo = "raspored") {
         const z = p.rucniRaspored.zidovi[zi], e = z.donjiRed[ei];
         if (e.ugao && e.tip === "DONJI") { const [a, b] = granicaSlepog(e); if (sirina < a - 0.05 || sirina > b + 0.05) poruka(`⚠ Napomena: slepi ugaoni korpus je obično od ${mmTxt(a)} do ${mmTxt(b)} – urađeno po tvom izboru.`); }
         if (e.kolona) e.sirinaRucnaStub = sirina;
+        const stara = e.sirina;
         promeniSirinu(e, sirina, true, true);
-        // zid mora ostati tačan: razliku preuzimaju drugi korpusi sa vratima i sudopera; šta ne mogu – preuzme poslednji u redu
+        // razliku prvo preuzimaju susedi na izabranoj strani (◀ levi / desni ▶, po.smerSirine – izbor korisnika 21.12.), redom od najbližeg
+        let raz = Math.round((stara - e.sirina) * 10) / 10; const smer = po.smerSirine === "L" ? -1 : 1, moze = x => x && !x.deko && !x.stub && !x.kolona && !x.ugao && !(x.prazno && !x.maska);
+        for (let j = ei + smer; raz && j >= 0 && j < z.donjiRed.length; j += smer) { const x = z.donjiRed[j]; if (!moze(x)) continue; const nova = Math.max(1, Math.round((x.sirina + raz) * 10) / 10); raz = Math.round((raz - (nova - x.sirina)) * 10) / 10; promeniSirinu(x, nova, true, true); }
+        // zid mora ostati tačan: šta susedi na toj strani ne mogu – preuzmu drugi korpusi sa vratima, pa poslednji u redu
         const ostalo = uskladiZid(z.donjiRed, korisnoZida(z), e);
         if (ostalo !== 0) { const zad = [...z.donjiRed].reverse().find(x => x !== e && !x.deko && !x.kolona && !x.stub); if (zad) { promeniSirinu(zad, zad.sirina + ostalo, true, true); poruka(`Razliku ${mmTxt(Math.abs(ostalo))} preuzeo je poslednji u redu (${mmTxt(zad.sirina)}).`); } }
         z.donjiRed = z.donjiRed.filter(x => !(x.maska && x.sirina <= 0.05));
@@ -3375,6 +3379,8 @@ async function korakPredlog(p, sl, deo = "raspored") {
                     : h("label", { class: "polje", style: "flex:1;margin:0" }, "Širina (mm)", h("input", { type: "number", inputmode: "numeric", min: 1, step: 1, value: Math.round(e.sirina * 10),
                         onchange: ev => { const mm = Math.round(Number(ev.target.value)); if (!(mm > 0)) { ev.target.value = Math.round(e.sirina * 10); return; } if (mm < 150 || mm > 1200) poruka("⚠ Napomena: širina van 150–1200 mm – urađeno po tvom izboru."); promeni(plan, zi, ei, mm / 10); } })),
                 razlika && !zica && !e.kolona ? h("button", { onclick: () => promeni(plan, zi, ei, e.sirina + razlika) }, razlika > 0 ? `popuni ${mmTxt(razlika)}` : `skrati ${mmTxt(-razlika)}`) : null,
+                h("div", { class: "cipovi", style: "flex:1 1 100%;margin:0" }, h("span", { class: "sitno" }, "Razliku u širini uzima:"),   // izbor korisnika 21.12., pamti se
+                    ...[["L", "◀ levi sused"], ["D", "desni sused ▶"]].map(([v, t]) => h("button", { class: "cip" + ((po.smerSirine || "D") === v ? " aktivan" : ""), onclick: () => { po.smerSirine = v; sacuvaj(); preracunaj(); } }, t))),
                 null),
             e.kolona ? editorStuba(plan, zi, ei, e)
             : e.tip === "DONJI" && !e.prazno && !e.masina ? h("div", { class: "red" },
