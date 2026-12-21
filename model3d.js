@@ -70,7 +70,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
             if (e.prednjaMaska) { dodaj(e.naziv, dekoMat, 0, W, LES + Dub, LES + Dub + D, e.zOd, e.zOd + e.visina, svi4(KANTOVI.abs)); ploce(e, L); continue; }   // ispred stuba: maska u ravni visećih frontova
             if (e.deko) {                                                       // bočna deko maska: vertikalna ploča u ravni bočne strane
                 const z0 = e.gornjiDeko ? e.zOd : NOG - COKLA, h = e.gornjiDeko ? e.visina : e.visina + COKLA;
-                dodaj(e.naziv || "bočna deko maska", dekoMat, 0, D, 0, e.gornjiDeko ? Dub + LES + 2 : DEKO_MASKA_DUB, z0, z0 + h, svi4(KANTOVI.abs));
+                dodaj(e.naziv || "bočna deko maska", dekoMat, 0, D, 0, e.gornjiDeko ? Dub + LES + 2 : Math.min(DEKO_MASKA_DUB, Number((STANDARD.dubineZidova || {})[e.zid]) || DEKO_MASKA_DUB), z0, z0 + h, svi4(KANTOVI.abs));   // plića strana kuhinje: i maska je plića
                 if (e.frizMaska) pomeri(L, TF);                                 // maske ugradnog frižidera naležu na pločice
                 ploce(e, L); continue;
             }
