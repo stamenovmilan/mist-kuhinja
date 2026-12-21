@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.84.0";
+const VERZIJA = "1.84.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3316,7 +3316,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
         const opcije = zica ? ZICA_SIRINE : [...new Set([...SIRINE_IZBOR, e.sirina])].sort((a, b) => a - b);
         const korak = d => { if (!zica) return e.sirina + d; const i = ZICA_SIRINE.indexOf(e.sirina) + Math.sign(d); return ZICA_SIRINE[Math.max(0, Math.min(ZICA_SIRINE.length - 1, i))]; };
         const zbir = z.donjiRed.reduce((a, x) => a + x.sirina, 0), razlika = Math.round((korisnoZida(z) - zbir) * 10) / 10;   // zid minus 7 mm do zida
-        const menjaVrstu = !e.prazno && e.tip === "DONJI" && !e.ugao;
+        const menjaVrstu = !e.prazno && e.tip === "DONJI" && !e.ugao && !e.stub;   // ispred stuba: samo izbor korpus / police / maska
         const vr = vrstaKorpusa(e);
         // izbor vrste korpusa: ilustracija + naziv
         const cip = (tekst, aktivan, klik, ikona) => h("button", { class: "korpus-izbor" + (aktivan ? " aktivan" : ""), onclick: klik }, ikonaKorpusa(ikona), h("span", {}, tekst));
@@ -3328,6 +3328,10 @@ async function korakPredlog(p, sl, deo = "raspored") {
                     podeli2: { fn: () => podeliDonji(plan, zi, ei, 2), napomena: razlogPodeleDonjeg(e, 2) }, podeli3: { fn: () => podeliDonji(plan, zi, ei, 3), napomena: razlogPodeleDonjeg(e, 3) },
                     razdvoji: (e.spojenOd || []).length > 1 ? { fn: () => razdvojiDonji(plan, zi, ei) } : { fn: null, napomena: "Ovaj korpus nije nastao spajanjem – za deljenje koristi „Podeli“." },
                     ukloni: { fn: () => ukloniKorpus(plan, zi, ei), napomena: e.ugao ? "Uklanja se slepi ugaoni korpus – proveri ugao." : null } }; })(), () => { preracunaj.izabran = null; preracunaj(); }),
+            e.stub && !e.prepreka ? h("div", { class: "cipovi stub-ispred" }, h("span", { class: "sitno" }, "Ispred stuba:"),   // isti izbor kao ⚙ Raspored → Prostor i uglovi (traženo 21.12.)
+                ...[["korpus", "plitak korpus"], ["police", "otvorene police od poda do plafona"], ["maska", "maska u ravni frontova"]].map(([v, t]) => {
+                    const akt = v === (e.tip === "PLAKAR" ? "police" : e.prazno ? "maska" : "korpus");
+                    return h("button", { class: "cip" + (akt ? " aktivan" : ""), onclick: () => { po.stubIspred = v; sacuvaj(); preracunaj(); } }, ilu("stubIspred", v), t); })) : null,
             menjaVrstu ? h("div", { class: "korpusi-izbor" },
                 cip("1 vrata", vr === "vrata" && e.frontCount === 1, () => promeniVrstuKorpusa(plan, zi, ei, "vrata", 1), "v1"),
                 cip("2 vrata", vr === "vrata" && e.frontCount === 2, () => promeniVrstuKorpusa(plan, zi, ei, "vrata", 2), "v2"),
@@ -3344,7 +3348,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
                 h("button", { class: "cip" + (e.hasSink ? " aktivan" : ""), onclick: () => sudoperaUUglu(plan, zi, ei, true) }, "🚰 Da – sudopera ovde"),
                 h("button", { class: "cip" + (!e.hasSink ? " aktivan" : ""), onclick: () => sudoperaUUglu(plan, zi, ei, false) }, "Ne")) : null,
             vr === "fiokar" && e.jednakeFioke && menjaVrstu ? h("div", { class: "cipovi" }, h("span", { class: "sitno" }, "Broj fioka (sve jednake):"), ...[2, 3, 4, 5, 6].map(n => h("button", { class: "cip" + (e.drawerCount === n ? " aktivan" : ""), onclick: () => promeniVrstuKorpusa(plan, zi, ei, "fiokar", "J" + n) }, ilu("fiokeBroj", n), String(n)))) : null,
-            vr === "sudopera" && menjaVrstu || (e.tip === "PLAKAR" && !e.kolona && !e.vrataPoVisini) ? h("div", { class: "cipovi" }, h("span", { class: "sitno" }, e.hasSink ? "Vrata sudopere:" : "Vrata visokog:"),
+            vr === "sudopera" && menjaVrstu || (e.tip === "PLAKAR" && !e.kolona && !e.vrataPoVisini && !e.stub) ? h("div", { class: "cipovi" }, h("span", { class: "sitno" }, e.hasSink ? "Vrata sudopere:" : "Vrata visokog:"),
                 h("button", { class: "cip" + (e.frontCount === 1 ? " aktivan" : ""), onclick: () => brojVrata(plan, zi, ei, 1) }, "1 vrata"),
                 h("button", { class: "cip" + (e.frontCount === 2 ? " aktivan" : ""), onclick: () => brojVrata(plan, zi, ei, 2) }, "2 vrata")) : null,
             h("div", {}, h("b", {}, e.naziv.replace(/\s\d{2,3}( \(.*\))?$/, "$1")), e.instalacija ? h("span", { class: "sitno" }, " · instalacija iza (bez lesonita)") : null, h("span", { class: "sitno" }, (plan.zidovi.length > 1 ? " · " + z.naziv : "") + ` · ukupno ${mmTxt(zbir)} / ${mmTxt(z.duzina)}` + (razlika ? (razlika > 0 ? ` (${mmTxt(razlika)} slobodno)` : ` (${mmTxt(-razlika)} previše)`) : ""))),
