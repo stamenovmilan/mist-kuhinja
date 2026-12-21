@@ -373,7 +373,7 @@ nav.koraci, .dno-omot, .donji-red { flex-shrink: 0; }
     .ekran-telo[data-korak] > * { grid-column: 2; min-width: 0; }
     /* levo: nacrt (i dugmad pogleda iznad njega u koraku Mere) */
     .ekran-telo[data-korak] > .rasiri { grid-column: 1; grid-row: 1 / -1; min-height: 0; }
-    .ekran-telo[data-korak] > .pogledi { grid-column: 1; grid-row: 1; }
+    .ekran-telo[data-korak] > .pogledi { grid-column: 1; grid-row: 1; align-self: start; }   /* dugmad pogleda se ne rastežu */
     .ekran-telo[data-korak]:has(> .pogledi) > .rasiri { grid-row: 2 / -1; }
     .ekran-telo[data-korak] > .rasiri .crtez, .ekran-telo[data-korak] > .crtez.rasiri { min-height: 0; }
     /* desno: kontrole jedna ispod druge; dugmad alata u dve kolone, veća */
