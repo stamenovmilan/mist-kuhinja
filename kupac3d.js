@@ -303,7 +303,7 @@ export function prikazKupca(podaci, opcije = {}) {
     const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); const u = {}; return { p, u: n => n in u ? u[n] : u[n] = gl.getUniformLocation(p, n) }; };
     const G = prog(VS, FS), SE = prog(VSS, FSS), ZB = prog(VSP, FSZ), KR = prog(VSP, FSK);
     const [X0, X1, Y0, Y1, Z0, Z1] = sc.ok, C = [(X0 + X1) / 2, (Y0 + Y1) / 2, (Z0 + Z1) / 2], Rs = Math.hypot(X1 - X0, Y1 - Y0, Z1 - Z0) / 2 + 12;
-    const POC = { yaw: sc.yaw, pitch: 0.16, zum: 1, cilj: [C[0], C[1], Z0 + (Z1 - Z0) * 0.47] }, S = { ...POC, cilj: [...POC.cilj], rucke: opcije.ruckeVidljive !== false };
+    const POC = { yaw: opcije.yaw ?? sc.yaw, pitch: opcije.pitch ?? 0.16, zum: 1, cilj: [C[0], C[1], Z0 + (Z1 - Z0) * 0.47] }, S = { ...POC, cilj: [...POC.cilj], rucke: opcije.ruckeVidljive !== false };
 
     // slike dezena → teksture (dok se slika ne učita: jednobojno)
     const tek = new Map(), prazna = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, prazna); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
@@ -459,10 +459,19 @@ export function prikazKupca(podaci, opcije = {}) {
                 g.fillStyle = "#fff"; g.fillRect(x, o.ly, o.w, h); g.strokeRect(x, o.ly, o.w, h); g.fillStyle = "#b3201c"; g.fillText(o.naziv, x + pad, ky); } }
         return new Promise(r => c.toBlob(r, "image/jpeg", 0.93)); };
     // za štampu: sačeka slike dezena i nacrta do kraja (i kad prikaz nije na ekranu)
-    const gotovaSlika = async ({ sOznakama = false } = {}) => {
+    // montaža (21.12.): broj u krugu na svakom elementu (tačke u prostoru → na slici)
+    const slikaSaBrojevima = brojevi => { const K = kamera(), W = platno.width, H = platno.height;
+        const ekran0 = t => { const v = [...t, 1], q = [0, 1, 2, 3].map(i => v.reduce((s, x, k) => s + K.M[k * 4 + i] * x, 0)); return q[3] > 0 ? [(q[0] / q[3] + 1) / 2 * W, (1 - q[1] / q[3]) / 2 * H] : null; };
+        const ok = sc.tacke.map(ekran0).filter(Boolean), mx = Math.round(W * 0.04), x0 = Math.max(0, Math.min(...ok.map(q => q[0])) - mx), x1 = Math.min(W, Math.max(...ok.map(q => q[0])) + mx), y0 = Math.max(0, Math.min(...ok.map(q => q[1])) - mx), y1 = Math.min(H, Math.max(...ok.map(q => q[1])) + mx);   // isečeno oko nameštaja
+        const c = document.createElement("canvas"); c.width = Math.round(x1 - x0); c.height = Math.round(y1 - y0); const g = c.getContext("2d"); g.drawImage(platno, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0);
+        const ekran = t => { const q = ekran0(t); return q ? [q[0] - x0, q[1] - y0] : null; };
+        const r = Math.round(Math.max(c.width, c.height) / 38); g.font = `700 ${Math.round(r * 1.15)}px Segoe UI, Arial, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+        for (const b of brojevi) { const q = ekran(b.tacka); if (!q) continue; g.fillStyle = "#fff"; g.strokeStyle = "#d2322d"; g.lineWidth = Math.max(2, r / 7); g.beginPath(); g.arc(q[0], q[1], r, 0, Math.PI * 2); g.fill(); g.stroke(); g.fillStyle = "#d2322d"; g.fillText(String(b.br), q[0], q[1] + 1); }
+        return new Promise(ok => c.toBlob(ok, "image/jpeg", 0.93)); };
+    const gotovaSlika = async ({ sOznakama = false, brojevi = null } = {}) => {
         await Promise.race([Promise.allSettled(cekaSlike), new Promise(ok => setTimeout(ok, 15000))]); uzorak = 0;
         for (let i = 0; i < 400 && !mrtav && (uzorak < UZORAKA || S.slozi); i++) { cancelAnimationFrame(zakazano); kadar(performance.now()); await new Promise(ok => setTimeout(ok)); }
-        return mrtav || uzorak < UZORAKA ? null : sOznakama && sc.oznake.length ? slikaSaOznakama() : slika();
+        return mrtav || uzorak < UZORAKA ? null : brojevi && brojevi.length ? slikaSaBrojevima(brojevi) : sOznakama && sc.oznake.length ? slikaSaOznakama() : slika();
     };
     const bS = dug("📷 Slika", "Sačuvaj sliku za kupca", async () => { const b = await slika(); if (!b) return; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${String(opcije.naziv || "kuhinja").replace(/[\\/:*?"<>|]+/g, " ").trim()} - 3D.jpg`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
     const traka = document.createElement("div"); traka.className = "k3-traka"; traka.append(...[sc.pokreti.length ? bO : null, sc.tela.some(t => t.rucka) ? bR : null, sc.zidovi.length ? bZ : null, dug("↺ Početak", "Početni pogled", pocetak), bS].filter(Boolean)); omot.append(traka); javi();

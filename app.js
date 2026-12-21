@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.95.0";
+const VERZIJA = "1.96.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -2545,7 +2545,7 @@ async function slikaKupca(iz, opcije) {
     const [{ prikazKupca }, { slikaIzBloba }] = await Promise.all([import("./kupac3d.js"), import("./izvestaj.js")]), dpr = Math.min(2, window.devicePixelRatio || 1);
     const okvir = h("div", { style: `position:fixed;left:-10000px;top:0;width:${1800 / dpr}px;height:${1150 / dpr}px;display:flex;pointer-events:none` }), el = prikazKupca(iz.podaci, { dezenZa: iz.dezenZa, ...opcije });
     okvir.append(el); document.body.append(okvir);
-    try { const b = await el.k3.gotovaSlika({ sOznakama: !!opcije.oznake }); return b ? await slikaIzBloba(b) : null; } finally { el.k3.zatvori(); okvir.remove(); }
+    try { const b = await el.k3.gotovaSlika({ sOznakama: !!opcije.oznake, brojevi: opcije.brojevi || null }); return b ? await slikaIzBloba(b) : null; } finally { el.k3.zatvori(); okvir.remove(); }
 }
 // model aplikacije (kuhinja ili garderober) za kupca; plan daje uređaje, prozore i pločice
 async function kupacModela(model, { plan = null, m = {}, naziv = "", visina = 0, samoSlika = false, oznake = false } = {}) {
@@ -4192,7 +4192,7 @@ async function noviSpoljni(naziv, sviDelovi, izvor, skice = null) {
 async function sacuvajSkice(p, skice) {
     const sl = (skice && skice.slike) || [];
     p.skice = { natpisi: [], mere: skice && skice.mere || null, polozaj: [], elementi: [], pv: skice && skice.pv || 1 };
-    if (skice && Array.isArray(skice.ploce3d) && skice.ploce3d.length) { p.skice.p3 = skice.ploce3d; p.skice.g3 = skice.grupe || {}; if (skice.roditelji) p.skice.gr = skice.roditelji; if (skice.koren) p.skice.koren = skice.koren; if (Array.isArray(skice.prostor)) p.skice.prostor = skice.prostor; if (Array.isArray(skice.app) && skice.app.length) p.skice.app = skice.app; }   // ploče u prostoru: skicu crta aplikacija   // pv 2: tačni položaji (dodatak 1.35.0+)
+    if (skice && Array.isArray(skice.ploce3d) && skice.ploce3d.length) { p.skice.p3 = skice.ploce3d; p.skice.g3 = skice.grupe || {}; if (skice.roditelji) p.skice.gr = skice.roditelji; if (skice.koren) p.skice.koren = skice.koren; if (Array.isArray(skice.prostor)) p.skice.prostor = skice.prostor; if (Array.isArray(skice.app) && skice.app.length) p.skice.app = skice.app; if (skice.oznake && Object.keys(skice.oznake).length) p.skice.ozn = skice.oznake; }   // ploče u prostoru: skicu crta aplikacija   // pv 2: tačni položaji (dodatak 1.35.0+)
     for (const x of sl) { if (!x || !/^data:image\//.test(x.slika || "")) continue; await slike.dodaj(p.id, await (await fetch(x.slika)).blob()); p.skice.natpisi.push(x.naziv || ""); p.skice.polozaj.push(Array.isArray(x.delovi) ? x.delovi : null); p.skice.elementi.push(Array.isArray(x.elementi) ? x.elementi : null); await new Promise(r => setTimeout(r, 5)); }
     if (!p.skice.polozaj.some(Boolean)) delete p.skice.polozaj;
     if (!p.skice.elementi.some(Boolean)) delete p.skice.elementi;
@@ -5127,25 +5127,60 @@ async function frontSaMeramaSpoljnog(p) {
 }
 // PDF montaže (projekat iz SketchUp-a, izbor korisnika 21.12.): svaki zid posebno, pogled spreda uspravno; na svakom elementu broj,
 // a ispod tabela: broj, naziv, š × v × d (mm). Zid = elementi kojima frontovi gledaju na istu stranu.
+// montaža (21.12., posle prve probe): svaki zid kao prava 3D slika u dezenima (isti crtač kao 3D nacrt na prvoj strani), gledano pravo spreda,
+// samo elementi tog zida; broj u krugu na najvećoj ploči svakog elementa, ispod tabela. Bez WebGL-a: crtež zidoviSpreda.
+async function zidoviSpreda3d(p) {
+    if (!(p.skice && p.skice.p3 && p.skice.p3.length)) return [];
+    const svi = (await dezeni()).dezeni, iz = izvor3dSkice(p, svi), lista = stablo(iz.podaci).filter(g => !g.nivo && g.ploce && g.ploce.length && g.f);
+    // zid elementa (traženo 21.12.: na strani zida samo korpusi tog zida): oznaka korpusa iz SketchUp-a (A:d:3 → A), pa naziv („… Levi zid“), pa smer frontova
+    const ozn = (p.skice && p.skice.ozn) || {}, gr0 = new Map(iz.podaci.grupe.map(g => [String(g.id), g]));
+    const slovoOznake = g => { let x = String(g.id); for (let i = 0; x && i < 30; i++) { if (ozn[x] && ozn[x].k) return String(ozn[x].k).split(":")[0]; const r = gr0.get(x); x = r && r.rod != null ? String(r.rod) : null; } return null; };
+    const nz0 = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const slovoNaziva = g => { const n = nz0(g.naziv); return /lev\w* zid/.test(n) ? "A" : /ceon\w* zid/.test(n) ? "B" : /desn\w* zid/.test(n) ? "C" : null; };
+    const smer = g => Math.round(Math.atan2(g.f[0], -g.f[1]) * 10) / 10, zidovi = new Map(), smerSlova = new Map();
+    for (const g of lista) { g._zid = slovoOznake(g) || slovoNaziva(g); if (g._zid && slovoOznake(g)) { const c = smerSlova.get(g._zid) || new Map(); c.set(smer(g), (c.get(smer(g)) || 0) + 1); smerSlova.set(g._zid, c); } }
+    const smerZida = new Map([...smerSlova].map(([s, c]) => [[...c].sort((a, b) => b[1] - a[1])[0][0], s]));   // smer frontova → zid (po korpusima sa oznakom)
+    for (const g of lista) { const k = g._zid || smerZida.get(smer(g)) || "s" + smer(g); if (!zidovi.has(k)) zidovi.set(k, []); zidovi.get(k).push(g); }
+    const mm = v => Math.round(v * 10), out = [], gr = new Map(iz.podaci.grupe.map(g => [g.id, g])), imena = (p.planOpcije && p.planOpcije.naziviZidova) || ["Levi zid", "Čeoni zid", "Desni zid"];
+    let zi = 0;
+    for (const [kz, el] of [...zidovi].sort((a, b) => (/^[A-C]$/.test(a[0]) ? a[0] : "Z" + a[0]).localeCompare(/^[A-C]$/.test(b[0]) ? b[0] : "Z" + b[0]))) {
+        const sm = new Map(); for (const g of el) sm.set(smer(g), (sm.get(smer(g)) || 0) + g.ploce.length); const sGl = [...sm].sort((a, b) => b[1] - a[1])[0][0], gGl = el.find(g => smer(g) === sGl);   // pogled: smer većine ploča tog zida
+        const f = gGl.f, plo = new Set(el.flatMap(g => g.ploce)), ids = new Set([...plo].map(x => x.g));
+        for (const id of [...ids]) { let r = (gr.get(id) || {}).rod; while (r && !ids.has(r)) { ids.add(r); r = (gr.get(r) || {}).rod; } }
+        const pod = { ploce: iz.podaci.ploce.filter(x => plo.has(x)), grupe: iz.podaci.grupe.filter(g => ids.has(g.id)) };
+        const redovi = [], brojevi = [];
+        el.sort((a, b) => (a.ok[4] > 100) - (b.ok[4] > 100) || a.ok[0] - b.ok[0]).forEach((g, i) => {   // donji red pa gornji, sleva nadesno
+            const pl = g.ploce.filter(x => x.p && x.p[0] && x.mere), naj = pl.reduce((a, x) => (x.mere[0] * x.mere[1] > a.mere[0] * a.mere[1] ? x : a), pl[0]);
+            if (naj) { const t = naj.p.flat(); brojevi.push({ br: i + 1, tacka: [0, 1, 2].map(k => t.reduce((s, q) => s + q[k], 0) / t.length) }); }
+            redovi.push([String(i + 1), imeElementa(g.naziv), `${mm(g.ok[1] - g.ok[0])} × ${mm(g.ok[5] - g.ok[4])} × ${mm(g.ok[3] - g.ok[2])}`]);
+        });
+        const slika = await otvoriKupca({ ...iz, podaci: pod }, { samoSlika: true, brojevi, yaw: Math.atan2(f[0], -f[1]), pitch: 0.04, rucke: opcijeSpoljnog(p).otvaranje !== "push" }).catch(() => null);
+        if (!slika) return [];
+        const t = pod.ploce.flatMap(x => (x.p || []).flat()), u = gGl.u, U = q => q[0] * u[0] + q[1] * u[1]; zi++;
+        out.push({ naziv: /^[A-C]$/.test(kz) ? (imena["ABC".indexOf(kz)] || `Zid ${zi}`) : `Zid ${zi}`, slika, redovi, sirina: t.length ? mm(Math.max(...t.map(U)) - Math.min(...t.map(U))) : 0 });
+    }
+    return out;
+}
 async function zidoviSpreda(p) {
     if (!(p.skice && p.skice.p3 && p.skice.p3.length)) return [];
-    const svi = (await dezeni()).dezeni, lista = stablo(izvor3dSkice(p, svi).podaci).filter(g => !g.nivo && g.ploce && g.ploce.length && g.f);
+    const svi = (await dezeni()).dezeni, iz = izvor3dSkice(p, svi), lista = stablo(iz.podaci).filter(g => !g.nivo && g.ploce && g.ploce.length && g.f);
+    const boje = new Map(); for (const x of iz.podaci.ploce) { const dz = iz.dezenZa(x); if (dz && !boje.has(dz)) boje.set(dz, await bojaDezena(dz).catch(() => null)); }   // ploče u boji svog dezena (traženo 21.12.)
     const smer = g => Math.round(Math.atan2(g.f[0], -g.f[1]) * 10) / 10, zidovi = new Map();
     for (const g of lista) { const k = smer(g); if (!zidovi.has(k)) zidovi.set(k, []); zidovi.get(k).push(g); }
     const NS = "http://www.w3.org/2000/svg", mm = v => Math.round(v * 10), out = [];
     [...zidovi.values()].sort((a, b) => b.length - a.length || smer(a[0]) - smer(b[0])).forEach((el, zi) => {
         const u = el[0].u, f = el[0].f, U = q => q[0] * u[0] + q[1] * u[1], F = q => q[0] * f[0] + q[1] * f[1];
         const ploce = el.flatMap(g => g.ploce.map(x => ({ x, g }))).map(({ x, g }) => { const t = licaPloce(x).flat(); if (!t.length) return null;
-            return { g, u0: Math.min(...t.map(U)), u1: Math.max(...t.map(U)), z0: Math.min(...t.map(q => q[2])), z1: Math.max(...t.map(q => q[2])), d: t.reduce((a, q) => a + F(q), 0) / t.length }; }).filter(Boolean);
+            return { g, boja: boje.get(iz.dezenZa(x)) || "#efe8dc", u0: Math.min(...t.map(U)), u1: Math.max(...t.map(U)), z0: Math.min(...t.map(q => q[2])), z1: Math.max(...t.map(q => q[2])), d: t.reduce((a, q) => a + F(q), 0) / t.length }; }).filter(Boolean);
         if (!ploce.length) return;
         const X0 = Math.min(...ploce.map(q => q.u0)), X1 = Math.max(...ploce.map(q => q.u1)), Z0 = Math.min(...ploce.map(q => q.z0)), Z1 = Math.max(...ploce.map(q => q.z1)), m = Math.max(X1 - X0, Z1 - Z0) * 0.03;
         const svg = document.createElementNS(NS, "svg"), at = (e, o) => { for (const [k, v] of Object.entries(o)) e.setAttribute(k, v); return e; };
         at(svg, { viewBox: `${X0 - m} ${-Z1 - m} ${X1 - X0 + 2 * m} ${Z1 - Z0 + 2 * m}`, preserveAspectRatio: "xMidYMid meet" });
         svg.append(at(document.createElementNS(NS, "rect"), { x: X0 - m, y: -Z1 - m, width: X1 - X0 + 2 * m, height: Z1 - Z0 + 2 * m, fill: "#fbfaf7" }));
-        for (const q of ploce.sort((a, b) => a.d - b.d)) svg.append(at(document.createElementNS(NS, "rect"), { x: q.u0, y: -q.z1, width: Math.max(0.3, q.u1 - q.u0), height: Math.max(0.3, q.z1 - q.z0), fill: "#efe8dc", stroke: "#5a4a3a", "stroke-width": 1, "vector-effect": "non-scaling-stroke" }));
+        for (const q of ploce.sort((a, b) => a.d - b.d)) svg.append(at(document.createElementNS(NS, "rect"), { x: q.u0, y: -q.z1, width: Math.max(0.3, q.u1 - q.u0), height: Math.max(0.3, q.z1 - q.z0), fill: q.boja, stroke: "#5a4a3a", "stroke-width": 1, "vector-effect": "non-scaling-stroke" }));
         const fs = Math.max(X1 - X0, Z1 - Z0) / 40, redovi = [];
         el.sort((a, b) => (a.ok[4] > 100) - (b.ok[4] > 100) || a.ok[0] - b.ok[0]).forEach((g, i) => {   // donji red pa gornji, sleva nadesno
-            const pl = ploce.filter(q => q.g === g), cx = (Math.min(...pl.map(q => q.u0)) + Math.max(...pl.map(q => q.u1))) / 2, cz = (Math.min(...pl.map(q => q.z0)) + Math.max(...pl.map(q => q.z1))) / 2, br = String(i + 1);
+            const pl = ploce.filter(q => q.g === g), veca = pl.reduce((a, q) => (q.u1 - q.u0) * (q.z1 - q.z0) > (a.u1 - a.u0) * (a.z1 - a.z0) ? q : a, pl[0]), cx = (veca.u0 + veca.u1) / 2, cz = (veca.z0 + veca.z1) / 2, br = String(i + 1);
             svg.append(at(document.createElementNS(NS, "circle"), { cx, cy: -cz, r: fs * 0.95, fill: "#fff", stroke: "#d2322d", "stroke-width": 2, "vector-effect": "non-scaling-stroke" }));
             const t = at(document.createElementNS(NS, "text"), { x: cx, y: -cz + fs * 0.38, "text-anchor": "middle", "font-size": fs * 1.05, "font-weight": 700, fill: "#d2322d", "font-family": "system-ui, sans-serif" }); t.textContent = br; svg.append(t);
             redovi.push([br, imeElementa(g.naziv), `${mm(g.ok[1] - g.ok[0])} × ${mm(g.ok[5] - g.ok[4])} × ${mm(g.ok[3] - g.ok[2])}`]);
@@ -6818,9 +6853,13 @@ async function stampaMontaze(p, m, zadnji) {
     const b = [meta];
     let napomene = r.napomeneIzrade || [];
     if (p.vrsta === "spoljni") {
-        b.push(...await blokoviSkice(p));
-        const zid = await zidoviSpreda(p).catch(e => { console.error(e); return []; });   // svaki zid posebno, uspravno, brojevi i tabela mera (21.12.)
-        if (zid.length) for (const z of zid) b.push({ novaStrana: true }, { naslov: `Pogled spreda – ${z.naziv} (${z.sirina} mm) – elementi i mere`, slika: await svgUSliku(z.svg, 1700), maxH: 820 },
+        // strana 1: 3D nacrt u dezenima (kao za kupca), pa spoljne mere; bez slike – skica iz mera (traženo 21.12.)
+        let s3d = null; try { s3d = p.skice && p.skice.p3 && p.skice.p3.length ? await kupacSkice(p, true) : null; } catch (e) { console.error(e); }
+        if (s3d) b.push({ naslov: "3D nacrt", slika: s3d, maxH: 900 }, ...(p.skice.mere ? [{ tekst: tekstMera(p.skice.mere), vel: 20, deb: 700 }] : []));
+        else b.push(...await blokoviSkice(p));
+        let zid = await zidoviSpreda3d(p).catch(e => { console.error(e); return []; });   // svaki zid: 3D u dezenima spreda, brojevi, tabela (21.12.)
+        if (!zid.length) zid = (await zidoviSpreda(p).catch(e => { console.error(e); return []; })).map(z => ({ ...z, svgZid: z.svg }));   // bez WebGL-a: crtež
+        if (zid.length) for (const z of zid) b.push({ novaStrana: true }, { naslov: `Pogled spreda – ${z.naziv} (${z.sirina} mm) – elementi i mere`, slika: z.slika || await svgUSliku(z.svgZid, 1700), maxH: 820 },
             { tabela: { vel: 19, zaglavlje: ["Br.", "Element", "š × v × d (mm)"], kolone: [[90, true], [690, false], [300, true]], redovi: z.redovi } });
         else { const fr = await frontSaMeramaSpoljnog(p).catch(() => null);   // stari projekat bez skice iz mera: slika iz SketchUp-a
             if (fr) b.push({ novaStrana: true }, { naslov: "Pogled spreda – mere elemenata (š × v × d, mm)", slika: uSirinu(fr.slika), maxH: 1360 },
