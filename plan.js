@@ -243,13 +243,13 @@ function frizDoZida(zidovi, o) {
     for (const z of zidovi) {
         z.frizDoZida = false;
         if (o.frizider !== "ugradni" || o.frizKraj !== "levo" || (o.frizZid || "A") !== z.kljuc || (z.pocetak || 0) > 0) continue;
-        const s = stuboviZida(o, z)[0];
+        const s = stuboviZida(o, z).filter(x => !x.vrsta)[0];
         if (s && s.x >= W - 0.05 && s.x < W + zazorZida() + 2 * DEKO + STUB_RAZMAK - 0.05) z.frizDoZida = true;
     }
 }
 function stuboviZida(o, z) {
     return (o.stubovi || []).filter(s => s && (s.zid || "A") === z.kljuc && s.sirina > 0 && s.x < z.duzina && s.x + s.sirina > (z.pocetak || 0))
-        .map(s => { const a = Math.max(z.pocetak || 0, s.x), b = Math.min(s.x + s.sirina, z.duzina - (z.krajUgla || 0)); return { x: a, sirina: Math.round((b - a) * 10) / 10, dubina: s.dubina || 20, ispred: o.stubIspred, vVis: visinaVisokara(o) }; }).filter(s => s.sirina > 0).sort((a, b) => a.x - b.x);
+        .map(s => { const a = Math.max(z.pocetak || 0, s.x), b = Math.min(s.x + s.sirina, z.duzina - (z.krajUgla || 0)); return { x: a, sirina: Math.round((b - a) * 10) / 10, dubina: s.vrsta ? 0 : s.dubina || 20, vrsta: s.vrsta || null, ispred: s.vrsta ? null : o.stubIspred, vVis: visinaVisokara(o) }; }).filter(s => s.sirina > 0).sort((a, b) => a.x - b.x);
 }
 // Element stuba u donjem redu: korpusi ga zaobilaze; radna ploča ide preko i useca se tačno oko stuba.
 // Osnovno pravilo 19.12.: sa obe strane stuba deko maske na 10 mm od stuba, ispred stuba korpus smanjene dubine (front u ravni sa ostalima).
@@ -258,6 +258,8 @@ export const STUB_RAZMAK = 1, STUB_KORPUS_MIN = 15;
 function elementStuba(s, k) {
     const r = v => Math.round(v * 10) / 10, ost = r(korpusDubinaZida(k) - s.dubina), w = r(s.b - s.a), mere = `${Math.round(s.sirina * 10)}×${Math.round(s.dubina * 10)}mm`;
     const st = { stub: true, sirina: w, stubDubina: s.dubina, stubSirina: s.sirina, stubX: s.x, prekidRadne: s.dubina > radnaZida(k) - 8 };   // dubok stub: radna ploča se prekida (zid je barijera)
+    if (s.vrsta === "vrata") return { ...st, prazno: true, maska: false, prekidRadne: true, prepreka: "vrata", naziv: `Vrata ${Math.round(s.sirina * 10)} (prolaz – slobodno)` };   // Prostor 21.12.: ispred vrata ništa
+    if (s.vrsta === "radijator") return { ...st, prazno: true, maska: false, prepreka: "radijator", naziv: `Radijator ${Math.round(s.sirina * 10)} (slobodno ispod radne ploče)` };
     // ispred stuba (pitanje u ⚙ Raspored, 21.12.): otvorene police od poda do plafona, maska u ravni frontova ili plitak korpus (podrazumevano po dubini)
     if (s.ispred === "police" && ost >= STUB_KORPUS_MIN && w >= 15) return element({ ...st, naziv: `Otvorene police ispred stuba ${mere} (od poda do plafona)`, vrsta: "Otvorena polica – visoka", tip: "PLAKAR", otvoren: true, visina: s.vVis || 210, dubina: ost, frontCount: 0, shelfCount: 4 });
     if (s.ispred === "maska") return { ...st, prazno: true, maska: ost >= 0, naziv: `Stub ${mere} (maska ispred)` };
@@ -668,6 +670,8 @@ function napraviGornji(z, o) {
         if (e.deko || e.vertFioka) continue;                         // iznad bočne deko maske i vertikalne fioke (od poda) nema gornjeg
         if (o.gornji === false && !e.frizider) continue;            // bez gornjih: ostaje samo korpus iznad frižidera
         if (e.frizider || (e.prazno && /frižider/i.test(e.naziv || ""))) { const k = korpusIznadFrizidera(e); if (k) { k.zid = z.kljuc; z.gornjiRed.push(k); } continue; }
+        if (e.stub && e.prepreka === "vrata") continue;                         // iznad vrata nema visećeg
+        if (e.stub && e.prepreka === "radijator") { const g = gornjiEl(o, e.sirina, e.x, false); g.zid = z.kljuc; g.stub = true; z.gornjiRed.push(g); continue; }
         if (e.stub) {                                                           // viseći ispred stuba: plitak korpus (najmanje 150 mm) ili maska, front u ravni sa ostalima
             const ost = Math.round((STANDARD.gornjiDubina - (e.stubDubina || 0)) * 10) / 10;
             if (ost >= STUB_KORPUS_MIN && e.sirina >= 15) { const g = gornjiEl(o, e.sirina, e.x, false); Object.assign(g, { zid: z.kljuc, stub: true, dubina: ost, odZida: e.stubDubina, naziv: `Plitak viseći ispred stuba ${e.sirina}` }); z.gornjiRed.push(g); }
