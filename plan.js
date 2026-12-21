@@ -376,6 +376,7 @@ function plocaOdVisokog(z) {
     }
 }
 function zavrsi(zidovi, o) {
+    for (const z of zidovi) z.donjiRed.forEach(e => { if (e.tip === "DONJI" || e.tip === "PLAKAR") e.kanta = !!(o.kanta && e.hasSink); });   // ugradna kanta za đubre (izbor korisnika): u korpusu sudopere → okov
     for (const z of zidovi) { const dk = korpusDubinaZida(z.kljuc); if (dk < STANDARD.donjiDubina) z.donjiRed.forEach(e => { if (!e.kolona && e.tip !== "PLAKAR" && !e.visoki && !e.vertFioka && (e.dubina || STANDARD.donjiDubina) > dk) e.dubina = dk; }); }   // uža strana: plići korpusi tog zida
     const L = zidovi.length > 1;
     const bz = o.bokseviZid && o.bokseviZid !== "svi" ? [o.bokseviZid] : Array.isArray(o.bokseviZidovi) && o.bokseviZidovi.length ? o.bokseviZidovi : null;   // izbor u ⚙ Raspored ima prednost nad merama
@@ -390,6 +391,8 @@ function zavrsi(zidovi, o) {
         else if (imaBoks(s)) { z.podBoksomKraj = true; if (!drugi) s.boksDoZida = true; } else { s.podBoksomPocetak = true; if (drugi) z.boksDoZidaK = true; }
     }
     if (boksUgao === "ispod") for (const z of zidovi) z.viseciNizi = !imaBoks(z);
+    for (const z of zidovi) { z.ugaoGornjiBezP = false; z.ugaoGornjiBezK = false; }
+    for (const { z, s } of ugloviPlana(zidovi)) if ((o.bezUgaonogGornjeg || []).includes(z.kljuc + "|" + s.kljuc)) { z.ugaoGornjiBezK = true; s.ugaoGornjiBezP = true; }   // uklonjen ugaoni viseći (izbor korisnika): susedni viseći ide do zida
     for (const z of zidovi) {
         plocaOdVisokog(z);
         let x = startZida(z);                                         // 7 mm od zida (ili iza spoja ugla)
@@ -612,7 +615,7 @@ function napraviGornji(z, o) {
             const levoU = e.slepoDesno === false, doZida = Math.round((levoU ? e.x : z.duzina - (e.x + e.sirina)) * 10) / 10;
             const w = Math.round((UGAO.gornjiSirina + (doZida > 0 && doZida < 5 ? doZida : 0)) * 10) / 10, dodatak = e.sirina - UGAO.gornjiSirina;
             if (dodatak >= 30 && !levoU) { const g = gornjiEl(o, dodatak, e.x, false); g.zid = z.kljuc; z.gornjiRed.push(g); }
-            z.gornjiRed.push(element({ naziv: `Gornji ugaoni (slepi ugao) ${w}`, vrsta: "Gornji ugaoni – slepi ugao", tip: "GORNJI", sirina: w,
+            if (!(levoU ? z.ugaoGornjiBezP : z.ugaoGornjiBezK)) z.gornjiRed.push(element({ naziv: `Gornji ugaoni (slepi ugao) ${w}`, vrsta: "Gornji ugaoni – slepi ugao", tip: "GORNJI", sirina: w,
                 visina: STANDARD.gornjiVisina, dubina: STANDARD.gornjiDubina, frontCount: 1, slepiUgao: 1, slepoCm: UGAO.gornjiSlepo, shelfCount: policeGornjih(o), ugao: true, slepoDesno: !levoU,
                 led: !!o.led, ledM: o.led ? (w - UGAO.gornjiSlepo) / 100 : 0, x: levoU ? Math.round((e.x + UGAO.gornjiSirina - w) * 10) / 10 : e.x + e.sirina - UGAO.gornjiSirina, zid: z.kljuc }));
             if (dodatak >= 30 && levoU) { const g = gornjiEl(o, dodatak, Math.round((e.x + UGAO.gornjiSirina) * 10) / 10, false); g.zid = z.kljuc; z.gornjiRed.push(g); }
@@ -632,11 +635,11 @@ function napraviGornji(z, o) {
     if (z.pocetakGornji != null && z.donjiRed.length && z.gornjiRed.length && !z.gornjiRed[0].iznadFrizidera) {   // zid B: gornji red počinje 32 cm od ugla
         // Gornji su uvek iste širine kao donji ispod njih (pravilo korisnika); jedino ugao odstupa:
         // između gornjeg slepog ugla (32 cm) i početka donjeg reda (60 cm) ide poseban uski gornji element (deo ugla).
-        const prvi = z.gornjiRed[0], razlika = (z.pocetak || 0) - z.pocetakGornji;
+        const prvi = z.gornjiRed[0], razlika = Math.round(((z.pocetak || 0) - (z.ugaoGornjiBezP ? ZAZOR_ZID : z.pocetakGornji)) * 10) / 10;
         if (razlika > 0 && Math.abs(prvi.x - (z.pocetak || 0)) < 0.5) { const g = gornjiEl(o, razlika, prvi.x - razlika, false); g.zid = z.kljuc; g.uzUgao = true; z.gornjiRed.unshift(g); }
     }
     if ((z.krajGornji || 0) > 0 && z.gornjiRed.length) {                       // isto na desnom kraju (slepi je na sledećem zidu)
-        const p = z.gornjiRed[z.gornjiRed.length - 1], k = p.x + p.sirina, razlika = Math.round((z.krajUgla - z.krajGornji) * 10) / 10;
+        const p = z.gornjiRed[z.gornjiRed.length - 1], k = p.x + p.sirina, razlika = Math.round((z.krajUgla - (z.ugaoGornjiBezK ? ZAZOR_ZID : z.krajGornji)) * 10) / 10;
         if (!p.iznadFrizidera && razlika > 0 && Math.abs(k - krajZida(z)) < 0.5) { const g = gornjiEl(o, razlika, Math.round(k * 10) / 10, false); g.zid = z.kljuc; g.uzUgao = true; z.gornjiRed.push(g); }
     }
     if (o.gornji !== false) okoProzora(z, o);
@@ -645,6 +648,7 @@ function napraviGornji(z, o) {
     podeliSirokeGornje(z, o);
     z.gornjiRed.forEach(g => { g.x0 = Math.round(g.x); });          // položaj pre ručnih širina: ključ za ručne izmene gornjeg
     spojeniGornji(z, o);
+    podeljeniGornji(z, o);
     rucneSirineGornjih(z, o);
 }
 // Spojeni gornji (izbor korisnika, Ctrl + klik ili 🔗 Spoji): o.gornjiSpoj = ["A:123|A:183"] – dva susedna obična gornja postaju jedan (do 1200 mm), ključ ostaje levi
@@ -655,6 +659,23 @@ function spojeniGornji(z, o) {
         if (!L || !D || Math.abs(L.x + L.sirina - D.x) > 0.5 || L.sirina + D.sirina > GORNJI_MAX + 0.05) continue;
         const n = gornjiEl(o, Math.round((L.sirina + D.sirina) * 10) / 10, L.x, false); Object.assign(n, { zid: z.kljuc, x0: L.x0, uzUgao: L.uzUgao || D.uzUgao, doProzora: L.doProzora || D.doProzora, spojen: true });
         z.gornjiRed.splice(z.gornjiRed.indexOf(L), 2, n);
+    }
+}
+// Podeljeni gornji (izbor korisnika, ✂ Podeli na 2 / 3): o.gornjiPodela = { "A:123": 2 } – jedan obični gornji postaje n jednakih (svaki najmanje 400 mm).
+// Prvi deo zadržava ključ (x0), ostali dobijaju ključ "x0_j" da bi im se posle mogle menjati mere.
+export const mozePodelaGornjeg = (g, n) => menjaSirinuGornjeg(g) && g.sirina / n >= GORNJI_MIN - 0.05;
+function podeljeniGornji(z, o) {
+    for (const [kl, n] of Object.entries(o.gornjiPodela || {})) {
+        if (!kl.startsWith(z.kljuc + ":") || !(n >= 2)) continue;
+        const g = z.gornjiRed.find(x => z.kljuc + ":" + x.x0 === kl);
+        if (!g || !mozePodelaGornjeg(g, n)) continue;
+        const delovi = []; let x = g.x;
+        for (let j = 0; j < n; j++) {
+            const w = j === n - 1 ? Math.round((g.x + g.sirina - x) * 10) / 10 : Math.round(g.sirina / n * 10) / 10;
+            const d = gornjiEl(o, w, Math.round(x * 10) / 10, false); Object.assign(d, { zid: z.kljuc, x0: j ? g.x0 + "_" + j : g.x0, uzUgao: g.uzUgao, doProzora: g.doProzora, podeljen: true });
+            delovi.push(d); x += w;
+        }
+        z.gornjiRed.splice(z.gornjiRed.indexOf(g), 1, ...delovi);
     }
 }
 // Ručna širina gornjeg korpusa (izbor korisnika): o.gornjiSirine = { "A:123": 45 } (ključ = zid + položaj pre izmene, cm).

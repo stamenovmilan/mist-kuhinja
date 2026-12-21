@@ -90,6 +90,7 @@ const SLIKE = {
     kuvanje: v => SLIKE.rerna(v),
     mikrotalasna: v => pod + r(18, 3, 22, 36) + (v === "ugradna" || da(v) ? r(21, 9, 16, 8, "#2b2b2b", "#111") + r(33, 10, 3, 6, "#555", "#555") : r(21, 9, 16, 8, DRVO) + t(29, 30, "bez", 6)) + r(21, 20, 16, 9, "#2b2b2b", "#111"),
     mikro: v => SLIKE.mikrotalasna(v),
+    kanta: v => pod + radnaSpreda(4, 56) + donjiSpreda(4, 56) + (da(v) ? r(20, 21, 24, 3, "#5d6167", "#444") + r(21, 24, 22, 14, "#8a8f96", "#555", 'rx="1.5"') + l(26, 27, 26, 35, "#6d7178", 1) + l(32, 27, 32, 35, "#6d7178", 1) + l(38, 27, 38, 35, "#6d7178", 1) : precrtano),   // ugradna kanta za đubre u korpusu sudopere
     popupSuko: v => r(6, 26, 52, 5, RADNA, "#5d6167") + (da(v) ? r(28, 14, 8, 12, "#eee", "#777") + c(32, 19, 2.2, "#ccc", "#777") + p("M32 6 v5 m-2 -2 l2 -3 l2 3", "none", ISTAK, 1.2) : precrtano),
     frizider: v => v === "ugradni" ? r(18, 3, 26, 38) + l(18, 16, 44, 16) + l(40, 7, 40, 12, "#3d2b14", 1.4) + l(40, 20, 40, 28, "#3d2b14", 1.4) + r(15, 3, 3, 38, DRVO) + r(44, 3, 3, 38, DRVO)
         : v === "samostojeci" ? r(20, 4, 22, 37, METAL, "#6d7178", 'rx="2"') + l(20, 17, 42, 17, "#6d7178") + l(38, 8, 38, 13, "#444", 1.4) + l(38, 21, 38, 29, "#444", 1.4)

@@ -17,7 +17,7 @@ const ARTIKLI = {
     s450: ["Šraf 4x50", "Šraf za ivericu 4×50 mm, pocinkovan", "kom"],
     silikon: ["Silikon sanitarni", "Sanitarni silikon protiv buđi, patrona 280–300 ml", "patrona"],
     sudopera: ["Sudopera", "Kuhinjska sudopera, proveriti dimenzije, materijal i broj korita", "kom"],
-    kanta: ["Kanta za đubre", "Ugradna kanta za otpatke za kuhinjski element, proveriti zapreminu", "kom"],
+    kanta: ["Kanta za đubre", "Ugradna kanta za đubre Green-line Slide 12 l, u korpusu sudopere", "kom"],
     zica: ["Žičana korpa za korpus", "Žičana izvlačna korpa za kuhinjski element", "kom"], // + širina elementa (npr. „15 cm“)
     amortizer60: ["Amortizer 60N", "Gasni amortizer za podizna vrata 60 N", "kom"],
     amortizer80: ["Amortizer 80N", "Gasni amortizer za podizna vrata 80 N", "kom"],
