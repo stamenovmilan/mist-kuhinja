@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.94.0";
+const VERZIJA = "1.95.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -5766,7 +5766,13 @@ async function korakDezeniSpoljni(p, deo = "dezeni") {
                     h("option", { value: "" }, "– bez trake –"), ...ponuda.map(o => h("option", { value: o, selected: o === (k[s] || "") }, o))))),
                 h("div", { class: "kroj-ok-red" }, h("button", { class: "kroj-dugme", onclick: () => omot.querySelector(".kroj-ivice").remove() }, "Otkaži"), ok)));
         } }, "✎");
-        const dezenDela = h("button", { class: "kroj-dugme ikona-dugme", "aria-label": "Promeni dezen", title: "Promeni dezen samo za ovaj deo", onclick: () => birac(`${d.naziv}${d.element ? " · " + d.element : ""} (samo ovaj deo)`, [i]) }, "🎨");
+        // 🎨 samo ovaj deo: nude se samo dezeni koji su već u nacrtu (i dodati u paletu u koraku Dezeni) – traženo 21.12.
+        const dezenDela = h("button", { class: "kroj-dugme ikona-dugme", "aria-label": "Promeni dezen", title: "Promeni dezen samo za ovaj deo", onclick: () => {
+            const naslov = `${d.naziv}${d.element ? " · " + d.element : ""}`;
+            const l = otvoriList("🎨 " + naslov + " (samo ovaj deo)",
+                h("p", { class: "opis" }, "Dezeni koji su već u nacrtu. Novi dezen dodaješ u koraku „5. Dezeni“ (＋ Dodaj dezen)."),
+                ...paletaDezena().filter(x => { const vr = q => q && ["R", "C"].includes(q.m) ? "radna" : q && q.m === "H" ? "hdf" : "ploca", sad = dezenPoImenu(d.materijal || "", svi); return !sad || vr(x) === vr(sad); }).map(x => h("div", { class: "izbor-rez" + (dezenPoImenu(d.materijal || "", svi) === x ? " izabran" : ""), onclick: async () => { const n = await promeniDezenDelova(p, [i], x); l.remove(); poruka(n ? `🎨 ${naslov}: ${x.s}` : "Već je taj dezen."); posle(); } },
+                    h("img", { src: x.img || "ikone/logo.png", alt: "" }), h("div", { style: "min-width:0" }, h("b", { style: "font-size:.85rem" }, `${x.s} - ${nazivDezena(x)}`)), h("span", { class: "sitno" }, "Izaberi ›")))); } }, "🎨");
         const obrisi = h("button", { class: "kroj-dugme deo-obrisi ikona-dugme", "aria-label": "Obriši deo", title: "Obriši ovaj deo iz projekta (SketchUp model se ne menja)", onclick: () => {
             const kol = d.kol || 1, ime = d.naziv + (d.element ? " · " + d.element : ""), skini = async n => {
                 (p.obrisaniDelovi = p.obrisaniDelovi || []).push({ ...snimakDela(d), ...(d.raz ? { raz: d.raz } : {}), kol: n, kant: { ...(d.kant || {}) }, datum: new Date().toISOString() });
