@@ -34,7 +34,7 @@ export function trakeDezena(d, cene = {}) {
     if (!d || !d.s || d.m === "H" || /\bHDF\b/i.test(d.n || "") || (d.d && d.d <= 5)) return [];   // HDF 3 mm (leđa) nema traka
     const iz = (v, sir, deb, rez) => { const l = (d.trake || []).filter(t => t.v === v && Math.abs((t.sir || 22) - sir) <= 2);
         return (l.find(t => Math.abs((t.deb ?? deb) - deb) < 0.3) || l[0] || {}).c || rez; };
-    return [["PVC", 0.5, 22, Number(cene.pvc) || 100], ["ABS", 1, 22, Number(cene.abs122) || 150], ["ABS", 2, 22, Number(cene.abs) || 200], ["ABS", 2, 42, Number(cene.abs242) || 400]]   /* ABS 1/22 dodata 21.12. */
+    return [["PVC", 0.5, 22, Number(cene.pvc) || 100], ["ABS", 2, 22, Number(cene.abs) || 200], ["ABS", 2, 42, Number(cene.abs242) || 400], ["ABS", 1, 22, Number(cene.abs122) || 150]]   /* ABS 1/22 (21.12.) – poslednja, da frontovi i dalje dobijaju ABS 2/22 */
         .map(([vrsta, debljina, sirina, rez]) => ({ ime: `${d.s} ${vrsta} ${debljina}/${sirina}`, vrsta, debljina, sirina, rolna: 50, cena: iz(vrsta, sirina, debljina, rez), sifra: d.s }));
 }
 export function modelKuhinje(plan, mat, ceneKanta = {}) {
@@ -301,7 +301,7 @@ export function materijaliIKantovi(elementi, mat, ceneKanta = {}) {
     const kantovi = {}, dodajKant = (ime, o) => { if (ime && !kantovi[ime]) kantovi[ime] = o; return ime; };
     // traka iz baze (tačan naziv iz .skm), a ako dezen u bazi nema takvu traku – stari naziv „PVC <šifra> <dezen>“
     const kantU = (d, vrsta, sirina, cena, rezerva) => {                 // samo tri trake po dezenu (trakeDezena), bez dezena – rezervni naziv
-        const t = trakeDezena(d, cK).find(x => x.vrsta === vrsta && x.sirina === sirina);
+        const t = trakeDezena(d, cK).find(x => x.vrsta === vrsta && x.sirina === sirina && x.debljina === (vrsta === "PVC" ? 0.5 : 2));   // osnovne trake: PVC 0,5 i ABS 2 (ABS 1/22 samo kad se izabere)
         if (t) return dodajKant(t.ime, { vrsta, debljina: t.debljina, sirina, rolna: t.rolna, cena: t.cena, sifra: t.sifra, dezen: d && (d.s || d.sifra), slika: slikaD(d) });
         return dodajKant(rezerva, { vrsta, debljina: vrsta === "PVC" ? 0.5 : 2, sirina, rolna: 50, cena });
     };

@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.87.1";
+const VERZIJA = "1.88.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -2618,6 +2618,47 @@ async function korakDezeni(p) {
     const naslovMreze = h("h2", { style: "display:none" });
     const pregled = h("div", { class: "crtez rasiri" });
     const listaPloca = h("div");
+    // kao kod projekta iz SketchUp-a (traženo 21.12.): paleta dezena i traka projekta (＋ Dodaj) i promena dezena / traka po grupi – nudi se samo iz palete
+    function paletaIGrupe(model) {
+        const dz = p.dezeni; dz.paleta = dz.paleta || []; dz.paletaTrake = dz.paletaTrake || [];
+        const ploce = kljuceviPloca(model.elementi).filter(x => !/okov|šarka|ručica|nogica|klizač/i.test(x.d.naziv));
+        const mm = materijal(p, baza), vid = new Set(), paletaD = [];
+        for (const d of [mm.front, mm.gornji, mm.korpus, mm.deko, mm.dekoGornji, mm.radna, mm.obloga, ...dz.paleta]) if (d && d.s && !vid.has(d.s + d.m)) { vid.add(d.s + d.m); paletaD.push(nadji(d) || d); }
+        const trU = new Set(); for (const x of ploce) for (const k of Object.values(x.d.kant || {})) if (k) trU.add(k); for (const k of dz.paletaTrake) trU.add(k);
+        const paletaT = [...trU].sort();
+        const GR = [["front", "Frontovi donji", "front"], ["frontGornji", "Frontovi gornji", "gornji"], ["korpus", "Korpus", "korpus"], ["deko", "Deko donji (maske, lajsne, cokla)", null], ["dekoGornji", "Deko gornji", null], ["radna", "Radna ploča", "radna"], ["obloga", "Obloga zida", "obloga"], ["hdf", "Leđa (HDF)", null]];
+        const jeBoks = x => /boks/i.test(x.el.naziv || "");
+        const grupe = [...GR.map(([mat, naslov, kljuc]) => [naslov, kljuc, ploce.filter(x => x.d.mat === mat && !jeBoks(x))]),
+            ["Boksevi – frontovi", "boksevi", ploce.filter(x => jeBoks(x) && /front|klapn/i.test(x.d.mat + " " + x.d.naziv))], ["Boksevi – korpus", null, ploce.filter(x => jeBoks(x) && !/front|klapn/i.test(x.d.mat + " " + x.d.naziv))]].filter(([, , l]) => l.length);
+        const promeni = (naslov, kljuc, l) => {
+            const tr = new Map(); for (const x of l) for (const k of Object.values(x.d.kant || {})) if (k) tr.set(k, (tr.get(k) || 0) + 1);
+            const lista = otvoriList("🎨 " + naslov,
+                h("p", { class: "opis" }, `Menja se samo ova grupa (${l.length} ploča). Nude se dezeni i trake iz projekta (iznad „＋ Dodaj dezen / traku“ dodaje nove).`),
+                h("h3", { class: "pitanje-naslov" }, "Dezen"),
+                kljuc === "boksevi" ? h("div", { class: "cipovi" }, ...[["gornji", "kao gornji frontovi"], ["donji", "kao donji frontovi"]].map(([v, t]) => h("button", { class: "cip" + ((dz.boksevi || "gornji") === v ? " aktivan" : ""), onclick: () => { dz.boksevi = v; if (dz.tip !== "dvobojna") dz.tip = "dvobojna"; lista.remove(); sacuvaj(); crtaj(); } }, t)))
+                : !kljuc ? h("p", { class: "sitno" }, "Dezen ove grupe prati frontove (izbor iznad: Jednobojna / Dvobojna, Deko donji / gornji).")
+                : h("div", {}, ...paletaD.filter(d => (kljuc === "radna") === ["R", "C"].includes(d.m)).map(d => h("div", { class: "izbor-rez", onclick: () => { dz[kljuc] = { s: d.s, m: d.m }; if (kljuc === "gornji") dz.tip = "dvobojna"; lista.remove(); sacuvaj(); crtaj(); poruka(`🎨 ${naslov}: ${d.s}`); } },
+                    h("img", { src: d.img || "ikone/logo.png", alt: "" }), h("div", { style: "min-width:0" }, h("b", { style: "font-size:.85rem" }, `${d.s} - ${nazivDezena(d)}`)), h("span", { class: "sitno" }, "Izaberi ›")))),
+                h("h3", { class: "pitanje-naslov" }, "Trake ove grupe"),
+                ...(tr.size ? [...tr].map(([stara, n]) => h("div", { class: "deko-red" }, h("span", { class: "sitno" }, `${stara} · ${n} ivica →`),
+                    ...paletaT.filter(k => k !== stara).map(k => h("button", { class: "cip", onclick: async () => {
+                        p.kantIzmene = p.kantIzmene || {}; let n2 = 0;
+                        for (const x of l) { const nk = { ...(x.d.kant || {}) }; let ima = false; for (const s of Object.keys(nk)) if (nk[s] === stara) { nk[s] = k; ima = true; } if (ima) { p.kantIzmene[x.kljuc] = { kant: nk, kantovi: {} }; n2++; } }
+                        await projekti.sacuvaj(p); lista.remove(); poruka(`🎗 ${naslov}: ${stara} → ${k} (${n2} ploča)`); crtajPloce(); } }, k))))
+                    : [h("p", { class: "sitno" }, "Ova grupa nema traka.")]));
+        };
+        return [h("section", { class: "karta" }, h("h2", {}, "🎨 Dezeni i trake u projektu"),
+                ...paletaD.map(d => h("div", { class: "el-red" }, h("img", { src: d.img || "ikone/logo.png", alt: "", style: "width:28px;height:28px;border-radius:4px;object-fit:cover" }), h("span", { style: "flex:1" }, `${d.s} - ${nazivDezena(d)}` + (dz.paleta.some(x => x.s === d.s && x.m === d.m) ? " (dodato)" : "")),
+                    dz.paleta.some(x => x.s === d.s && x.m === d.m) ? h("button", { class: "kroj-dugme", onclick: () => { dz.paleta = dz.paleta.filter(x => !(x.s === d.s && x.m === d.m)); sacuvaj(); crtaj(); } }, "🗑") : null)),
+                h("p", { class: "sitno" }, "Trake: " + (paletaT.join(" · ") || "–")),
+                h("div", { class: "red" },
+                    h("button", { onclick: () => { const l2 = otvoriList("＋ Dodaj dezen u projekat", biracDezena({ svi, naIzbor: d => { if (!dz.paleta.some(x => x.s === d.s && x.m === d.m)) dz.paleta.push({ s: d.s, m: d.m }); l2.remove(); sacuvaj(); crtaj(); poruka(`＋ ${d.s} je u paleti – izaberi ga u „Promeni ›“ grupe.`); } })); } }, "＋ Dodaj dezen"),
+                    h("button", { onclick: () => { const st = { vrsta: "ABS 2/22" }, vr = h("div", { class: "cipovi" }), crtajV = () => vr.replaceChildren(...["PVC 0.5/22", "ABS 1/22", "ABS 2/22", "ABS 2/42"].map(t => h("button", { class: "cip" + (st.vrsta === t ? " aktivan" : ""), onclick: () => { st.vrsta = t; crtajV(); } }, t))); crtajV();
+                        const l2 = otvoriList("＋ Dodaj traku u projekat", h("p", { class: "opis" }, "Izaberi vrstu trake, pa dezen trake."), vr, biracDezena({ svi, naIzbor: d => { const ime = novaTrakaZa(st.vrsta, d); if (!dz.paletaTrake.includes(ime)) dz.paletaTrake.push(ime); l2.remove(); sacuvaj(); crtaj(); poruka(`＋ ${ime} je u paleti.`); } })); } }, "＋ Dodaj traku"))),
+            h("section", { class: "karta" }, h("h2", {}, "🎨 Dezeni i pregled – po grupi"),
+                ...grupe.map(([naslov, kljuc, l]) => { const mt = (model.materijali || {})[l[0].d.mat] || {};
+                    return h("div", { class: "izbor-rez", onclick: () => promeni(naslov, kljuc, l) }, h("div", { style: "min-width:0" }, h("b", { style: "font-size:.85rem" }, naslov), h("span", { class: "sitno", style: "display:block" }, `${mt.sifra ? mt.sifra + " - " + (mt.naziv || "") : ""} · ${l.length} ploča`)), h("span", { class: "sitno" }, "Promeni ›")); }))];
+    }
     // ploče po dezenu i kant (iz modela kuhinje): oblačić sa korpusom, korpus se obeleži na nacrtu, ✎ Trake menja kant te ploče
     async function crtajPloce() {
         try { const { modelKuhinje } = await import("./model3d.js");
@@ -2625,7 +2666,7 @@ async function korakDezeni(p) {
             const sek = listaPlocaModela(model, { svi, kupac: () => kupacPlana(planProjekta(p), materijal(p, baza), p.naziv), izmene: p.kantIzmene || {},
                 izmeni: async (kl, v) => { p.kantIzmene = p.kantIzmene || {}; if (v) p.kantIzmene[kl] = v; else delete p.kantIzmene[kl]; await projekti.sacuvaj(p); if (!v) crtajPloce(); },
                 naSkici: x => plocaModelaNaCrtezu(pregled, x, model, { projZa: projNacrta }) });
-            listaPloca.replaceChildren(...[sek].filter(Boolean));
+            listaPloca.replaceChildren(...paletaIGrupe(model), ...[sek].filter(Boolean));   // paleta i grupe kao kod SketchUp projekta (21.12.)
         } catch (e) { listaPloca.replaceChildren(); }
     }
     crtaj();
@@ -3602,7 +3643,8 @@ async function korakPredlog(p, sl, deo = "raspored") {
                 (async () => { try { const baza = await dezeni(), { modelKuhinje } = await import("./model3d.js");
                     const model = primeniKantIzmene(modelKuhinje(planProjekta(p), materijal(p, baza), obracunIzPodesavanja().kant || {}), p.kantIzmene);
                     const sek = listaPlocaModela(model, { svi: baza.dezeni, kupac: () => kupacPlana(planProjekta(p), materijal(p, baza), p.naziv), izmene: p.kantIzmene || {},
-                        izmeni: async (kl, v) => { p.kantIzmene = p.kantIzmene || {}; if (v) p.kantIzmene[kl] = v; else delete p.kantIzmene[kl]; await projekti.sacuvaj(p); preracunaj(); } });
+                        izmeni: async (kl, v) => { p.kantIzmene = p.kantIzmene || {}; if (v) p.kantIzmene[kl] = v; else delete p.kantIzmene[kl]; await projekti.sacuvaj(p); preracunaj(); },
+                        naSkici: x => { const kont = document.querySelector(".crtez-omot .crtez.rasiri"), s = kont && kont.querySelector("svg"); if (s && [...document.querySelectorAll(".crtez-omot .pogledi .cip.aktivan")].some(b => /Skica 3D/.test(b.textContent))) plocaModelaNaCrtezu(kont, x, model, { projZa: projNacrta }); } });   // ploča istaknuta na „Skica 3D“ (kao kod SketchUp projekta)
                     if (sek) omot.replaceChildren(sek); } catch (e) { } })();
                 return omot; })());
     }

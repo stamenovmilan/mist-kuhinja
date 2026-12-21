@@ -1806,12 +1806,21 @@ Nova verzija je učitana (restart nije potreban).")
       mx = (0..2).map { |a| telo.map { |l| l[:max][a] }.max }
       fr = ls.select { |l| l[:vrsta] == :front }
       le = ls.select { |l| l[:vrsta] == :ledja }
-      sred = (mn[1] + mx[1]) / 2.0
-      cy = ->(x) { x.sum { |l| l[:min][1] + l[:max][1] } / 2.0 / x.size }
+      # prednja strana = strana sa frontovima (gledano spreda), bez obzira kako su ose komponente (izbor korisnika 21.12.):
+      # dubina je vodoravna osa po kojoj su frontovi (ili leđa) najtanji, širina je druga vodoravna osa
+      izvor = fr.empty? ? le : fr
+      osa_d = 1
+      unless izvor.empty?
+        tanke = izvor.map { |l| [0, 1].min_by { |a| l[:max][a] - l[:min][a] } }
+        osa_d = tanke.count(0) > tanke.count(1) ? 0 : 1
+      end
+      osa_s = 1 - osa_d
+      sred = (mn[osa_d] + mx[osa_d]) / 2.0
+      cy = ->(x) { x.sum { |l| l[:min][osa_d] + l[:max][osa_d] } / 2.0 / x.size }
       napred = if !fr.empty? then cy.(fr) >= sred ? :max : :min
                elsif !le.empty? then cy.(le) >= sred ? :min : :max
                else :max end
-      { listovi: ls, min: mn, max: mx, napred: napred, frontovi: fr, ledja: le }
+      { listovi: ls, min: mn, max: mx, napred: napred, frontovi: fr, ledja: le, osa_d: osa_d, osa_s: osa_s }
     end
 
     # mere za prozor: korpus (bez fronta i leđa), frontovi i leđa (širina × visina, isti zajedno), u mm
@@ -1822,13 +1831,14 @@ Nova verzija je učitana (restart nije potreban).")
         g = Hash.new(0)
         ls.each do |l|
           dim = (0..2).map { |a| l[:max][a] - l[:min][a] }
-          g[[mm.(dim[0]), mm.(dim[2]), mm.(dim[debljina_osa])]] += 1
+          g[[mm.(dim[p[:osa_s]]), mm.(dim[2]), mm.(dim[debljina_osa])]] += 1
         end
         g.map { |(s, v, d), n| { "s" => s, "v" => v, "d" => d, "kom" => n } }
       end
       ime = k.name.to_s.empty? ? k.definition.name.to_s : k.name.to_s
-      { "naziv" => ime, "sirina" => mm.(p[:max][0] - p[:min][0]), "visina" => mm.(p[:max][2] - p[:min][2]), "dubina" => mm.(p[:max][1] - p[:min][1]),
-        "frontovi" => spisak.(p[:frontovi], 1), "ledja" => spisak.(p[:ledja], 1), "delova" => p[:listovi].size }
+      os, od = p[:osa_s], p[:osa_d]
+      { "naziv" => ime, "sirina" => mm.(p[:max][os] - p[:min][os]), "visina" => mm.(p[:max][2] - p[:min][2]), "dubina" => mm.(p[:max][od] - p[:min][od]),
+        "frontovi" => spisak.(p[:frontovi], od), "ledja" => spisak.(p[:ledja], od), "delova" => p[:listovi].size }
     end
 
     # nova koordinata duž jedne ose: blizu ivice → ide sa ivicom; unutra → srazmerno (grupe bliskih ivica zajedno); sidro: koja strana ostaje
@@ -1902,11 +1912,15 @@ Nova verzija je učitana (restart nije potreban).")
       jedinstveni_kontejneri(k.definition.entities)
       p = podaci_mera(k)
       ls = p[:listovi]
-      levo = p[:napred] == :max ? :max : :min                       # gledano spreda: leva strana korpusa
-      sidra = [{ "levo" => levo, "desno" => (levo == :max ? :min : :max), "sredina" => :sredina }[j["sidroS"].to_s] || levo,
-               p[:napred] == :max ? :min : :max,                      # dubina: strana uz zid ostaje, front ide napred / nazad
-               j["sidroV"].to_s == "gore" ? :max : :min]
-      nove = [j["sirina"], j["dubina"], j["visina"]].map { |v| v.to_f > 0 ? v.to_f.mm : nil }
+      os, od = p[:osa_s], p[:osa_d]                                 # širina i dubina po frontovima (ne po osama komponente)
+      # gledano spreda (stojiš ispred frontova): leva strana korpusa
+      levo = if od == 1 then (p[:napred] == :max ? :max : :min) else (p[:napred] == :max ? :min : :max) end
+      sidra = Array.new(3)
+      sidra[os] = { "levo" => levo, "desno" => (levo == :max ? :min : :max), "sredina" => :sredina }[j["sidroS"].to_s] || levo
+      sidra[od] = p[:napred] == :max ? :min : :max                  # dubina: strana uz zid ostaje, front ide napred / nazad
+      sidra[2] = j["sidroV"].to_s == "gore" ? :max : :min
+      nove = Array.new(3)
+      nove[os], nove[od], nove[2] = [j["sirina"], j["dubina"], j["visina"]].map { |v| v.to_f > 0 ? v.to_f.mm : nil }
       nmin = ls.map { |l| l[:min].dup }
       nmax = ls.map { |l| l[:max].dup }
       promena = false
