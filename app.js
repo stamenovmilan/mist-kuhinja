@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.82.5";
+const VERZIJA = "1.82.6";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -2303,10 +2303,10 @@ async function slikaKupca(iz, opcije) {
     const [{ prikazKupca }, { slikaIzBloba }] = await Promise.all([import("./kupac3d.js"), import("./izvestaj.js")]), dpr = Math.min(2, window.devicePixelRatio || 1);
     const okvir = h("div", { style: `position:fixed;left:-10000px;top:0;width:${1800 / dpr}px;height:${1150 / dpr}px;display:flex;pointer-events:none` }), el = prikazKupca(iz.podaci, { dezenZa: iz.dezenZa, ...opcije });
     okvir.append(el); document.body.append(okvir);
-    try { const b = await el.k3.gotovaSlika(); return b ? await slikaIzBloba(b) : null; } finally { el.k3.zatvori(); okvir.remove(); }
+    try { const b = await el.k3.gotovaSlika({ sOznakama: !!opcije.oznake }); return b ? await slikaIzBloba(b) : null; } finally { el.k3.zatvori(); okvir.remove(); }
 }
 // model aplikacije (kuhinja ili garderober) za kupca; plan daje uređaje, prozore i pločice
-async function kupacModela(model, { plan = null, m = {}, naziv = "", visina = 0, samoSlika = false } = {}) {
+async function kupacModela(model, { plan = null, m = {}, naziv = "", visina = 0, samoSlika = false, oznake = false } = {}) {
     const [b, { osaGoda, TABLA }, { STANDARD }] = await Promise.all([dezeni(), import("./model3d.js"), import("./plan.js")]), iz = izvor3dModela(model, b.dezeni), zid = new Map(iz.podaci.grupe.map(g => [g.id, (model.zidovi || []).find(z => z.kljuc === g.el.zid)]));
     const god = x => { const q = x.src.box, z = zid.get(x.g); if (!q || !z) return null; const dim = [q[1] - q[0], q[3] - q[2], q[5] - q[4]], deb = dim.indexOf(Math.min(...dim)); let o = osaGoda(x.src, dim);   // isti pravac goda kao u krojnoj listi
         const dr = [0, 1, 2].find(i => i !== o && i !== deb); if (x.src.mat !== "radna" && (dim[o] > TABLA[0] || dim[dr] > TABLA[1]) && dim[dr] <= TABLA[0] && dim[o] <= TABLA[1]) o = dr;   // ne staje na tablu: okrenut, kao u listi
@@ -2315,9 +2315,9 @@ async function kupacModela(model, { plan = null, m = {}, naziv = "", visina = 0,
     const plocice = gar || m.obloga ? null : (model.zidovi || []).flatMap(z => { const r = model.elementi.filter(e => e.zid === z.kljuc).flatMap(e => e.delovi.filter(d => /^radna/.test(d.mat) && d.box).map(d => [e.x + d.box[0], e.x + d.box[1], d.box[5]])); if (!r.length) return [];
         const ugao = s => model.zidovi.some(w => w !== z && (w.normala[0] * z.pravac[0] + w.normala[1] * z.pravac[1]) * s > 0.9), od = Math.min(...r.map(q => q[0])), kraj = Math.max(...r.map(q => q[1]));   // pločice idu do samog ugla
         return [{ zid: z.kljuc, od: ugao(1) && od < 75 ? 0 : od, do: ugao(-1) && z.duzina - kraj < 75 ? z.duzina : kraj, z0: Math.max(...r.map(q => q[2])), z1: GDNO, deb: STANDARD.plociceIza || 0.8 }]; });
-    return otvoriKupca(iz, { naziv, samoSlika, godPloce: god, plan: gar ? null : plan, prostor: { zidovi: model.zidovi, visina: visina || o.visinaProstora || 260, prozori: o.prozori || [], plocice }, rucke: !(plan && (plan.opcije || {}).rucice === false) });
+    return otvoriKupca(iz, { naziv, samoSlika, oznake, godPloce: god, plan: gar ? null : plan, prostor: { zidovi: model.zidovi, visina: visina || o.visinaProstora || 260, prozori: o.prozori || [], plocice }, rucke: !(plan && (plan.opcije || {}).rucice === false) });
 }
-const kupacPlana = async (plan, m, naziv, samoSlika = false) => { try { const { modelKuhinje } = await import("./model3d.js"); return await kupacModela(modelKuhinje(plan, m, obracunIzPodesavanja().kant || {}), { plan, m, naziv, samoSlika }); } catch (e) { console.error(e); if (samoSlika) return null; poruka("Prikaz za kupca: prvo izaberite raspored."); } };
+const kupacPlana = async (plan, m, naziv, samoSlika = false) => { try { const { modelKuhinje } = await import("./model3d.js"); return await kupacModela(modelKuhinje(plan, m, obracunIzPodesavanja().kant || {}), { plan, m, naziv, samoSlika, oznake: samoSlika }); } catch (e) { console.error(e); if (samoSlika) return null; poruka("Prikaz za kupca: prvo izaberite raspored."); } };
 // projekat iz SketchUp-a: prostor (zidovi, prozori, pločice) je iz modela; ručke se vide samo ako su nacrtane u modelu, inače se mogu uključiti dugmetom „Ručke“
 const NIJE_NAMESTAJ = /plo[čc]ic|keramik|\btile|^prozor|^window|^zid(ovi)?\b|^wall|^pod$|^plafon$/i, JE_RUCKA = /^(ru[čc]k|ru[čc]ic|handle|knob)/i;
 async function kupacSkice(p, samoSlika = false) {

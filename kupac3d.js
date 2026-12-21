@@ -82,23 +82,24 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
 
     // ---------- uređaji ----------
     const crta = (P, a0, a1, b, z, m = MAT.celik, r = 0.6, pokret = null) => { const t = telo(m, { pokret }); cev(t, [P(a0, b, z), P(a1, b, z)], r); for (const a of [a0 + 1.5, a1 - 1.5]) cev(t, [P(a, b - 3.2, z), P(a, b, z)], r * 0.7); };
-    const rerna = (P, a0, a1, bf, z0, z1) => {
+    const oznake = [], oznaci = (naziv, tacka) => { if (!oznake.some(o => o.naziv === naziv && Math.hypot(...o.tacka.map((v, i) => v - tacka[i])) < 40)) oznake.push({ naziv, tacka }); };   // natpisi ugradnih elemenata na slici za ponudu
+    const rerna = (P, a0, a1, bf, z0, z1) => { oznaci("Rerna", P((a0 + a1) / 2, bf, (z0 + z1) / 2));
         kutija(telo(MAT.crnoStaklo), P, a0 + 0.3, a1 - 0.3, bf - 2, bf, z0 + 0.3, z1 - 10.6); kutija(telo(MAT.celik), P, a0 + 0.3, a1 - 0.3, bf - 2, bf, z1 - 10.2, z1 - 0.3);
         kutija(telo(MAT.tamno), P, a0 + 0.2, a1 - 0.2, bf - 48, bf - 2, z0 + 0.2, z1 - 0.2);
         const s = (a0 + a1) / 2; kutija(telo(MAT.crnoStaklo), P, s - 7, s + 7, bf, bf + 0.15, z1 - 7.6, z1 - 3); kutija(telo(MAT.lampa), P, s - 3, s + 3, bf + 0.15, bf + 0.2, z1 - 5.8, z1 - 4.8);
         for (const a of [s - 18, s + 18]) cev(telo(MAT.tamno), [P(a, bf, z1 - 5.3), P(a, bf + 2.2, z1 - 5.3)], 2);
         crta(P, a0 + 6, a1 - 6, bf + 3.4, z1 - 14.5);
     };
-    const mikrotalasna = (P, a0, a1, bf, z0, z1) => {
+    const mikrotalasna = (P, a0, a1, bf, z0, z1) => { oznaci("Mikrotalasna", P((a0 + a1) / 2, bf, (z0 + z1) / 2));
         kutija(telo(MAT.tamno), P, a0 + 0.2, a1 - 0.2, bf - 36, bf - 2, z0 + 0.2, z1 - 0.2); kutija(telo(MAT.crnoStaklo), P, a0 + 0.3, a1 - 13, bf - 2, bf, z0 + 0.3, z1 - 0.3);
         kutija(telo(MAT.celik), P, a1 - 12.7, a1 - 0.3, bf - 2, bf, z0 + 0.3, z1 - 0.3); kutija(telo(MAT.crnoStaklo), P, a1 - 11, a1 - 2, bf, bf + 0.15, z1 - 8, z1 - 3.5);
         cev(telo(MAT.tamno), [P(a1 - 6.5, bf, (z0 + z1) / 2 - 2), P(a1 - 6.5, bf + 2, (z0 + z1) / 2 - 2)], 2.2);
     };
-    const ploca = (P, s, b, z, mala, ind) => {
+    const ploca = (P, s, b, z, mala, ind) => { oznaci("Ploča za kuvanje", P(s, b + 25, z));
         const w = mala ? 30 : 58, t = telo(MAT.crnoStaklo); kutija(t, P, s - w / 2, s + w / 2, b, b + 51, z, z + 0.5);
         lice(telo({ slika: () => slikaPloce(mala, ind), vel: [1, 1], sjaj: 0.9, kljuc: `ploca${mala}${ind}` }), [P(s - w / 2, b + 51, z + 0.53), P(s + w / 2, b + 51, z + 0.53), P(s + w / 2, b, z + 0.53), P(s - w / 2, b, z + 0.53)], [0, 0, 1], [[0, 1], [1, 1], [1, 0], [0, 0]]);
     };
-    const sudopera = (P, u, f, s, w, b0, z, pl) => {
+    const sudopera = (P, u, f, s, w, b0, z, pl) => { oznaci("Sudopera", P(s, b0 + 21, z));
         const a0 = s - w / 2, a1 = s + w / 2, b1 = b0 + 42, dno = z - 17, ob = telo(MAT.celik), k = telo(MAT.korito);
         if (!rupe.has(pl.x)) rupe.set(pl.x, []); rupe.get(pl.x).push({ c: P(s, (b0 + b1) / 2, z), u, f, w: w / 2, d: 21 });
         for (const [x0, x1, y0, y1] of [[a0 - 1.2, a1 + 1.2, b0 - 1.2, b0], [a0 - 1.2, a1 + 1.2, b1, b1 + 1.2], [a0 - 1.2, a0, b0, b1], [a1, a1 + 1.2, b0, b1]]) kutija(ob, P, x0, x1, y0, y1, z, z + 0.3);
@@ -111,9 +112,9 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
         const h = telo(MAT.hrom), b = b0 - 3.2, luk = Array.from({ length: 9 }, (_, i) => { const q = Math.PI * i / 8; return P(s, b + 8 - 8 * Math.cos(q), z + 26 + 8 * Math.sin(q)); });
         cev(h, [P(s, b, z), P(s, b, z + 1)], 2.5); cev(h, [P(s, b, z), P(s, b, z + 26), ...luk.slice(1), P(s, b + 16, z + 20)], 1.1); cev(h, [P(s + 1, b, z + 6), P(s + 7, b, z + 8.5)], 0.6);
     };
-    const aspirator = (P, a0, a1, b0, b1, z) => { kutija(telo(MAT.celik), P, a0 + 0.3, a1 - 0.3, b0 + 2, b1, z - 3.6, z - 0.1); kutija(telo(MAT.celik), P, a0 + 0.3, a1 - 0.3, b1, b1 + 1.6, z - 3.6, z + 1.2);
+    const aspirator = (P, a0, a1, b0, b1, z) => { oznaci("Aspirator", P((a0 + a1) / 2, b1, z - 2)); kutija(telo(MAT.celik), P, a0 + 0.3, a1 - 0.3, b0 + 2, b1, z - 3.6, z - 0.1); kutija(telo(MAT.celik), P, a0 + 0.3, a1 - 0.3, b1, b1 + 1.6, z - 3.6, z + 1.2);
         for (const q of [0.3, 0.7]) { const a = a0 + (a1 - a0) * q; kutija(telo(MAT.lampa), P, a - 3, a + 3, b1 - 8, b1 - 4, z - 3.75, z - 3.6); } };
-    const frizider = (P, a0, a1, b0, b1, z1) => { const zs = z1 * 0.38; kutija(telo(MAT.tamno), P, a0 + 0.4, a1 - 0.4, b0, b1 - 1, 0, 3); kutija(telo(MAT.celik), P, a0, a1, b0, b1 - 6.2, 3, z1);
+    const frizider = (P, a0, a1, b0, b1, z1) => { oznaci("Frižider", P((a0 + a1) / 2, b1, z1 * 0.6)); const zs = z1 * 0.38; kutija(telo(MAT.tamno), P, a0 + 0.4, a1 - 0.4, b0, b1 - 1, 0, 3); kutija(telo(MAT.celik), P, a0, a1, b0, b1 - 6.2, 3, z1);
         for (const [x, y] of [[3, zs - 0.3], [zs + 0.3, z1]]) kutija(telo(MAT.celik), P, a0, a1, b1 - 5.8, b1, x, y);
         for (const [x, y] of [[zs - 32, zs - 5], [zs + 5, zs + 45]]) { const t = telo(MAT.hrom); cev(t, [P(a0 + 4, b1 + 3.2, x), P(a0 + 4, b1 + 3.2, y)], 0.7); for (const q of [x + 2, y - 2]) cev(t, [P(a0 + 4, b1, q), P(a0 + 4, b1 + 3.2, q)], 0.5); } };
 
@@ -158,6 +159,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
     const planU = plan || uredjajiPlan;
     if (planU && (izModela || prostor && prostor.zidovi)) for (const z of planU.zidovi || []) { const P = zidPo(z.kljuc); if (!P) continue;
         for (const e of z.donjiRed || []) { const x0 = e.x + 0.5, x1 = e.x + e.sirina - 0.5, c = (x0 + x1) / 2;
+            if (e.masina && !e.samostojeca) oznaci("Mašina za sudove", P((x0 + x1) / 2, 58, 45));
             if (e.sporet) { kutija(telo(MAT.uredjaj), P, x0, x1, 3, 58, 0, 85); rerna(P, x0, x1, 60, 14, 84); ploca(P, c, 5, 85, false, ind); }
             else if (e.prazno && /frižider/i.test(e.naziv || "")) { const w2 = Math.min(60, e.sirina - 3.6); frizider(P, c - w2 / 2, c + w2 / 2, 3, 66, 186); }
             else if (e.masina && e.samostojeca) { kutija(telo(MAT.uredjaj), P, x0, x1, 3, 60, 1, 84); kutija(telo(MAT.tamno), P, x0 + 2, x1 - 2, 60, 60.2, 74, 81); crta(P, x0 + 12, x1 - 12, 62.5, 70); }
@@ -251,7 +253,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
     const R = Math.max(X1 - X0, Y1 - Y0, 200); lice(telo(MAT.pod, { senka: false }), [[X0 - R * 4, Y0 - R * 4, dno], [X1 + R * 4, Y0 - R * 4, dno], [X1 + R * 4, Y1 + R * 4, dno], [X0 - R * 4, Y1 + R * 4, dno]], [1, 0, 0]);
     for (const t of tela) if (t.zid) t.n = t.zid.n;
     const levo = zidovi.some(w => w.n[0] > 0.7), desno = zidovi.some(w => w.n[0] < -0.7);
-    return { tela, pokreti, zidovi, tacke, ok: [X0, X1, Y0, Y1, dno, Z1], yaw: levo && desno ? 0.12 : desno ? -0.55 : 0.55 };
+    return { tela, pokreti, zidovi, tacke, oznake, ok: [X0, X1, Y0, Y1, dno, Z1], yaw: levo && desno ? 0.12 : desno ? -0.55 : 0.55 };
 }
 
 // ---------- crtanje ----------
@@ -437,11 +439,30 @@ export function prikazKupca(podaci, opcije = {}) {
     const bO = dug("🚪 Otvori sve", "Otvori ili zatvori sva vrata i fioke", () => otvoriSve(!otvoreno())), bR = dug("Ručke", "Prikaži ili sakrij ručke", () => { S.rucke = !S.rucke; S.slozi = true; javi(); iznova(); }), bZ = dug("Zidovi", "Prikaži ili sakrij zidove", () => { S.bezZidova = !S.bezZidova; javi(); iznova(); });
     const javi = () => { bO.textContent = otvoreno() ? "🚪 Zatvori sve" : "🚪 Otvori sve"; bO.classList.toggle("aktivan", otvoreno()); bR.classList.toggle("aktivan", S.rucke); bZ.classList.toggle("aktivan", !S.bezZidova); };
     const slika = () => new Promise(ok => platno.toBlob(ok, "image/jpeg", 0.93));
+    // ponuda: natpis sa linijom do svakog ugradnog elementa (izbor korisnika 21.12., opcija B)
+    const slikaSaOznakama = () => { const K = kamera(), W = platno.width, H = platno.height;
+        const ekran = t => { const v = [...t, 1], q = [0, 1, 2, 3].map(i => v.reduce((s, x, k) => s + K.M[k * 4 + i] * x, 0)); return q[3] > 0 ? [(q[0] / q[3] + 1) / 2 * W, (1 - q[1] / q[3]) / 2 * H] : null; };
+        const ok = sc.tacke.map(ekran).filter(Boolean), bx = [Math.min(...ok.map(q => q[0])), Math.max(...ok.map(q => q[0]))], sred = (bx[0] + bx[1]) / 2;   // gde je nameštaj na slici
+        const ek = sc.oznake.map(o => { const q = ekran(o.tacka); return q && q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < H ? { ...o, x: q[0], y: q[1] } : null; }).filter(Boolean).sort((a, b) => a.y - b.y);
+        const fs = Math.round(H / 34), pad = fs * 0.45, h = fs + pad * 1.4, raz = fs, mer = document.createElement("canvas").getContext("2d"); mer.font = `700 ${fs}px Segoe UI, Arial, sans-serif`;
+        for (const o of ek) { o.w = mer.measureText(o.naziv).width + pad * 2; o.levo = o.x < sred; }
+        const sir = s => Math.max(0, ...ek.filter(o => o.levo === s).map(o => o.w));
+        const dodL = Math.max(0, Math.ceil(sir(true) + raz * 2 - Math.max(0, bx[0]))), dodD = Math.max(0, Math.ceil(sir(false) + raz * 2 - Math.max(0, W - bx[1])));   // pravilo korisnika: natpisi ne prekrivaju skicu – ako nema mesta sa strane, slika se proširi
+        const c = document.createElement("canvas"); c.width = W + dodL + dodD; c.height = H; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, H); g.drawImage(platno, dodL, 0);
+        g.font = mer.font; g.textBaseline = "middle";
+        for (const s of [true, false]) { const l = ek.filter(o => o.levo === s); let y = 8;
+            for (const o of l) { o.ly = Math.max(y, Math.min(H - h - 8, o.y - h / 2)); y = o.ly + h + 8; }
+            for (let i = l.length - 1, d = H - 8; i >= 0; i--) { l[i].ly = Math.min(l[i].ly, d - h); d = l[i].ly - 8; }   // ne izlazi ispod slike
+            for (const o of l) { const x = s ? dodL + Math.max(0, bx[0]) - raz - o.w : dodL + Math.min(W, bx[1]) + raz, px = o.x + dodL, kx = s ? x + o.w : x, ky = o.ly + h / 2;
+                g.strokeStyle = "#d2322d"; g.lineWidth = Math.max(2, fs / 9); g.beginPath(); g.moveTo(px, o.y); g.lineTo(kx, ky); g.stroke();
+                g.fillStyle = "#d2322d"; g.beginPath(); g.arc(px, o.y, fs / 4, 0, Math.PI * 2); g.fill();
+                g.fillStyle = "#fff"; g.fillRect(x, o.ly, o.w, h); g.strokeRect(x, o.ly, o.w, h); g.fillStyle = "#b3201c"; g.fillText(o.naziv, x + pad, ky); } }
+        return new Promise(r => c.toBlob(r, "image/jpeg", 0.93)); };
     // za štampu: sačeka slike dezena i nacrta do kraja (i kad prikaz nije na ekranu)
-    const gotovaSlika = async () => {
+    const gotovaSlika = async ({ sOznakama = false } = {}) => {
         await Promise.race([Promise.allSettled(cekaSlike), new Promise(ok => setTimeout(ok, 15000))]); uzorak = 0;
         for (let i = 0; i < 400 && !mrtav && (uzorak < UZORAKA || S.slozi); i++) { cancelAnimationFrame(zakazano); kadar(performance.now()); await new Promise(ok => setTimeout(ok)); }
-        return mrtav || uzorak < UZORAKA ? null : slika();
+        return mrtav || uzorak < UZORAKA ? null : sOznakama && sc.oznake.length ? slikaSaOznakama() : slika();
     };
     const bS = dug("📷 Slika", "Sačuvaj sliku za kupca", async () => { const b = await slika(); if (!b) return; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${String(opcije.naziv || "kuhinja").replace(/[\\/:*?"<>|]+/g, " ").trim()} - 3D.jpg`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
     const traka = document.createElement("div"); traka.className = "k3-traka"; traka.append(...[sc.pokreti.length ? bO : null, sc.tela.some(t => t.rucka) ? bR : null, sc.zidovi.length ? bZ : null, dug("↺ Početak", "Početni pogled", pocetak), bS].filter(Boolean)); omot.append(traka); javi();
