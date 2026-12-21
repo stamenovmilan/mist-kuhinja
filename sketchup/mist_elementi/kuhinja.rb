@@ -450,6 +450,7 @@ Nova verzija je učitana (restart nije potreban).")
       grupe = {}
       novi_id = 2_000_000_000                                             # kopije istog elementa: grupe u njima imaju isti entityID, pa svaka sledeća dobija svoj broj
       roditelji = {}                                                      # id grupe → id nadgrupe (fioka → korpus → kuhinja)
+      oznake = {}                                                         # id grupe korpusa → { oznaka iz aplikacije, mere grupe }
       obidji = lambda do |lista, tr, mat_r, rod|
         lista.each do |e|
           next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
@@ -480,12 +481,15 @@ Nova verzija je učitana (restart nije potreban).")
             id = grupe.key?(e.entityID.to_s) ? (novi_id += 1) : e.entityID
             grupe[id.to_s] = ime
             roditelji[id.to_s] = rod if rod
+            # korpus kuhinje iz aplikacije: oznaka (zid:red:indeks) – po njoj aplikacija nalazi ploče korpusa za „Osveži iz SketchUp-a“ (1.45.0)
+            ozn = e.get_attribute("mist", "kljuc").to_s
+            oznake[id.to_s] = { "k" => ozn } unless ozn.empty?
             obidji.call(defn.entities.to_a, t2, mat_e, id)
           end
         end
       end
       obidji.call(ents, model.edit_transform, nil, nil)
-      { "ploce" => out, "grupe" => grupe, "roditelji" => roditelji }
+      { "ploce" => out, "grupe" => grupe, "roditelji" => roditelji, "oznake" => oznake }
     rescue StandardError => e
       puts "MiSt ploče 3D: #{e.message}"
       nil
@@ -534,7 +538,7 @@ Nova verzija je učitana (restart nije potreban).")
         model.selection.add(stari_izbor.select(&:valid?)) unless stari_izbor.empty?
       end
       p3 = ploce_3d(model, ents)
-      { "slike" => slike, "mere" => mere, "pv" => 4, "ploce3d" => p3 && p3["ploce"], "grupe" => p3 && p3["grupe"], "roditelji" => p3 && p3["roditelji"], "koren" => (izbor.empty? ? nil : ents.map(&:persistent_id)), "prostor" => prostor_skice(model, p3), "app" => app_iz_modela(ents) }
+      { "slike" => slike, "mere" => mere, "pv" => 4, "ploce3d" => p3 && p3["ploce"], "grupe" => p3 && p3["grupe"], "roditelji" => p3 && p3["roditelji"], "oznake" => p3 && p3["oznake"], "koren" => (izbor.empty? ? nil : ents.map(&:persistent_id)), "prostor" => prostor_skice(model, p3), "app" => app_iz_modela(ents) }
     rescue StandardError => e
       puts "MiSt skica: #{e.message}"
       nil
@@ -1518,6 +1522,7 @@ Nova verzija je učitana (restart nije potreban).")
       @dlg.add_action_callback("zameni_dezen") { |_c, json| zameni_dezen(JSON.parse(json)) }
       @dlg.add_action_callback("zameni_delove") { |_c, json| zameni_delove(JSON.parse(json)) }
       @dlg.add_action_callback("promeni_kant") { |_c, json| promeni_kant(JSON.parse(json)) }
+      @dlg.add_action_callback("korpus_iz_aplikacije") { |_c, json| t = UI.start_timer(0.2, false) { UI.stop_timer(t); korpus_iz_aplikacije(JSON.parse(json)) } }   # uvučen projekat: mere, ukloni, dodaj, zameni korpus (1.45.0)
       @dlg.add_action_callback("osvezi_skicu") { |_c, x| t = UI.start_timer(0.2, false) { UI.stop_timer(t); osvezi_skicu(x) } }   # nova skica (sa položajem ploča) za otvoreni projekat
       @dlg.add_action_callback("ubaci_dezen") { |_c, json| ubaci_dezen(JSON.parse(json)) }
       @dlg.add_action_callback("materijali_modela") { |_c, _j| @dlg.execute_script("window.mistMaterijaliModela && window.mistMaterijaliModela(#{JSON.generate(materijali_modela)})") }
@@ -1713,6 +1718,96 @@ Nova verzija je učitana (restart nije potreban).")
       @dlg_korpus.add_action_callback("ubaci_korpus") { |_c, json| ubaci_korpus(JSON.parse(json)) }
       @dlg_korpus.set_url(url + "#/korpus")
       @dlg_korpus.show
+    end
+
+    # ---------- korpus iz aplikacije (uvučen projekat, korak Raspored, 1.45.0): mere, ukloni, dodaj levo/desno, zameni vrstu ----------
+    # j: { radnja: "mere" | "ukloni" | "dodaj_levo" | "dodaj_desno" | "zameni", grupa: entityID korpusa, sirina/visina/dubina (mm), sidroS, model, naziv }
+    def korpus_iz_aplikacije(j)
+      model = Sketchup.active_model
+      g = (model.find_entity_by_id(j["grupa"].to_i) rescue nil)
+      raise "Korpus nije nađen u modelu. Kliknite „⬇ Osveži iz SketchUp-a“, pa pokušajte ponovo." unless g && g.valid? && (g.is_a?(Sketchup::Group) || g.is_a?(Sketchup::ComponentInstance))
+      poruka = case j["radnja"].to_s
+               when "mere" then primeni_mere(g, j) ? "Mere korpusa su promenjene." : "Mere su iste – ništa nije menjano."
+               when "ukloni"
+                 model.start_operation("MiSt: ukloni korpus", true)
+                 g.erase!
+                 model.commit_operation
+                 "Korpus je uklonjen."
+               when "dodaj_levo", "dodaj_desno", "zameni" then postavi_korpus_uz(g, j)
+               else raise "Nepoznata radnja."
+               end
+      @dlg.execute_script("window.mistKorpusGotov && window.mistKorpusGotov(#{JSON.generate('poruka' => poruka)})") if @dlg
+    rescue StandardError => e
+      begin model.abort_operation rescue nil end if model
+      @dlg.execute_script("window.mistKorpusGotov && window.mistKorpusGotov(#{JSON.generate('greska' => e.message)})") if @dlg
+    end
+
+    # novi korpus iz aplikacije: okrene se kao postojeći (frontovi na istu stranu), poravna uz zid i pod; levo / desno od njega ili na njegovo mesto
+    def postavi_korpus_uz(g, j)
+      model = Sketchup.active_model
+      model.start_operation("MiSt: korpus iz aplikacije", true)
+      defn = definicija_korpusa(model, j)
+      inst = g.parent.entities.add_instance(defn, Geom::Transformation.new)
+      inst.name = defn.name.sub(/\AMiSt – /, "")
+      front = lambda do |k|
+        p = podaci_mera(k)
+        v = [0, 0, 0]
+        v[p[:osa_d]] = p[:napred] == :max ? 1 : -1
+        Geom::Vector3d.new(*v).transform(k.transformation)
+      end
+      fg = front.(g)
+      fn = front.(inst)
+      ugao = Math.atan2(fn.x * fg.y - fn.y * fg.x, fn.x * fg.x + fn.y * fg.y)
+      inst.transform!(Geom::Transformation.rotation(inst.bounds.min, Z_AXIS, ugao)) if ugao.abs > 1e-6
+      gb = g.bounds
+      ib = inst.bounds
+      fa = fg.x.abs >= fg.y.abs ? 0 : 1                      # osa dubine (ka frontu)
+      fs = (fa.zero? ? fg.x : fg.y) >= 0 ? 1 : -1
+      wa = 1 - fa                                             # osa širine
+      levo = [fg.y, -fg.x][wa] >= 0 ? 1 : -1                  # gledano spreda: smer leve strane po osi širine
+      t = [0.0, 0.0, gb.min.z - ib.min.z]
+      t[fa] = fs > 0 ? gb.min[fa] - ib.min[fa] : gb.max[fa] - ib.max[fa]   # leđa uz zid kao kod postojećeg
+      smer = { "dodaj_levo" => levo, "dodaj_desno" => -levo }[j["radnja"].to_s]
+      t[wa] = if smer then (smer > 0 ? gb.max[wa] - ib.min[wa] : gb.min[wa] - ib.max[wa])
+              else (levo > 0 ? gb.max[wa] - ib.max[wa] : gb.min[wa] - ib.min[wa]) end   # zameni: ista leva ivica
+      inst.transform!(Geom::Transformation.translation(Geom::Vector3d.new(*t)))
+      g.erase! if j["radnja"].to_s == "zameni"
+      model.commit_operation
+      javi_bez_teksture
+      j["radnja"].to_s == "zameni" ? "Korpus je zamenjen." : "Korpus je dodat."
+    end
+
+    # definicija korpusa iz paketa aplikacije (isto kao „Jedan korpus“)
+    def definicija_korpusa(model, paket)
+      m = paket["model"]
+      raise "Korpus nije napravljen." unless m && m["elementi"] && !m["elementi"].empty?
+      @bez_teksture = []
+      mats = materijali(model, m)
+      definicije = postojece_definicije(model)
+      zid = { "pocetak" => [0, 0], "pravac" => [1, 0], "normala" => [0, 1] }
+      naziv = paket["naziv"].to_s.strip
+      naziv = "Korpus" if naziv.empty?
+      defn = model.definitions.add("MiSt – #{naziv}")
+      defn.set_attribute("mist", "vrsta", "jedan_korpus")
+      m["elementi"].each do |el|
+        cilj0 = defn.entities.add_group
+        cilj0.name = el["naziv"].to_s
+        cilj0.set_attribute("mist", "vrsta", "korpus")
+        fioke = {}
+        el["delovi"].each do |d|
+          cilj = cilj0
+          if d["fioka"]
+            cilj = fioke[d["fioka"]] ||= begin
+              fg = cilj0.entities.add_group
+              fg.name = d["fioka"] == "ispod rerne" ? "Fioka ispod rerne" : "Fioka #{d['fioka']}"
+              fg.set_attribute("mist", "vrsta", "fioka")
+              fg
+            end
+          end
+          ploca(cilj.entities, d, 0, zid, mats, definicije)
+        end
+      end
+      defn
     end
 
     def ubaci_korpus(paket)

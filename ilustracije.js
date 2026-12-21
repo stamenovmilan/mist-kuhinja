@@ -356,7 +356,9 @@ SLIKE.vfPod = v => { let o = l(2, 42, 62, 42, ZID, 1.2) + r(4, 3, 2, 38, "#b8894
     return o + r(28, 3, 10, 22, VFB, VFS) + r(38, 3, 2, 38, "#b8894a") + r(6, 25, 32, 15, DRVO) + l(6, 30, 38, 30, IVICA, .6) + l(6, 35, 38, 35, IVICA, .6) + r(6, 40, 32, 2, "#444441", "#444441"); };
 // dezeni: boksevi u dezenu gornjih ili donjih; kant korpusa W908 ili u dezenu fronta tog korpusa
 const TAMNO = "#5f5e5a";
-SLIKE.boksBoja = v => r(6, 3, 52, 8, v === "donji" ? TAMNO : BELO, IVICA) + r(6, 12, 52, 12, BELO, IVICA) + l(2, 27, 62, 27, ZID, .8) + r(6, 28, 52, 13, TAMNO, IVICA) + l(2, 42, 62, 42, ZID, 1.2);
+SLIKE.boksBoja = v => r(6, 3, 52, 8, v === "donji" ? TAMNO : v === "poseban" ? DRVO : BELO, IVICA) + r(6, 12, 52, 12, BELO, IVICA) + l(2, 27, 62, 27, ZID, .8) + r(6, 28, 52, 13, TAMNO, IVICA) + l(2, 42, 62, 42, ZID, 1.2);
+// uvučen projekat, promena širine korpusa: na koju stranu raste (desno = leva ivica ostaje, levo = desna ostaje, obe = sredina ostaje)
+SLIKE.sidroSirine = v => { const x = v === "levo" ? 26 : v === "sredina" ? 20 : 14, d = v === "sredina" ? 6 : 12; return r(x, 8, 24, 30, BELO, IVICA) + (v !== "levo" ? r(x + 24, 8, d, 30, DRVO, IVICA) : "") + (v !== "desno" ? r(x - d, 8, d, 30, DRVO, IVICA) : "") + l(2, 40, 62, 40, ZID, 1.2); };
 SLIKE.kantKorpusa = v => { const G = "#c9a06a", w = v === "front";   // viseći (front svetao drvo) gore, donji (tamni front) dole; debela ivica = kant korpusa
     const k = (x, y, W, H, f) => `<rect x="${x}" y="${y}" width="${W}" height="${H}" fill="${BELO}" stroke="${w ? f : "#d8d4ca"}" stroke-width="2.4"/>` + r(x + W + 1.5, y, 2.5, H, f, IVICA);
     return k(10, 4, 34, 15, G) + t(27, 13, "viseći", 4.5, IVICA) + l(2, 27, 62, 27, ZID, .8) + k(10, 28, 34, 13, TAMNO) + t(27, 36, "donji", 4.5, IVICA) + l(2, 42, 62, 42, ZID, 1.2); };
