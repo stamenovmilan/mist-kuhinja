@@ -74,6 +74,9 @@ const SLIKE = {
             : v === "maska" ? r(20, 26, 24, 18, BELO) + r(18, 23, 28, 3, RADNA, "#5d6167")
             : r(20, 26, 24, 18) + r(18, 23, 28, 3, RADNA, "#5d6167") + l(32, 26, 32, 44) + l(28, 30, 30, 30, IVICA, 1.4) + l(34, 30, 36, 30, IVICA, 1.4))
         + t(54, 14, v === "police" ? "police" : v === "maska" ? "maska" : "korpus", 6, ISTAK),
+    // deko maska uz korpus (meni korpusa, 21.12.): crvena maska – cela visina / ispod radne do poda / uz viseći / uz viseći i boks
+    dekoKorpusa: v => r(14, 2, 30, 6, "#e8dcc4") + r(14, 9, 30, 13) + r(12, 27, 34, 2.5, RADNA, "#5d6167") + r(14, 30, 30, 13) + l(2, 43.5, 62, 43.5, ZID, 1.2)
+        + (v === "cela" ? r(44, 2, 3, 41.5, ISTAK, ISTAK) : v === "donja" ? r(44, 27, 3, 16.5, ISTAK, ISTAK) : v === "gornja" ? r(44, 9, 3, 13, ISTAK, ISTAK) : v === "gornjaBoks" ? r(44, 2, 3, 20, ISTAK, ISTAK) : ""),
     // mere i raspored kuhinje
     radnaVisina: v => presek({ isticanje: "radna", vrednost: mm(v) }),
     razmak: v => presek({ isticanje: "razmak", vrednost: mm(v) }),
