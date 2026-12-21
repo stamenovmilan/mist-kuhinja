@@ -6,7 +6,7 @@ export const PODRAZUMEVANO = {
     uvecanje: 0, uvecanjeNa: "ukupno",   // % uvećanja cene (0, 5–100), na ukupnu cenu ili samo na materijal
     procenat: 30, procenat30: true,  // izrada i montaža, % od materijala (podrazumevano 30 %, važi za sve projekte osim ručno promenjenih)
     prevozDinKm: 60, spratCena: 0,   // prevoz po km (×2), cena po spratu bez lifta
-    kantPVC: 100, kantABS: 200, kantABS242: 400, kantABS122: 150,   // din po metru (ABS 1/22 dodat 21.12.)
+    kantPVC: 100, kantABS: 200, kantABS242: 400, kantABS122: 220,   // din po metru (ABS 1/22 dodat 21.12., podrazumevano 220 od 21.12.)
     radnaVisina: 85, razmak: 60, gornjiVisina: "plafon", policeGornji: "auto",   // ergonomija za nove projekte (cm)
     kursEur: null, kursDatum: null, kursRucno: false,   // prodajni kurs evra (NBS) ili ručno upisan
     kontaktPDF: "+381693546820",     // kontakt broj u ponudi i internom obračunu
@@ -17,6 +17,7 @@ export function podesavanja() {
     try {
         const sacuvano = JSON.parse(localStorage.getItem(KLJUC) || "{}"), s = { ...PODRAZUMEVANO, ...sacuvano };
         if (sacuvano.procenat === 50 && !sacuvano.procenat30) { s.procenat = 30; sacuvajPodesavanja(s); }   // stari podrazumevani 50 % → novi 30 % (jednom; posle se poštuje izbor)
+        if (!sacuvano.abs122v220) { s.kantABS122 = 220; s.abs122v220 = true; if (Object.keys(sacuvano).length) sacuvajPodesavanja(s); }   // ABS 1/22: 220 din/m (traženo 21.12., jednom; posle se poštuje izbor)
         return s;
     }
     catch (e) { return { ...PODRAZUMEVANO }; }

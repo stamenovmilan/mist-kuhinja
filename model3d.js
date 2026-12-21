@@ -33,8 +33,8 @@ const vidne = (...strane) => ({ __strane: strane });
 export function trakeDezena(d, cene = {}) {
     if (!d || !d.s || d.m === "H" || /\bHDF\b/i.test(d.n || "") || (d.d && d.d <= 5)) return [];   // HDF 3 mm (leđa) nema traka
     const iz = (v, sir, deb, rez) => { const l = (d.trake || []).filter(t => t.v === v && Math.abs((t.sir || 22) - sir) <= 2);
-        return (l.find(t => Math.abs((t.deb ?? deb) - deb) < 0.3) || l[0] || {}).c || rez; };
-    return [["PVC", 0.5, 22, Number(cene.pvc) || 100], ["ABS", 2, 22, Number(cene.abs) || 200], ["ABS", 2, 42, Number(cene.abs242) || 400], ["ABS", 1, 22, Number(cene.abs122) || 150]]   /* ABS 1/22 (21.12.) – poslednja, da frontovi i dalje dobijaju ABS 2/22 */
+        return (l.find(t => Math.abs((t.deb ?? deb) - deb) < 0.3) || (deb === 1 ? null : l[0]) || {}).c || rez; };   // ABS 1/22 nema u katalogu: cena iz Podešavanja (ne od 2/22)
+    return [["PVC", 0.5, 22, Number(cene.pvc) || 100], ["ABS", 1, 22, Number(cene.abs122) || 220], ["ABS", 2, 22, Number(cene.abs) || 200], ["ABS", 2, 42, Number(cene.abs242) || 400]]   /* redosled (traženo 21.12.): PVC 0.5/22, ABS 1/22, ABS 2/22, ABS 2/42 – trake se biraju po debljini, ne po mestu */
         .map(([vrsta, debljina, sirina, rez]) => ({ ime: `${d.s} ${vrsta} ${debljina}/${sirina}`, vrsta, debljina, sirina, rolna: 50, cena: iz(vrsta, sirina, debljina, rez), sifra: d.s }));
 }
 export function modelKuhinje(plan, mat, ceneKanta = {}) {

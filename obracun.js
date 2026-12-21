@@ -6,7 +6,7 @@ import { primeniTable } from "./tabla.js";
 import { okovOsnovni, postaviRucice } from "./okov.js";
 import { STANDARD, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, vfMere } from "./plan.js";
 
-export const KANT = { pvc: 100, abs: 200, abs242: 400, abs122: 150 };       // din po metru (kant + kantovanje)
+export const KANT = { pvc: 100, abs: 200, abs242: 400, abs122: 220 };       // din po metru (kant + kantovanje)
 export const PREVOZ_DIN_KM = 60;
 export const OTPAD = 0.15;                                      // otpad pri krojenju ploča (15 %)
 export const BARSKI = "Amortizer barski";                        // za vrata koja se obaraju na dole (TV setovi, bar)
@@ -242,6 +242,13 @@ export function obracunaj(plan, mat, cene, o = {}) {
         const n = Math.max(1, Math.ceil((b - a) / OBLOGA_KOMAD - 1e-9));
         oblogaM2 += (b - a) * STANDARD.razmak / 10000; dekoKant += ((b - a) + 2 * n * STANDARD.razmak) / 100;
     }
+    // ploče izbačene iz liste (🗑) i ploče u drugom dezenu (🎨 samo taj deo): m² po materijalu modela (kuhinja, 21.12.)
+    const pd = o.plocaDelta || {}, nn = v => Math.max(0, v);
+    for (const [k, v] of Object.entries(pd)) { if (k === "dodatno" || !v) continue;
+        if (k === "korpus") korpusM2 = nn(korpusM2 + v); else if (k === "hdf") ledjaM2 = nn(ledjaM2 + v); else if (k === "front") frontDonjiM2 = nn(frontDonjiM2 + v);
+        else if (k === "frontGornji") { if (mat.gornji) frontGornjiM2 = nn(frontGornjiM2 + v); else frontDonjiM2 = nn(frontDonjiM2 + v); }
+        else if (k === "deko") dekoM2 = nn(dekoM2 + v); else if (k === "dekoGornji") dekoGornjiM2 = nn(dekoGornjiM2 + v); else if (k === "obloga") oblogaM2 = nn(oblogaM2 + v);
+        else if (/^dz:/.test(k) && poElementu[k.slice(3)]) poElementu[k.slice(3)].m2 = nn(poElementu[k.slice(3)].m2 + v); }
     const sOtpadom = x => x * (1 + OTPAD);
     dodaj("Ploče", `Korpus: ${mat.korpus.n}`, sOtpadom(korpusM2), "m²", mat.korpus.c, { sifra: mat.korpus.s });
     // deko obloge su u dezenu frontova: donje (maske, ram frižidera) i gornje (maske, lajsna) posebno, prema izboru
@@ -252,6 +259,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     if (mat.gornji) dodaj("Ploče", `Frontovi – gornji: ${mat.gornji.n}`, sOtpadom(frontGornjiM2), "m²", mat.gornji.c, { sifra: mat.gornji.s });
     for (const { d, m2: m2x } of Object.values(poElementu)) dodaj("Ploče", `Frontovi i maske izabranih elemenata: ${d.n}`, sOtpadom(m2x), "m²", d.c, { sifra: d.s });
     if (mat.hdf) dodaj("Ploče", `Leđa i dno fioka: ${mat.hdf.n}`, sOtpadom(ledjaM2), "m²", mat.hdf.c, { sifra: mat.hdf.s });
+    for (const { d, kol } of Object.values(pd.dodatno || {})) dodaj("Ploče", `Ploče u drugom dezenu: ${d.n}`, sOtpadom(kol), d.j || "m²", d.c, { sifra: d.s });
     // ručne izmene traka po pločama (dodata / uklonjena traka): metri po vrsti kanta se dodaju ili oduzimaju
     const kd = o.kantDelta || {}; let a242 = o.abs242m || 0;
     if (kd.pvc) { korpusKant += kd.pvc; if (korpusKant < 0) { dekoKant = Math.max(0, dekoKant + korpusKant); korpusKant = 0; } }
@@ -266,7 +274,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     const donjaDuz = plan.elementi.filter(e => e.tip === "DONJI" || (e.deko && !e.visoki)).reduce((a, e) => a + e.sirina * e.kol, 0)
         + (plan.praznine || []).filter(p => p.maska || (p.stub && !p.prekidRadne)).reduce((a, p) => a + p.sirina, 0)
         + ugloviPlana(plan.zidovi || []).reduce((a, u) => a + Math.max(0, (u.drugi ? u.z.krajUgla - radnaZida(u.s.kljuc) : (u.s.pocetak || 0) - radnaZida(u.z.kljuc)) - (STANDARD.plociceIza || 0)), 0);   // do ploče susednog zida; radna ploča ide i preko stuba (useca se oko njega)
-    const radnaM = Math.ceil(donjaDuz / 10) / 10;
+    const radnaM = Math.max(0, Math.ceil((donjaDuz + (pd.radna || 0) * 100) / 10) / 10);   // pd.radna: izbačena radna ploča (m)
     if (mat.radna) {
         const kolR = mat.radna.j === "m²" ? radnaM * 0.6 : radnaM;
         dodaj("Radna ploča", `Radna ploča: ${mat.radna.n}`, kolR, mat.radna.j, mat.radna.c, { sifra: mat.radna.s });
@@ -400,6 +408,10 @@ export function zavrsiObracun(st, o = {}) {
 }
 // Iz obračuna naplate (🛠 u koraku 6): uvećanje okova u % i ostali materijali (paušalni iznosi) – ulaze u osnovicu za izradu (zaradu)
 export function dodajFinansije(st, o = {}) {
+    // uvećanje pločastih i kant trake u % (kao kod okova, traženo 21.12.): posebna stavka u svojoj grupi
+    const plocProc = Number(o.plocProc) || 0, kantProc = Number(o.kantProc) || 0;
+    if (plocProc > 0) { const zb = st.filter(s => s.grupa === "Ploče" || s.grupa === "Radna ploča").reduce((a, s) => a + s.iznos, 0); if (zb > 0) st.push({ grupa: "Ploče", naziv: `Uvećanje pločastih (${plocProc} %)`, kol: 1, jed: "pauš.", cena: zb * plocProc / 100, iznos: zb * plocProc / 100 }); }
+    if (kantProc > 0) { const zb = st.filter(s => s.grupa === "Kant").reduce((a, s) => a + s.iznos, 0); if (zb > 0) st.push({ grupa: "Kant", naziv: `Uvećanje kant trake (${kantProc} %)`, kol: 1, jed: "pauš.", cena: zb * kantProc / 100, iznos: zb * kantProc / 100 }); }
     const okovProc = Number(o.okovProc) || 0;
     if (okovProc > 0) { const zb = st.filter(s => s.grupa === "Okov").reduce((a, s) => a + s.iznos, 0); if (zb > 0) st.push({ grupa: "Okov", naziv: `Uvećanje okova (${okovProc} %)`, kol: 1, jed: "pauš.", cena: zb * okovProc / 100, iznos: zb * okovProc / 100 }); }
     for (const [k, naziv] of [["staklo", "Staklo i ogledala"], ["metal", "Metalne konstrukcije"], ["plast", "Plastifikacija"], ["tapacirani", "Tapacirani elementi"]]) {

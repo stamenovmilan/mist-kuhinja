@@ -120,8 +120,8 @@ export async function pdfDokument({ naslov, podnaslov = "", logo = null, blokovi
         if (b.dezeni) for (const d of b.dezeni) {                        // dezen: sličica + gde se koristi + šifra i naziv
             mesto(84);
             try { if (d.img) s.g.drawImage(await slikaIzBloba(await blobDezena(d.img)), M, s.y, 110, 74); } catch (e) { }
-            font(22, 700); s.g.fillStyle = "#222"; s.g.fillText(d.gde, M + 130, s.y + 28);
-            font(20); s.g.fillStyle = "#444"; s.g.fillText(`${d.sifra} – ${d.naziv}`.slice(0, 80), M + 130, s.y + 58);
+            font(22, 700); s.g.fillStyle = "#222"; s.g.fillText(d.gde || d.sifra || "", M + 130, s.y + 28);   // bez „gde“ (ponuda, 21.12.): šifra krupno, naziv ispod
+            font(20); s.g.fillStyle = "#444"; s.g.fillText((d.gde ? `${d.sifra} – ${d.naziv}` : d.naziv || "").slice(0, 80), M + 130, s.y + 58);
             s.y += 84;
         }
         if (b.slika) { const im = b.slika, maxH = b.maxH || 600, k = Math.min(sir / im.width, maxH / im.height), iw = im.width * k, ih = im.height * k; mesto(ih + 10); s.g.drawImage(im, M + (sir - iw) / 2, s.y, iw, ih); s.y += ih + 14; }
