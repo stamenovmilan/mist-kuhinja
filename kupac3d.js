@@ -202,7 +202,8 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
         const m = [...x.mere].sort((a, b) => a - b), d = dezenZa(x), blok = m[0] > 8;
         const mat = x.vrsta === "staklo" ? MAT.staklo : x.vrsta === "ogledalo" ? MAT.ogledalo : d ? dezenMat(d) : blok ? (/fri[zž]|rern|ma[sš]in|[sš]poret/i.test(x.naziv + " " + (lista.find(g => g.id === x.g) || {}).naziv) ? MAT.celik : MAT.uredjaj) : x.vrsta === "ledja" ? MAT.hdf : MAT.bez;
         const iv = x.iv || {}; let god = godPloce && godPloce(x);
-        if (!god) { if (iv.s1 && iv.s2) god = jed(zb(sredina(iv.s1), sredina(iv.s2), -1)); else { const A = (x.p && x.p[0]) || []; let naj = 0; A.forEach((q, i) => { const w = zb(A[(i + 1) % A.length], q, -1), l = Math.hypot(...w); if (l > naj) { naj = l; god = jed(w); } }); god = god || [0, 0, 1]; } }
+        if (!god) { const gx = x.gx || (x.src && x.src.gx);   // god po crvenoj osi komada iz SketchUp-a (dodatak 1.46+): "s" = po kraćoj strani
+            if (gx === "s" && iv.d1 && iv.d2) god = jed(zb(sredina(iv.d1), sredina(iv.d2), -1)); else if (iv.s1 && iv.s2) god = jed(zb(sredina(iv.s1), sredina(iv.s2), -1)); else { const A = (x.p && x.p[0]) || [], kr = gx === "s"; let naj = kr ? Infinity : 0; A.forEach((q, i) => { const w = zb(A[(i + 1) % A.length], q, -1), l = Math.hypot(...w); if (l > 0.01 && (kr ? l < naj : l > naj)) { naj = l; god = jed(w); } }); god = god || [0, 0, 1]; } }
         const i = [0, 1, 2].sort((a, b) => Math.abs(god[b]) - Math.abs(god[a]))[0]; if (god[i] < 0) god = god.map(v => -v);
         const t = telo(mat, { pokret: poPloci.get(x) || null, ploca: x }), R = rupe.get(x), A = x.p && x.p[0];
         if (R && A && A.length === 4 && x.p[1]) {                           // radna ploča sa otvorom za sudoperu

@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.98.0";
+const VERZIJA = "1.99.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -2511,7 +2511,7 @@ function izvor3dSkice(p, svi) {
 }
 // crtež jedne ploče za 3D prozor (SketchUp projekat, kuhinja i garderober)
 function komadPloce(iz, x, element) {
-    const d = x.deo || x.src, dz = iz.dezenZa(x), m = x.mere; let god = imaPravacD(dz) ? "d" : null;
+    const d = x.deo || x.src, dz = iz.dezenZa(x), m = x.mere; let god = imaPravacD(dz) ? ((x.src || {}).gx === "s" ? "s" : "d") : null;
     if (god && x.src && x.src.box) { const b = x.src.box, o = osePloce(x.src); god = osaGoda(x.src, [b[1] - b[0], b[3] - b[2], b[5] - b[4]]) === o.duz ? "d" : "s"; }
     return crtezKomada({ naziv: x.naziv, element, dezen: dz ? `${dz.s} – ${nazivDezena(dz)}` : iz.opis(x), dz, duzina: m[0], sirina: m[1], debljina: m[2], kant: x.kant || {}, sifra: dz ? dz.s : "", god, kol: x.deo ? d.kol || 1 : 1 });
 }
@@ -4787,7 +4787,7 @@ function istakniDeoNaSkici(d) {
         for (const y of plo) for (const poly of y.p || []) { put(poly); g.fillStyle = BOJA_IST.ploca; g.fill(); g.strokeStyle = BOJA_IST.plocaL; g.lineWidth = lw * 1.6; g.stroke();
             if (imaPravacD(dz) && poly.length === 4) {                     // god po dužini ploče: linije paralelne dužoj ivici lica
                 const q = poly.map(([px, py]) => [px * W - W / 2, py * H - H / 2]), du = (m, n) => Math.hypot(q[m][0] - q[n][0], q[m][1] - q[n][1]);
-                const [A, B, C, D] = du(0, 1) >= du(1, 2) ? [0, 1, 3, 2] : [1, 2, 0, 3], lerp = (m, n, t) => [q[m][0] + (q[n][0] - q[m][0]) * t, q[m][1] + (q[n][1] - q[m][1]) * t];
+                const [A, B, C, D] = (du(0, 1) >= du(1, 2)) !== ((y.src || y).gx === "s") ? [0, 1, 3, 2] : [1, 2, 0, 3], lerp = (m, n, t) => [q[m][0] + (q[n][0] - q[m][0]) * t, q[m][1] + (q[n][1] - q[m][1]) * t];
                 g.strokeStyle = "rgba(20,55,120,.85)"; g.lineWidth = lw * 2.2;
                 for (let i = 1; i <= 6; i++) { const t = i / 7, p1 = lerp(A, C, t), p2 = lerp(B, D, t); g.beginPath(); g.moveTo(...p1); g.lineTo(...p2); g.stroke(); }
             } }
@@ -4959,7 +4959,7 @@ function istakni3d(svg, d, sf, saGodom) {
     for (const f of kor.flatMap(licaPloce).sort((a, b) => dub(b) - dub(a))) poli(f, BOJA_IST.korpus, BOJA_IST.korpusL, 0.8);
     for (const x of plo) for (const f of x.p || []) poli(f, BOJA_IST.ploca, BOJA_IST.plocaL, 1.8);
     if (saGodom) for (const x of plo) for (const f of x.p || []) if (f.length === 4) {               // god po dužini ploče
-        const q = f.map(P.proj), du = (a, b) => Math.hypot(q[a][0] - q[b][0], q[a][1] - q[b][1]), [A, B, C, D] = du(0, 1) >= du(1, 2) ? [0, 1, 3, 2] : [1, 2, 0, 3];
+        const q = f.map(P.proj), du = (a, b) => Math.hypot(q[a][0] - q[b][0], q[a][1] - q[b][1]), [A, B, C, D] = (du(0, 1) >= du(1, 2)) !== ((x.src || x).gx === "s") ? [0, 1, 3, 2] : [1, 2, 0, 3];
         const lp = (a, b, t) => [q[a][0] + (q[b][0] - q[a][0]) * t, q[a][1] + (q[b][1] - q[a][1]) * t];
         for (let i = 1; i <= 6; i++) { const t = i / 7, [p1, p2] = [lp(A, C, t), lp(B, D, t)], e = document.createElementNS(NS, "line");
             for (const [a, v] of Object.entries({ x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: "rgba(20,55,120,.85)", "stroke-width": 1.6, "vector-effect": "non-scaling-stroke" })) e.setAttribute(a, v); g.append(e); }
