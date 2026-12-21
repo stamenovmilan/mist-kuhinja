@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.82.1";
+const VERZIJA = "1.82.2";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3048,10 +3048,10 @@ async function korakPredlog(p, sl, deo = "raspored") {
             if (x && x.fn) x.fn();
             if (x && x.napomena) poruka((x.fn ? "⚠ Napomena: " : "ℹ ") + x.napomena + (x.fn ? " Urađeno po tvom izboru." : "")); } }, tekst);
         return h("div", { class: "red traka-komandi" },
-            dug("◀ Pomeri levo", c.pomeriL), dug("Pomeri desno ▶", c.pomeriD), dug("＋ Dodaj levo", c.dodajL),
+            dug("◀ Pomeri levo", c.pomeriL), dug("Pomeri desno ▶", c.pomeriD),
             dug("🔗 Spoji levo", c.spojiL), dug("Spoji desno 🔗", c.spojiD),
             dug("✂ Podeli na 2", c.podeli2), dug("✂ Podeli na 3", c.podeli3), dug("✂ Razdvoji", c.razdvoji),
-            dug("Dodaj desno ＋", c.dodajD), h("button", { onclick: zatvori }, "✓ Gotovo"), dug("🗑 Ukloni", c.ukloni, { class: "opasno" }));
+            h("button", { onclick: zatvori }, "✓ Gotovo"), dug("🗑 Ukloni", c.ukloni, { class: "opasno" }));
     }
     const fiksniGornji = g => g.ugao ? "Ugaoni viseći ima svoju meru (slepi ugao)." : g.aspirator ? "Korpus za aspirator je 600 mm." : g.iznadFrizidera ? "Korpus iznad frižidera ide po frižideru."
         : g.iznadProzora ? "Korpus iznad prozora ide po prozoru." : g.stub ? "Plitak viseći ispred stuba ide po stubu." : null;
