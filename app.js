@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.96.0";
+const VERZIJA = "1.97.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -4545,15 +4545,10 @@ async function kuhinjaUSpoljni(p, nova) {
     const ok = await new Promise(res => { let g = false; const kraj = v => { if (g) return; g = true; l.remove(); res(v); };
         const l = otvoriList("⬇ Preuzmi kuhinju iz SketchUp modela",
             h("p", { class: "opis" }, `Sve ploče se uzimaju tačno iz modela (${(nova.ploce3d || []).length} ploča), isto kao kod projekata uvučenih iz SketchUp-a: krojna lista, cena, Raspored i Dezeni su posle po modelu. Raspored dalje menjate u SketchUp-u ili kartom „📦 Korpus“.`),
-            h("p", { class: "opis" }, `Kuhinja iz aplikacije ostaje sačuvana kao kopija „${ime} (iz aplikacije)“ kod istog kupca.`),
             h("div", { class: "red", style: "gap:.5rem;flex-wrap:wrap" }, h("button", { class: "glavno", onclick: () => kraj(true) }, "⬇ Preuzmi iz modela"), h("button", { onclick: () => kraj(false) }, "Odustani")));
         l.zatvori = () => kraj(false); });
     if (!ok) { poruka("Ništa nije promenjeno."); return; }
-    const kop = JSON.parse(JSON.stringify(p)); kop.id = noviId(); kop.naziv = ime + " (iz aplikacije)"; kop.napravljen = new Date().toISOString(); delete kop.nosiPrevoz;
-    for (const v of Object.values(kop.kantIzmene || {})) if (v) delete v.mere;   // mere ploča iz ranijeg preuzimanja po korpusima nisu pouzdane
-    await sacuvajProjekat0(kop);
-    for (const s of await slike.zaProjekat(p.id)) await slike.dodaj(kop.id, s.blob);   // slike prostora i u kopiji
-    p.izAplikacije = { vrsta: p.vrsta || "kuhinja", kopija: kop.id, datum: new Date().toISOString() };
+    p.izAplikacije = { vrsta: p.vrsta || "kuhinja", datum: new Date().toISOString() };   // bez kopije projekta (traženo 21.12.)
     p.vrsta = "spoljni"; p.izvor = "SketchUp (" + (p.izAplikacije.vrsta === "garderober" ? "garderober" : "kuhinja") + " iz aplikacije)"; p.delovi = []; p.kantIzmene = {}; p.izostavljeni = []; p.obrisaniDelovi = [];
     await osveziIzModela(p, nova);
 }
@@ -4590,14 +4585,14 @@ async function osveziIzModela(p, nova) {
     const stariK = new Set(pre.delovi.map(d => osnovniKljuc(kljucSkice(d)))), poznato = novi.filter(n => stariK.has(osnovniKljuc(kljucSkice(n)))).length / Math.max(1, novi.length);   // koliko pristiglih ploča već postoji u projektu
     if (pre.delovi.length && (isto < 0.4 || sada < bilo * 0.6) && !await pitajOsvezavanje(bilo, sada, poznato)) { poruka("Ništa nije promenjeno."); return; }
     const stareSlike = (await slike.zaProjekat(p.id)), pogled = p.skice && p.skice.pogled, primeni = async () => { filterKorpusa = null; await projekti.sacuvaj(p); await prikazi(); };
-    for (const s of stareSlike) await slike.obrisi(s.id);
+    if (!p.izAplikacije) for (const s of stareSlike) await slike.obrisi(s.id);   // kuhinja iz aplikacije: slike prostora ostaju
     await sacuvajSkice(p, nova); if (pogled) p.skice.pogled = pogled;
     // donja ploča spoja u drugom dezenu je izbor iz aplikacije (u modelu je spoj jedna ploča od 36 mm): ostaje i posle osvežavanja
     for (const s of pre.delovi.filter(donjaPloca)) { const k = osnovniKljuc(kljucSkice(s)), n = r.delovi.find(x => jeSpojen(x) && !x.donja && osnovniKljuc(kljucSkice(x)) === k && dzId(x.materijal) === dzId(s.materijal));
         if (n) n.donja = (r.delovi.find(x => dzId(x.materijal) === dzId(s.donja)) || { materijal: s.donja }).materijal; }
     p.delovi = r.delovi; p.izostavljeni = r.izostavljeni; dodeliRazlike(p); autoSkica.add(p.id); await primeni();
     if (!razlike.length) { poruka("✓ Osveženo iz SketchUp-a – lista je ista kao u modelu."); return; }
-    if (!pre.delovi.length && p.izAplikacije) { poruka(`✓ Preuzeto iz SketchUp modela: ${broj(r.delovi)} ploča. Kopija iz aplikacije je kod kupca.`); return; }   // prvo preuzimanje kuhinje iz aplikacije: bez spiska „nove ploče“
+    if (!pre.delovi.length && p.izAplikacije) { poruka(`✓ Preuzeto iz SketchUp modela: ${broj(r.delovi)} ploča.`); return; }   // prvo preuzimanje kuhinje iz aplikacije: bez spiska „nove ploče“
     const vrati = async () => { for (const s of await slike.zaProjekat(p.id)) await slike.obrisi(s.id); for (const s of stareSlike) await slike.dodaj(p.id, s.blob);
         p.delovi = pre.delovi; p.izostavljeni = pre.izostavljeni; p.skice = pre.skice; if (!p.skice) delete p.skice; await primeni(); poruka("↩ Vraćeno kako je bilo pre osvežavanja."); };
     const N = { "🎨": "dezeni", "📏": "mere", "🎗": "trake", "#": "broj komada", "➕": "nove ploče", "➖": "obrisane iz modela" };
