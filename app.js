@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.87.0";
+const VERZIJA = "1.87.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3592,7 +3592,11 @@ async function korakPredlog(p, sl, deo = "raspored") {
                     crtaj(); const l = otvoriList("🔌 Uređaji i niše", el); l.zatvori = prikazi; }),
                 alat("🧊", "Elementi 3D", () => otvoriElemente3d(p))),
             h("div", { class: "red" },   // kao kod projekta iz SketchUp-a (traženo 21.12.): prenos u oba smera
-                window.sketchup ? h("button", { class: "glavno", onclick: () => uveziUSketchup(p) }, "⬆ Pošalji izmene u SketchUp") : null,
+                window.sketchup ? h("button", { class: "glavno", title: "Kuhinja koja je već u otvorenom modelu se zameni ovom iz aplikacije (isto mesto); ako je nema – ubaci se", onclick: async () => {   // 🔄 Osveži u SketchUp-u iz aplikacije (traženo 21.12.)
+                    try { const pk = await paketProjekta(p, { saSlikama: false }); if (!pk.model) { poruka("Prvo izaberite raspored i dezene."); return; }
+                        if (!projektiUModelu.has(String(p.id))) { uveziUSketchup(p); return; }
+                        pk.zameni = true; window.sketchup.uvezi(JSON.stringify(filtrirajZaSketchup(p, pk))); osveziUSketchupu.zadnji[p.id] = JSON.stringify([p.rucniRaspored, p.planOpcije, p.dezeni, p.mere && p.mere.visina, p.kantIzmene]); poruka("🔄 Kuhinja u SketchUp-u se osvežava izmenama iz aplikacije…"); }
+                    catch (e) { poruka("SketchUp: " + e.message); } } }, "🔄 Osveži u SketchUp-u") : null,
                 window.sketchup && window.sketchup.osvezi_skicu ? h("button", { title: "Iz otvorenog modela preuzima trake po pločama; raspored ostaje u aplikaciji", onclick: () => { projekatZaSkicu = punoOsvezavanje = p.id; poruka("⬇ Čitam ploče i trake iz SketchUp-a…"); window.sketchup.osvezi_skicu(JSON.stringify({ ploca: 0, koren: null })); } }, "⬇ Osveži iz SketchUp-a") : null),
             (() => { const omot = h("div");   // 📋 ploče po dezenu i trake (kao „Delovi po dezenu i trake“ uvezenog projekta)
                 (async () => { try { const baza = await dezeni(), { modelKuhinje } = await import("./model3d.js");
