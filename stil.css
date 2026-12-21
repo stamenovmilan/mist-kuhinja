@@ -942,3 +942,5 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .pr-naslov .rg-strelica { grid-area: s; font-size: 1.3rem; color: var(--hrast); padding-left: 8px; }
 .pr-red.otvoren .pr-naslov { border-color: var(--hrast); background: rgba(210,169,100,.10); }
 .pr-telo { padding: 8px 4px; display: flex; flex-direction: column; gap: 8px; }
+/* nazivi koraka (npr. „Mere prostora“) u dva reda umesto sečenja (21.12.) */
+.koraci small { white-space: normal; text-overflow: clip; line-height: 1.1; overflow-wrap: anywhere; }
