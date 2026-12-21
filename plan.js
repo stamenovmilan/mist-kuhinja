@@ -683,6 +683,7 @@ function napraviGornji(z, o) {
     z.gornjiRed.forEach(g => { g.x0 = Math.round(g.x); });          // položaj pre ručnih širina: ključ za ručne izmene gornjeg
     spojeniGornji(z, o);
     podeljeniGornji(z, o);
+    spojeniGornji(z, o);                                              // spoj delova posle podele (npr. 202 + 202 iz „Podeli na 2“)
     rucneSirineGornjih(z, o);
 }
 // Spojeni gornji (izbor korisnika, Ctrl + klik ili 🔗 Spoji): o.gornjiSpoj = ["A:123|A:183"] – dva susedna obična gornja postaju jedan (do 1200 mm), ključ ostaje levi
