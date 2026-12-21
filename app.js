@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.84.1";
+const VERZIJA = "1.85.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3163,7 +3163,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
         const postavi = v => { po.zamenaGornjih = { ...(po.zamenaGornjih || {}) }; if (v === "vrata") delete po.zamenaGornjih[kljuc]; else po.zamenaGornjih[kljuc] = v; sacuvaj(); preracunaj();
             const zz = preracunaj.zadnji.plan.zidovi.find(x => x.kljuc === k), x0 = Number(kljuc.split(":")[1]), np = (zz.praznaGornja || []).findIndex(q => q.x0 === x0), ng = zz.gornjiRed.findIndex(q => q.x0 === x0 && menjaSirinuGornjeg(q));
             preracunaj.izabranGornji = np >= 0 ? k + ":P" + np : ng >= 0 ? k + ":" + ng : null; preracunaj(); };   // izbor ostaje na istom mestu
-        return h("div", { class: "korpusi-izbor" }, ...[["vrata", "Sa vratima"], ["staklo", "Staklena vrata"], ["polica", "Otvorena polica"], ["prazno", "Prazno mesto"]].map(([v, t]) =>
+        return h("div", { class: "korpusi-izbor" }, ...[["vrata", "Sa vratima"], ["staklo", "Staklena vrata"], ["polica", "Otvorena polica"], ["aspirator", "Za aspirator"], ["prazno", "Prazno mesto"]].map(([v, t]) =>
             h("button", { class: "korpus-izbor" + (sada === v ? " aktivan" : ""), onclick: () => postavi(v) }, ilu("zamenaGornjeg", v), h("span", {}, t))));
     }
     // ===== Traka komandi: ista u svim editorima rasporeda (donji, viseći, boks), istim redom, uvek ponuđena (izbor korisnika 21.12.) =====
@@ -3262,7 +3262,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
         return h("div", { class: "editor-korpusa" },
             trakaKomandi(komandeGornjeg(plan, k, +i, g, kljuc), zatvoriG),
             h("div", {}, h("b", {}, `Gornji element ${mmTxt(g.sirina)}`), h("span", { class: "sitno" }, g.aspirator ? " · za aspirator" : ` · police: ${g.shelfCount} (u ⚙ Raspored za sve gornje)`)),
-            menjaSirinuGornjeg(g) ? izborZamene(k, kljuc, g.otvoren ? "polica" : g.staklo ? "staklo" : "vrata") : null,
+            menjaSirinuGornjeg(g) || g.aspZamena ? izborZamene(k, kljuc, g.aspZamena ? "aspirator" : g.otvoren ? "polica" : g.staklo ? "staklo" : "vrata") : null,
             menjaSirinuGornjeg(g) ? h("div", { class: "red" },
                 poljeMm("Širina gornjeg (mm)", g.sirina, GORNJI_MIN * 10, GORNJI_MAX * 10, sirinaGornjeg),
                 imaRucnih ? h("button", { onclick: vratiGornje, title: "Svi gornji na ovom zidu ponovo iste širine kao donji" }, "↺ Kao donji") : null)
@@ -3546,6 +3546,10 @@ async function korakPredlog(p, sl, deo = "raspored") {
            crtezi,
             h("div", { class: "alati" },
                 alat("⚙", "Raspored", listRaspored),
+                alat("↺", "Resetuj raspored", () => {   // briše sve ručne izmene rasporeda; mere i izbori iz ⚙ Raspored ostaju (traženo 21.12.)
+                    if (!confirm("Resetovati raspored? Ostaje sve uneto pitanjima (Mere prostora i ⚙ Raspored) i mere niša za ugradne uređaje. Briše se sve ostalo: spajanja, deljenja, širine, zamene visećih, boksevi, visine pojedinačnih korpusa i dezeni izabrani po elementu.")) return;
+                    p.rucniRaspored = null; for (const k of ["gornjiSirine", "gornjiSpoj", "gornjiPodela", "gornjiMere", "vrataGornjih", "zamenaGornjih", "bezUgaonogGornjeg", "boksSpoj", "boksRed", "boksSirine", "boksUkloni", "boksProzorDelova", "izgled"]) delete po[k];   // ostaju: p.mere (pitanja), izbori iz ⚙ Raspored i po.nise (mere niša) – pravilo korisnika 21.12.
+                    preracunaj.izabran = preracunaj.izabranGornji = null; sacuvaj(); prikazi(); poruka("↺ Raspored je vraćen na osnovni."); }),
                 alat("🔌", "Uređaji i niše", () => { const el = h("div"), crtaj = () => el.replaceChildren(karticaNisa(p, po, crtaj), karticaUredjaja(p, po, () => { p.rucniRaspored = null; sacuvaj(); prikazi(); }));
                     crtaj(); const l = otvoriList("🔌 Uređaji i niše", el); l.zatvori = prikazi; }),
                 alat("🧊", "Elementi 3D", () => otvoriElemente3d(p))));

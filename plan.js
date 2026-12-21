@@ -494,7 +494,7 @@ function najvisiGornji(z, g, o, ispodBoksa) {
     if (!g.iznadProzora && (ispodBoksa || uUglu)) return vrhG - dno;
     return Number(o.visinaProstora) > 0 ? Number(o.visinaProstora) - MONTAZA_GORE - DEKO_LAJSNA_DEB - dno : 140;
 }
-// Zamena visećeg (izbor korisnika): o.zamenaGornjih = { "A:123": "polica" | "staklo" | "prazno" } (zid + položaj pre izmene).
+// Zamena visećeg (izbor korisnika): o.zamenaGornjih = { "A:123": "polica" | "staklo" | "aspirator" | "prazno" } (zid + položaj pre izmene).
 // polica: otvorena, u dezenu fronta, napred u ravni sa frontovima, pozadi sa lesonitom; staklo: vrata alu ram + staklo;
 // prazno: nema korpusa, susedni korpusi dobijaju završnu masku (u praznom mestu, pa širine suseda ostaju iste)
 function zameniGornje(z, o, ispodBoksa) {
@@ -504,6 +504,7 @@ function zameniGornje(z, o, ispodBoksa) {
         const v = zam[z.kljuc + ":" + g.x0]; if (!v || !menjaSirinuGornjeg(g)) continue;
         if (v === "polica") Object.assign(g, { otvoren: true, frontCount: 0, dubina: r(STANDARD.gornjiDubina + 0.3 + 1.8), odZida: -0.3, naziv: `Otvorena polica gornja ${g.sirina}`, vrsta: "Otvorena polica – gornja" });
         else if (v === "staklo") Object.assign(g, { staklo: true, naziv: `Gornji sa staklenim vratima ${g.sirina}`, vrsta: "Gornji sa staklenim vratima" });
+        else if (v === "aspirator") Object.assign(g, { ...gornjiEl(o, g.sirina, g.x, true), x0: g.x0, zid: g.zid, aspZamena: true });   // viseći za aspirator na izabranom mestu (izbor korisnika 21.12.)
         else if (v === "prazno") { z.gornjiRed.splice(z.gornjiRed.indexOf(g), 1); z.praznaGornja.push({ x: g.x, sirina: g.sirina, x0: g.x0, zOd: gornjiDno(), visina: STANDARD.gornjiVisina, g }); }
     }
     for (const q of z.praznaGornja) for (const [ivica, x] of [[q.x, q.x], [q.x + q.sirina, q.x + q.sirina - DEKO]]) {

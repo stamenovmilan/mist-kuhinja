@@ -315,7 +315,7 @@ Object.assign(SLIKE, {
     slepiBC: v => slepiOdozgo("D", v === "C", true),
     masinaStrana: v => pod + radnaSpreda(4, 56) + (v === "levo" ? r(12, 23, 18, 17, "#e8b9a5", ISTAK) + r(30, 23, 22, 17) : r(12, 23, 22, 17) + r(34, 23, 18, 17, "#e8b9a5", ISTAK))
         + t(v === "levo" ? 21 : 43, 33, "maš.", 5) + t(v === "levo" ? 41 : 23, 33, "sudop.", 5, IVICA),
-    zamenaGornjeg: v => { const m = r(24, 8, 16, 20, v === "polica" ? "#efe6d4" : v === "staklo" ? "#d3e6ee" : DRVO, ISTAK);   // srednji viseći: šta je na njegovom mestu
+    zamenaGornjeg: v => { const m = v === "aspirator" ? r(24, 8, 16, 14, DRVO, ISTAK) + l(32, 8, 32, 22) + `<path d="M26 22 H38 L41 28 H23 Z" fill="${APARAT}" stroke="${ISTAK}"/>` : r(24, 8, 16, 20, v === "polica" ? "#efe6d4" : v === "staklo" ? "#d3e6ee" : DRVO, ISTAK);   // srednji viseći: šta je na njegovom mestu (aspirator: kraći korpus + napa ispod)
         return r(6, 8, 18, 20) + r(40, 8, 18, 20) + (v === "prazno" ? '<rect x="25.5" y="8" width="13" height="20" fill="none" stroke="' + ISTAK + '" stroke-dasharray="2 2"/>' + r(24, 7, 1.5, 21, ISTAK, ISTAK) + r(38.5, 7, 1.5, 21, ISTAK, ISTAK)
             : m + (v === "polica" ? l(24, 15, 40, 15) + l(24, 21, 40, 21) : v === "staklo" ? l(24, 15, 40, 15, "#8fa9b5") + l(24, 21, 40, 21, "#8fa9b5") + l(28, 18, 35, 10, "#fff", 1.6) : l(32, 8, 32, 28))) + pod; },
     anker: oblik => {                                                     // SketchUp: gde se klikne (levi donji ugao kuhinje na podu, uz zid)
