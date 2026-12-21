@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.82.3";
+const VERZIJA = "1.82.4";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3359,6 +3359,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
                 izbor("Vrsta ploče", "plocaTip", [["indukciona", "indukciona"], ["obicna", "obična (staklokeramička)"]]),
                 izbor("Visokar (ostava)", "visokar", [[false, "ne"], [true, "da"]]),
                 izbor("Gornji elementi", "gornji", [[true, "da"], [false, "ne"]]),
+                izbor("Završna maska na kraju kuhinje", "zavrsnaMaska", [["obe", "donja i viseća"], ["cela", "jedna od poda do vrha"], ["donji", "samo donja"]]),
                 izbor("Otvaranje frontova", "rucice", [[true, "ručice"], [false, "push (bez ručica)"]]),
                 izbor("LED ispod gornjih", "led", [[true, "da"], [false, "ne"]]),
                 izbor("Aspirator", "aspirator", [[true, "da"], [false, "ne (običan gornji)"]]),
@@ -3367,7 +3368,6 @@ async function korakPredlog(p, sl, deo = "raspored") {
                 po.gornji !== false && po.boksevi ? brojMm("Visina boksa (mm) – prazno = predlog (1/3 prostora ili do prozora)", "boksVisina", po, { min: "150", max: "1000", placeholder: "automatski" }) : null,
                 po.gornji !== false && po.boksevi ? brojMm("Dubina bokseva od zida (mm)", "boksDubina", po, { min: "400", max: "500" }) : null,
                 po.gornji !== false && po.boksevi && po.oblik !== "ravna" ? izbor("Boksevi na zidovima", "bokseviZid", [["svi", "na svim zidovima"], ["A", "samo zid A"], ["B", "samo zid B"], ...(po.oblik === "U" ? [["C", "samo zid C"]] : [])]) : null,
-                izbor("Završna maska na kraju kuhinje", "zavrsnaMaska", [["obe", "donja i viseća"], ["cela", "jedna od poda do vrha"], ["donji", "samo donja"]]),
                 po.gornji !== false && po.boksevi && po.oblik !== "ravna" ? izbor("Boksevi uz ugao (u uglu maska 50 mm)", "boksPodela", [["jednako", "jednako podeli"], ["prati", "prate viseće"]]) : null,
                 po.gornji !== false && po.boksevi && po.oblik !== "ravna" && (["A", "B", "C"].includes(po.bokseviZid) || (po.bokseviZidovi || []).length) ? izbor("Na zidu bez bokseva, viseći", "boksUgao", [["ispod", "svi ispod bokseva"], ["ugaoni", "samo ugaoni niži"], ["front", "svi do plafona"]]) : null,
                 po.gornji !== false && po.boksevi ? izbor("Boks iznad aspiratora (crevo iza)", "boksCrevo", [[0, "pun boks"], [10, "plići 100 mm"], [15, "plići 150 mm"]]) : null,

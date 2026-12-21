@@ -211,15 +211,19 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         if (seg.length && !seg[0][3] && !z.boksDoZida && !z.podBoksomPocetak && (z.pocetakGornji || 0) > 0 && (Math.abs(seg[0][0] - z.pocetakGornji) < 0.5 || (STANDARD.boksevi && Math.abs(seg[0][0] - pocetakBokseva(z)) < 0.5))) seg[0][0] = LES + (z.ugaoBezBokseva ? STANDARD.gornjiDubina : dubL) + D;   // preko maske ugla, do lajsne susednog zida
         if (seg.length && !seg[seg.length - 1][3] && !z.boksDoZidaK && !z.podBoksomKraj && (z.krajGornji || 0) > 0) { const p = seg[seg.length - 1];   // isto u desnom uglu
             if (Math.abs(p[1] - (z.duzina - z.krajGornji)) < 0.5 || (STANDARD.boksevi && Math.abs(p[1] - krajBokseva(z)) < 0.5)) p[1] = z.duzina - (LES + (z.ugaoBezBoksevaK ? STANDARD.gornjiDubina : dubL) + D); }
+        const bkL = z.gornjiRed.filter(e => e.boks), matLajsne = STANDARD.boksevi && !z.bezBokseva && bkL.length ? (bkL.some(e => e.boksDonji) || !mat.gornji ? "front" : "frontGornji") : "dekoGornji";   // pravilo korisnika: gornja deko lajsna iznad bokseva uvek u dezenu fronta boksa
         // duža od 2700 mm: potrebna dužina se deli na jednake komade (npr. 3200 → 2 × 1600)
         for (const [a, b, top] of seg.filter(q => q[1] - q[0] > 1)) { const n = Math.max(1, Math.ceil((b - a) / DEKO_LAJSNA_KOMAD - 1e-9)), k = (b - a) / n;
             for (let i = 0; i < n; i++) {
                 const yf = dubL + LES + D, x = a + i * k;
-                dod("deko lajsna", "dekoGornji", [x, i === n - 1 ? b : x + k, yf - DEKO_LAJSNA_SIR, yf, top, top + DEKO_LAJSNA_DEB].map(v => Math.round(v * 100) / 100), { d1: KANTOVI.abs, d2: KANTOVI.abs });
+                dod("deko lajsna", matLajsne, [x, i === n - 1 ? b : x + k, yf - DEKO_LAJSNA_SIR, yf, top, top + DEKO_LAJSNA_DEB].map(v => Math.round(v * 100) / 100), { d1: KANTOVI.abs, d2: KANTOVI.abs });
             } }
         // boksevi: horizontalna deko maska 18 mm između gornjih i bokseva – od prednje ivice fronta bokseva do 50 mm od zida; komadi do 2700 mm
         const bk = z.gornjiRed.filter(e => e.boks).sort((a, b) => a.x - b.x), segB = [];
         for (const e of bk) { const p = segB[segB.length - 1]; if (p && e.x - p[1] < 0.5) p[1] = e.x + e.sirina; else segB.push([e.x, e.x + e.sirina]); }
+        { const rU = 0.3 + STANDARD.boksDubina + RAZMAK_UGLA + 1.8;           // ugao sa boksevima na oba zida (izbor korisnika 21.12.): maska ispod bokseva pokriva rupu u uglu
+            if (z.boksUgaoK && segB.length && Math.abs(segB[segB.length - 1][1] - (z.duzina - rU)) < 0.5) segB[segB.length - 1][1] = z.duzina - 5;   // do 50 mm od susednog zida
+            if (z.boksUgaoP && segB.length && Math.abs(segB[0][0] - rU) < 0.5) segB[0][0] = rU - RAZMAK_UGLA; }   // do lica fronta susednog zida
         for (const [a, b] of segB) { const n = Math.max(1, Math.ceil((b - a) / DEKO_LAJSNA_KOMAD - 1e-9)), k = (b - a) / n, zB = bk[0].zOd;
             for (let i = 0; i < n; i++) { const box = [a + i * k, i === n - 1 ? b : a + (i + 1) * k, 5, LES + STANDARD.boksDubina + D, zB - MASKA_BOKSA, zB].map(v => Math.round(v * 100) / 100);
                 dod("deko maska ispod bokseva", bk.some(e => e.boksDonji) ? "deko" : "dekoGornji", box, kantStrane(box, "deko maska", ["+y", ...(i === 0 ? ["-x"] : []), ...(i === n - 1 ? ["+x"] : [])], KANTOVI.abs)); } }

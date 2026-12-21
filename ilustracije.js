@@ -319,6 +319,10 @@ Object.assign(SLIKE, {
             + p("M18 20 H58 V30 H18 Z", DRVO, IVICA, .8) + l(31, 20, 31, 30) + l(44, 20, 44, 30) + p("M18 18.5 H58 V20 H18 Z", RADNA, "#5d6167", .5)
             + (L ? p("M18 20 L7 27.5 V38.8 L18 30 Z", DRVO, IVICA, .8) + p("M18 18.5 L7 26 V27.5 L18 20 Z", RADNA, "#5d6167", .5) : "")
             + tacka + p("M19.5 31.5 L19.5 41 L22 38.8 L23.6 42.2 L25.2 41.4 L23.6 38.2 L26.8 38 Z", "#fff", "#111", .9); },
+    zavrsnaMaska: v => l(2, 43, 62, 43, ZID, 1.2) + r(6, 26, 40, 15) + r(6, 41, 38, 2, APARAT, APARAT) + r(5, 23, 43, 3, RADNA, "#5d6167") + r(6, 5, 40, 12) + l(26, 5, 26, 17) + l(26, 26, 26, 41)   // kraj kuhinje spreda, maska desno (crveno)
+        + (v === "cela" ? r(46, 5, 3, 38, "#e8b9a5", ISTAK) : r(46, 23, 3, 20, "#e8b9a5", ISTAK) + (v === "donji" ? "" : r(46, 5, 3, 12, "#e8b9a5", ISTAK))),
+    boksPodela: v => r(2, 2, 2, 40, ZID, ZID) + r(4, 4, 3, 30, "#e8b9a5", ISTAK) + r(7, 15, 24, 19) + r(31, 15, 12, 19) + r(43, 15, 18, 19)   // ugao levo: maska 50 mm, ispod viseći različitih širina
+        + (v === "prati" ? r(7, 4, 24, 10, "#e9c77f", ISTAK) + r(31, 4, 12, 10, "#e9c77f", ISTAK) + r(43, 4, 18, 10, "#e9c77f", ISTAK) : r(7, 4, 18, 10, "#e9c77f", ISTAK) + r(25, 4, 18, 10, "#e9c77f", ISTAK) + r(43, 4, 18, 10, "#e9c77f", ISTAK)),
     boksDelovi: v => { const n = Math.max(1, Number(v) || 1), w = 52 / n; let s = r(6, 22, 52, 14, "#efe6d4"); for (let i = 0; i < n; i++) s += r(6 + i * w, 8, w, 13, "#e9c77f", ISTAK) + l(6 + i * w + w / 2 - 3, 18.5, 6 + i * w + w / 2 + 3, 18.5, "#3d2b14", 1.4); return s; },
     boksUgao: v => r(2, 2, 60, 40, "#f3efe8", "#cfc6b8") + r(2, 2, 2, 40, ZID, ZID) + (v === "front" ? r(4, 4, 14, 30) + r(18, 4, 16, 30) + r(34, 4, 14, 30) + r(18, 4, 30, 9, "#e8b9a5", ISTAK)
         : v === "ugaoni" ? r(4, 4, 44, 9, "#e8b9a5", ISTAK) + r(4, 15, 14, 19) + r(48, 4, 14, 30) : r(4, 4, 44, 9, "#e8b9a5", ISTAK) + r(4, 15, 14, 19) + r(48, 15, 14, 19)),
