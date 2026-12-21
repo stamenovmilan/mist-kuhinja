@@ -501,6 +501,7 @@ export function izmeniBokseve(red, bi, sta, v) {
     if (sta === "podeli") n.splice(i, 1, ...deli(n[i], v));
     else if (sta === "spoji") { if (n[i + 1] == null) return null; n.splice(i, 2, r(n[i] + n[i + 1])); }
     else if (sta === "jednako") n.splice(0, n.length, ...deli(n.reduce((a, b) => a + b, 0), v));
+    else if (sta === "opseg") { const j = i + (v.do - bi); if (j <= i || j >= n.length) return null; n.splice(i, j - i + 1, ...deli(n.slice(i, j + 1).reduce((a, b) => a + b, 0), v.n || 1)); }   // Ctrl + klik: susedni boksevi od bi do v.do (isti niz) spojeni, pa podeljeni na v.n jednakih
     else if (sta === "sirina") { const s = n[i + 1] != null ? i + 1 : i - 1; if (n[s] == null) return null; const d = r(v - n[i]); n[i] = r(v); n[s] = r(n[s] - d); }
     return n.every(w => w >= BOKS_MIN - 0.05 && w <= BOKS_MAX + 0.05) ? novi : null;
 }
@@ -793,6 +794,9 @@ function okoProzora(z, o) {
 }
 
 // Korpusi koji smeju da se rašire: donji sa vratima (bez fioka, nije mašina, rerna/ploča ni ugao) i korpus sudopere
+// Slepi ugaoni donji (izbor korisnika 21.12.): od osnovne širine (1000 mm) do 200 mm šire (1200 mm); širi se deo sa vratima
+export const SLEPI_DODATNO = 20;
+export const granicaSlepog = e => { const min = Math.round((UGAO.donjiSirina - (UGAO.donjiSlepo - (e.slepoCm ?? UGAO.donjiSlepo))) * 10) / 10; return [min, min + SLEPI_DODATNO]; };
 export const sirljiv = e => e && !e.prazno && e.tip === "DONJI" && !e.drawerCount && !e.masina && !e.rerna && !e.ploca && !e.ugao && !e.zica && !e.stub;
 // Usklađivanje zida: zbir donjih korpusa = raspoloživa dužina (bez razmaka i bez preklapanja).
 // Razlika (višak ili manjak) ide u korpuse sa vratima, pa u sudoperu; granice: vrata 30–100 cm, sudopera 60–120 cm.
@@ -813,6 +817,11 @@ export function uskladiZid(red, raspolozivo, izuzmi = null) {
     if (razlika !== 0) for (const e of red.filter(x => x && !x.prazno && x.tip === "DONJI" && x.drawerCount && !x.ploca && !x.rerna && !x.ugao && !x.masina && x !== izuzmi)) {   // poslednje: fiokar (ne ispod ploče), 30–100 cm
         if (razlika === 0) break;
         const nova = Math.min(100, Math.max(30, e.sirina + razlika));
+        if (nova !== e.sirina) { razlika = Math.round((razlika - (nova - e.sirina)) * 10) / 10; promeniSirinu(e, nova); }
+    }
+    if (razlika !== 0) for (const e of red.filter(x => x && x.ugao && x.tip === "DONJI" && x !== izuzmi)) {   // na kraju: slepi ugaoni preuzima višak (1000–1200 mm, slepi deo ostaje isti)
+        if (razlika === 0) break;
+        const [min, max] = granicaSlepog(e), nova = Math.min(max, Math.max(min, Math.round((e.sirina + razlika) * 10) / 10));
         if (nova !== e.sirina) { razlika = Math.round((razlika - (nova - e.sirina)) * 10) / 10; promeniSirinu(e, nova); }
     }
     // maske koje su ostale od ranije se uklanjaju kad zid može da se uskladi bez njih

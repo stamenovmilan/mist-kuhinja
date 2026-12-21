@@ -199,7 +199,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
                 s.el("line", { x1: sfx + sfw / 2, x2: sfx + sfw / 2, y1: yt, y2: yb, stroke: B.linija, "stroke-width": 1.2 });
                 rucica(sfx + sfw / 2 - 8, yb - 22, 0, 26, false); rucica(sfx + sfw / 2 + 8, yb - 22, 0, 26, false);
                 if (sk) { const vfD = deloviStuba(e).find(d => d.vertFioka); if (vfD) crtajVF(X, vfD); }   // vertikalna fioka na zajedničkom korpusu
-            } else if (e.drawerCount && !e.frontCount) {                       // fiokar: frontovi 100 / 150 / (150) / duboka
+            } else if (e.drawerCount && !e.frontCount && !(e.rerna && e.tip === "DONJI")) {   // fiokar: frontovi 100 / 150 / (150) / duboka (rerna ima jednu fioku, crta se ispod)
                 const { g, vrh } = graniceFioka(e);
                 g.forEach(cm => s.el("line", { x1: fx, x2: fx + fw, y1: fy + cm * S, y2: fy + cm * S, stroke: B.linija, "stroke-width": 1.2 }));
                 vrh.forEach(cm => rucica(fx + fw / 2, fy + (cm + 4) * S, Math.min(60, fw * .45), 0, true));
@@ -207,6 +207,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
                 const fH = e.visina - 59.5;
                 s.el("line", { x1: fx, x2: fx + fw, y1: y(STANDARD.nogice + fH), y2: y(STANDARD.nogice + fH), stroke: B.linija, "stroke-width": 1.2 });
                 s.el("rect", { x: fx + 3, y: fy + 3, width: fw - 6, height: fh - fH * S - 6, fill: "none", stroke: B.tanka, "stroke-dasharray": "4 4" });
+                s.el("text", { x: fx + fw / 2, y: fy + (fh - fH * S) / 2 + 4, "text-anchor": "middle", "font-size": 10, fill: B.tanka, "pointer-events": "none" }, "rerna");
                 rucica(fx + fw / 2, y(STANDARD.nogice + fH - 5), Math.min(60, fw * .45), 0, true);
             } else if (e.vrataPoVisini) {                       // ugradni frižider: vrata po visini (zamrzivač dole, frižider gore)
                 const xr = ugaoDesno ? fx + 8 : fx + fw - 8;
@@ -280,6 +281,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
         z.gornjiRed.forEach((e, i) => {
             if (e.deko) return;                                              // i boks: dodir otvara širinu boksa
             const x = X(e.x), w = e.sirina * S, z0 = e.zOd ?? GORNJI_DNO, gy = y(z0 + e.visina), gh = e.visina * S;
+            if (e.boks && (opts.oznaceniBoksevi || []).includes(z.kljuc + ":" + i)) s.el("rect", { x: x - 2, y: gy - 2, width: w + 4, height: gh + 4, fill: "rgba(210,50,45,.45)", stroke: B.kota, "stroke-width": 3, "pointer-events": "none" });   // Ctrl + klik: označeni boksevi za spajanje (crveno)
             if (opts.izabranGornji === z.kljuc + ":" + i) {
                 s.el("rect", { x: x - 2, y: gy - 2, width: w + 4, height: gh + 4, fill: "rgba(210,50,45,.10)", stroke: B.kota, "stroke-width": 3, "pointer-events": "none" });   // širina: u koti iznad (veća)
                 if (e.boks) s.el("text", { x: x + w / 2, y: gy + gh / 2 + 5, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: B.kota, "pointer-events": "none" }, mm(e.sirina));
