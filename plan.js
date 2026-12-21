@@ -806,7 +806,8 @@ function rucneSirineGornjih(z, o) {   // ručna širina se prihvata bez obzira n
         if (!zeljeno) { g.sirinaRucna = true; continue; }
         const [dD, pD] = moze(D), [dL, pL] = moze(L);
         const raz = zeljeno > 0 ? Math.min(zeljeno, dD + dL) : -Math.min(-zeljeno, pD + pL);
-        const odD = raz > 0 ? Math.min(raz, dD) : -Math.min(-raz, pD), odL = r(raz - odD);
+        const lPrvi = o.smerGornjih === "L", odPrvog = (d, p) => raz > 0 ? Math.min(raz, d) : -Math.min(-raz, p);   // izabrani sused (◀ levi / desni ▶) preuzima razliku prvi (izbor korisnika 21.12.)
+        const odL = lPrvi ? odPrvog(dL, pL) : r(raz - odPrvog(dD, pD)), odD = lPrvi ? r(raz - odL) : odPrvog(dD, pD);
         let x = g.x;
         if (odL && L) { zameni(L, r(L.sirina - odL), L.x); x = r(g.x - odL); }
         const n = zameni(g, r(zeli), x); n.sirinaRucna = true;            // širina je tačno upisana, i kad susedi ne mogu sve da preuzmu

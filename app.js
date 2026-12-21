@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.86.1";
+const VERZIJA = "1.86.2";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3282,7 +3282,9 @@ async function korakPredlog(p, sl, deo = "raspored") {
             menjaSirinuGornjeg(g) || g.aspZamena ? izborZamene(k, kljuc, g.aspZamena ? "aspirator" : g.otvoren ? "polica" : g.staklo ? "staklo" : "vrata") : null,
             !g.deko ? h("div", { class: "red" },   // širina za svaki viseći (i aspirator, ugao, iznad frižidera) – prihvata se bez obzira (izbor korisnika 21.12.)
                 poljeMm("Širina gornjeg (mm)", g.sirina, 1, 99999, cm => { if (cm < GORNJI_MIN || cm > GORNJI_MAX || !menjaSirinuGornjeg(g)) poruka("⚠ Napomena: ovaj viseći obično ima svoju meru – urađeno po tvom izboru."); sirinaGornjeg(cm); }),
-                imaRucnih ? h("button", { onclick: vratiGornje, title: "Svi gornji na ovom zidu ponovo iste širine kao donji" }, "↺ Kao donji") : null)
+                imaRucnih ? h("button", { onclick: vratiGornje, title: "Svi gornji na ovom zidu ponovo iste širine kao donji" }, "↺ Kao donji") : null,
+                h("div", { class: "cipovi", style: "flex:1 1 100%;margin:0" }, h("span", { class: "sitno" }, "Razliku u širini uzima:"),   // izbor za viseće (pamti se posebno od donjih)
+                    ...[["L", "◀ levi sused"], ["D", "desni sused ▶"]].map(([v, t]) => h("button", { class: "cip" + ((po.smerGornjih || "D") === v ? " aktivan" : ""), onclick: () => { po.smerGornjih = v; sacuvaj(); preracunaj(); } }, t))))
                 : h("p", { class: "sitno", style: "margin:0" }, g.aspirator ? "Širina: korpus za aspirator je 600mm (uz visoki element iste širine kao korpus ploče)." : g.ugao ? "Širina: ugaoni gornji je fiksan." : "Širina ovog gornjeg ide po frižideru / prozoru."),
             h("p", { class: "sitno", style: "margin:0" }, menjaSirinuGornjeg(g) ? "Razliku preuzima susedni gornji (desni, pa levi) – red ostaje iste dužine." : null),
             (po.bezUgaonogGornjeg || []).some(q => q.split("|").includes(k)) ? h("div", { class: "red" }, h("button", { title: "Ugaoni viseći se vraća, susedni viseći ponovo staje kod njega", onclick: () => { po.bezUgaonogGornjeg = po.bezUgaonogGornjeg.filter(q => !q.split("|").includes(k)); preracunaj.izabranGornji = null; sacuvaj(); preracunaj(); poruka("↺ Ugaoni viseći vraćen."); } }, "↺ Vrati ugaoni viseći")) : null,
