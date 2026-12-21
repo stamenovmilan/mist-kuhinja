@@ -159,7 +159,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
     const planU = plan || uredjajiPlan;
     if (planU && (izModela || prostor && prostor.zidovi)) for (const z of planU.zidovi || []) { const P = zidPo(z.kljuc); if (!P) continue;
         for (const e of z.donjiRed || []) { const x0 = e.x + 0.5, x1 = e.x + e.sirina - 0.5, c = (x0 + x1) / 2;
-            if (e.masina && !e.samostojeca) oznaci("Mašina za sudove", P((x0 + x1) / 2, 58, 45));
+            if (e.masina && !e.samostojeca) oznaci(e.uredjajNaziv || "Mašina za sudove", P((x0 + x1) / 2, 58, 45));
             if (e.sporet) { kutija(telo(MAT.uredjaj), P, x0, x1, 3, 58, 0, 85); rerna(P, x0, x1, 60, 14, 84); ploca(P, c, 5, 85, false, ind); }
             else if (e.prazno && /frižider/i.test(e.naziv || "")) { const w2 = Math.min(60, e.sirina - 3.6); frizider(P, c - w2 / 2, c + w2 / 2, 3, 66, 186); }
             else if (e.masina && e.samostojeca) { kutija(telo(MAT.uredjaj), P, x0, x1, 3, 60, 1, 84); kutija(telo(MAT.tamno), P, x0 + 2, x1 - 2, 60, 60.2, 74, 81); crta(P, x0 + 12, x1 - 12, 62.5, 70); }

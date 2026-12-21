@@ -131,6 +131,11 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             s.el("rect", { x: X(p.x), y: y(p1), width: p.sirina * S, height: (p1 - p0) * S, fill: "#dcecf7", stroke: "#5b8db3", "stroke-width": 1.5 });
             s.el("line", { x1: X(p.x + p.sirina / 2), x2: X(p.x + p.sirina / 2), y1: y(p1), y2: y(p0), stroke: "#5b8db3" });
         }
+        for (const p of ((plan.opcije || {}).stubovi || []).filter(p => p && (p.zid || "A") === z.kljuc && p.sirina > 0)) {   // stub u zidu (od poda do plafona, iza korpusa): sivo, šrafirano
+            s.el("rect", { x: X(p.x), y: y(H), width: p.sirina * S, height: H * S, fill: "#d9d4cc", stroke: "#7b7369", "stroke-width": 1.2, "stroke-dasharray": "6 3" });
+            for (let c = 10; c < H + p.sirina; c += 18) { const x0 = Math.max(0, c - H), x1 = Math.min(p.sirina, c); if (x1 > x0) s.el("line", { x1: X(p.x + x0), y1: y(c - x0), x2: X(p.x + x1), y2: y(c - x1), stroke: "#b5ada2", "stroke-width": .7 }); }
+            natpisi.push([X(p.x + p.sirina / 2), y(H * 0.62), `stub ${mm(p.sirina)}×${mm(p.dubina || 20)}`]);
+        }
         for (const e of z.donjiRed) {
             const x = X(e.x), w = e.sirina * S;
             if (e.vertFioka) { crtajVF(X, e); continue; }
@@ -190,7 +195,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
                 else g.forEach(cm => s.el("line", { x1: fx, x2: fx + fw, y1: y1 + cm * S, y2: y1 + cm * S, stroke: B.linija, "stroke-width": 1.2 }));
                 if (d1.frontCount !== 2) vrh.forEach(cm => rucica(fx + fw / 2, y1 + (cm + 4) * S, Math.min(60, fw * .45), 0, true));
                 let zc = d2.z0 + 1.8;
-                for (const [ima, vis, t] of [[d2.rerna, 59.5, "rerna"], [d2.mikrotalasna, d2.nisaMikro || 38, "mikrotalasna"]]) if (ima) {
+                for (const [ima, vis, t] of d2.lista ? d2.lista.map(x => [true, x.visina, x.naziv]) : [[d2.rerna, 59.5, "rerna"], [d2.mikrotalasna, d2.nisaMikro || 38, "mikrotalasna"]]) if (ima) {
                     s.el("rect", { x: sfx + 3, y: zz(zc + vis), width: sfw - 6, height: vis * S, fill: B.korpus, stroke: B.tanka, "stroke-dasharray": "4 4" });
                     s.el("text", { x: sfx + sfw / 2, y: zz(zc + vis / 2) + 4, "text-anchor": "middle", "font-size": 10, fill: B.tanka }, t);
                     zc += vis + 1.8;
@@ -645,7 +650,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
             g.forEach(cm => linija(naFrontu(b, 0, zN(d1.visina - cm)), naFrontu(b, 1, zN(d1.visina - cm))));
             vrh.forEach(cm => { const zz = zN(d1.visina - cm - 4); ruc(b, .3, zz, .7, zz); });
             let zc = d2.z0 + 1.8;
-            for (const [ima, vis, mikro] of [[d2.rerna, 59.5, false], [d2.mikrotalasna, d2.nisaMikro || 38, true]]) if (ima) {
+            for (const [ima, vis, mikro] of d2.lista ? d2.lista.map(x => [true, x.visina, x.k !== "rerna"]) : [[d2.rerna, 59.5, false], [d2.mikrotalasna, d2.nisaMikro || 38, true]]) if (ima) {
                 const a = zN(zc), c = zN(zc + vis);
                 if (render) { panel(b, rel(1), 1 - rel(1), a, c, B.staklo); if (mikro) panel(b, .72, 1 - rel(2), a + 3, c - 3, B.celik); else { panel(b, rel(1), 1 - rel(1), c - 9, c, B.celik); ruc(b, rel(10), c - 12, 1 - rel(10), c - 12); } }
                 else panel(b, rel(1), 1 - rel(1), a, c, "none", { "stroke-dasharray": "4 4", stroke: B.tanka });

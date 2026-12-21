@@ -118,8 +118,8 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 else if (/^rasponka dole pozadi/.test(naziv)) dodaj(naziv, "korpus", D, W - D, y0, y0 + D, z0 + D, z0 + D + RASP, vidne("+z"));
                 else if (/^rasponka$/.test(naziv)) { dodaj("rasponka prednja", "korpus", D, W - D, yF - RASP, yF, vrh - D, vrh, kn); dodaj("rasponka zadnja", "korpus", D, W - D, y0, y0 + RASP, vrh - D, vrh, kn); }
                 else if (/^polica/.test(naziv)) for (let i = 0; i < n; i++) { const zz = z0 + D + (H - 2 * D) * (i + 1) / (n + 1); dodaj(naziv, "korpus", D + 0.05, W - D - 0.05, y0, y0 + b, zz, zz + D, kn); }
-                else if (/^gornja podnica/.test(naziv)) { const zz = vrh - NISA - D; dodaj(naziv, "korpus", D, W - D, y0, y0 + b, zz, zz + D, kn); }
-                else if (/^pregrada niše/.test(naziv) && e.tip === "NISE") { let zc = z0 + D; for (const [ima, vis] of [[e.rerna, NISA], [e.mikrotalasna, e.nisaMikro || NISA_MIKRO]]) if (ima) { zc += vis; dodaj(naziv, "korpus", D, W - D, y0, y0 + b, zc, zc + D, kn); zc += D; } }
+                else if (/^gornja podnica/.test(naziv)) { const zz = vrh - (e.nisaRerne || NISA) - D; dodaj(naziv, "korpus", D, W - D, y0, y0 + b, zz, zz + D, kn); }
+                else if (/^pregrada niše/.test(naziv) && e.tip === "NISE") { let zc = z0 + D; for (const [ima, vis] of e.lista ? e.lista.map(x => [true, x.visina]) : [[e.rerna, NISA], [e.mikrotalasna, e.nisaMikro || NISA_MIKRO]]) if (ima) { zc += vis; dodaj(naziv, "korpus", D, W - D, y0, y0 + b, zc, zc + D, kn); zc += D; } }
                 else if (/^pregrada niše/.test(naziv)) for (let i = 0; i < n; i++) { const zz = vrh - 60 * (i + 1) - D * i; dodaj(naziv, "korpus", D, W - D, y0, y0 + b, zz - D, zz, kn); }
                 else if (/^rasponka ugla/.test(naziv)) { /* crta se u spoju ugla na drugom zidu (razmak 50 mm) */ }
                 else if (/^ploča ugla/.test(naziv)) { /* zamenjena deko maskom gornjeg ugla (na drugom zidu) */ }

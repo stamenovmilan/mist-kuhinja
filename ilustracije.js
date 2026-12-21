@@ -68,6 +68,12 @@ const garderoberSpreda = ({ klizna = false, delovi = 2, ruc = true, gornji = tru
 };
 // ---------- slike po pitanju ----------
 const SLIKE = {
+    // ispred stuba u zidu (21.12.): plitak korpus / otvorene police od poda do plafona / maska u ravni frontova – spreda, stub sivo iza
+    stubIspred: v => l(2, 44, 62, 44, ZID, 1.2) + r(22, 3, 20, 41, "#d9d4cc", "#7b7369", 'stroke-dasharray="3 2"')
+        + (v === "police" ? r(20, 4, 24, 40) + [12, 20, 28, 36].map(y => l(21, y, 43, y, IVICA, .8)).join("")
+            : v === "maska" ? r(20, 26, 24, 18, BELO) + r(18, 23, 28, 3, RADNA, "#5d6167")
+            : r(20, 26, 24, 18) + r(18, 23, 28, 3, RADNA, "#5d6167") + l(32, 26, 32, 44) + l(28, 30, 30, 30, IVICA, 1.4) + l(34, 30, 36, 30, IVICA, 1.4))
+        + t(54, 14, v === "police" ? "police" : v === "maska" ? "maska" : "korpus", 6, ISTAK),
     // mere i raspored kuhinje
     radnaVisina: v => presek({ isticanje: "radna", vrednost: mm(v) }),
     razmak: v => presek({ isticanje: "razmak", vrednost: mm(v) }),
