@@ -133,7 +133,8 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
 export function obracunSpoljni(delovi, baza, cene, o = {}) {
     const ogledala = (delovi || []).filter(jeOgledalo);
     delovi = (delovi || []).filter(jePloca);
-    const st = [], dodaj = (grupa, naziv, kol, jed, cena, artikal, x) => { if (kol > 0) st.push({ grupa, naziv, artikal, kol: Math.round(kol * 100) / 100, jed, cena, iznos: kol * cena, ...x }); };   // x.sifra: šifra dezena (obračun po dezenima)
+    const rucne = o.ceneRucne || {};   // cene dezena i traka upisane pre uvlačenja iz SketchUp-a (izbor korisnika 21.12.), po nazivu stavke
+    const st = [], dodaj = (grupa, naziv, kol, jed, cena, artikal, x) => { if (["Ploče", "Radna ploča", "Kant"].includes(grupa) && Number(rucne[naziv]) >= 0 && rucne[naziv] !== "" && rucne[naziv] != null) cena = Number(rucne[naziv]); if (kol > 0) st.push({ grupa, naziv, artikal, kol: Math.round(kol * 100) / 100, jed, cena, iznos: kol * cena, ...x }); };   // x.sifra: šifra dezena (obračun po dezenima)
     const nemaCene = [];
     // ploče po materijalu: dezen se prepoznaje po šifri iz naziva materijala (npr. „1715 BS …“, „W908 SM …“)
     const debMat = new Map(); for (const d of delovi) { const k = d.materijal || "(bez materijala)"; debMat.set(k, Math.max(debMat.get(k) || 0, jeSpojen(d) ? 1.8 : Number(d.debljina) || 0)); }
@@ -156,7 +157,7 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     const kant = new Map();
     for (const d of delovi) for (const [k, v] of Object.entries(jeSpojen(d) ? kantSpojenog(d) : d.kant || {})) if (v) { const kk = v + "\u0001" + ((dezenZa(d.materijal || "") || {}).s || ""); kant.set(kk, (kant.get(kk) || 0) + (k[0] === "d" ? d.duzina : d.sirina) * d.kol / 100); }   // traka po ploči na kojoj je (kao Wintable)
     const KN = o.kant || {};
-    for (const [kk, m] of kant) { const [ime, sfP] = kk.split("\u0001"), dzP = sfP ? { s: sfP } : null, n = norm(ime), cena = /pvc/.test(n) ? (KN.pvc || 100) : /2\/42|42/.test(n) ? (KN.abs242 || 400) : (KN.abs || 200); dodaj("Kant", ime, m, "m", cena, undefined, dzP ? { sifra: dzP.s } : undefined); }
+    for (const [kk, m] of kant) { const [ime, sfP] = kk.split("\u0001"), dzP = sfP ? { s: sfP } : null, n = norm(ime), cena = /pvc/.test(n) ? (KN.pvc || 100) : /2\/42|42/.test(n) ? (KN.abs242 || 400) : /\b1\s*[\/x]\s*22\b/.test(n) ? (KN.abs122 || 150) : (KN.abs || 200); dodaj("Kant", ime, m, "m", cena, undefined, dzP ? { sifra: dzP.s } : undefined); }
     // okov po pravilima + ručne izmene i dodatni artikli (🔩 Okov)
     const okov = new Map(okovIzDelova(delovi, o.pravilaOkova, o.pravilaSifre).map(x => [x.artikal, { ...x }]));
     // opcije projekta (⚙ Opcije): push umesto ručica, LED, aspirator, sudopera, pop-up šuko – pre ručnih izmena okova

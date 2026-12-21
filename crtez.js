@@ -5,7 +5,7 @@
 //  • crtajPerspektiva(…, "render") – 3D render: senčenje, uređaji (sudopera, ploča, rerna, aspirator, frižider), pločice, bela pozadina
 import { STANDARD, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba } from "./plan.js";
 const imaOblogu = (plan, opts) => !!(opts && opts.obloga && plan.opcije && plan.opcije.obloga);   // nema pločica: obloga zida od iverice
-import { visineFrontovaFioka } from "./obracun.js";
+import { visineFrontovaFioka, vrataFrizidera } from "./obracun.js";
 import { visineIzMera } from "./ilustracije.js";
 // granice frontova fioka (cm od vrha korpusa, sredina fuge 3 mm) i vrhovi frontova
 const graniceFioka = e => { const hs = visineFrontovaFioka(e); let y = 0.15; const g = [], vrh = []; hs.forEach((h, i) => { vrh.push(y); y += h; if (i < hs.length - 1) { g.push(y + 0.15); y += 0.3; } }); return { hs, g, vrh }; };
@@ -222,7 +222,9 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
                 rucica(fx + fw / 2, y(STANDARD.nogice + fH - 5), Math.min(60, fw * .45), 0, true);
             } else if (e.vrataPoVisini) {                       // ugradni frižider: vrata po visini (zamrzivač dole, frižider gore)
                 const xr = ugaoDesno ? fx + 8 : fx + fw - 8;
-                if ((e.frontCount || 1) > 1) {
+                const vfz = vrataFrizidera(e);
+                if (vfz) { let c = 0; vfz.forEach((hh, i) => { const y0f = fy + fh - c * S, y1f = fy + fh - (c + hh) * S; if (i) s.el("line", { x1: fx, x2: fx + fw, y1: y0f, y2: y0f, stroke: B.linija, "stroke-width": 1.2 }); rucica(xr, i === vfz.length - 1 ? y0f - 22 : y1f + 22, 0, 30, false); c += hh + 0.3; }); }   // po niši: zamrzivač, frižider, gornja vrata
+                else if ((e.frontCount || 1) > 1) {
                     const ys = fy + fh * .58;
                     s.el("line", { x1: fx, x2: fx + fw, y1: ys, y2: ys, stroke: B.linija, "stroke-width": 1.2 });
                     rucica(xr, ys - 22, 0, 30, false); rucica(xr, ys + 22, 0, 30, false);
@@ -691,7 +693,9 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         if (e.masina || e.zica) { ruc(b, .25, b.z1 - 6, .75, b.z1 - 6); return; }                // ručica na sredini fronta
         if (e.vrataPoVisini) {                                                     // ugradni frižider: vrata po visini
             const u = b.frontX ? rel(6) : 1 - rel(6);
-            if ((e.frontCount || 1) > 1) {
+            const vfz = vrataFrizidera(e);
+            if (vfz) { let c = 0; vfz.slice(0, -1).forEach(hh => { c += hh + 0.3; const zs = b.z0 + c; linija(naFrontu(b, 0, zs), naFrontu(b, 1, zs)); ruc(b, u, zs - 30, u, zs - 6); }); ruc(b, u, b.z0 + c + 6, u, b.z0 + c + 24); }   // po niši
+            else if ((e.frontCount || 1) > 1) {
                 const zs = b.z0 + dz * .42;
                 linija(naFrontu(b, 0, zs), naFrontu(b, 1, zs));
                 ruc(b, u, zs + 6, u, zs + 30); ruc(b, u, zs - 30, u, zs - 6);

@@ -155,7 +155,7 @@ export function napraviPlan(o) {
     // Visoki elementi i frižider na slobodne krajeve (kod L: levo na zidu A, desno na zidu B)
     const kraj = U ? zidC : L ? zidB : zidA, zidK = k => zidovi.find(z => z.kljuc === k);
     const naKraj = (zk, strana, podStrana, el, podZid) => { const z = (zk && zidK(zk)) || podZid, s = strana || podStrana; if (s === "levo") z.levo.unshift(el); else z.desno.push(el); };   // izabran zid i kraj zida (iz mera)
-    if (o.frizider === "ugradni") naKraj(o.frizZid, o.frizKraj, "desno", element({ naziv: "Visokar za frižider 60", vrsta: "Visokar za ugradni frižider", tip: "PLAKAR", sirina: 60, visina: Math.round((vVis - IZNAD_FRIZIDERA) * 10) / 10, frontCount: o.frizVrata === 1 ? 1 : 2, vrataPoVisini: true, shelfCount: 1 }), kraj);   // maske i lajsna 188 mm iznad korpusa, do linije gornjih
+    if (o.frizider === "ugradni") naKraj(o.frizZid, o.frizKraj, "desno", element({ naziv: `Visokar za frižider ${sirinaFrizVisokara()}`, vrsta: "Visokar za ugradni frižider", tip: "PLAKAR", sirina: sirinaFrizVisokara(), nisaFrizV: nisaCm("frizider", "v", 178), visina: Math.round((vVis - IZNAD_FRIZIDERA) * 10) / 10, frontCount: o.frizVrata === 1 ? 1 : 2, vrataPoVisini: true, shelfCount: 1 }), kraj);   // maske i lajsna 188 mm iznad korpusa, do linije gornjih
     else if (o.frizider === "samostojeci") naKraj(o.frizZid, o.frizKraj, "desno", mestoZaFrizider(o), kraj);
     // Stub (od poda do plafona): ugradna rerna u stubu i/ili ugradna mikrotalasna; ostava (visokar) može pored njega
     const rernaUStubu = o.rerna === "stub" || o.rerna === "visokar", mikroUStubu = o.mikrotalasna === "ugradna" || (o.rerna === "visokar" && o.mikrotalasna == null);
@@ -192,7 +192,8 @@ export function napraviPlan(o) {
     const podPult = [["zamrzivac", "Ugradni zamrzivač"], ["vinska", "Vinska vitrina"], ["ves", "Ugradna mašina za veš"]].filter(([k]) => NISE[k] && NISE[k].u).map(([k, t]) => { const w = nisaCm(k, "s", 60);
         return element({ naziv: `${t} ${Math.round(w * 10)}`, vrsta: `Front – ${t.toLowerCase()}`, sirina: w, frontCount: 1, shelfCount: 0, masina: true, uredjajPod: k, uredjajNaziv: t }); });   // ugradni ispod radne ploče: samo front (kao mašina za sudove)
     zidSudopere.obavezni.push(sudopera, ...(masina ? [masina] : []), ...podPult);
-    zidPloce.obavezni.push(ploca);
+    const zicaEl = o.zica ? element({ naziv: `Element za žicu ${Number(o.zicaSirina) || 30}`, vrsta: "Element za žicu", sirina: Number(o.zicaSirina) || 30, frontCount: 1, shelfCount: 0, zica: true, rucnoVrata: true }) : null;   // žičani element uvek uz rernu (izbor korisnika 21.12.)
+    zidPloce.obavezni.push(ploca, ...(zicaEl ? [zicaEl] : []));
 
     const sve = [];
     for (const z of zidovi) {
@@ -209,7 +210,7 @@ export function napraviPlan(o) {
             : element({ naziv: `Donji element ${w}`, vrsta: w >= 60 ? "Donji dvokrilni" : "Donji jednokrilni", sirina: w, frontCount: w >= 60 ? 2 : 1, shelfCount: 1 }));
         const blokS = z.obavezni.filter(e => e === sudopera || e === masina || podPult.includes(e));
         const redS = des => (o.masinaStrana === "levo" || (o.masinaStrana !== "desno" && des)) && blokS.length > 1 ? [...blokS].reverse() : blokS;   // mašina levo ili desno od sudopere (izbor); bez izbora: ka sredini zida
-        const blokP = z.obavezni.filter(e => e === ploca);
+        const blokP = z.obavezni.includes(ploca) ? (zicaEl ? (o.zicaStrana === "desno" ? [ploca, zicaEl] : [zicaEl, ploca]) : [ploca]) : [];   // žica odmah uz rernu, na izabranoj strani
         const red = [];
         const strana = z === zidSudopere ? o.sudopera : z === zidPloce && o.plocaStrana ? o.plocaStrana : "sredina";   // pozicija ploče na zidu (mere)
         if (blokS.length && blokP.length) {               // ravna kuhinja: sudopera i ploča na istom zidu, razdvojene
@@ -238,6 +239,8 @@ export function napraviPlan(o) {
 
 // Stubovi na zidu (iz mera): { zid, x (od levog kraja zida), sirina, dubina } u cm
 // Ugradni frižider na levom kraju zida, a stub u zidu bliže od frižider + 7 mm + maske (izbor korisnika 21.12.): visokar ide do samog zida, bez razmaka i bez maski
+// ugradni frižider po niši (izbor korisnika 21.12.): unutrašnja širina korpusa = širina niše (stranice 18 mm), npr. niša 560 → korpus 596
+const sirinaFrizVisokara = () => Math.round((nisaCm("frizider", "s", 56) + 3.6) * 10) / 10;
 function frizDoZida(zidovi, o) {
     const W = Math.max(60, Math.round((nisaCm("frizider", "s", 56) + 2 * DEKO) * 10) / 10);
     for (const z of zidovi) {
@@ -961,7 +964,8 @@ export function planIzRasporeda(raspored, o) {
     postaviMere(o);
     const zidovi = raspored.zidovi.map((z, zi) => ({ ...z, donjiRed: z.donjiRed.map(e => e.kolona || (e.tip === "PLAKAR" && (e.rerna || e.mikrotalasna)) ? (s => e.sirinaRucnaStub ? Object.assign(s, { sirina: e.sirinaRucnaStub }) : s)(stubElement(visinaVisokara(o), e.rerna, e.mikrotalasna, 60, e)) : ({ ...e, ...(e.rerna && e.tip === "DONJI" ? { nisaRerne: nisaCm("rerna", "v", NISA_RERNE) } : {}), ...(e.tip === "DONJI" && !e.prazno ? { visina: e.visinaRucna || STANDARD.donjiVisina, dubina: e.dubinaRucna || (e.rerna ? DUBINA_UREDJAJA : STANDARD.donjiDubina) } : e.tip === "PLAKAR" ? { visina: e.visinaRucna && !e.vrataPoVisini ? Math.min(e.visinaRucna, visinaVisokara(o)) : Math.round((visinaVisokara(o) - (e.vrataPoVisini ? IZNAD_FRIZIDERA : 0)) * 10) / 10 } : {}),
         })) }));
-    for (const z of zidovi) z.donjiRed.forEach(e => { if (e.ploca && !e.prazno && !e.plocaStrana) e.plocaMaska = true; });   // ručni raspored: maska uz ploču ostaje gde je korisnik ostavi (ne slaže se ponovo – 21.12.)
+    for (const z of zidovi) z.donjiRed.forEach(e => { if (e.ploca && !e.prazno && !e.plocaStrana) e.plocaMaska = true; });
+    for (const z of zidovi) z.donjiRed.forEach(e => { if (e.vrataPoVisini && e.tip === "PLAKAR") e.nisaFrizV = nisaCm("frizider", "v", 178); });   // i stari ručni raspored: vrata i pregrada po niši   // ručni raspored: maska uz ploču ostaje gde je korisnik ostavi (ne slaže se ponovo – 21.12.)
     const preUgla = zidovi.slice(1).map(z => !((z.pocetak || 0) > 0));           // gde je slepi bio kad je raspored sačuvan
     postaviUglove(zidovi, o); frizDoZida(zidovi, o);
     ugloviPlana(zidovi).forEach(({ z, s, drugi }, i) => {                        // promenjen zid slepog korpusa: premesti ga, ostali korpusi ostaju i usklade se

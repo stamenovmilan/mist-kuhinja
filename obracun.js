@@ -6,7 +6,7 @@ import { primeniTable } from "./tabla.js";
 import { okovOsnovni, postaviRucice } from "./okov.js";
 import { STANDARD, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, vfMere } from "./plan.js";
 
-export const KANT = { pvc: 100, abs: 200, abs242: 400 };       // din po metru (kant + kantovanje)
+export const KANT = { pvc: 100, abs: 200, abs242: 400, abs122: 150 };       // din po metru (kant + kantovanje)
 export const PREVOZ_DIN_KM = 60;
 export const OTPAD = 0.15;                                      // otpad pri krojenju ploča (15 %)
 export const BARSKI = "Amortizer barski";                        // za vrata koja se obaraju na dole (TV setovi, bar)
@@ -124,6 +124,15 @@ export const RASPONKA_UGLA = 5;   // cm, dupla rasponka između slepog korpusa i
 export let SLEPI_ZAZOR = 5;      // cm: vidljiva vrata slepog korpusa uža (otvaranje), slepi front širi za isto
 // Pravilo korisnika: vrata gornjeg za aspirator po težini – jedna vrata najviše 600 mm širine, šire se deli na dvoja
 const ASP_JEDNA_VRATA_MAX = 60;
+// Ugradni frižider po niši (izbor korisnika 21.12.): pregrada tačno na visini niše; vrata niše (1, ili 2: zamrzivač dole 42 %) do sredine pregrade, iznad pregrade gornja vrata.
+// Visine frontova od dna naviše (cm); null = korpus bez mere niše ili prenizak za gornja vrata (staro: vrata jednako po visini).
+export function vrataFrizidera(e) {
+    const nv = Number(e && e.nisaFrizV) || 0; if (!nv) return null;
+    const r1 = v => Math.round(v * 10) / 10, D = 1.8, H = e.visina - FUGA, nf = r1(D + nv + D / 2 - FUGA), gore = r1(H - nf - FUGA);
+    if (gore < 10) return null;
+    if (Math.max(1, Math.round(e.frontCount || 1)) > 1) { const d = r1(nf * 0.42); return [d, r1(nf - d - FUGA), gore]; }
+    return [nf, gore];
+}
 function frontovi(e) {
     // bočna deko maska: u dezenu fronta, visina korpusa + cokla, širina bočne stranice + 3 mm lesonit + 20 mm vrata
     if (e.vertFioka) { const v = vfMere(e), nm = (e.vfMaskaL ? 1 : 0) + (e.vfMaskaD ? 1 : 0);   // front (fuga 1,5 mm u krug) + vertikalne deko maske (visina H, do ravni fronta)
@@ -140,7 +149,7 @@ function frontovi(e) {
     if (e.rerna && e.tip === "DONJI") { r.push([W, e.visina - (e.nisaRerne || NISA_RERNE) - FUGA, 1]); return r; }   // front fioke ispod rerne
     if (fi && !fr) { visineFrontovaFioka(e).forEach(h => r.push([W, h, 1])); return r; }
     if (e.rerna && e.tip === "PLAKAR") { const h = H - 60 - 45; r.push([W / Math.max(1, fr), h, Math.max(1, fr)]); return r; } // vrata ispod i iznad niša
-    if (fr && e.vrataPoVisini) { r.push([W, H / fr, fr]); return r; }     // ugradni frižider: vrata jedna iznad drugih, cela širina
+    if (fr && e.vrataPoVisini) { const v = vrataFrizidera(e); if (v) { [...v].reverse().forEach(h => r.push([W, h, 1])); return r; } r.push([W, H / fr, fr]); return r; }     // ugradni frižider: vrata jedna iznad drugih, cela širina (po niši: odozgo nadole)
     if (fr) r.push([fr > 1 ? Math.round((e.sirina / fr - FUGA) * 100) / 100 : W, H, fr]);   // više vrata jedno pored drugih: svako = širina modula / broj − 3 mm (razmak između njih 3 mm)
     return r;
 }const m2 = l => l.reduce((a, [, x, y, n]) => a + x * y * n, 0) / 10000;
@@ -167,7 +176,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     let korpusM2 = 0, ledjaM2 = 0, korpusKant = 0, frontDonjiM2 = 0, frontGornjiM2 = 0, frontKant = 0, dekoKant = 0, dekoM2 = 0, dekoGornjiM2 = 0;   // frontKant: ABS u dezenu (frontovi); dekoKant: PVC 0,5 u dezenu (deko maske, lajsne, cokla)
       // deko donji / gornji: u dezenu izabranog fronta
     const poElementu = {}; let stakloM2 = 0;
-    const KN = { pvc: (o.kant && o.kant.pvc) || KANT.pvc, abs: (o.kant && o.kant.abs) || KANT.abs, abs242: (o.kant && o.kant.abs242) || KANT.abs242 };
+    const KN = { pvc: (o.kant && o.kant.pvc) || KANT.pvc, abs: (o.kant && o.kant.abs) || KANT.abs, abs242: (o.kant && o.kant.abs242) || KANT.abs242, abs122: (o.kant && o.kant.abs122) || KANT.abs122 };
     for (const e of razlozi(plan.elementi)) {                        // stub: svaki njegov korpus posebno
         const d = delovi(e), f = frontovi(e);
         if (e.otvoren) { const om2 = (m2(d.korpus) + m2(d.ledja)) * e.kol; if (e.tip === "GORNJI" && mat.gornji) frontGornjiM2 += om2; else frontDonjiM2 += om2; frontKant += kantDelova(d.korpus, e) * e.kol; }   // otvorena polica: korpus u dezenu fronta, ABS kant

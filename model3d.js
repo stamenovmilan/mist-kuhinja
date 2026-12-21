@@ -34,7 +34,7 @@ export function trakeDezena(d, cene = {}) {
     if (!d || !d.s || d.m === "H" || /\bHDF\b/i.test(d.n || "") || (d.d && d.d <= 5)) return [];   // HDF 3 mm (leđa) nema traka
     const iz = (v, sir, deb, rez) => { const l = (d.trake || []).filter(t => t.v === v && Math.abs((t.sir || 22) - sir) <= 2);
         return (l.find(t => Math.abs((t.deb ?? deb) - deb) < 0.3) || l[0] || {}).c || rez; };
-    return [["PVC", 0.5, 22, Number(cene.pvc) || 100], ["ABS", 2, 22, Number(cene.abs) || 200], ["ABS", 2, 42, Number(cene.abs242) || 400]]
+    return [["PVC", 0.5, 22, Number(cene.pvc) || 100], ["ABS", 1, 22, Number(cene.abs122) || 150], ["ABS", 2, 22, Number(cene.abs) || 200], ["ABS", 2, 42, Number(cene.abs242) || 400]]   /* ABS 1/22 dodata 21.12. */
         .map(([vrsta, debljina, sirina, rez]) => ({ ime: `${d.s} ${vrsta} ${debljina}/${sirina}`, vrsta, debljina, sirina, rolna: 50, cena: iz(vrsta, sirina, debljina, rez), sifra: d.s }));
 }
 export function modelKuhinje(plan, mat, ceneKanta = {}) {
@@ -117,7 +117,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 else if (/^rasponka \(vertikalna/.test(naziv)) { dodaj(naziv, "korpus", D, W - D, yF - D, yF, vrh - RASP, vrh, vidne("-z")); dodaj(naziv, "korpus", D, W - D, y0, y0 + D, vrh - RASP, vrh, vidne("-z")); }
                 else if (/^rasponka dole pozadi/.test(naziv)) dodaj(naziv, "korpus", D, W - D, y0, y0 + D, z0 + D, z0 + D + RASP, vidne("+z"));
                 else if (/^rasponka$/.test(naziv)) { dodaj("rasponka prednja", "korpus", D, W - D, yF - RASP, yF, vrh - D, vrh, kn); dodaj("rasponka zadnja", "korpus", D, W - D, y0, y0 + RASP, vrh - D, vrh, kn); }
-                else if (/^polica/.test(naziv)) for (let i = 0; i < n; i++) { const zz = z0 + D + (H - 2 * D) * (i + 1) / (n + 1); dodaj(naziv, "korpus", D + 0.05, W - D - 0.05, y0, y0 + b, zz, zz + D, kn); }
+                else if (/^polica/.test(naziv)) for (let i = 0; i < n; i++) { const zz = e.vrataPoVisini && e.nisaFrizV && !i && e.nisaFrizV + 2 * D < H ? z0 + D + e.nisaFrizV : z0 + D + (H - 2 * D) * (i + 1) / (n + 1);   /* ugradni frižider: pregrada tačno na visini niše */ dodaj(naziv, "korpus", D + 0.05, W - D - 0.05, y0, y0 + b, zz, zz + D, kn); }
                 else if (/^gornja podnica/.test(naziv)) { const zz = vrh - (e.nisaRerne || NISA) - D; dodaj(naziv, "korpus", D, W - D, y0, y0 + b, zz, zz + D, kn); }
                 else if (/^pregrada niše/.test(naziv) && e.tip === "NISE") { let zc = z0 + D; for (const [ima, vis] of e.lista ? e.lista.map(x => [true, x.visina]) : [[e.rerna, NISA], [e.mikrotalasna, e.nisaMikro || NISA_MIKRO]]) if (ima) { zc += vis; dodaj(naziv, "korpus", D, W - D, y0, y0 + b, zc, zc + D, kn); zc += D; } }
                 else if (/^pregrada niše/.test(naziv)) for (let i = 0; i < n; i++) { const zz = vrh - 60 * (i + 1) - D * i; dodaj(naziv, "korpus", D, W - D, y0, y0 + b, zz - D, zz, kn); }

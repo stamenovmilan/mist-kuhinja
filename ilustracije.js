@@ -77,6 +77,15 @@ const SLIKE = {
     // deko maska uz korpus (meni korpusa, 21.12.): crvena maska – cela visina / ispod radne do poda / uz viseći / uz viseći i boks
     dekoKorpusa: v => r(14, 2, 30, 6, "#e8dcc4") + r(14, 9, 30, 13) + r(12, 27, 34, 2.5, RADNA, "#5d6167") + r(14, 30, 30, 13) + l(2, 43.5, 62, 43.5, ZID, 1.2)
         + (v === "cela" ? r(44, 2, 3, 41.5, ISTAK, ISTAK) : v === "donja" ? r(44, 27, 3, 16.5, ISTAK, ISTAK) : v === "gornja" ? r(44, 9, 3, 13, ISTAK, ISTAK) : v === "gornjaBoks" ? r(44, 2, 3, 20, ISTAK, ISTAK) : ""),
+    // žičani element uz rernu (Mere, 21.12.): uski korpus sa korpom pored rerne; strana levo/desno
+    zica: v => r(4, 14, 56, 3, RADNA, "#5d6167") + r(28, 17, 26, 26, BELO) + r(31, 21, 20, 12, "none", IVICA) + t(41, 39, "rerna", 5)
+        + (v === "da" || v === true ? r(17, 17, 11, 26, DRVO, ISTAK) + [24, 30, 36].map(y => l(19, y, 26, y, IVICA, .8)).join("") : r(6, 17, 22, 26)),
+    zicaSirina: v => r(4, 14, 56, 3, RADNA, "#5d6167") + r(20, 17, Math.max(5, Number(v) / 2), 26, DRVO, ISTAK) + t(32, 10, `${Number(v) * 10} mm`, 6, ISTAK),
+    zicaStrana: v => r(4, 14, 56, 3, RADNA, "#5d6167") + r(22, 17, 20, 26, BELO) + r(25, 21, 14, 12, "none", IVICA)
+        + (v === "desno" ? r(42, 17, 9, 26, DRVO, ISTAK) : r(13, 17, 9, 26, DRVO, ISTAK)),
+    // ugradni frižider – vrata niše (Mere, 21.12.): 1 vrata ili 2 (zamrzivač dole), iznad pregrade gornja vrata
+    frizVrata: v => r(22, 2, 22, 41) + l(22, 10, 44, 10, IVICA, 1.4) + (Number(v) === 1 ? "" : l(22, 29, 44, 29, ISTAK, 1.4))
+        + t(54, 7, "gornja", 5) + t(54, Number(v) === 1 ? 27 : 20, Number(v) === 1 ? "niša" : "friž.", 5) + (Number(v) === 1 ? "" : t(54, 37, "zamrz.", 5)),
     // mere i raspored kuhinje
     radnaVisina: v => presek({ isticanje: "radna", vrednost: mm(v) }),
     razmak: v => presek({ isticanje: "razmak", vrednost: mm(v) }),

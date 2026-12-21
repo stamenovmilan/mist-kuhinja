@@ -6,7 +6,7 @@ export const PODRAZUMEVANO = {
     uvecanje: 0, uvecanjeNa: "ukupno",   // % uvećanja cene (0, 5–100), na ukupnu cenu ili samo na materijal
     procenat: 30, procenat30: true,  // izrada i montaža, % od materijala (podrazumevano 30 %, važi za sve projekte osim ručno promenjenih)
     prevozDinKm: 60, spratCena: 0,   // prevoz po km (×2), cena po spratu bez lifta
-    kantPVC: 100, kantABS: 200, kantABS242: 400,   // din po metru
+    kantPVC: 100, kantABS: 200, kantABS242: 400, kantABS122: 150,   // din po metru (ABS 1/22 dodat 21.12.)
     radnaVisina: 85, razmak: 60, gornjiVisina: "plafon", policeGornji: "auto",   // ergonomija za nove projekte (cm)
     kursEur: null, kursDatum: null, kursRucno: false,   // prodajni kurs evra (NBS) ili ručno upisan
     kontaktPDF: "+381693546820",     // kontakt broj u ponudi i internom obračunu
