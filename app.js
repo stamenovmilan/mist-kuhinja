@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.92.0";
+const VERZIJA = "1.93.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -5104,6 +5104,35 @@ async function frontSaMeramaSpoljnog(p) {
     }
     return { slika: c, priblizno };
 }
+// PDF montaže (projekat iz SketchUp-a, izbor korisnika 21.12.): svaki zid posebno, pogled spreda uspravno; na svakom elementu broj,
+// a ispod tabela: broj, naziv, š × v × d (mm). Zid = elementi kojima frontovi gledaju na istu stranu.
+async function zidoviSpreda(p) {
+    if (!(p.skice && p.skice.p3 && p.skice.p3.length)) return [];
+    const svi = (await dezeni()).dezeni, lista = stablo(izvor3dSkice(p, svi).podaci).filter(g => !g.nivo && g.ploce && g.ploce.length && g.f);
+    const smer = g => Math.round(Math.atan2(g.f[0], -g.f[1]) * 10) / 10, zidovi = new Map();
+    for (const g of lista) { const k = smer(g); if (!zidovi.has(k)) zidovi.set(k, []); zidovi.get(k).push(g); }
+    const NS = "http://www.w3.org/2000/svg", mm = v => Math.round(v * 10), out = [];
+    [...zidovi.values()].sort((a, b) => b.length - a.length || smer(a[0]) - smer(b[0])).forEach((el, zi) => {
+        const u = el[0].u, f = el[0].f, U = q => q[0] * u[0] + q[1] * u[1], F = q => q[0] * f[0] + q[1] * f[1];
+        const ploce = el.flatMap(g => g.ploce.map(x => ({ x, g }))).map(({ x, g }) => { const t = licaPloce(x).flat(); if (!t.length) return null;
+            return { g, u0: Math.min(...t.map(U)), u1: Math.max(...t.map(U)), z0: Math.min(...t.map(q => q[2])), z1: Math.max(...t.map(q => q[2])), d: t.reduce((a, q) => a + F(q), 0) / t.length }; }).filter(Boolean);
+        if (!ploce.length) return;
+        const X0 = Math.min(...ploce.map(q => q.u0)), X1 = Math.max(...ploce.map(q => q.u1)), Z0 = Math.min(...ploce.map(q => q.z0)), Z1 = Math.max(...ploce.map(q => q.z1)), m = Math.max(X1 - X0, Z1 - Z0) * 0.03;
+        const svg = document.createElementNS(NS, "svg"), at = (e, o) => { for (const [k, v] of Object.entries(o)) e.setAttribute(k, v); return e; };
+        at(svg, { viewBox: `${X0 - m} ${-Z1 - m} ${X1 - X0 + 2 * m} ${Z1 - Z0 + 2 * m}`, preserveAspectRatio: "xMidYMid meet" });
+        svg.append(at(document.createElementNS(NS, "rect"), { x: X0 - m, y: -Z1 - m, width: X1 - X0 + 2 * m, height: Z1 - Z0 + 2 * m, fill: "#fbfaf7" }));
+        for (const q of ploce.sort((a, b) => a.d - b.d)) svg.append(at(document.createElementNS(NS, "rect"), { x: q.u0, y: -q.z1, width: Math.max(0.3, q.u1 - q.u0), height: Math.max(0.3, q.z1 - q.z0), fill: "#efe8dc", stroke: "#5a4a3a", "stroke-width": 1, "vector-effect": "non-scaling-stroke" }));
+        const fs = Math.max(X1 - X0, Z1 - Z0) / 40, redovi = [];
+        el.sort((a, b) => (a.ok[4] > 100) - (b.ok[4] > 100) || a.ok[0] - b.ok[0]).forEach((g, i) => {   // donji red pa gornji, sleva nadesno
+            const pl = ploce.filter(q => q.g === g), cx = (Math.min(...pl.map(q => q.u0)) + Math.max(...pl.map(q => q.u1))) / 2, cz = (Math.min(...pl.map(q => q.z0)) + Math.max(...pl.map(q => q.z1))) / 2, br = String(i + 1);
+            svg.append(at(document.createElementNS(NS, "circle"), { cx, cy: -cz, r: fs * 0.95, fill: "#fff", stroke: "#d2322d", "stroke-width": 2, "vector-effect": "non-scaling-stroke" }));
+            const t = at(document.createElementNS(NS, "text"), { x: cx, y: -cz + fs * 0.38, "text-anchor": "middle", "font-size": fs * 1.05, "font-weight": 700, fill: "#d2322d", "font-family": "system-ui, sans-serif" }); t.textContent = br; svg.append(t);
+            redovi.push([br, imeElementa(g.naziv), `${mm(g.ok[1] - g.ok[0])} × ${mm(g.ok[5] - g.ok[4])} × ${mm(g.ok[3] - g.ok[2])}`]);
+        });
+        out.push({ naziv: `Zid ${zi + 1}`, svg, redovi, sirina: mm(X1 - X0) });
+    });
+    return out;
+}
 // PDF: dezeni projekta iz SketchUp-a po ulogama (korpus, frontovi, deko, radna, leđa, ostalo) sa sličicom
 async function dezeniSpoljnogZaPdf(p) {
     const svi = (await dezeni()).dezeni, delovi = (p.delovi || []).filter(jePloca), u = ulogeDelova(delovi), out = [], vidjen = new Set();
@@ -6763,11 +6792,16 @@ async function stampaMontaze(p, m, zadnji) {
     let napomene = r.napomeneIzrade || [];
     if (p.vrsta === "spoljni") {
         b.push(...await blokoviSkice(p));
-        const fr = await frontSaMeramaSpoljnog(p).catch(() => null);
-        if (fr) b.push({ novaStrana: true }, { naslov: "Pogled spreda – mere elemenata (š × v × d, mm)", slika: uSirinu(fr.slika), maxH: 1360 },
-            ...(fr.priblizno ? [{ tekst: "≈ mere su približne (iz razmere slike). Za tačne mere: u SketchUp ekstenziji „🔄 Osveži iz SketchUp-a“ (dodatak 1.33.0).", vel: 17 }] : []), { novaStrana: true });
+        const zid = await zidoviSpreda(p).catch(e => { console.error(e); return []; });   // svaki zid posebno, uspravno, brojevi i tabela mera (21.12.)
+        if (zid.length) for (const z of zid) b.push({ novaStrana: true }, { naslov: `Pogled spreda – ${z.naziv} (${z.sirina} mm) – elementi i mere`, slika: await svgUSliku(z.svg, 1700), maxH: 820 },
+            { tabela: { vel: 19, zaglavlje: ["Br.", "Element", "š × v × d (mm)"], kolone: [[90, true], [690, false], [300, true]], redovi: z.redovi } });
+        else { const fr = await frontSaMeramaSpoljnog(p).catch(() => null);   // stari projekat bez skice iz mera: slika iz SketchUp-a
+            if (fr) b.push({ novaStrana: true }, { naslov: "Pogled spreda – mere elemenata (š × v × d, mm)", slika: uSirinu(fr.slika), maxH: 1360 },
+                ...(fr.priblizno ? [{ tekst: "≈ mere su približne (iz razmere slike). Za tačne mere: u SketchUp ekstenziji „🔄 Osveži iz SketchUp-a“ (dodatak 1.33.0).", vel: 17 }] : [])); }
+        b.push({ novaStrana: true });
         b.push({ naslov: "Elementi (grupe iz SketchUp-a)" }, { tabela: { vel: 19, zaglavlje: ["Element", "Delova (kom)", "Najveća mera (mm)"], kolone: [[640, false], [200, true], [240, true]], redovi: elementiSpoljnog(p) } });
-        const dz = await dezeniSpoljnogZaPdf(p); if (dz.length) b.push({ naslov: "Dezeni" }, { dezeni: dz });
+        const dz = await dezeniSpoljnogZaPdf(p), vid = new Set(), dzJed = dz.filter(d => d.sifra && !vid.has(d.sifra) && vid.add(d.sifra)).map(d => ({ sifra: d.sifra, naziv: d.naziv, img: d.img }));   // kao u ponudi: svaki dezen jednom, sa sličicom (21.12.)
+        if (dzJed.length) b.push({ naslov: "Dezeni" }, { dezeni: dzJed });
         if (r.uredjaji.length) b.push({ naslov: "Uređaji za ugradnju" }, { tekst: r.uredjaji.map(x => "• " + x).join("\n"), vel: 19 });
     } else if (p.vrsta === "garderober") {
         const d = await podaciGarderobera(p);
