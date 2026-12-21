@@ -1,7 +1,7 @@
 // MiSt Enterijer – nameštaj po meri (probna verzija, korak 1)
 // Projekti, slike, visina prostora, lokacija i izbor dezena. Sve ostaje u telefonu.
 import { projekti, slike, noviId, smanji } from "./baza.js";
-import { napraviPlan, boksRedZida, izmeniBokseve, preklapanjaProzora, postaviMasinu, planIzRasporeda, rasporedIzPlana, promeniSirinu, uskladiZid, promeniVrstu, vrstaKorpusa, policeGornjih, uzSlepiUgao, STANDARD, korisnoZida, vrhKuhinje, IZNAD_FRIZIDERA, DEKO_MASKA_DUB, menjaSirinuGornjeg, GORNJI_MIN, GORNJI_MAX, BOKS_MIN, BOKS_MAX, jedanKorpus, mereJednog, VRSTE_JEDNOG, granicaSlepog, mozePodelaGornjeg } from "./plan.js";
+import { napraviPlan, boksRedZida, izmeniBokseve, kljucBoksa, preklapanjaProzora, postaviMasinu, planIzRasporeda, rasporedIzPlana, promeniSirinu, uskladiZid, promeniVrstu, vrstaKorpusa, policeGornjih, uzSlepiUgao, STANDARD, korisnoZida, vrhKuhinje, IZNAD_FRIZIDERA, DEKO_MASKA_DUB, menjaSirinuGornjeg, GORNJI_MIN, GORNJI_MAX, BOKS_MIN, BOKS_MAX, jedanKorpus, mereJednog, VRSTE_JEDNOG, granicaSlepog, mozePodelaGornjeg } from "./plan.js";
 import { crtajSpreda, crtajBocno, crtajPerspektiva, crtajProstor, crtajProstor3D, razmestiKote } from "./crtez.js";
 import { obracunaj, kmPutem, BARSKI, OTPAD, PROCENTI_ZARADE } from "./obracun.js";
 import { engleski } from "./ai-besplatno.js";
@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.80.0";
+const VERZIJA = "1.81.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -2851,6 +2851,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
         p.rucniRaspored = p.rucniRaspored || rasporedIzPlana(plan);
         const e = p.rucniRaspored.zidovi[zi].donjiRed[ei];
         promeniVrstu(p.rucniRaspored.zidovi, e, vrsta, n);
+        if (vrsta === "fiokar") e.rucniFiokar = true; else delete e.rucniFiokar;   // fiokar uz slepi ugao je dozvoljen kad ga korisnik izabere
         preracunaj.izabran = null;                         // izbor vrste je urađen – prozorčić se zatvara
         if (vrsta === "rerna") { po.rerna = "donji"; if (e.sirina !== 60) { promeni(plan, zi, ei, 60); preracunaj.izabran = null; preracunaj(); return; } }   // ugradna rerna traži korpus 600 mm
         if (vrsta === "masina") {                                                                                     // mašina za sudove: 600 mm (ili 450 kad je korpus uži od 520 mm), ostali se prilagode
@@ -2871,11 +2872,11 @@ async function korakPredlog(p, sl, deo = "raspored") {
         const zi = plan.zidovi.findIndex(z => z.kljuc === ka), i = Math.min(+ia, +ib), red0 = plan.zidovi[zi].donjiRed, x = red0[i], y = red0[i + 1];
         const moze = e => e && !e.prazno && !e.deko && !e.ugao && !e.kolona && !e.stub && e.tip === x.tip && (e.tip === "DONJI" || e.tip === "PLAKAR");
         if (!moze(x) || !moze(y)) { poruka("🔗 Ovi korpusi ne mogu da se spoje (ugao, maska, stub, frižider ili različita visina reda)."); return; }
-        const w = Math.round((x.sirina + y.sirina) * 10) / 10; if (w > 150) { poruka(`🔗 Zajedno bi bili ${mmTxt(w)} – najviše 1500 mm.`); return; }
+        const w = Math.round((x.sirina + y.sirina) * 10) / 10;
         p.rucniRaspored = p.rucniRaspored || rasporedIzPlana(plan);
         const red = p.rucniRaspored.zidovi[zi].donjiRed, L = red[i];
         if (red[i + 1] && red[i + 1].hasSink && !L.hasSink) promeniVrstu(p.rucniRaspored.zidovi, L, "sudopera");   // sudopera se ne gubi spajanjem
-        red.splice(i + 1, 1); promeniSirinu(L, w); if (L.tip === "DONJI" && !L.hasSink && !L.drawerCount && !L.masina && !L.zica) delete L.rucnoVrata;
+        red.splice(i + 1, 1); L.spojen = true; promeniSirinu(L, w, true); if (L.tip === "DONJI" && !L.hasSink && !L.drawerCount && !L.masina && !L.zica) delete L.rucnoVrata;
         preracunaj.izabran = ka + ":" + i; preracunaj.izabranGornji = null; sacuvaj(); preracunaj();
         poruka(`🔗 Spojeno u jedan korpus ${mmTxt(w)} – sada mu menjaj mere i vrstu.`);
     }
@@ -2886,7 +2887,6 @@ async function korakPredlog(p, sl, deo = "raspored") {
         if (!g1 || !g2 || Math.abs(g1.x + g1.sirina - g2.x) > 0.5) { poruka("🔗 Spajaju se samo dva susedna gornja (jedan pored drugog)."); return; }
         if (g1.boks && g2.boks) { if (g2.bi !== g1.bi + 1) { poruka("🔗 Ovi boksevi nisu jedan do drugog."); return; } urediBokseve(plan, ka, g1, "spoji"); poruka("🔗 Boksevi spojeni u jedan."); return; }
         if (!menjaSirinuGornjeg(g1) || !menjaSirinuGornjeg(g2)) { poruka("🔗 Ovi gornji ne mogu da se spoje (aspirator, ugao, iznad frižidera ili prozora)."); return; }
-        if (g1.sirina + g2.sirina > GORNJI_MAX + 0.05) { poruka(`🔗 Zajedno bi bili ${mmTxt(g1.sirina + g2.sirina)} – gornji najviše ${GORNJI_MAX * 10} mm.`); return; }
         po.gornjiSpoj = [...(po.gornjiSpoj || []), ka + ":" + g1.x0 + "|" + ka + ":" + g2.x0];
         preracunaj.izabran = null; preracunaj.izabranGornji = ka + ":" + z.gornjiRed.indexOf(g1); sacuvaj(); preracunaj();
         poruka(`🔗 Spojeno u jedan gornji ${mmTxt(Math.round((g1.sirina + g2.sirina) * 10) / 10)} – sada mu menjaj mere.`);
@@ -2962,6 +2962,13 @@ async function korakPredlog(p, sl, deo = "raspored") {
         const okvir = (...deca) => h("div", { class: "editor-korpusa" }, h("div", {}, h("b", {}, `🔗 Označeno bokseva: ${gs.length}`), h("span", { class: "sitno" }, ` · ukupno ${mmTxt(uk)}`)), ...deca);
         if (gs.length < 2) return okvir(h("p", { class: "sitno", style: "margin:0" }, "Kliknite (ili dodirnite na telefonu) još jedan boks pored ovog – ponovni klik skida oznaku."), otkazi);
         const bi = gs.map(g => g.bi);
+        const uzX = gs.every((g, j) => !j || Math.abs(gs[j - 1].x + gs[j - 1].sirina - g.x) < 0.5);   // jedan do drugog po položaju (i boks iznad prozora)
+        if (uzX && !bi.every((b, j) => b != null && (!j || b === bi[j - 1] + 1))) {
+            const spojiSve = () => { po.boksSpoj = [...(po.boksSpoj || []), gs.map(g => g.boksSpojen ? g.boksSpojen : kljucBoksa(g)).join("|")]; po.boksSpoj = po.boksSpoj.filter(q => !gs.some(g => g.boksSpojen === q));
+                preracunaj.boksevi = []; sacuvaj(); preracunaj(); poruka(`🔗 Spojeno u jedan boks ${mmTxt(uk)}.`); };
+            return okvir(h("div", { class: "korpusi-izbor" }, h("button", { class: "korpus-izbor", onclick: spojiSve }, ilu("boksDelovi", 1), h("span", {}, `Spoji u 1 (${mmTxt(uk)})`))),
+                h("p", { class: "sitno", style: "margin:0" }, "Boks iznad prozora može samo da se spoji u jedan sa susednim; „✂ Razdvoji“ ga vraća."), otkazi);
+        }
         if (!bi.every((b, j) => b != null && (!j || b === bi[j - 1] + 1))) return okvir(h("p", { class: "sitno", style: "margin:0" }, "⚠ Boksevi nisu jedan do drugog. Kliknite i bokseve između njih. Boksevi iznad prozora se ovde ne spajaju."), otkazi);
         const red = boksRedZida(z), moze = [1, 2, 3, 4].filter(n => izmeniBokseve(red, bi[0], "opseg", { do: bi[bi.length - 1], n }));
         if (!moze.length) return okvir(h("p", { class: "sitno", style: "margin:0" }, `⚠ Ne može: boks bi bio širi od ${BOKS_MAX * 10}mm ili uži od ${BOKS_MIN * 10}mm, ili boksevi nisu u istom nizu.`), otkazi);
@@ -3020,12 +3027,13 @@ async function korakPredlog(p, sl, deo = "raspored") {
         if (!g) return null;
         if (g.boks) return h("div", { class: "editor-korpusa" },
             h("div", {}, h("b", {}, `Boks ${mmTxt(g.sirina)}`), h("span", { class: "sitno" }, g.crevo ? ` · plići ${mmTxt(g.crevo)} (crevo iza)` : " · klapna nagore")),
-            g.bi == null ? null : h("div", { class: "cipovi" }, h("button", { class: "cip", title: "Označi ovaj boks, pa dodirni (ili Ctrl + klik) susedne – spoji ih ili spoji pa podeli na 2 / 3 / 4", onclick: () => { preracunaj.boksevi = [preracunaj.izabranGornji]; preracunaj.izabranGornji = null; preracunaj(); } }, ilu("boksDelovi", 2), "🔗 Označi više bokseva (spoji / podeli)")),
+            g.boksSpojen ? h("div", { class: "red" }, h("button", { onclick: () => { po.boksSpoj = (po.boksSpoj || []).filter(q => q !== g.boksSpojen); preracunaj.izabranGornji = null; sacuvaj(); preracunaj(); poruka("✂ Boksevi ponovo odvojeni."); } }, "✂ Razdvoji spojene bokseve")) : null,
+            h("div", { class: "cipovi" }, h("button", { class: "cip", title: "Označi ovaj boks, pa dodirni (ili Ctrl + klik) susedne – spoji ih ili spoji pa podeli na 2 / 3 / 4", onclick: () => { preracunaj.boksevi = [preracunaj.izabranGornji]; preracunaj.izabranGornji = null; preracunaj(); } }, ilu("boksDelovi", 2), "🔗 Označi više bokseva (spoji / podeli)")),
             g.bi == null ? (() => {                                              // boks iznad prozora: širina je zadata prozorom, deli se na jednake delove
                 const moze = [1, 2, 3].filter(n => g.prozorSirina / n >= BOKS_MIN && g.prozorSirina / n <= BOKS_MAX);
                 return g.prozorKljuc && moze.length > 1 ? h("div", {}, h("span", { class: "sitno" }, `Iznad prozora (${mmTxt(g.prozorSirina)}) podeli na:`), h("div", { class: "korpusi-izbor" }, ...moze.map(n =>
                     h("button", { class: "korpus-izbor" + (g.prozorDelova === n ? " aktivan" : ""), onclick: () => { po.boksProzorDelova = { ...(po.boksProzorDelova || {}), [g.prozorKljuc]: n }; preracunaj.izabranGornji = null; sacuvaj(); preracunaj(); } }, ilu("boksDelovi", n), h("span", {}, n === 1 ? "1 boks" : `${n} × ${mmTxt(g.prozorSirina / n)}`)))))
-                    : h("p", { class: "sitno", style: "margin:0" }, "Širina ovog boksa ide po prozoru."); })()
+                    : h("p", { class: "sitno", style: "margin:0" }, g.boksSpojen ? "Spojeni boks: širina je zbir spojenih bokseva." : "Širina ovog boksa ide po prozoru."); })()
             : (() => {                                                            // podela na 1, 2 ili 3 dela, ceo red ili samo ovaj boks
                 const red = boksRedZida(z), niz = (() => { let i = g.bi; return red.find(n => i < n.length || ((i -= n.length), false)) || []; })(), uk = niz.reduce((a, b) => a + b, 0), jednako = niz.every(w => Math.abs(w - niz[0]) < 0.2);
                 const ceo = [1, 2, 3, 4, 5, 6].filter(n => izmeniBokseve(red, g.bi, "jednako", n)), jedan = [2, 3].filter(n => izmeniBokseve(red, g.bi, "podeli", n)), spoji = izmeniBokseve(red, g.bi, "spoji");
@@ -3122,11 +3130,11 @@ async function korakPredlog(p, sl, deo = "raspored") {
             menjaVrstu ? h("div", { class: "korpusi-izbor" },
                 cip("1 vrata", vr === "vrata" && e.frontCount === 1, () => promeniVrstuKorpusa(plan, zi, ei, "vrata", 1), "v1"),
                 cip("2 vrata", vr === "vrata" && e.frontCount === 2, () => promeniVrstuKorpusa(plan, zi, ei, "vrata", 2), "v2"),
-                ...(uzSlepiUgao(z, ei) ? [] : [                                                     // fiokar nikada uz slepi ugao
+                ...([                                                                              // fiokar i uz slepi ugao (izbor korisnika 21.12.)
                 cip("Fiokar 150+150+150", vr === "fiokar" && !e.dveDuboke && !e.jednakeFioke && e.drawerCount >= 4, () => promeniVrstuKorpusa(plan, zi, ei, "fiokar", "A"), "fA"),
                 cip("Fiokar 150+150 + duboka", vr === "fiokar" && !e.jednakeFioke && e.drawerCount === 3, () => promeniVrstuKorpusa(plan, zi, ei, "fiokar", "B"), "fB"),
                 cip("Fiokar 150+150 + 2 duboke", vr === "fiokar" && !!e.dveDuboke, () => promeniVrstuKorpusa(plan, zi, ei, "fiokar", "C"), "fC")]),
-                ...(uzSlepiUgao(z, ei) ? [] : [cip("Fiokar – sve jednake fioke", vr === "fiokar" && !!e.jednakeFioke, () => promeniVrstuKorpusa(plan, zi, ei, "fiokar", "J" + (e.jednakeFioke ? e.drawerCount : 4)), "fJ")]),
+                ...([cip("Fiokar – sve jednake fioke", vr === "fiokar" && !!e.jednakeFioke, () => promeniVrstuKorpusa(plan, zi, ei, "fiokar", "J" + (e.jednakeFioke ? e.drawerCount : 4)), "fJ")]),
                 cip("Žica", vr === "zica", () => promeniVrstuKorpusa(plan, zi, ei, "zica"), "zica"),
                 cip("Sudopera", vr === "sudopera", () => promeniVrstuKorpusa(plan, zi, ei, "sudopera"), "sud"),
                 cip("Rerna", vr === "rerna", () => promeniVrstuKorpusa(plan, zi, ei, "rerna"), "rerna"),
