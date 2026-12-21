@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.97.0";
+const VERZIJA = "1.98.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -4410,8 +4410,8 @@ function deloviIzNacrta(ploce, grupe) {
     for (const x of ploce) {
         const t = osnovniKljuc(x.k).split("|"), naziv = t.slice(0, -3).join("|"), m = (x.m || t.slice(-3).map(v => v / 10)).map(Number), element = x.g ? String((grupe || {})[String(x.g)] || "") : "", kant = { ...(x.kant || {}) };
         if ((VRSTE_NACRTA.find(([, q]) => q.test(naziv)) || VRSTE_NACRTA.find(([, q]) => q.test(naziv + " " + element)) || [""])[0]) continue;
-        const kl = JSON.stringify([naziv, m, x.mat || "", Object.entries(kant).sort()]), d = r.get(kl);
-        if (d) d.kol++; else r.set(kl, { naziv, element, kol: 1, duzina: m[0], sirina: m[1], debljina: m[2], materijal: x.mat || "", kant, ...(x.mat2 ? { mat2: x.mat2 } : {}) });
+        const kl = JSON.stringify([naziv, m, x.mat || "", Object.entries(kant).sort(), x.gx || ""]), d = r.get(kl);
+        if (d) d.kol++; else r.set(kl, { naziv, element, kol: 1, duzina: m[0], sirina: m[1], debljina: m[2], materijal: x.mat || "", kant, ...(x.mat2 ? { mat2: x.mat2 } : {}), ...(x.gx ? { gx: x.gx } : {}) });
     }
     return [...r.values()];
 }
@@ -6985,6 +6985,10 @@ async function izveziZaMasinu(p, zb = null) {   // zb: zbirna lista svih projeka
         if (!zaSecenje.length) { poruka("Nema ploča za sečenje."); return; }
         const w = wintableProjekat(zaSecenje, { projekat: [p.kupacNaziv, p.naziv].filter(Boolean).join(" ") || "MiSt", kantovi: zb ? zb.kantovi : (pk && pk.model && pk.model.kantovi) || {}, dezen, dezenZa: r => r._dz || dezenZa(r), meraTable: r => ((zb ? zb.krojnaTable : p.krojnaTable) || {})[r.materijal] || null });
         sacuvajBlob(new Blob([w.podatak], { type: "application/octet-stream" }), imeFajla(p, "TAB", "Wintable"));
+        const kriv = zaSecenje.filter(r => r.godPoSirini && imaPravacD(r._dz || dezenZa(r)));   // god iz SketchUp-a ide po kraćoj strani (traženo 21.12.: napomena)
+        if (kriv.length) setTimeout(() => otvoriList("⚠ God po kraćoj strani", h("p", { class: "opis" }, `U SketchUp modelu ${kriv.length === 1 ? "ovaj komad ima" : "ovi komadi imaju"} god (crvena osa komada) po kraćoj strani. Wintable ih seče tako, kako je u modelu. Ako god treba da ide po dužoj strani, okrenite komad u SketchUp-u, pa „⬇ Osveži iz SketchUp-a“.`),
+            ...kriv.map(r => { const k = r.kant || {}, n = {}; for (const [a, b] of [["d1", "s1"], ["d2", "s2"], ["s1", "d1"], ["s2", "d2"]]) if (k[b]) n[a] = k[b]; const dz = r._dz || dezenZa(r);
+                return crtezKomada({ naziv: r.kratko || r.naziv, element: r.element ? imeElementa(r.element) : "", dezen: dz ? `${dz.s} – ${nazivDezena(dz)}` : r.materijal, dz, duzina: r.sirina, sirina: r.duzina, debljina: r.debljina, kant: n, sifra: dz ? dz.s : "", god: "s", kol: r.kom || 1 }); })), 300);
         poruka(`🪚 Wintable (.TAB) za Selco SK4: jedan fajl – ${w.table} tabli (dezena), ${w.delova} delova.` + (izostavljeno.length ? ` Izostavljeno: ${izostavljeno.reduce((a, r) => a + r.kom, 0)} kom (${[...new Set(izostavljeno.map(r => r.materijal))].join(", ")}).` : ""));
         return;
     }

@@ -63,9 +63,11 @@ const kantSpojenog = d => { const k = {}; for (const [i, v] of Object.entries(d.
 // donja (skrivena) ploča spoja u drugom dezenu (d.donja = naziv materijala iz projekta); prazno = obe ploče su isti dezen
 export const donjaPloca = d => jeSpojen(d) && d.donja && d.donja !== d.materijal ? d.donja : "";
 export const NAPOMENA_SPOJENO = "SPOJITI po 2 kom (2×18 = 36 mm), kant posle spajanja";
+// god po crvenoj osi komada iz SketchUp-a (gx, kao OpenCutList): kad leži po kraćoj strani, dužina i širina (i trake) se zamene – dužina je uvek u pravcu goda
+export const poGodu = d => { if (d.gx !== "s") return d; const k = d.kant || {}, n = {}; for (const [a, b] of [["d1", "s1"], ["d2", "s2"], ["s1", "d1"], ["s2", "d2"]]) if (k[b]) n[a] = k[b]; return { ...d, duzina: d.sirina, sirina: d.duzina, kant: n, godPoSirini: true }; };
 // zaMasinu: kant se ne šalje mašini za komade od 18 mm (kantuje se spojeni deo)
 export function krojnaSpoljnog(delovi, { zaMasinu = false } = {}) {
-    delovi = (delovi || []).filter(jePloca);
+    delovi = (delovi || []).filter(jePloca).map(poGodu);
     return (delovi || []).flatMap(d => donjaPloca(d)
         ? [{ ...d, naziv: `${d.naziv} – GORNJA ploča, SPOJITI sa donjom (${donjaPloca(d)}), kant posle spajanja`, kratko: `GORNJA SPOJ ${d.naziv}`, kom: d.kol, debljina: 1.8, kant: zaMasinu ? {} : kantSpojenog(d), spoj: "gornja" },
             { ...d, naziv: `${d.naziv} – DONJA ploča za spajanje, bez kanta`, kratko: `DONJA SPOJ ${d.naziv}`, kom: d.kol, debljina: 1.8, kant: {}, materijal: donjaPloca(d), spoj: "donja", mat2: undefined, matSU: undefined }]

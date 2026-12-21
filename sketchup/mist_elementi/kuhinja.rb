@@ -281,6 +281,12 @@ Nova verzija je učitana (restart nije potreban).")
       mere.map { |v, o| [v.to_f * razmera_ose(tr, o), o] }.sort_by { |v, _| -v }
     end
 
+    # strana ploče po crvenoj osi (X) komada: tu ide god, kao u OpenCutList-u ("d" = dužina, "s" = širina)
+    def osa_x(ose)
+      i = ose.first(2).index { |_, o| o.parallel?(X_AXIS) }
+      i.nil? ? nil : %w[d s][i]
+    end
+
     # materijal ploče kako se vidi: kad su dve velike strane različito obojene, važi spoljna (dalja od sredine korpusa) – npr. front prefarban samo spreda
     def materijal_ploce(e, velike, mat_e)
       a, b = velike
@@ -330,7 +336,7 @@ Nova verzija je učitana (restart nije potreban).")
               end
             end
             d = { "naziv" => ime.sub(/#\d+\z/, ""), "element" => roditelj.to_s, "kol" => 1, "duzina" => cm.(ose[0][0]), "sirina" => cm.(ose[1][0]),
-                  "debljina" => cm.(ose[2][0]), "materijal" => mat ? mat.display_name : "", "mat2" => druga_strana(velike, mat_e, mat), "kant" => kant }
+                  "debljina" => cm.(ose[2][0]), "materijal" => mat ? mat.display_name : "", "mat2" => druga_strana(velike, mat_e, mat), "kant" => kant, "gx" => osa_x(ose) }
             kljuc = [d["naziv"], d["duzina"], d["sirina"], d["debljina"], d["materijal"], kant.sort].to_s
             if delovi[kljuc] then delovi[kljuc]["kol"] += 1 else delovi[kljuc] = d end
           else
@@ -476,7 +482,7 @@ Nova verzija je učitana (restart nije potreban).")
               str.first(2).each_with_index { |f, i| iv["#{sl}#{i + 1}"] = poli.(f); kant["#{sl}#{i + 1}"] = f.material.display_name if ima.(f) }
             end
             mat = ogl if ogl
-            out << { "k" => [ime, *ose.map { |v, _| (cm.(v) * 10).round }].join("|"), "g" => (rod || 0), "mat" => (mat ? mat.display_name : ""), "mat2" => druga_strana(velike, mat_e, mat), "kant" => kant, "m" => ose.map { |v, _| cm.(v) }, "p" => velike.map { |f| poli.(f) }, "iv" => iv }
+            out << { "k" => [ime, *ose.map { |v, _| (cm.(v) * 10).round }].join("|"), "g" => (rod || 0), "mat" => (mat ? mat.display_name : ""), "mat2" => druga_strana(velike, mat_e, mat), "kant" => kant, "m" => ose.map { |v, _| cm.(v) }, "p" => velike.map { |f| poli.(f) }, "iv" => iv, "gx" => osa_x(ose) }
           else
             id = grupe.key?(e.entityID.to_s) ? (novi_id += 1) : e.entityID
             grupe[id.to_s] = ime
