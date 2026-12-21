@@ -225,12 +225,15 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 dod("deko maska ispod bokseva", bk.some(e => e.boksDonji) ? "deko" : "dekoGornji", box, kantStrane(box, "deko maska", ["+y", ...(i === 0 ? ["-x"] : []), ...(i === n - 1 ? ["+x"] : [])], KANTOVI.abs)); } }
         // boksevi u uglu: razmak 50 mm do fronta bokseva susednog zida, napred deko maska (dezen gornjih)
         const bkP = bk[bk.length - 1], ugB = [];
-        if (bk.length && (z.pocetakGornji || 0) > 0 && !z.ugaoBezBokseva && !z.boksDoZida && Math.abs(bk[0].x - pocetakBokseva(z)) < 0.5) ugB.push(bk[0].x);
-        if (bk.length && (z.krajGornji || 0) > 0 && !z.ugaoBezBoksevaK && !z.boksDoZidaK && Math.abs(bkP.x + bkP.sirina - krajBokseva(z)) < 0.5) ugB.push(bkP.x + bkP.sirina + RAZMAK_UGLA);
-        for (const xb of ugB) {
-            const yF = LES + STANDARD.boksDubina, zB = bk[0].zOd;
-            elementi.push({ naziv: `Deko maska bokseva u uglu (${z.naziv})`, zid: z.kljuc, x: 0, sirina: RAZMAK_UGLA, delovi: [
-                { naziv: "deko maska bokseva u uglu", mat: bk.some(e => e.boksDonji) ? "deko" : "dekoGornji", box: [xb - RAZMAK_UGLA, xb, yF, yF + D, zB - MASKA_BOKSA, zB + STANDARD.boksVisina].map(v => Math.round(v * 100) / 100), kant: svi4(KANTOVI.abs) }] });
+        const ravanU = 0.3 + STANDARD.boksDubina + RAZMAK_UGLA + 1.8;   // boksevi na oba zida (izbor korisnika 21.12.): maska 50 mm u ravni fronta na oba zida, bez slepog ugla
+        if (bk.length && (z.boksUgaoP ? Math.abs(bk[0].x - ravanU) < 0.5 : (z.pocetakGornji || 0) > 0 && !z.ugaoBezBokseva && !z.boksDoZida && Math.abs(bk[0].x - pocetakBokseva(z)) < 0.5)) ugB.push(bk[0].x);
+        if (bk.length && (z.boksUgaoK ? Math.abs(bkP.x + bkP.sirina - (z.duzina - ravanU)) < 0.5 : (z.krajGornji || 0) > 0 && !z.ugaoBezBoksevaK && !z.boksDoZidaK && Math.abs(bkP.x + bkP.sirina - krajBokseva(z)) < 0.5)) ugB.push(-(bkP.x + bkP.sirina + RAZMAK_UGLA));   // negativno = kraj zida: ta strana se produžava
+        for (const xs of ugB) {                                         // maska u uglu: prednja (dezen fronta) + iza nje zadnja (dezen korpusa), 50 mm, kant sa sve 4 strane (izbor korisnika 21.12.)
+            const xb = Math.abs(xs), prod = xs < 0 && z.boksUgaoK ? 2 * D : 0, yF = LES + STANDARD.boksDubina, zB = bk[0].zOd, r2 = v => Math.round(v * 100) / 100;   // jedna strana produžena 36 mm (dve ploče drugog zida) da se maske spoje
+            const fM = bk.some(e => e.boksDonji) ? "front" : mat.gornji ? "frontGornji" : "front", x0 = xb - RAZMAK_UGLA, x1 = xb + prod, zz = [zB - MASKA_BOKSA, zB + STANDARD.boksVisina];
+            elementi.push({ naziv: `Maska bokseva u uglu (${z.naziv})`, zid: z.kljuc, x: 0, sirina: RAZMAK_UGLA, delovi: [
+                { naziv: "maska bokseva u uglu – prednja (dezen fronta)", mat: fM, box: [x0, x1, yF, yF + D, ...zz].map(r2), kant: svi4(KANTOVI.abs) },
+                { naziv: "maska bokseva u uglu – zadnja (dezen korpusa)", mat: "korpus", box: [x0, x1, yF - D, yF, ...zz].map(r2), kant: svi4(KANTOVI.abs) }] });
         }
         // samostojeći frižider: samo dve deko maske sa strana do vrha lajsne (bez W908 stranica); između njih korpus iznad frižidera (širina frižidera + 10 mm)
         for (const e of z.donjiRed.filter(x => x.prazno && x.frizRam)) {
