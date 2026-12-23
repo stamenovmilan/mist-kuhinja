@@ -1128,3 +1128,21 @@ body.tamno .crtez-jedan { background: #17202E; border-radius: 8px; }
 body.tamno :is(.crtez, .crtez-jedan, .skica-kontejner) svg[style*="background:#fff"] { background: #17202E !important; }
 body.tamno :is(.crtez, .crtez-jedan, .skica-kontejner) rect[fill="#555"] { fill: #8F9BAF; }
 body.tamno .crtez-jedan marker path { stroke: #FF7F74; }
+/* 🎨 boja zidova (24.12.): paleta, dekorativna slika, tlocrt za izbor zida */
+.k3-boja { position: absolute; top: 34px; left: 50%; transform: translateX(-50%); box-shadow: 0 2px 10px rgba(0,0,0,.28); }
+.bz { display: grid; gap: 12px; }
+@media (min-width: 900px) { .bz { grid-template-columns: 1.25fr 1fr; align-items: start; } .bz-levo { position: sticky; top: 0; } }
+.bz-slika { width: 100%; aspect-ratio: 1800 / 1150; border-radius: 12px; background: #E1E6ED; color: #17202E; display: grid; place-items: center; text-align: center; overflow: hidden; position: relative; }
+.bz-slika img { width: 100%; height: 100%; object-fit: cover; }
+.bz-slika span { position: absolute; left: 8px; bottom: 8px; padding: 4px 8px; border-radius: 8px; background: rgba(255,255,255,.88); font-size: 12px; }
+.bz-levo, .bz > div:last-child { display: grid; gap: 10px; min-width: 0; }
+.bz-tlocrt { display: block; width: 100%; max-height: 190px; }
+.bz-tlocrt g { cursor: pointer; }
+.bz-paleta { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px; }
+.bz-paleta button, .bz-paleta label { display: grid; grid-template-columns: 1fr; justify-content: stretch; align-content: start; gap: 3px; padding: 4px; min-height: 0; font-size: 11px; line-height: 1.15; text-align: center; border-radius: 10px; font-weight: 400; cursor: pointer; }
+.bz-paleta i { display: block; width: 100%; height: 34px; border-radius: 7px; border: 1px solid rgba(0,0,0,.18); }
+.bz-paleta input[type=color] { width: 100%; height: 34px; padding: 0; border: 0; background: none; }
+.bz-paleta .aktivan, .bz-vel .aktivan { outline: 3px solid var(--zuta, #FFC629); outline-offset: -1px; }
+.bz-vel { display: flex; gap: 6px; }
+.bz-vel button { flex: 1; display: grid; grid-template-columns: 1fr; justify-content: stretch; gap: 4px; padding: 5px; font-size: 12px; }
+.bz-vel i { display: block; width: 100%; height: 48px; border-radius: 6px; }

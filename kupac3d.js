@@ -45,7 +45,7 @@ const MAT = {
 
 // ---------- scena ----------
 // telo = { mat, v: [x, y, z, nx, ny, nz, u, v …], pokret, senka, zid }
-function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor = null, plan = null, rucke = true, uredjaji = {}, uredjajiPlan = null } = {}) {
+function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor = null, plan = null, rucke = true, uredjaji = {}, uredjajiPlan = null, bojeZidova = null } = {}) {
     const izModela = prostor && prostor.skica && prostor.skica.length ? prostor.skica : null, podModela = izModela ? Math.min(...izModela.map(z => z.P0[2])) : 0;   // prostor nacrtan u SketchUp-u
     const lista = stablo(podaci), vrhovi = lista.filter(g => g.nivo === 0), tela = [], pokreti = [], poMat = new Map();
     const dezenMat = d => { if (!poMat.has(d)) poMat.set(d, { dezen: d, boja: "#e7e0d3", sjaj: /gloss|sjaj|\bPG\b|\bHG\b|high/i.test(`${d.s} ${d.n}`) ? 0.9 : 0.16 }); return poMat.get(d); };
@@ -53,7 +53,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
     // lice sa slikom po stvarnoj meri: god ide po vektoru „god“
     const lice = (t, f, god = [0, 0, 1], uv = null, pom = [0, 0]) => {
         const n = normala(f); let g = god; if (Math.abs(sk(n, g)) > 0.8) g = Math.abs(n[2]) > 0.8 ? [1, 0, 0] : [0, 0, 1];
-        const b = jed(zb(g, n, -sk(g, n))), a = jed(vek(b, n)), [vu, vv] = t.mat.vel || [SLIKA_CM, SLIKA_CM], T = q => uv ? uv[f.indexOf(q)] : [sk(q, a) / vu + pom[0], sk(q, b) / vv + pom[1]];
+        const b = jed(zb(g, n, -sk(g, n))), a = jed(vek(b, t.mat.url && t.zid && Math.abs(sk(n, t.zid.n)) > 0.9 ? t.zid.n : n)), [vu, vv] = t.mat.vel || [SLIKA_CM, SLIKA_CM], T = q => uv ? uv[f.indexOf(q)] : [sk(q, a) / vu + pom[0], sk(q, b) / vv + pom[1]];
         for (const tr of trouglovi(f)) for (const q of tr) t.v.push(...q, ...n, ...T(q));
     };
     const kutija = (t, P, a0, a1, b0, b1, z0, z1, god) => {
@@ -240,8 +240,11 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
             for (const o of ok) if (Math.abs(sk(o.f, w.f)) < 0.05) { const p = o.b * sk(o.f, w.u); if (sk(o.f, w.u) > 0) a0 = Math.max(a0, p); else a1 = Math.min(a1, p); }
             zidovi.push({ P: (a, b, z) => [w.u[0] * a + w.f[0] * (w.b + b), w.u[1] * a + w.f[1] * (w.b + b), z + dno], n: w.f, a0, a1, H: Math.max(260, Z1 - dno + 12), prozori: [] }); }
     }
+    zidovi.forEach((w, i) => { w.kz = w.kljuc || String.fromCharCode(65 + i); });   // slovo zida za izbor boje (isto za sve vrste projekata)
+    const matZida = w => { const b = bojeZidova && (bojeZidova[w.kz] || bojeZidova.svi); if (!b) return w.boja ? { ...MAT.zid, boja: w.boja } : MAT.zid;
+        return { boja: /^#[0-9a-f]{6}$/i.test(b.boja || "") ? b.boja : MAT.zid.boja, ...(/^data:image\//.test(b.slika || "") ? { url: b.slika, vel: [b.cm || 200, (b.cm || 200) * (b.odnos || 1)] } : {}) }; };
     for (const w of zidovi) {
-        const t = telo(w.boja ? { ...MAT.zid, boja: w.boja } : MAT.zid, { senka: false, zid: w }); for (const [a, b, c, d] of oduzmi([w.a0, w.a1, 0, w.H], w.prozori)) kutija(t, w.P, a, b, -12, -0.05, c, d);
+        const t = telo(matZida(w), { senka: false, zid: w }); for (const [a, b, c, d] of oduzmi([w.a0, w.a1, 0, w.H], w.prozori)) kutija(t, w.P, a, b, -12, -0.05, c, d);
         for (const [a, b, c, d] of w.prozori) {                             // prozor: okvir, krila, staklo, daska i dnevno svetlo iza
             if (c < 15) { const v = telo(MAT.okvir, { zid: w, senka: false }); kutija(v, w.P, a, b, -9, -5, c, d); for (const [p, q, r] of [[a - 7, a, d], [b, b + 7, d]]) kutija(v, w.P, p, q, -0.05, 1.5, c, r + 7); kutija(v, w.P, a, b, -0.05, 1.5, d, d + 7); continue; }   // vrata
             const o = telo(MAT.okvir, { zid: w, senka: false }), k = (p, q, r, s) => kutija(o, w.P, p, q, -9, -4, r, s), m = (a + b) / 2;
@@ -268,6 +271,9 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
     const levo = zidovi.some(w => w.n[0] > 0.7), desno = zidovi.some(w => w.n[0] < -0.7);
     return { tela, pokreti, zidovi, tacke, oznake, ok: [X0, X1, Y0, Y1, dno, Z1], yaw: levo && desno ? 0.12 : desno ? -0.55 : 0.55 };
 }
+
+// zidovi kako ih prikaz vidi (tlocrt za izbor boje): slovo, krajevi i pravac u sobu; ok = okvir nameštaja
+export function zidoviPrikaza(podaci, opcije = {}) { const s = napraviScenu(podaci, opcije); return { ok: s.ok, zidovi: s.zidovi.map(w => ({ kljuc: w.kz, a: w.P(w.a0, 0, 0), b: w.P(w.a1, 0, 0), n: w.n })) }; }
 
 // ---------- crtanje ----------
 const VS = `#version 300 es
@@ -332,6 +338,7 @@ export function prikazKupca(podaci, opcije = {}) {
     async function tekstura(m) {
         if (tek.has(m)) return; tek.set(m, null);
         if (m.slika) { tek.set(m, uTeksturu(m.slika(), m.ponovi || !!m.kljuc)); return; }
+        if (m.url) { try { const i = await ucitaj(m.url); if (mrtav) return; tek.set(m, uTeksturu(platno2d(1024, 1024, q => q.drawImage(i, 0, 0, 1024, 1024)), false)); iznova(); } catch (e) { } return; }   // slika na zidu
         const d = m.dezen, ime = String(d.slika || d.img || "").split("/").pop();
         for (const src of [...new Set([d.slika, d.img, ime && "podaci/dezeni-mini/" + ime])].filter(Boolean)) try {
             const i = await ucitaj(src); if (i.naturalWidth < 8) continue; if (mrtav) return;
@@ -342,7 +349,7 @@ export function prikazKupca(podaci, opcije = {}) {
         } catch (e) { }
     }
     // tela istog materijala u jednom crtanju; providna poslednja
-    const grupe = new Map(); for (const t of sc.tela) { const k = t.zid ? t.zid : t.senka ? "n" : "p", r = grupe.get(t.mat) || grupe.set(t.mat, new Map()).get(t.mat); if (!r.has(k)) r.set(k, []); r.get(k).push(t); if (t.mat.slika || t.mat.dezen) cekaSlike.push(tekstura(t.mat)); }
+    const grupe = new Map(); for (const t of sc.tela) { const k = t.zid ? t.zid : t.senka ? "n" : "p", r = grupe.get(t.mat) || grupe.set(t.mat, new Map()).get(t.mat); if (!r.has(k)) r.set(k, []); r.get(k).push(t); if (t.mat.slika || t.mat.dezen || t.mat.url) cekaSlike.push(tekstura(t.mat)); }
     const red = [...grupe].flatMap(([mat, r]) => [...r].map(([k, l]) => ({ mat, l, zid: typeof k === "object" ? k : null, senka: k === "n" && !(mat.alfa < 1) }))).sort((a, b) => (b.senka - a.senka) || ((a.mat.alfa || 1) < 1) - ((b.mat.alfa || 1) < 1));
     const bafer = gl.createBuffer(); let sveV = new Float32Array(sc.tela.reduce((s, t) => s + t.v.length, 0)), brSenke = 0;
     function sloziGeometriju() {                                            // pomerena vrata i fioke

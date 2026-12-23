@@ -14,6 +14,17 @@ const PLAN_E = ["x", "sirina", "hasSink", "ploca", "plocaStrana", "plocaOdIvice"
 const planZaLink = p => p && { opcije: { ploca: (p.opcije || {}).ploca, plocaTip: (p.opcije || {}).plocaTip, rucice: (p.opcije || {}).rucice },
     zidovi: (p.zidovi || []).map(z => ({ kljuc: z.kljuc, donjiRed: (z.donjiRed || []).map(e => ({ ...Object.fromEntries(PLAN_E.filter(k => e[k] != null && e[k] !== false).map(k => [k, e[k]])), ...(/frižider/i.test(e.naziv || "") ? { naziv: "frižider" } : {}) })) })) };
 
+// boje zidova za link: dekorativna slika se smanji (do 160 px) da link ostane što kraći
+async function bojeZaLink(bz) {
+    if (!bz || !Object.keys(bz).length) return undefined; const out = {}, gotove = new Map();
+    const mala = async src => { const i = new Image(); i.src = src; await i.decode(); const k = Math.min(1, 160 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k));
+        const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(i, 0, 0, c.width, c.height); const w = c.toDataURL("image/webp", 0.45), j = c.toDataURL("image/jpeg", 0.5); return /^data:image\/webp/.test(w) && w.length < j.length ? w : j; };
+    const niz = [];                                                          // ista slika na više zidova ide u link jednom
+    for (const [k, b] of Object.entries(bz)) { if (!b) continue; const q = { boja: b.boja }; if (b.slika) try { if (!gotove.has(b.slika)) gotove.set(b.slika, niz.push(await mala(b.slika)) - 1); Object.assign(q, { s: gotove.get(b.slika), cm: b.cm, odnos: b.odnos }); } catch (e) { } out[k] = q; }
+    return { z: out, s: niz };
+}
+const bojeIzLinka = b => b && b.z ? Object.fromEntries(Object.entries(b.z).map(([k, q]) => [k, { boja: q.boja, cm: q.cm, odnos: q.odnos, slika: q.s >= 0 ? (b.s || [])[q.s] : undefined }])) : null;
+
 // iz = { podaci, dezenZa }, o = opcije prikaza za kupca → niz bajtova za link
 export async function spakuj(iz, o = {}, naslov = "Kuhinja") {
     const lista = stablo(iz.podaci), smer = new Map(lista.map(g => [g.id, g.f])), reci = [], rec = t => { let i = reci.indexOf(t); if (i < 0) i = reci.push(t) - 1; return i; };
@@ -31,7 +42,7 @@ export async function spakuj(iz, o = {}, naslov = "Kuhinja") {
     const kut = reda.filter(q => q[6] !== 3).sort((a, b) => a[0] - b[0]), KOL = [0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13], RAZ = new Set([0, 8, 9, 10]);
     const ploce = [KOL.map(k => { let pre = 0; return kut.map(q => { const v = q[k]; if (!RAZ.has(k)) return v; const d = v - pre; pre = v; return d; }); }), reda.filter(q => q[6] === 3)];
     const p = o.prostor || null, pr = p && { visina: p.visina, prozori: p.prozori, plocice: p.plocice, skica: p.skica, zidovi: p.zidovi && p.zidovi.map(z => ({ kljuc: z.kljuc, duzina: z.duzina, pocetak: z.pocetak, pravac: z.pravac, normala: z.normala })) };
-    const u = o.uredjaji || null, sadrzaj = { v: VERZIJA_LINKA, n: naslov, r: reci, g: grupe, p: ploce, pr, pl: planZaLink(o.plan), up: planZaLink(o.uredjajiPlan), ru: o.rucke !== false, rv: o.ruckeVidljive !== false, u: u && { sudopera: u.sudopera, ploca: u.ploca, plocaTip: u.plocaTip, rucice: u.rucice },
+    const u = o.uredjaji || null, sadrzaj = { v: VERZIJA_LINKA, n: naslov, bz: await bojeZaLink(o.bojeZidova), r: reci, g: grupe, p: ploce, pr, pl: planZaLink(o.plan), up: planZaLink(o.uredjajiPlan), ru: o.rucke !== false, rv: o.ruckeVidljive !== false, u: u && { sudopera: u.sudopera, ploca: u.ploca, plocaTip: u.plocaTip, rucice: u.rucice },
         d: dez.map(({ d }) => ({ s: d.s, v: d.v, slika: d.slika, img: d.slika ? undefined : d.img, isecak: d.isecak, n: /gloss|sjaj|\bPG\b|\bHG\b|high/i.test(`${d.s} ${d.n}`) ? "sjaj" : undefined })) };
     return uB64(await kroz(new TextEncoder().encode(JSON.stringify(sadrzaj)), new CompressionStream("deflate-raw")));
 }
@@ -46,7 +57,7 @@ export async function raspakuj(kod) {
         let A, B; if (osa === 3) { const [t, dod] = q; A = []; for (let i = 0; i < t.length; i += 3) A.push([cm(t[i]), cm(t[i + 1]), cm(t[i + 2])]); B = dod ? A.map(a => a.map((v, i) => v + cm(dod[i]))) : null; }
         else { const [plus, x, y, z, a, b, c] = q, mn = [x, y, z], mx = [x + a, y + b, z + c], [e, f] = [0, 1, 2].filter(i => i !== osa), strana = p => [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => { const r = [0, 0, 0]; r[osa] = cm((p ? mx : mn)[osa]); r[e] = cm((u ? mx : mn)[e]); r[f] = cm((v ? mx : mn)[f]); return r; }); A = strana(plus); B = strana(!plus); }
         const x = { g: id(g) || "0", p: B ? [A, B] : [A], iv: {}, naziv: s.r[n], vrsta: s.r[vr], kant: {}, mere: [...mere].sort((a, b) => b - a).map(cm), src: {}, gx: gd === 1 ? "s" : undefined }; if (d >= 0) dz.set(x, dez[d]); if (Array.isArray(gd)) god.set(x, gd); return x; });
-    return { naslov: s.n, podaci: { ploce, grupe }, opcije: { naziv: s.n, dezenZa: x => dz.get(x) || null, godPloce: x => god.get(x) || null, prostor: s.pr, plan: s.pl, uredjajiPlan: s.up, rucke: s.ru, ruckeVidljive: s.rv, uredjaji: s.u || {} } };
+    return { naslov: s.n, podaci: { ploce, grupe }, opcije: { naziv: s.n, dezenZa: x => dz.get(x) || null, godPloce: x => god.get(x) || null, prostor: s.pr, plan: s.pl, uredjajiPlan: s.up, rucke: s.ru, ruckeVidljive: s.rv, uredjaji: s.u || {}, bojeZidova: bojeIzLinka(s.bz) } };
 }
 
 // stranica koju otvara investitor (investitor.html#k=…)
