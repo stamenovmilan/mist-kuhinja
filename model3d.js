@@ -485,8 +485,35 @@ const TRAKE_PROGRAMA = "AQAEMTIzNAAAAAAAAAAAAAAAAAAAAAAQUFZDIDIyLzA1IFUgQk9KSQAA
 function trakaPrograma(ime, kantovi = {}) {
     const k = kantovi[ime] || {}, t = String(ime || "");
     if (Number(k.sirina) >= 40 || /(^|[^\d])2\s*\/\s*42(?!\d)|(^|[^\d])42\s*\/\s*2(?!\d)/.test(t)) return 3;
-    if (/ABS/i.test(k.vrsta || "") || /ABS|2\s*\/\s*22/i.test(t)) return 2;
+    if (/ABS/i.test(k.vrsta || "") || /ABS|(^|[^\d.,])[12]\s*\/\s*22/i.test(t)) return 2;   // i ABS 1/22 se u Wintable-u računa kao 2/22 (traženo 23.12.)
     return 1;
+}
+// prava traka za nalepnicu dela: vrsta, debljina/širina i šifra boje; nepoznat naziv se piše kakav jeste
+function pravaTraka(ime, kantovi = {}) {
+    const t = String(ime || "").trim(), k = kantovi[ime] || {}, br = trakaPrograma(ime, kantovi);
+    if (br === 1 && !/PVC/i.test(t + (k.vrsta || "")) && !/0[.,]5/.test(t)) return { sf: t, vr: "", br };
+    const pre = /\b(PVC|ABS)\b/i.test(t) ? t.replace(/\s*[-–]?\s*\b(PVC|ABS)\b.*$/i, "").trim() : "";
+    const sf = pre || k.dezen || t.replace(/\b(PVC|ABS)\b/gi, "").replace(/\d+([.,]\d+)?\s*[\/x]\s*\d+([.,]\d+)?/g, "").replace(/\s{2,}/g, " ").trim();
+    const jedan = br === 2 && (Number(k.debljina) === 1 || /(^|[^\d.,])1\s*[\/x]\s*22(?!\d)|(^|\D)22\s*[\/x]\s*1(?![\d.,])/i.test(t));
+    return { sf, vr: br === 3 ? "ABS 2/42" : br === 1 ? "PVC 0.5/22" : jedan ? "ABS 1/22" : "ABS 2/22", br };
+}
+// tekst na nalepnici dela (polje ima 25 znakova): prvo trake, pa oznaka i naziv koliko stane.
+// jasno = false: trake ne staju cele, ili dve različite trake imaju isti broj u Wintable-u (ne vidi se koja je na kojoj ivici)
+export function tekstNalepnice(kant, kantovi = {}, naziv = "", max = 25) {
+    const m = new Map();
+    for (const s of ["d1", "d2", "s1", "s2"]) if (kant && kant[s]) { const x = pravaTraka(kant[s], kantovi); m.set(x.sf + "|" + x.vr, x); }
+    const l = [...m.values()];
+    if (!l.length) return { tekst: naziv, jasno: true };
+    // prvo vrsta trake, pa šifra boje: „PVC0.5/22 W908 SM“ (traženo 23.12.); dve trake iste boje: „ABS1/22+ABS2/22 539“
+    const zbij = x => x.replace(/\s+/g, ""), prva = x => x.split(/\s+/)[0];
+    const spoj = (f, g) => l.map((x, i) => `${g(zbij(x.vr))} ${l[i + 1] && l[i + 1].sf === x.sf ? "" : f(x.sf)}`.trim()).join("+");
+    const kratko = v => v.replace("0.5/22", "0.5"), sifre = [...new Set(l.map(x => x.sf))];
+    const oblici = [spoj(x => x, x => x), spoj(zbij, x => x), spoj(zbij, kratko)];
+    if (new Set(sifre.map(prva)).size === sifre.length) oblici.push(spoj(prva, kratko));   // bez oznake obrade (W908 SM → W908) samo kad se šifre i tako razlikuju
+    const trake = oblici.find(x => x.length <= max);
+    if (!trake) return { tekst: oblici[oblici.length - 1].slice(0, max), jasno: false };
+    const ost = max - trake.length - 1;
+    return { tekst: ost >= 3 && naziv ? `${trake} ${naziv.slice(0, ost).trim()}` : trake, jasno: new Set(l.map(x => x.br)).size === l.length };
 }
 export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = () => null, dezenZa = null, meraTable = null } = {}) {
     // tabla = dezen + debljina; dezen se prepoznaje po šifri iz kataloga, pa isti dezen pod različitim imenima iz SketchUp-a
@@ -504,20 +531,14 @@ export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = (
             grain: rr.some(r => r.grain) || imaPravac(d), cena: d && d.j === "m²" ? Number(d.c) || 0 : 0 };   // dezen sa godom (drvo…): i kad delovi iz SketchUp-a nemaju smer
     });
     // iste ploče (ista tabla, mera, smer dezena i trake po ivicama) = jedan red sa količinom; različit naziv → zajednički (bez brojeva), inače prvi
-    // traka: 1–3 = trake programa „U BOJI“ (boja table); traka druge boje (npr. 190 PE na W908) = dodatna traka sa šifrom (4, 5, …)
-    const dodatne = [], nr = x => String(x || "").toUpperCase().replace(/\s+/g, "");
-    const traka = (ime, tb) => {
-        const osn = trakaPrograma(ime, kantovi), sf = String(ime || "").replace(/\s+(PVC|ABS)\b.*$/i, "").trim();
-        if (!sf || /^(PVC|ABS)/i.test(String(ime)) || !tb || nr(tb.sif).startsWith(nr(sf)) || nr(sf).startsWith(nr(tb.sif))) return osn;
-        let i = dodatne.findIndex(x => x.sf === sf && x.osn === osn); if (i < 0) { dodatne.push({ sf, osn }); i = dodatne.length - 1; }
-        return 4 + i;
-    };
-    const ivTr = (r, tb) => ["d1", "d2", "s1", "s2"].map(s => r.kant && r.kant[s] ? traka(r.kant[s], tb) : 0).join(",");
+    // traka: samo tri broja programa (1 = PVC, 2 = ABS, 3 = 2/42), i za druge boje; prava traka piše na nalepnici dela (traženo 23.12.)
+    const traka = ime => trakaPrograma(ime, kantovi);
+    const ivTr = r => ["d1", "d2", "s1", "s2"].map(s => { if (!r.kant || !r.kant[s]) return "0"; const x = pravaTraka(r.kant[s], kantovi); return x.sf + " " + x.vr; }).join(",");   // delovi sa različitim pravim trakama se ne spajaju
     const spojeni = table.map((tb, ti) => {
         const m = new Map();
         for (const r0 of tb.redovi) {
             const r = tb.grain && r0.grain == null ? { ...r0, grain: 1 } : r0;   // deo iz SketchUp-a (OCL): dužina je u pravcu goda
-            const k = [Math.round(mmKroj(r.duzina)), Math.round(mmKroj(r.sirina)), r.grain ? 1 : 0, ivTr(r, tb)].join("|"), nz = r.kratko || r.naziv || "";
+            const k = [Math.round(mmKroj(r.duzina)), Math.round(mmKroj(r.sirina)), r.grain ? 1 : 0, ivTr(r)].join("|"), nz = r.kratko || r.naziv || "";
             const x = m.get(k);
             if (!x) { m.set(k, { ...r, kratko: nz, kom: r.kom, tabla: ti + 1, nazivi: new Set([nz]), oznake: new Set([r.oznaka || ""]) }); continue; }
             x.kom += r.kom; x.nazivi.add(nz); x.oznake.add(r.oznaka || "");
@@ -527,13 +548,13 @@ export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = (
             return { ...x, kratko: x.nazivi.size === 1 ? x.kratko : bezBr.size === 1 ? [...bezBr][0] : x.kratko, oznaka: x.oznake.size === 1 ? [...x.oznake][0] : "" };
         });
     });
-    const delovi = [];
+    const delovi = [], nejasne = [];
     for (const rr of spojeni) for (const r of rr) { let n = r.kom; while (n > 0) { const k = Math.min(n, 255); delovi.push({ ...r, kom: k }); n -= k; } }
     const trake = Uint8Array.from(atob(TRAKE_PROGRAMA), c => c.charCodeAt(0));
-    const nTr = 3 + dodatne.length, t = 1421 + 79 * delovi.length, s0 = t + 100 * nTr + 22;
+    const nTr = 3, t = 1421 + 79 * delovi.length, s0 = t + 100 * nTr + 22;
     const b = new Uint8Array(s0 + 120 * table.length), dv = new DataView(b.buffer);
     pascal(b, 0, "DAT6.4", 6); pascal(b, 7, "TABDTA", 6); pascal(b, 14, "3.30", 4); b[20] = 6;
-    dv.setUint16(23, delovi.length, true); b[25] = nTr;                 // 3 trake programa + trake druge boje
+    dv.setUint16(23, delovi.length, true); b[25] = nTr;                 // uvek 3 trake programa
     pascal(b, 32, projekat, 80);
     const glavna = [...table].sort((a, b) => b.redovi.reduce((s, r) => s + r.kom, 0) - a.redovi.reduce((s, r) => s + r.kom, 0))[0];   // u zaglavlju: tabla sa najviše delova
     if (glavna) { pascal(b, 421, glavna.naziv, 50); pascal(b, 472, glavna.sif, 20); }
@@ -543,24 +564,22 @@ export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = (
         dv.setInt32(o, Math.round(mmKroj(r.duzina)), true); dv.setInt32(o + 4, Math.round(mmKroj(r.sirina)), true);
         if (r.grain) b[o + 29] = 1;
         dv.setUint16(o + 31, r.kom, true);
-        ["d1", "d2", "s1", "s2"].forEach((s, j) => { const k = r.kant && r.kant[s]; if (k) b[o + 43 + j] = traka(k, table[r.tabla - 1]); });
+        ["d1", "d2", "s1", "s2"].forEach((s, j) => { const k = r.kant && r.kant[s]; if (k) b[o + 43 + j] = traka(k); });
         b[o + 50] = r.tabla;
+        const np = tekstNalepnice(r.kant, kantovi, `${r.oznaka ? r.oznaka + " " : ""}${r.kratko || r.naziv || ""}`);
+        if (!np.jasno) nejasne.push(r);
+        if (r.kant && ["d1", "d2", "s1", "s2"].some(s => r.kant[s])) { pascal(b, o + 53, np.tekst, 25); return; }
         const nz = r.kratko || r.naziv || "", pun = `${r.oznaka ? r.oznaka + " " : ""}${nz}`;
         pascal(b, o + 53, pun.length > 25 && / - /.test(nz) ? `${r.oznaka ? r.oznaka + " " : ""}${nz.split(" - ")[0]}` : pun, 25);
     });
     b.set(trake, t);
-    dodatne.forEach((x, i) => {                                         // traka druge boje: zapis iste vrste trake programa, sa šifrom i nazivom te boje
-        const o = t + 300 + 100 * i; b.set(trake.slice((x.osn - 1) * 100, x.osn * 100), o); b.fill(0, o + 2, o + 75);
-        dv.setUint16(o, 4 + i, true); pascal(b, o + 2, x.sf, 20);
-        pascal(b, o + 23, `${["", "PVC 22/05", "ABS 22/2", "ABS 42/2"][x.osn]} ${x.sf}`, 50);
-    });
     table.forEach((tb, j) => {
         const s = s0 + 120 * j;
         dv.setInt32(s, tb.duzina, true); dv.setInt32(s + 4, tb.sirina, true); dv.setFloat32(s + 8, tb.debljina, true);
         b[s + 12] = tb.grain ? 1 : 0; dv.setFloat64(s + 13, tb.cena, true);
         pascal(b, s + 25, tb.naziv, 40); pascal(b, s + 66, tb.sif.replace(/\s+/g, ""), 10); b[s + 117] = 1;
     });
-    return { podatak: b, table: table.length, delova: delovi.reduce((a, r) => a + r.kom, 0) };
+    return { podatak: b, table: table.length, delova: delovi.reduce((a, r) => a + r.kom, 0), nejasne };
 }
 // Svi .TAB fajlovi projekta (po jedan za svaki materijal i debljinu) + PROCITAJ.txt, spakovani u .zip
 export function wintableZip(lista, { projekat = "", kantovi = {} } = {}) {
