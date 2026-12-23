@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1a1410">
+<meta name="theme-color" content="#EDF0F4">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <title>MiSt Enterijer – 3D prikaz</title>
@@ -12,14 +12,18 @@
 <style>
 html, body { height: 100%; margin: 0; overflow: hidden; }
 body { display: flex; flex-direction: column; height: 100dvh; }
-.inv-vrh { display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: var(--karta); border-bottom: 1px solid var(--ivica); }
-.inv-vrh img { height: 32px; } .inv-vrh small { display: block; color: var(--mu); font-size: .72rem; }
+.inv-vrh { position: relative; flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: calc(8px + env(safe-area-inset-top)) 14px 8px; background: var(--bg); color: var(--tx); }
+.inv-vrh > *:not(.hrast-traka) { position: relative; z-index: 1; }
+.inv-vrh .hrast-traka { left: 58%; }
+.inv-vrh img { height: 36px; border-radius: 10px; } .inv-vrh b { max-width: calc(58% - 62px); font-family: var(--naslov); font-size: 1.1rem; line-height: 1.15; overflow-wrap: anywhere; } .inv-vrh small { display: block; color: var(--mu); font: 400 .74rem var(--slova); }
+.inv-metar { flex: 0 0 auto; height: 14px; border-radius: 0; background: #FFC629; }
 #mesto { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; max-width: none; padding: 0; }
 #mesto.inv-ceka, #mesto.inv-greska { align-items: center; justify-content: center; padding: 24px; text-align: center; }
 </style>
 </head>
 <body>
-<header class="inv-vrh"><img src="ikone/logo.png" alt=""><b><span id="naslov">3D prikaz</span><small>MiSt Enterijer – nameštaj po meri</small></b></header>
+<header class="inv-vrh"><div class="hrast-traka" aria-hidden="true"><i></i></div><img src="ikone/logo.png" alt=""><b><span id="naslov">3D prikaz</span><small>MiSt Enterijer – nameštaj po meri</small></b></header>
+<div class="metar inv-metar" aria-hidden="true"></div>
 <main id="mesto" class="inv-ceka" data-investitor>Učitavam 3D prikaz…</main>
 <script type="module" src="investitor.js"></script>
 </body>

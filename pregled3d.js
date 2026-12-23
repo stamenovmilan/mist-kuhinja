@@ -212,11 +212,13 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     }
     // okretanje oko izabranog elementa: on ostaje na svom mestu na ekranu
     const osaOkretanja = () => { if (prati || S.g === sve) return null; const { u, f, ok } = S.g, a = (ok[0] + ok[1]) / 2, b = (ok[2] + ok[3]) / 2; return [u[0] * a + f[0] * b, u[1] * a + f[1] * b, (ok[4] + ok[5]) / 2]; };
+    const tamno = () => document.body.classList.contains("tamno");   // ekrani za merenje, raspored i 3D su tamni
     function crtajGl(X, k, dpr) {
+        const tm = tamno();
         const { gl, c, lice, lin } = X, W = platno.width, H = platno.height;
         if (c.width < W || c.height < H) { c.width = Math.max(c.width, W); c.height = Math.max(c.height, H); }
         if (X.cija !== moje) { gl.bindBuffer(gl.ARRAY_BUFFER, X.bv); gl.bufferData(gl.ARRAY_BUFFER, Va, gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, X.bl); gl.bufferData(gl.ARRAY_BUFFER, La, gl.STATIC_DRAW); X.cija = moje; }
-        gl.viewport(0, c.height - H, W, H); gl.clearColor(0.984, 0.98, 0.968, 1); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.viewport(0, c.height - H, W, H); gl.clearColor(...(tm ? [0.09, 0.126, 0.18, 1] : [0.984, 0.98, 0.968, 1])); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         const a = 2 * k.sk / k.W, b = 2 * k.sk / k.H, e = 1.9 / k.zr, r = k.r, g = k.g, d = k.d;
         const M = new Float32Array([r[0] * a, g[0] * b, d[0] * e, 0, r[1] * a, g[1] * b, d[1] * e, 0, r[2] * a, g[2] * b, d[2] * e, 0, -k.cx * a + 2 * S.px / k.W, -k.cy * b - 2 * S.py / k.H, -k.z0 * e - 0.95, 1]);
@@ -232,23 +234,23 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
             gl.uniformMatrix4fv(lin.u("m"), false, M); gl.uniform2f(lin.u("v"), W / 2, H / 2); gl.uniform1f(lin.u("w"), w * dpr / 2); gl.uniform4fv(lin.u("c"), bj);
             for (const x of pls) gl.drawArrays(gl.TRIANGLES, x._l[0], x._l[1]); };
         const ug = new Set(S.g.ploce), ost = S.g === sve ? [] : ploce.filter(x => !ug.has(x)), po = l => l.map(x => [x._v, x]), bj = al => x => rgb(bojaPloce(x), al), ist = S.istaknuta, kl = "#4a3d30";
-        if (ost.length && S.okolina === "sve") { strane(po(ost), x => [...rgb(bojaPloce(x)).slice(0, 3).map(v => v * 0.45 + 0.5), 1]); ivice(ost, rgb("#9a9488"), 1); }
-        else if (ost.length && S.okolina === "providno") { gl.disable(gl.DEPTH_TEST); gl.depthMask(false); strane(po(ost), () => rgb("#b9b2a4", 0.035)); ivice(ost, rgb("#8f887b", 0.22), 1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); }
+        if (ost.length && S.okolina === "sve") { strane(po(ost), x => [...rgb(bojaPloce(x)).slice(0, 3).map(v => tm ? v * 0.32 + 0.1 : v * 0.45 + 0.5), 1]); ivice(ost, rgb(tm ? "#6C7A92" : "#9a9488"), 1); }
+        else if (ost.length && S.okolina === "providno") { gl.disable(gl.DEPTH_TEST); gl.depthMask(false); strane(po(ost), () => rgb("#b9b2a4", 0.035)); ivice(ost, tm ? rgb("#AEB9CB", 0.26) : rgb("#8f887b", 0.22), 1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); }
         const providni = S.g.ploce.filter(x => x !== ist && (ist && ug.has(ist) || !S.frontovi && x.vrsta === "front" || x.vrsta === "staklo")), puni = S.g.ploce.filter(x => x !== ist && !providni.includes(x));
         strane(po(puni), bj(1)); ivice(S.g === sve && S.frontovi ? puni.filter(x => !/^(polica|ledja)$/.test(x.vrsta) && (x.vrsta === "front" || !/fiok|polic|dno|podnic/i.test(x.naziv))) : puni, rgb(kl), 1.2);   // cela kuhinja: bez ivica unutrašnjih ploča
         const isti = ist ? (S.isti || []).filter(x => S.okolina !== "sakrij" || ug.has(x)) : [];
         if (isti.length) { strane(po(isti), () => rgb("#87c8ff", 0.5)); ivice(isti, rgb("#1f63b0", 0.7), 1.4); }
         if (ist) {
-            strane([[ist._v, ist]], () => rgb("#87c8ff")); ivice([ist], rgb("#1f63b0"), 2.4);
+            strane([[ist._v, ist]], () => rgb("#87c8ff")); ivice([ist], rgb(tm ? "#FFC629" : "#1f63b0"), 2.4);
             for (const [s, t] of Object.entries(ist.kant || {})) if (t && ist._k[s]) strane([[ist._k[s], ist]], () => rgb(bojaKanta(t, ist)), -0.001);
         }
-        if (providni.length) { gl.depthMask(false); strane(po(providni), bj(ist ? 0.13 : 0.16)); ivice(providni, rgb(kl, ist ? 0.42 : 0.6), 1); gl.depthMask(true); }
+        if (providni.length) { gl.depthMask(false); strane(po(providni), bj(ist ? 0.13 : 0.16)); ivice(providni, rgb(tm ? "#C3CCDA" : kl, ist ? 0.42 : 0.6), 1); gl.depthMask(true); }
         const x = platno.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(c, 0, 0, W, H, 0, 0, W, H); x.setTransform(dpr, 0, 0, dpr, 0, 0);
         return x;
     }
     function crtaj2d(k, dpr) {
         const x = platno.getContext("2d"), ug = new Set(S.g.ploce), ist = S.istaknuta;
-        x.setTransform(dpr, 0, 0, dpr, 0, 0); x.fillStyle = "#fbfaf7"; x.fillRect(0, 0, k.W, k.H);
+        x.setTransform(dpr, 0, 0, dpr, 0, 0); x.fillStyle = tamno() ? "#17202E" : "#fbfaf7"; x.fillRect(0, 0, k.W, k.H);
         const red = (l, alfa, linija) => {
             const s = l.flatMap(p => p._s.map(f => ({ f, p, z: f.reduce((a, q) => a + pl(q, k.d), 0) / f.length }))).sort((a, b) => b.z - a.z);
             for (const { f, p } of s) { x.beginPath(); f.forEach((q, i) => { const [a, b] = k.P(q); if (i) x.lineTo(a, b); else x.moveTo(a, b); }); x.closePath(); x.globalAlpha = alfa(p); x.fillStyle = p === ist || ist && (S.isti || []).includes(p) ? "#87c8ff" : bojaPloce(p); x.fill(); x.globalAlpha = linija; x.strokeStyle = "#4a3d30"; x.lineWidth = 0.9; x.stroke(); }
@@ -261,18 +263,18 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     }
     // kote izabranog elementa: širina i dubina dole (strana bliža oku), visina na krajnjoj levoj ivici
     function kote(x, k) {
-        const { u, f, ok } = S.g, T = (a, b, c) => k.P([u[0] * a + f[0] * b, u[1] * a + f[1] * b, c]);
+        const tm = tamno(), kz = tm ? "#FF9A90" : "#d2322d", { u, f, ok } = S.g, T = (a, b, c) => k.P([u[0] * a + f[0] * b, u[1] * a + f[1] * b, c]);
         const fb = T(ok[0], ok[3], ok[4])[2] <= T(ok[0], ok[2], ok[4])[2] ? ok[3] : ok[2], ub = T(ok[1], ok[2], ok[4])[2] <= T(ok[0], ok[2], ok[4])[2] ? ok[1] : ok[0];
         const zb = S.pitch >= 0 ? ok[4] : ok[5], sr = T((ok[0] + ok[1]) / 2, (ok[2] + ok[3]) / 2, (ok[4] + ok[5]) / 2);
         const kota = (A, B, tekst) => {
             const dx = B[0] - A[0], dy = B[1] - A[1], duz = Math.hypot(dx, dy); if (duz < 14) return;
             let n = [-dy / duz, dx / duz]; if (((A[0] + B[0]) / 2 - sr[0]) * n[0] + ((A[1] + B[1]) / 2 - sr[1]) * n[1] < 0) n = n.map(v => -v);
             const a = [A[0] + n[0] * 16, A[1] + n[1] * 16], b = [B[0] + n[0] * 16, B[1] + n[1] * 16];
-            x.strokeStyle = "#d2322d"; x.lineWidth = 1.3; x.beginPath(); x.moveTo(...a); x.lineTo(...b);
+            x.strokeStyle = kz; x.lineWidth = 1.3; x.beginPath(); x.moveTo(...a); x.lineTo(...b);
             for (const [p, q] of [[A, a], [B, b]]) { x.moveTo(p[0] + n[0] * 3, p[1] + n[1] * 3); x.lineTo(q[0] + n[0] * 5, q[1] + n[1] * 5); }
             x.stroke(); x.font = "700 13px system-ui, 'Segoe UI', Arial, sans-serif";
             const w = x.measureText(tekst).width, cx = Math.max(w / 2 + 3, Math.min(k.W - w / 2 - 3, (a[0] + b[0]) / 2 + n[0] * (Math.abs(n[0]) * w / 2 + 9))), cy = Math.max(10, Math.min(k.H - 10, (a[1] + b[1]) / 2 + n[1] * 13));
-            x.fillStyle = "rgba(251,250,247,.88)"; x.fillRect(cx - w / 2 - 2, cy - 8, w + 4, 16); x.fillStyle = "#d2322d"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(tekst, cx, cy + 0.5);
+            x.fillStyle = tm ? "rgba(23,32,46,.88)" : "rgba(251,250,247,.88)"; x.fillRect(cx - w / 2 - 2, cy - 8, w + 4, 16); x.fillStyle = kz; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(tekst, cx, cy + 0.5);
         };
         kota(T(ok[0], fb, zb), T(ok[1], fb, zb), "Š " + mm1(ok[1] - ok[0])); kota(T(ub, ok[2], zb), T(ub, ok[3], zb), "D " + mm1(ok[3] - ok[2]));
         const iv = [[ok[0], ok[2]], [ok[0], ok[3]], [ok[1], ok[2]], [ok[1], ok[3]]].map(([a, b]) => [T(a, b, ok[4]), T(a, b, ok[5])]).sort((a, b) => a[0][0] - b[0][0])[0];
