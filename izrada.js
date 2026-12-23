@@ -3,6 +3,7 @@
 import { postaviPravilaObracuna } from "./obracun.js";
 import { postaviPravilaModela } from "./model3d.js";
 import { G } from "./garderober.js";
+import { postaviPravilaPlana } from "./plan.js";
 
 export const NACINI_IZRADE = [
     { kljuc: "korpus", naziv: "Korpus (donji, visoki, garderober)", izbor: [["naPodnici", "Bočne stoje na podnici (podnica cele širine)"], ["saStrane", "Bočne sa strane podnice (bočne cele visine)"]] },
@@ -20,6 +21,16 @@ export const ZAZORI_IZRADE = [
     ["lesonitManji", "Lesonit (leđa, dno odozdo) manji u krug", 2, "Kuhinja i garderober"],
     ["lesonit", "Debljina lesonita", 3, "Kuhinja"],
     ["slepiZazor", "Slepi ugao: vrata uža / slepi front širi", 50, "Kuhinja"],
+    ["maskaDubina", "Bočna deko maska: dubina (donje, visoke, frižider)", 600, "Maske i lajsne (kuhinja)"],
+    ["lajsnaSirina", "Deko lajsna na visećim: širina", 100, "Maske i lajsne (kuhinja)"],
+    ["lajsnaKomad", "Deko lajsna: najduži komad", 2700, "Maske i lajsne (kuhinja)"],
+    ["maskaAspirator", "Maska ispod aspiratora: visina", 40, "Maske i lajsne (kuhinja)"],
+    ["zidRazmak", "Od zida do prvog korpusa / maske", 7, "Razmaci od zida, plafona i prozora (kuhinja)"],
+    ["plafonRazmak", "Od plafona do gornje lajsne (montaža)", 10, "Razmaci od zida, plafona i prozora (kuhinja)"],
+    ["prozorRazmak", "Viseći od prozora", 20, "Razmaci od zida, plafona i prozora (kuhinja)"],
+    ["stubRazmak", "Korpus od stuba u zidu", 10, "Razmaci od zida, plafona i prozora (kuhinja)"],
+    ["ugaoRazmak", "Maska u uglu (razmak do slepog ugla)", 50, "Razmaci od zida, plafona i prozora (kuhinja)"],
+    ["boksOdZida", "Boksevi odmaknuti od zida", 50, "Razmaci od zida, plafona i prozora (kuhinja)"],
     ["utorDub", "Utor za dno fioke: dubina", 8, "Utor (dno fioke u utoru)"],
     ["utorOd", "Utor: od donje ivice stranice", 10, "Utor (dno fioke u utoru)"],
     ["utorZazor", "Lesonit manji od dna utora", 1, "Utor (dno fioke u utoru)"],
@@ -43,6 +54,7 @@ export function primeniIzradu(izrada = {}) {
     const z = Object.fromEntries(ZAZORI_IZRADE.map(([k]) => [k, cm(k)]));
     postaviPravilaObracuna({ ...z, korpus: p.korpus, fioka: p.fioka, dnoFioke: p.dnoFioke });
     postaviPravilaModela(z);
+    postaviPravilaPlana(z);
     for (const k of GARD) G[k] = Number.isFinite(z[k]) ? z[k] : G0[k];
     return p;
 }

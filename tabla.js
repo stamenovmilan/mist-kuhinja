@@ -2,7 +2,8 @@
 // Pravilo naplate (kao Wintable): za naplatu = sve table − korisni viškovi. Korisni višak: ostatak čija je strana preko širine table
 // najmanje 100 cm i dužina najmanje 60 cm (⚙ Podešavanja); manji ostaci, okrajak i rez su nekorisni i naplaćuju se.
 // Mere u cm (kao krojna lista). Rez testere 4 mm, okrajak 10 mm sa svake strane, smer dezena (grain) duž dužine table.
-export const REZ = 0.4, OKRAJAK = 1.0;
+export let REZ = 0.4, OKRAJAK = 1.0;                                    // ⚙ Podešavanja → Sečenje ploča (traženo 23.12.)
+export function postaviSecenje(testeraMm, krajcovanjeMm) { const v = (x, pod) => x !== null && x !== "" && Number(x) >= 0 ? Number(x) / 10 : pod; REZ = v(testeraMm ?? null, 0.4); OKRAJAK = v(krajcovanjeMm ?? null, 1); }
 let MIN_VISAK = [60, 100];                                               // korisni višak: [dužina (duž table), širina (preko table)] u cm
 export function postaviMinVisak(duz, sir) { if (duz > 0 && sir > 0) MIN_VISAK = [duz, sir]; }
 
@@ -61,7 +62,7 @@ export function slozi(delovi, tabla = [280, 207], opc = {}) {
         visakTable: Math.round(korisniM2 / (P / 10000) * 100) / 100, visakM2: korisniM2,
         korisni, nekorisni, korisniM2, nekorisniM2: m2(nekorisni), otpadM2: Math.round((n * P / 10000 - povDelova - korisniM2) * 100) / 100, naplataM2: Math.round(naplataM2 * 100) / 100,
         zaNaplatu: n ? Math.round(naplataM2 / (P / 10000) * 1000) / 1000 : 0, naplacujeSeCela: !korisni.length,
-        nemaMesta: nemaMesta.length, komada: komadi.length, raspored: table.map(t => t.delovi)
+        nemaMesta: nemaMesta.length, neStaje: nemaMesta.map(d => `${d.naziv || "deo"} ${Math.round(d.duzina * 10)} × ${Math.round(d.sirina * 10)}`), komada: komadi.length, raspored: table.map(t => t.delovi)
     };
 }
 
@@ -80,7 +81,7 @@ export function tablePoMaterijalu(krojna, dezenZa = () => null, mere = {}) {
         const mr = (mere || {})[materijal];                             // ploča iz reslova (mera u mm iz pregleda krojne liste)
         const tabla = mr ? [mr[0] / 10, mr[1] / 10] : d && d.tabla && d.tabla[0] ? [d.tabla[0] / 10, d.tabla[1] / 10] : [280, 207];
         return { materijal, debljina: Number(deb), tabla, dezen: d, reslov: !!mr, ...slozi(l, tabla) };
-    }).filter(x => x.table > 0);
+    }).filter(x => x.table > 0 || x.nemaMesta);
 }
 
 // Obračun po tablama: stavke „Ploče“ (m², sa 15 % otpada) tog dezena se preračunaju na broj tabli za naplatu
@@ -109,3 +110,8 @@ export function opisTable(t) {
     const nap = `delovi ${m(t.povrsinaDelova)} m² · korisni višak ${m(t.korisniM2)} m² (ne naplaćuje se) · nekorisni + rez ${m(t.otpadM2)} m² · za naplatu ${m(t.naplataM2)} m²`;
     return `${t.materijal} ${br(t.debljina * 10)} mm${t.reslov ? " (reslov)" : ""}: ${deo}; ${nap}`;
 }
+
+// upozorenje za delove veće od table (posle krajcovanja)
+export const opisNeStaje = t => t.nemaMesta ? `⛔ GREŠKA: ne staje na tablu ${Math.round(t.tabla[0] * 10)} × ${Math.round(t.tabla[1] * 10)} (uz krajcovanje ${Math.round(OKRAJAK * 10)} mm): ${[...new Set(t.neStaje)].join(", ")} – ${t.nemaMesta} kom. NIJE u obračunu ploča dok se mera ne izmeni.` : "";
+// da li deo (cm) staje na tablu (cm) posle krajcovanja (veći od table u jednom pravcu se okreće, kao u krojnoj listi)
+export const stajeNaTablu = (a, b, tabla) => { const D = tabla[0] - 2 * OKRAJAK + 0.001, S = tabla[1] - 2 * OKRAJAK + 0.001; return a <= D && b <= S || b <= D && a <= S; };

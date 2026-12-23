@@ -9,11 +9,12 @@ export const STANDARD = {
 };
 // Ergonomske mere (podrazumevane; korisnik ih menja u projektu): radna visina 850 mm (ako postoje pločice – prema donjoj ivici pločica),
 // razmak radna ploča → gornji 500–650 mm (600), gornji elementi 720 ili 900 mm visine i 300 mm dubine (+ front), prolaz između redova ≥ 1300 mm.
-export const MONTAZA_GORE = 1;     // cm (osnovno pravilo 19.12.: 10 mm svuda): razmak od plafona do vrha gornjih elemenata i visokih ormara (za montažu)
+export let MONTAZA_GORE = 1;     // cm (osnovno pravilo 19.12.: 10 mm svuda): razmak od plafona do vrha gornjih elemenata i visokih ormara (za montažu)
 export const ERGONOMIJA = { radnaVisina: 85, razmak: 60, gornjiVisina: 72, gornjiDubina: 30, prolaz: 130 };
 const ogranici = (v, a, b, d) => { v = Number(v); return isFinite(v) && v > 0 ? Math.min(b, Math.max(a, v)) : d; };
 // Boksevi su odmaknuti 50 mm od zida; upisana dubina se meri od zida, pa je korpus 50 mm plići (osnovno pravilo 19.12.)
-export const BOKS_OD_ZIDA = 5, BOKS_H_MIN = 15;
+export let BOKS_OD_ZIDA = 5;
+export const BOKS_H_MIN = 15;
 // Visina bokseva: 1/3 prostora (300–500 mm), osim kad je prozor u toj zoni – tada donja strana SVIH bokseva dolazi 20 mm + maska 18 mm iznad prozora.
 // slob = prostor za viseće + bokseve (bez maske), topovi = gornje ivice prozora iznad kojih ide boks; može i van 300–500 mm (aplikacija upozorava)
 export function predlogBoksa(slob, vrhMax, topovi = []) {
@@ -92,10 +93,10 @@ function popuni(duzina) {
 export const UGAO = { donjiSirina: 100, donjiSlepo: 60, gornjiSirina: 65, gornjiSlepo: 32 };
 // Spoj slepog ugla i drugog zida: 50 mm razmaka između slepog fronta i prvog korpusa drugog zida; u razmaku dve maske 50 mm
 // (napred u dezenu fronta sa ABS, iza u boji korpusa). Donji red drugog zida počinje od ugla: lesonit + dubina korpusa + front + 50 mm.
-export const RAZMAK_UGLA = 5;
+export let RAZMAK_UGLA = 5; 
 // Zazor do zida (pravilo korisnika 05.12.): od ukupne mere prostora oduzima se 7 mm sa svake bočne strane koja ide do zida.
 // Zid koji počinje od ugla (pocetak > 0) počinje iza spoja ugla, pa zazor ima samo na kraju; ostali zidovi na oba kraja.
-export const ZAZOR_ZID = 0.7;
+export let ZAZOR_ZID = 0.7; 
 // pločice od poda utiču samo na dubinu (donji red uz lice pločica); dužina kuhinje = zid − 7 mm na svakom kraju do zida (pravilo korisnika 12.12.)
 export const zazorZida = () => ZAZOR_ZID;                                  // luft do bočnog zida je uvek najviše 7 mm (pločice se ne oduzimaju od dužine)
 export const startZida = z => (z.pocetak || 0) > 0 ? z.pocetak : z.frizDoZida ? 0 : zazorZida();   // ugradni frižider do stuba: od samog zida (izbor korisnika 21.12.)
@@ -257,7 +258,7 @@ function stuboviZida(o, z) {
 // Element stuba u donjem redu: korpusi ga zaobilaze; radna ploča ide preko i useca se tačno oko stuba.
 // Osnovno pravilo 19.12.: sa obe strane stuba deko maske na 10 mm od stuba, ispred stuba korpus smanjene dubine (front u ravni sa ostalima).
 // Ako za korpus ostaje manje od 150 mm dubine – maska u ravni frontova; stub dublji od korpusa – prazno.
-export const STUB_RAZMAK = 1, STUB_KORPUS_MIN = 15;
+export let STUB_RAZMAK = 1; export const STUB_KORPUS_MIN = 15;
 function elementStuba(s, k) {
     const r = v => Math.round(v * 10) / 10, ost = r(korpusDubinaZida(k) - s.dubina), w = r(s.b - s.a), mere = `${Math.round(s.sirina * 10)}×${Math.round(s.dubina * 10)}mm`;
     const st = { stub: true, sirina: w, stubDubina: s.dubina, stubSirina: s.sirina, stubX: s.x, prekidRadne: s.dubina > radnaZida(k) - 8 };   // dubok stub: radna ploča se prekida (zid je barijera)
@@ -303,9 +304,9 @@ function saStubovima(elementi, st, z) {
 // Bočna deko maska (18 mm, u dezenu fronta, ispod radne ploče): visina korpusa + cokla, širina bočne stranice + 3 mm lesonit + 20 mm vrata.
 // Ide na slobodne krajeve donjeg reda (kraj kuhinje koji nije ugao) i na stranu korpusa do niše za samostojeći frižider.
 export const DEKO = 1.8;
-export const DEKO_MASKA_DUB = 60;     // cm: dubina svake bočne deko maske (donje, visoke, ram frižidera) – pravilo korisnika 12.12.: uvek 600 mm, kao radna ploča
+export let DEKO_MASKA_DUB = 60;     // cm: dubina svake bočne deko maske (donje, visoke, ram frižidera) – pravilo korisnika 12.12.: uvek 600 mm, kao radna ploča
 export const IZNAD_FRIZIDERA = 18.8;   // cm: maske ugradnog frižidera idu 188 mm iznad korpusa, između njih na vrhu deko lajsna
-export const DEKO_LAJSNA_DEB = 1.8, DEKO_LAJSNA_SIR = 10, DEKO_LAJSNA_KOMAD = 270;   // položena deko lajsna na gornjim korpusima: 18 × 100 mm, komadi do 2700 mm
+export const DEKO_LAJSNA_DEB = 1.8; export let DEKO_LAJSNA_SIR = 10, DEKO_LAJSNA_KOMAD = 270;   // položena deko lajsna na gornjim korpusima: 18 × 100 mm, komadi do 2700 mm
 // ===== Stub: grupa korpusa od poda do plafona (pravilo korisnika, 03.12.) =====
 // Dole korpus do visine radne ploče (fiokar, dve duboke fioke), iznad korpus sa nišama za ugradnu rernu (595 mm) i/ili
 // ugradnu mikrotalasnu (380 mm), na vrhu korpus sa dvoja vrata i tri police do linije gornjih (plafon − 20 − 18 lajsna).
@@ -364,7 +365,7 @@ export function deloviStuba(e) {
 export const razlozi = lista => lista.flatMap(e => e && e.kolona ? deloviStuba(e) : [e]);
 
 // ===== Prozor: gornji korpusi do prozora staju 20 mm od bočne strane prozora, iznad prozora korpus 20 mm iznad prozora =====
-export const PROZOR_RAZMAK = 2;
+export let PROZOR_RAZMAK = 2; 
 export const PROZOR_LAJSNA = 0.9;                                    // korpus iznad prozora: od vrha do deko lajsne 9 mm
 const jeDonji = e => e && !e.prazno && e.tip === "DONJI";
 // ručna deko maska uz korpus (izbor korisnika 21.12.): „cela“ – od poda do vrha kuhinje, „donja“ – ispod radne ploče do poda (bez gornje maske)
@@ -1008,7 +1009,7 @@ export function promeniSirinu(e, sirina, bezGornje, bezDonje) {
     if (e.maska) e.naziv = `Maska ${Math.round(e.sirina * 10)} mm`;
 }
 // Aspirator: korpus je 4 cm kraći (vrh u liniji sa ostalim gornjim), u tih 4 cm dole ide prednja maska aspiratora
-export const MASKA_ASPIRATORA = 4;
+export let MASKA_ASPIRATORA = 4; 
 const ASPIRATOR_SIRINA = () => 60;                                   // pravilo korisnika: korpus za aspirator je uvek 600 mm spoljne mere
 const gornjiDno = () => STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak;
 // ===== Vertikalna fioka (izvlačna polica za tegle i flaše) – pravila korisnika (prompt_vertikalna_fioka.md) =====
@@ -1224,4 +1225,11 @@ export function jedanKorpus(vrsta, o = {}) {
     else if (vrsta === "otvorenaV") e = element({ ...base, naziv: `Otvorena polica visoka ${W}`, vrsta: "Otvorena polica – visoka", tip: "PLAKAR", otvoren: true, frontCount: 0, shelfCount: pol ?? 4 });
     else throw new Error("Nepoznata vrsta korpusa: " + vrsta);
     return e;
+}
+
+// ⚙ Podešavanja izrade → maske i razmaci (cm); standard je iz osnovnih pravila (traženo 23.12.)
+export function postaviPravilaPlana(p = {}) {
+    const v = (k, pod, naj = 0) => Number.isFinite(p[k]) && p[k] >= naj ? p[k] : pod;
+    ZAZOR_ZID = v("zidRazmak", 0.7); MONTAZA_GORE = v("plafonRazmak", 1); PROZOR_RAZMAK = v("prozorRazmak", 2); STUB_RAZMAK = v("stubRazmak", 1); RAZMAK_UGLA = v("ugaoRazmak", 5, 0.5); BOKS_OD_ZIDA = v("boksOdZida", 5);
+    DEKO_MASKA_DUB = v("maskaDubina", 60, 10); DEKO_LAJSNA_SIR = v("lajsnaSirina", 10, 2); DEKO_LAJSNA_KOMAD = v("lajsnaKomad", 270, 50); MASKA_ASPIRATORA = v("maskaAspirator", 4);
 }

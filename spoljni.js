@@ -1,7 +1,7 @@
 // Projekat „Iz SketchUp-a / CSV“: kuhinja nacrtana ručno u SketchUp-u ili krojna lista iz OpenCutList-a (CSV).
 // Delovi → ploče (m² po materijalu, sa otpadom), kant (m po kant traci), okov po pravilima prepoznavanja (kao obračun naplate).
 // delovi: [{ naziv, element, kol, duzina, sirina, debljina (cm), materijal, kant: { d1, d2, s1, s2 } }]
-import { OTPAD, zavrsiObracun, pushKlizaci, BARSKI, naplataRadne, opisRadne } from "./obracun.js";
+import { OTPAD, zavrsiObracun, pushKlizaci, BARSKI, sloziRadnu, opisSlozeneRadne } from "./obracun.js";
 
 // ---------- Pravila prepoznavanja okova po nazivu dela (⚙ Podešavanja → Pravila okova) ----------
 export const PRAVILA_OSNOVNA = {
@@ -149,7 +149,7 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     for (const [mat, m2] of poMat) {
         const dz = dezenZa(mat);
         if (!dz) { nemaCene.push("ploča: " + mat); dodaj("Ploče", mat, m2 * (1 + OTPAD), "m²", 0); continue; }
-        if (dz.j === "m" || dz.m === "R" || dz.m === "C") { const m = delovi.filter(d => (d.materijal || "(bez materijala)") === mat).reduce((a, d) => a + d.duzina * d.kol / 100, 0); { const radna = dz.m === "R" || dz.m === "C", mm = Math.ceil(m * 10) / 10, n0 = st.length; dodaj("Radna ploča", `${dz.s} ${dz.n}`, radna ? naplataRadne(mm) : mm, dz.j || "m", dz.c, undefined, { sifra: dz.s }); if (radna && st.length > n0) st[st.length - 1].naziv += ` (${opisRadne(mm)})`; } }   // radna: pola ili cela ploča od 4 m (zbir, 21.12.)
+        if (dz.j === "m" || dz.m === "R" || dz.m === "C") { const m = delovi.filter(d => (d.materijal || "(bez materijala)") === mat).reduce((a, d) => a + d.duzina * d.kol / 100, 0); { const radna = dz.m === "R" || dz.m === "C", mm = Math.ceil(m * 10) / 10, slaz = radna ? sloziRadnu(delovi.filter(d => (d.materijal || "(bez materijala)") === mat).flatMap(d => Array(d.kol || 1).fill(Math.max(d.duzina, d.sirina)))) : null, n0 = st.length; dodaj("Radna ploča", `${dz.s} ${dz.n}`, radna ? slaz.m : mm, dz.j || "m", dz.c, undefined, { sifra: dz.s }); if (radna && st.length > n0) st[st.length - 1].naziv += ` (${opisSlozeneRadne(slaz)})`; } }   // radna: pola ili cela ploča od 4 m (stvarni komadi na ploče, 23.12.)
         else dodaj("Ploče", dz.n, m2 * (1 + OTPAD), "m²", dz.c, undefined, { sifra: dz.s });
     }
     const oglM2 = ogledala.reduce((a, d) => a + d.duzina * d.sirina * d.kol / 10000, 0);   // ogledalo po m² (cena u € iz podešavanja, 56 €/m²)

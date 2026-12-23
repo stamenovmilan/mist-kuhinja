@@ -957,3 +957,7 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .potv-red .vise { color: var(--crveno); }
 .potv-red .manje { color: var(--zeleno); }
 @media (max-width: 520px) { .potv-red { grid-template-columns: 1fr 1fr; } .potv-red > b { grid-column: 1 / -1; } .potv-razlika { grid-column: 1 / -1; } }
+.obr-greska { margin: 8px 0; padding: 10px 12px; border: 2px solid var(--crveno); border-radius: 12px; background: rgba(224,122,106,.12); }
+.obr-greska b { color: var(--crveno); }
+.obr-greska p { margin: 4px 0 0; font-size: .88rem; }
+.inv-link { width: 100%; margin-top: 10px; font-family: monospace; font-size: .72rem; word-break: break-all; }
