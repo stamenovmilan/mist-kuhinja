@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.101.0";
+const VERZIJA = "1.102.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -6275,12 +6275,23 @@ function karticaObracuna(r, co, promena, ...dodatak) {
         "🔩 Zbir okova": () => h("div", { class: "obracun-naplate" },
             h("div", { class: "fin-mreza" }, auto("Zbir okova (uvećanje %) – ručno za kupca", "rucnoOkov", f.okov, f.autoOkov, okovSel)),
             ...st.filter(s => s.grupa === "Okov").sort((a, b) => a.naziv.localeCompare(b.naziv, "sr", { numeric: true })).map(stavkaRed), red("Ukupno okov", n0(f.okov) + " Din")) };
+    // potvrđena cena (stvarna cena iz radnje, traženo 23.12.): vidi se samo ovde – ne menja ukupno, ne ide u ponudu, PDF ni kupcu
+    const imaP = k => co[k] != null && co[k] !== "" && isFinite(Number(co[k]));
+    const razlika = (app, v) => { const d = Math.round(v - app); return h("small", { class: "potv-razlika" + (d > 0 ? " vise" : d < 0 ? " manje" : "") }, d === 0 ? "ista cena" : `${d > 0 ? "skuplje" : "jeftinije"} za ${n0(Math.abs(d))} Din`); };
+    const potvrda = (naslov, kljuc, app) => h("div", { class: "potv-red" },
+        h("b", {}, naslov), h("div", {}, h("small", {}, "Cena aplikacije"), h("span", {}, n0(app) + " Din")),
+        h("label", {}, h("small", {}, "Potvrđena cena"), h("input", { type: "number", inputmode: "numeric", min: "0", step: "100", "aria-label": "Potvrđena cena – " + naslov, placeholder: "upišite", value: imaP(kljuc) ? Math.round(co[kljuc]) : "", onchange: e => postavi(kljuc, e.target.value === "" ? null : Math.max(0, Number(e.target.value) || 0)) })),
+        imaP(kljuc) ? razlika(app, Number(co[kljuc])) : h("small", { class: "potv-razlika" }, "nije upisana"));
+    const potvrdjeno = () => h("div", { class: "potv" }, h("h3", {}, "✔ Potvrđena cena"), h("p", { class: "sitno" }, "🔒 Samo za vas. Ne menja ukupnu cenu i ne vidi se u ponudi, PDF-u ni kod kupca."),
+        potvrda("🧱 Pločasti materijal", "potvrdjenoPloce", ploce), potvrda("🎗 Kant traka", "potvrdjenoKant", kant),
+        imaP("potvrdjenoPloce") && imaP("potvrdjenoKant") ? h("div", { class: "potv-red potv-zbir" }, h("b", {}, "Zajedno"), h("div", {}, h("small", {}, "Cena aplikacije"), h("span", {}, n0(ploce + kant) + " Din")), h("div", {}, h("small", {}, "Potvrđena cena"), h("span", {}, n0(Number(co.potvrdjenoPloce) + Number(co.potvrdjenoKant)) + " Din")), razlika(ploce + kant, Number(co.potvrdjenoPloce) + Number(co.potvrdjenoKant))) : null);
     const otvoriPod = naslov => { const l = otvoriPodList(naslov, PODOVI[naslov]()); l.obracunPod = naslov; };
     setTimeout(() => { const l = [...document.querySelectorAll(".list")].pop(); if (l && l.obracunPod && PODOVI[l.obracunPod]) l.querySelector(".list-telo").replaceChildren(PODOVI[l.obracunPod]()); }, 0);
     return h("div", { class: "obracun-naplate" },
         h("section", { class: "karta" }, h("h2", {}, "Obračun"),
             klik("🧱 Pločasti materijali", ploce, () => otvoriPod("🧱 Pločasti materijali"), [okviri, uvTekst("plocProc")].filter(Boolean).join(" · ")),
             klik("🎗 Kant traka", kant, () => otvoriPod("🎗 Kant traka"), uvTekst("kantProc")),
+            potvrdjeno(),
             klik("🔩 Zbir okova", f.okov, () => otvoriPod("🔩 Zbir okova"), co.okovProc ? `uvećanje ${co.okovProc} %` + (co.rucnoOkov != null ? " · 👤 ručno za kupca" : "") : co.rucnoOkov != null ? "👤 ručno za kupca" : ""),
             red("Ostalo", n0(f.ostalo) + " Din"),
             h("div", { class: "fin-mreza obr-ostalo-polja" },

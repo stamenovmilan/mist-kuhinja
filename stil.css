@@ -944,3 +944,16 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .pr-telo { padding: 8px 4px; display: flex; flex-direction: column; gap: 8px; }
 /* nazivi koraka (npr. „Mere prostora“) u dva reda umesto sečenja (21.12.) */
 .koraci small { white-space: normal; text-overflow: clip; line-height: 1.1; overflow-wrap: anywhere; }
+/* potvrđena cena u obračunu (samo za majstora) */
+.potv { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--hrast2); border-radius: 12px; background: var(--karta2); }
+.potv h3 { margin: 0; font-size: 1rem; color: var(--hrast); }
+.potv p { margin: 2px 0 6px; }
+.potv-red { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 4px 12px; align-items: end; padding: 8px 0; border-top: 1px solid var(--ivica); }
+.potv-red small { display: block; font-size: .72rem; color: var(--mu); }
+.potv-red > b { align-self: center; }
+.potv-red > div > span { display: block; line-height: 40px; white-space: nowrap; }
+.potv-red input { width: 100%; height: 40px; padding: 0 10px; text-align: right; font: inherit; color: var(--tx); background: var(--bg); border: 1px solid var(--ivica); border-radius: 10px; }
+.potv-razlika { grid-column: 2 / -1; text-align: right; }
+.potv-red .vise { color: var(--crveno); }
+.potv-red .manje { color: var(--zeleno); }
+@media (max-width: 520px) { .potv-red { grid-template-columns: 1fr 1fr; } .potv-red > b { grid-column: 1 / -1; } .potv-razlika { grid-column: 1 / -1; } }
