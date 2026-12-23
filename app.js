@@ -14,7 +14,7 @@ import { cenovnik, ceneArtikala, sacuvajCenovnik, vratiPodrazumevani, sinhronizu
 import { G, VRSTE_KORPUSA, OPCIJE_GARDEROBERA, planGarderobera, modelGarderobera, obracunGarderobera, crtajGarderober } from "./garderober.js";
 import { ilu, iluURazmeri, visineIzMera } from "./ilustracije.js";
 import { modelKuhinje as modelKuhinjeT, krojnaLista as krojnaListaT } from "./model3d.js";
-import { tablePoMaterijalu, opisTable, postaviMinVisak, postaviSecenje, opisNeStaje, stajeNaTablu } from "./tabla.js";
+import { tablePoMaterijalu, opisTable, postaviMinVisak, postaviSecenje, opisNeStaje, stajeNaTablu, kljucPodele, primeniPodelu, prepolovi } from "./tabla.js";
 import { trakeDezena, nazivDezena, osaGoda } from "./model3d.js";
 import { pregled3d, podaciModela, podaciSkice, mm1, stablo } from "./pregled3d.js";
 // padajući izbor / polje sa sličicom koja prati izabranu vrednost (sličica desno od pitanja, ne gura tekst)
@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.103.0";
+const VERZIJA = "1.104.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -139,7 +139,7 @@ function obracunIzPodesavanja() {
         tableZa: tableIzKrojne, krojnaKuhinje: (plan, mat) => krojnaListaT(modelKuhinjeT(plan, mat, {})) };   // ploče po tablama 2800 × 2070 (višak > pola table se ne naplaćuje)
 }
 // iskorišćenost tabli iz krojne liste: dezen se prepoznaje po „šifra naziv“ iz izabranih materijala, a ako ga nema – po šifri iz baze
-function tableIzKrojne(krojna, materijali = [], mere = {}) {
+function tableIzKrojne(krojna, materijali = [], mere = {}, opc = {}) {
     const svi = (DEZENI && DEZENI.dezeni) || [], norm = t => String(t || "").toLowerCase().replace(/\s+/g, " ").trim();
     const dezenZa = (ime, deb) => {
         const n = norm(ime), ploca = d => d && d.t !== "R" && d.m !== "R";             // delovi iz table nikad nisu radna ploča
@@ -151,7 +151,7 @@ function tableIzKrojne(krojna, materijali = [], mere = {}) {
     };
     const sp = podesavanja(); postaviMinVisak(Number(sp.visakMinDuz) || 60, Number(sp.visakMinSir) || 100);   // korisni višak (cm)
     postaviSecenje(sp.testera, sp.krajcovanje); postaviMdf();
-    try { return tablePoMaterijalu(krojna, dezenZa, mere); } catch (e) { console.error(e); return []; }
+    try { return tablePoMaterijalu(krojna, dezenZa, mere, opc); } catch (e) { console.error(e); return []; }
 }
 const datum = iso => new Date(iso).toLocaleDateString("sr-RS", { day: "2-digit", month: "2-digit", year: "numeric" });
 
@@ -928,10 +928,10 @@ function otvoriPodesavanja() {
         h("div", { class: "dve" },
             broj("Krajcovanje table ukrug (mm)", "krajcovanje", { min: "0", step: "1", placeholder: "10" }),
             broj("Širina testere (mm)", "testera", { min: "0", step: "0.1", placeholder: "4" }),
-            broj("Radna ploča – dužina (mm), naplata pola ili cela", "radnaDuz", { min: "1000", step: "10", placeholder: "4000" }),
+            broj("Radna ploča – dužina (mm), naplata pola ili cela", "radnaDuz", { min: "1000", step: "10", placeholder: "4100" }),
             broj("MDF tabla – dužina (mm)", "mdfDuz", { min: "100", step: "10", placeholder: "2800" }),
             broj("MDF tabla – širina (mm)", "mdfSir", { min: "100", step: "10", placeholder: "1220" })),
-        h("p", { class: "opis" }, "Po ovome se slažu delovi na table i računa cena ploča. Mera MDF table ide i u fajl za Wintable. Krajcovanje i širina testere ne postoje u .TAB fajlu – iste vrednosti upišite i u samom Wintable-u."),
+        h("p", { class: "opis" }, "Po ovome se slažu delovi na table i računa cena ploča. Krajcovanje važi i za radnu ploču: skida se sa oba kraja. Mera MDF table ide i u fajl za Wintable. Krajcovanje i širina testere ne postoje u .TAB fajlu – iste vrednosti upišite i u samom Wintable-u."),
         h("h2", {}, "🔧 Podešavanja izrade"),
         h("p", { class: "opis" }, "Način sklapanja korpusa i fioka, dno fioke (odozdo ili u utor) i svi zazori. Važe za sve projekte (krojna lista, model, obračun)."),
         h("button", { onclick: () => otvoriPodesavanjaIzrade() }, "🔧 Otvori podešavanja izrade"),
@@ -1423,10 +1423,10 @@ async function stampaZbirne(k, stavke, rezultati, prevoz) {
 
 // ===== zbirni dokumenti kupca: krojna lista (PDF), krojna lista za formatizer, okov – svi projekti kupca zajedno =====
 async function krojnaStavke(x, zaMasinu = false) {
-    if (x.vrsta === "spoljni") { const l = primeniIzmeneKroja(await krojnaSpoljnogApp(x.delovi || [], zaMasinu ? { zaMasinu: true } : undefined), x.krojnaIzmene, x.krojnaTrake); return { lista: l, poEl: l, kantovi: {} }; }
+    if (x.vrsta === "spoljni") { const l = primeniIzmeneKroja(await krojnaSpoljnogApp(x.delovi || [], zaMasinu ? { zaMasinu: true } : undefined), x.krojnaIzmene, x.krojnaTrake, podelaDelova(x)); return { lista: l, poEl: l, kantovi: {} }; }
     const pk = await paketProjekta(x, { saSlikama: false }); if (!pk.model) return null;
-    const lista = primeniIzmeneKroja(pk.krojnaLista || [], x.krojnaIzmene, x.krojnaTrake);
-    let poEl = lista; if (zaMasinu) { const { krojnaLista } = await import("./model3d.js"); poEl = primeniIzmeneKroja(krojnaLista(pk.model, { poElementu: true }), x.krojnaIzmene, x.krojnaTrake); }
+    const lista = primeniIzmeneKroja(pk.krojnaLista || [], x.krojnaIzmene, x.krojnaTrake, podelaDelova(x));
+    let poEl = lista; if (zaMasinu) { const { krojnaLista } = await import("./model3d.js"); poEl = primeniIzmeneKroja(krojnaLista(pk.model, { poElementu: true }), x.krojnaIzmene, x.krojnaTrake, podelaDelova(x)); }
     return { lista, poEl, kantovi: pk.model.kantovi || {} };
 }
 async function sveKrojne(stavke, zaMasinu) {
@@ -1437,6 +1437,7 @@ async function sveKrojne(stavke, zaMasinu) {
     return out;
 }
 async function stampaZbirneKrojne(k, stavke) {
+    for (const x of stavke) if (!await resiVelikeDelove(x)) return;
     poruka("📐 Pravim zbirnu krojnu listu…");
     const { pdfDokument } = await import("./izvestaj.js"), { kantMere, mmTekst: mm } = await import("./model3d.js");
     const sve = await sveKrojne(stavke, false), redovi = sve.flatMap(s => s.lista.map(r => ({ ...r, _pr: s.ime })));
@@ -1457,6 +1458,7 @@ async function stampaZbirneKrojne(k, stavke) {
     sacuvajBlob(await pdfDokument({ naslov: "Krojna lista – zbirno", podnaslov: podnaslovPdf(k, "ZBIRNA KROJNA LISTA"), logo: await ucitajLogo(), blokovi: b }), imeFajla(k, "pdf", "Zbirna krojna lista"));
 }
 async function zbirnaZaMasinu(k, stavke) {
+    for (const x of stavke) if (!await resiVelikeDelove(x)) return;
     poruka("🪚 Pripremam zbirnu krojnu listu za formatizer…");
     const sve = await sveKrojne(stavke, true), tag = (s, r) => ({ ...r, naziv: `${s.ime} · ${r.naziv}` });
     const zb = { lista: sve.flatMap(s => s.lista.map(r => tag(s, r))), poEl: sve.flatMap(s => s.poEl.map(r => tag(s, r))), kantovi: Object.assign({}, ...sve.map(s => s.kantovi)), krojnaTable: Object.assign({}, ...sve.map(s => s.x.krojnaTable || {})) };
@@ -5922,7 +5924,7 @@ async function korakDezeniSpoljni(p, deo = "dezeni") {
             if (dz0 && dz0.d && !jeSpojen(d) && Math.abs(dm - dz0.d) > 0.5) dodaj(d, "deb", `debljina ${dm} mm, a ploča je ${dz0.d} mm`);
             if (d.mat2 && d.mat2 !== d.materijal && dezenPoImenu(d.mat2, svi) !== dz0) dodaj(d, "strana", `druga strana ploče je „${d.mat2}“`);
             const tb = dz0 && !jeSpojen(d) && !/^[RC]$/.test(tipPloce(dz0)) && ((p.krojnaTable || {})[d.materijal] || dz0.tabla);   // veća od table (posle krajcovanja): ne ulazi u obračun ploča (traženo 23.12.)
-            if (tb && !stajeNaTablu(d.duzina, d.sirina, tb.map(v => v / 10))) dodaj(d, "tabla", `⛔ GREŠKA: ne staje na tablu ${tb[0]} × ${tb[1]} – nije u obračunu ploča, izmenite meru ili dezen`);
+            if (tb && !stajeNaTablu(d.duzina, d.sirina, tb.map(v => v / 10)) && !(podelaDelova(p) || {})[kljucPodele(d)]) dodaj(d, "tabla", `⛔ GREŠKA: ne staje na tablu ${tb[0]} × ${tb[1]} – ${(p.ceneOpcije || {}).uracunajVelike ? "u ceni je, ali se mora izmeniti pre krojne liste" : "nije u obračunu ploča"}; izmenite meru ili dezen, ili podelite na dva kod krojne liste`);
             if (!d.materijal) dodaj(d, "mat", "nema materijal (dezen)"); else if (!dz0) dodaj(d, "mat", `„${d.materijal}“ nije dezen iz cenovnika`); }
         for (const d of vanPloce) dodaj(d, "van", "u nacrtu je, a nije u listi (nije u ceni)");
         const sakriveno = (p.greskeOk || []).length, uRedu = async k => { p.greskeOk = [...new Set([...(p.greskeOk || []), k])]; await projekti.sacuvaj(p); prikazi(); };
@@ -6331,11 +6333,15 @@ function karticaObracuna(r, co, promena, ...dodatak) {
     const potvrdjeno = () => h("div", { class: "potv" }, h("h3", {}, "✔ Potvrđena cena"), h("p", { class: "sitno" }, "🔒 Samo za vas. Ne menja ukupnu cenu i ne vidi se u ponudi, PDF-u ni kod kupca."),
         potvrda("🧱 Materijal ukupno", "potvrdjenoMaterijal", ploce + kant),
         h("p", { class: "sitno" }, `Pločasti materijal ${n0(ploce)} + kant traka ${n0(kant)} Din`));   // jedna ukupna cena, tako je daje radnja (traženo 23.12.)
-    const neStaju = (r.table || []).filter(t => t.nemaMesta), greskaTable = neStaju.length ? h("div", { class: "obr-greska" }, h("b", {}, "⛔ Deo ne staje na tablu – mora da se izmeni"), ...neStaju.map(t => h("p", {}, `${t.materijal}: ${opisNeStaje(t)}`))) : null;
+    const neStaju = (r.table || []).filter(t => t.nemaMesta), greskaTable = neStaju.length ? h("div", { class: "obr-greska" }, h("b", {}, "⛔ Deo ne staje na tablu – mora da se izmeni"), ...neStaju.map(t => h("p", {}, `${t.materijal}: ${opisNeStaje(t)}`)),
+        h("button", { class: "obr-uracunaj" + (co.uracunajVelike ? " ukljuceno" : ""), onclick: () => postavi("uracunajVelike", !co.uracunajVelike) }, co.uracunajVelike ? "✓ Uračunato u naplatu – isključi" : "💰 Uračunaj u naplatu, izmeniću kasnije"),
+        h("p", { class: "sitno" }, "Pre slanja krojne liste aplikacija će ponovo upozoriti, prikazati deo u nacrtu i ponuditi podelu na dva jednaka.")) : null;
+    const podeljeni = Object.entries(co.podela || {}), podeljenoTabla = podeljeni.length ? h("div", { class: "obr-podela" }, h("b", {}, "✂ Podeljeno na dva jednaka"), ...podeljeni.map(([k, x]) => h("div", { class: "obr-red" }, h("span", {}, `${x.naziv} ${x.mere} mm`),
+        h("button", { class: "kroj-dugme", onclick: () => { const n = { ...co.podela }; for (const q of Object.keys(n)) if (q === k || n[q].od === k || String(n[q].od || "").startsWith(k)) delete n[q]; postavi("podela", n); } }, "↺ Vrati u jedan komad")))) : null;
     const otvoriPod = naslov => { const l = otvoriPodList(naslov, PODOVI[naslov]()); l.obracunPod = naslov; };
     setTimeout(() => { const l = [...document.querySelectorAll(".list")].pop(); if (l && l.obracunPod && PODOVI[l.obracunPod]) l.querySelector(".list-telo").replaceChildren(PODOVI[l.obracunPod]()); }, 0);
     return h("div", { class: "obracun-naplate" },
-        h("section", { class: "karta" }, h("h2", {}, "Obračun"), greskaTable,
+        h("section", { class: "karta" }, h("h2", {}, "Obračun"), greskaTable, podeljenoTabla,
             klik("🧱 Pločasti materijali", ploce, () => otvoriPod("🧱 Pločasti materijali"), [okviri, uvTekst("plocProc")].filter(Boolean).join(" · ")),
             klik("🎗 Kant traka", kant, () => otvoriPod("🎗 Kant traka"), uvTekst("kantProc")),
             potvrdjeno(),
@@ -6637,7 +6643,9 @@ async function krojnaSpoljnogApp(delovi, opts) {
     });
 }
 const imeDezenaKroja = d => `${d.s} ${nazivDezena(d)}`;
-function primeniIzmeneKroja(lista, izm, trake) {
+const podelaDelova = p => (p.ceneOpcije || {}).podela || null;
+function primeniIzmeneKroja(lista, izm, trake, podela = null) {
+    lista = primeniPodelu(lista, podela);
     izm = izm || {}; trake = trake || {};
     if (!Object.keys(izm).length && !Object.keys(trake).length) return lista;
     const ostalo = {}; for (const [k, l] of Object.entries(izm)) ostalo[k] = l.map(z => z.kom);
@@ -6662,9 +6670,9 @@ function primeniIzmeneKroja(lista, izm, trake) {
     return out;
 }
 async function krojnaOsnovna(p) {
-    if (p.vrsta === "spoljni") return krojnaSpoljnogApp(p.delovi || []);
+    if (p.vrsta === "spoljni") return primeniPodelu(await krojnaSpoljnogApp(p.delovi || []), podelaDelova(p));
     const pk = await paketProjekta(p, { saSlikama: false });
-    return (pk && pk.krojnaLista) || [];
+    return primeniPodelu((pk && pk.krojnaLista) || [], podelaDelova(p));
 }
 // crtež jedne table: delovi na svojim mestima (mere u mm), prebačeni delovi narandžasti; klik na deo – naziv
 function svgTable(t, i) {
@@ -6678,6 +6686,54 @@ function svgTable(t, i) {
     const el = h("div", { class: "tabla-omot" }); el.innerHTML = s + "</svg>";
     el.onclick = e => { const g = e.target.closest("g[data-naziv]"); if (g) poruka("📐 " + g.dataset.naziv); else el.classList.toggle("uvecano"); };
     return el;
+}
+// ⛔ deo koji ne staje na tablu: krojna lista se ne šalje dok se ne reši (traženo 23.12.) – deo se vidi u nacrtu, a može da se podeli na dva jednaka
+async function velikiDeloviProjekta(p) {
+    const lista = primeniIzmeneKroja(await krojnaOsnovna(p).catch(() => []), p.krojnaIzmene, p.krojnaTrake); await dezeni();
+    return tableIzKrojne(lista, [], p.krojnaTable).filter(t => t.dezen).flatMap(t => (t.velikiDelovi || []).map(r => ({ r, t })));
+}
+async function podeliDeo(p, r) {
+    const izvor = { ...r, materijal: r.zamena || r.materijal, naziv: String(r.naziv).replace(/ \((gornja|donja) ploča\)$/, "") }, k = kljucPodele(izvor), mm = v => String(Math.round(v * 20) / 2).replace(".", ","), co = p.ceneOpcije = p.ceneOpcije || {};
+    const izvorni = (await krojnaOsnovna(p)).filter(x => kljucPodele(x) === k), od = Object.keys(co.podela || {}).find(q => { const a = q.split("|"); return izvor.naziv.startsWith(a[1] + " – ") && a[0] === izvor.materijal; });
+    co.podela = { ...(co.podela || {}), [k]: { naziv: izvor.naziv, mere: `${mm(r.duzina)} × ${mm(r.sirina)}`, ...(od ? { od } : {}) } };
+    for (const x of izvorni) { const s = kljucKroja(x), polovine = prepolovi(x);   // izmene ploče i traka za taj deo prelaze na obe polovine
+        if ((p.krojnaIzmene || {})[s]) { for (const y of polovine) p.krojnaIzmene[kljucKroja(y)] = p.krojnaIzmene[s].map(z => ({ ...z })); delete p.krojnaIzmene[s]; }
+        if ((p.krojnaTrake || {})[s]) { const novi = prepolovi({ ...x, kant: p.krojnaTrake[s] }); polovine.forEach((y, i) => { p.krojnaTrake[kljucKroja(y)] = novi[i].kant; }); delete p.krojnaTrake[s]; } }
+    await projekti.sacuvaj(p);
+}
+// ceo nacrt u 3D, a deo koji ne staje označen plavo
+async function nacrtDela(p, r) {
+    try {
+        const b = await dezeni(), pk = p.vrsta === "spoljni" ? null : await paketProjekta(p, { saSlikama: false }), iz = pk ? pk.model && izvor3dModela(pk.model, b.dezeni) : p.skice && p.skice.p3 && p.skice.p3.length ? izvor3dSkice(p, b.dezeni) : null; if (!iz) return null;
+        const cilj = [r.duzina, r.sirina].sort((x, y) => x - y), osnovno = String(r.naziv).split(" – ")[0].toLowerCase();
+        const mereP = x => { const q = x.src.box ? [x.src.box[1] - x.src.box[0], x.src.box[3] - x.src.box[2], x.src.box[5] - x.src.box[4]] : x.deo ? [x.deo.duzina, x.deo.sirina, x.deo.debljina] : String(x.src.k).split("|").slice(-3).map(v => v / 10); return q.map(Number).sort((a, c) => a - c).slice(1); };
+        const isti = x => mereP(x).every((v, i) => Math.abs(v - cilj[i]) < 0.11), el = pregled3d(iz.podaci, { bojaKanta: iz.boja, klasa: "p3-mini" }), nadjeni = iz.podaci.ploce.filter(isti), x = nadjeni.find(q => String(q.naziv || "").toLowerCase().includes(osnovno)) || nadjeni[0];
+        if (!x) return null;
+        obojPloce(el, iz.dezenZa); setTimeout(() => el.v3.istakni(x, { skok: false, isti }), 60);
+        return h("figure", { class: "skica-fig skica-3d-fig veliki-deo-3d" }, el, h("figcaption", { class: "sitno" }, "Plavo = deo koji ne staje na tablu. Prevucite za okretanje."));
+    } catch (e) { console.error(e); return null; }
+}
+let podeljenDeo = false;
+async function resiVelikeDelove(p) {
+    for (;;) {
+        const l = await velikiDeloviProjekta(p); if (!l.length) return true;
+        const { r, t } = l[0], dz = t.dezen, pola = prepolovi(r), nacrt = await nacrtDela(p, r), mm = v => String(Math.round(v * 20) / 2).replace(".", ",");
+        const crt = (x, kol) => crtezKomada({ naziv: x.naziv, dezen: t.materijal, dz, duzina: x.duzina, sirina: x.sirina, debljina: x.debljina, kant: x.kant || {}, sifra: dz.s, god: imaPravacD(dz) ? "d" : null, kol });
+        const izbor = await new Promise(ok => { let gotovo = false; const kraj = v => { gotovo = true; li.remove(); ok(v); };
+            const li = otvoriList("⛔ Nije rešeno: deo ne staje na tablu",
+                h("div", { class: "obr-greska" }, h("b", {}, `${p.naziv ? p.naziv + ": " : ""}${r.naziv} ${mm(r.duzina)} × ${mm(r.sirina)} mm – ${r.kom || 1} kom`), h("p", {}, `${t.materijal}: tabla je ${Math.round(t.tabla[0] * 10)} × ${Math.round(t.tabla[1] * 10)} mm. Krojna lista se ne šalje dok se ovo ne reši.${l.length > 1 ? ` Ima još ${l.length - 1} takvih delova – idu jedan po jedan.` : ""}`)),
+                nacrt, h("h2", {}, "Kako je sada"), crt(r, r.kom || 1), h("h2", {}, "Posle podele na dva jednaka"), ...pola.map(x => crt(x, r.kom || 1)),
+                h("p", { class: "sitno" }, "Na mestu spoja nema trake. Podela važi za obračun i krojnu listu; nacrt i SketchUp model ostaju isti. Vraća se u 🧮 Obračunu."),
+                h("button", { class: "dugme", onclick: () => kraj("podeli") }, `✂ Podeli na dva jednaka (2 × ${mm(Math.max(r.duzina, r.sirina) / 2)} mm)`),
+                h("button", { onclick: () => kraj(null) }, "✎ Izmeniću sam – ne šalji krojnu listu"));
+            li.zatvori = () => { if (!gotovo) { gotovo = true; ok(null); } }; });
+        if (!izbor) { poruka(`⛔ Krojna lista nije poslata: ${r.naziv} ${mm(r.duzina)} × ${mm(r.sirina)} ne staje na tablu.`); return false; }
+        await podeliDeo(p, r); podeljenDeo = true;
+    }
+}
+async function pregledSaProverom(p, dugme) {   // provera pre pregleda i još jednom posle (deo može da se prebaci na manju tablu)
+    try { return await resiVelikeDelove(p) && await pregledKrojne(p, dugme) && await resiVelikeDelove(p); }
+    finally { if (podeljenDeo) { podeljenDeo = false; setTimeout(prikazi, 0); } }
 }
 // otvara pregled; dugme = tekst dugmeta za izvoz (npr. „Sačuvaj PDF“). Vraća true kad se klikne to dugme, false kad se odustane.
 async function pregledKrojne(p, dugme = "") {
@@ -6812,11 +6868,11 @@ async function nabavkaSaIzmenama(p, r) {
 }
 // 📐 krojna lista (po materijalu; kant trake kao oznake K1, K2… sa legendom)
 async function stampaKrojne(p, m) {
-    if (!await pregledKrojne(p, "Sačuvaj PDF krojne liste")) return;
+    if (!await pregledSaProverom(p, "Sačuvaj PDF krojne liste")) return;
     const { pdfDokument } = await import("./izvestaj.js");
     const pk = p.vrsta === "spoljni" ? { model: true, krojnaLista: await krojnaSpoljnogApp(p.delovi) } : await paketProjekta(p, { saSlikama: false });
     if (!pk.model) throw new Error("projekat još nema raspored");
-    const lista = primeniIzmeneKroja(pk.krojnaLista || [], p.krojnaIzmene, p.krojnaTrake), logo = await ucitajLogo();
+    const lista = primeniIzmeneKroja(pk.krojnaLista || [], p.krojnaIzmene, p.krojnaTrake, podelaDelova(p)), logo = await ucitajLogo();
     const kantovi = [...new Set(lista.flatMap(x => [x.kant.d1, x.kant.d2, x.kant.s1, x.kant.s2]).filter(Boolean))];
     const oz = k => k ? "K" + (kantovi.indexOf(k) + 1) : "–";
     const skica = p.vrsta === "spoljni" ? [...await blokoviSkice(p), { naslov: "Elementi (grupe iz SketchUp-a)" }, { tabela: { vel: 19, zaglavlje: ["Element", "Delova (kom)", "Najveća mera (mm)"], kolone: [[640, false], [200, true], [240, true]], redovi: elementiSpoljnog(p) } }] : [];
@@ -7018,14 +7074,14 @@ function pitajVanKataloga(van, uProjektu) {
 }
 // Krojna lista sa kantovima (CSV za Excel, po principu OpenCutList: kant na ivicama dužine i širine)
 async function izveziZaMasinu(p, zb = null) {   // zb: zbirna lista svih projekata kupca (već spojena)
-    if (!zb && !await pregledKrojne(p, "Sačuvaj krojnu listu za formatizer")) return;
+    if (!zb && !await pregledSaProverom(p, "Sačuvaj krojnu listu za formatizer")) return;
     const { krojnaZaMasinu, FORMATI_MASINE, krojnaLista, wintableProjekat } = await import("./model3d.js");
     const pk = zb || p.vrsta === "spoljni" ? null : await paketProjekta(p, { saSlikama: false });
-    const lista = zb ? zb.lista : primeniIzmeneKroja(p.vrsta === "spoljni" ? await krojnaSpoljnogApp(p.delovi, { zaMasinu: true }) : pk.krojnaLista, p.krojnaIzmene, p.krojnaTrake);
+    const lista = zb ? zb.lista : primeniIzmeneKroja(p.vrsta === "spoljni" ? await krojnaSpoljnogApp(p.delovi, { zaMasinu: true }) : pk.krojnaLista, p.krojnaIzmene, p.krojnaTrake, podelaDelova(p));
     if (!lista || !lista.length) { poruka("Prvo izaberite raspored i dezene."); return; }
     const f = podesavanja().formatMasine || "wintable", ime = (FORMATI_MASINE.find(([k]) => k === f) || ["", ""])[1];
     if (f === "wintable") {
-        const poEl = zb ? zb.poEl : pk && pk.model ? primeniIzmeneKroja(krojnaLista(pk.model, { poElementu: true }), p.krojnaIzmene, p.krojnaTrake) : lista;
+        const poEl = zb ? zb.poEl : pk && pk.model ? primeniIzmeneKroja(krojnaLista(pk.model, { poElementu: true }), p.krojnaIzmene, p.krojnaTrake, podelaDelova(p)) : lista;
         const svi = (await dezeni()).dezeni, dezen = (s, deb) => { const l = svi.filter(d => d.s === s); return l.find(d => Math.abs((d.d || 18) - deb) < 1) || l[0] || null; };
         const dezenZa = r => {                                           // dezen iz kataloga po šifri (i kad je ime iz SketchUp-a drugačije napisano)
             const ime = String(r.sifra || r.materijal || "").trim(), mm = (Number(r.debljina) || 1.8) * 10, radna = !!r.radna || /radna/i.test(`${r.naziv || ""} ${r.materijal || ""}`);
@@ -7059,10 +7115,10 @@ async function izveziZaMasinu(p, zb = null) {   // zb: zbirna lista svih projeka
 }
 async function izveziKrojnu(p) {
     const { krojnaCsv } = await import("./model3d.js");
-    if (!await pregledKrojne(p, "Sačuvaj krojnu listu (CSV)")) return;
+    if (!await pregledSaProverom(p, "Sačuvaj krojnu listu (CSV)")) return;
     const pk = p.vrsta === "spoljni" ? { krojnaLista: await krojnaSpoljnogApp(p.delovi || []) } : await paketProjekta(p, { saSlikama: false });
     if (!pk.krojnaLista.length) { poruka(p.vrsta === "spoljni" ? "Projekat nema ploča za krojnu listu." : "Prvo izaberite raspored i dezene."); return; }
-    const lista = primeniIzmeneKroja(pk.krojnaLista, p.krojnaIzmene, p.krojnaTrake);
+    const lista = primeniIzmeneKroja(pk.krojnaLista, p.krojnaIzmene, p.krojnaTrake, podelaDelova(p));
     sacuvajBlob(new Blob([krojnaCsv(lista)], { type: "text/csv;charset=utf-8" }), imeFajla(p, "csv", "Krojna lista"));
     poruka(`📐 Krojna lista sačuvana (${lista.length} redova).`);
 }

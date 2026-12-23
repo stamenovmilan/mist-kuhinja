@@ -1,4 +1,4 @@
-import { primeniTable, REZ } from "./tabla.js";
+import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 // Obračun kuhinje iz plana: ploče (m²), kant (m), okov, radna ploča, LED, izrada i montaža, prevoz.
 // Pravila korisnika: korpus W908 18 mm + PVC kant samo na vidnim ivicama (100 din/m); frontovi izabrani dezen + ABS (200 din/m);
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
@@ -315,7 +315,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     if ((plan.opcije || {}).popupSuko) dodaj("Okov", "Pop-up šuko utičnica u radnoj ploči", 1, "kom", cene["Pop up šuko utičnica"] || 0);
     if (donjaDuz > 0) dodaj("Okov", "Al diht lajsna za radnu ploču 4 m", Math.ceil(donjaDuz / 400), "kom", cene["Ugaona lajsna za radnu ploču 4m"] || 0);
 
-    if (o.tableZa && o.krojnaKuhinje && !o.table) try { o = { ...o, table: o.tableZa(o.krojnaKuhinje(plan, mat), [...Object.values(mat), ...Object.values(mat.dz || {})].filter(x => x && x.s)) }; } catch (e) { console.error(e); }
+    if (o.tableZa && o.krojnaKuhinje && !o.table) try { o = { ...o, table: o.tableZa(o.krojnaKuhinje(plan, mat), [...Object.values(mat), ...Object.values(mat.dz || {})].filter(x => x && x.s), {}, { podela: o.podela, uracunaj: !!o.uracunajVelike }) }; } catch (e) { console.error(e); }
     const { materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, uv, fin } = zavrsiObracun(st, o);
     // Uređaji: samo napomena sa merama (ne ulaze u cenu)
     const ima = f => plan.elementi.some(f);
@@ -372,15 +372,15 @@ export function obracunaj(plan, mat, cene, o = {}) {
 export const RADNA_KOMAD = 4;
 export const naplataRadne = m => m > 0 ? Math.ceil(m / (RADNA_KOMAD / 2) - 1e-9) * (RADNA_KOMAD / 2) : 0;
 export const opisRadne = m => { const n = naplataRadne(m), br = v => String(Math.round(v * 100) / 100).replace(".", ","); return `${br(m)} m → naplata ${br(n / RADNA_KOMAD)} × ploča od ${RADNA_KOMAD} m`; };
-// Stvarni komadi iz nacrta (cm) se slažu na ploče od 4 m sa rezom testere; svaka ploča se naplaćuje kao pola (do 2 m) ili cela (traženo 23.12.).
+// Stvarni komadi iz nacrta (cm) se slažu na ploče od 4100 mm sa rezom testere; svaka ploča se naplaćuje kao pola (2050 mm) ili cela (traženo 23.12.).
 // Komad duži od ploče se nastavlja. Traži se raspored sa najmanjom naplatom. Vraća { m: naplata u metrima, ploce: [{ komadi, pola }], duzina }
-let RADNA_DUZ = 400;
-export const postaviRadnuDuz = mm => { RADNA_DUZ = Number(mm) >= 1000 ? Number(mm) / 10 : 400; };
+let RADNA_DUZ = 410;
+export const postaviRadnuDuz = mm => { RADNA_DUZ = Number(mm) >= 1000 ? Number(mm) / 10 : 410; };
 export function sloziRadnu(duzine) {
-    const L = RADNA_DUZ, kom = [], T = 0.051;
+    const L = RADNA_DUZ - 2 * OKRAJAK, POLA = RADNA_DUZ / 2 - 2 * OKRAJAK, kom = [], T = 0.051;   // krajcovanje sa oba kraja: od 4100 ostaje 4080, od pola ploče 2030 (traženo 23.12.)
     for (let d of duzine) { d = Math.round(d * 100) / 100; if (!(d > 0)) continue; while (d > L + T) { kom.push(L); d = Math.round((d - L) * 100) / 100; } if (d > 0.5) kom.push(d); }
     kom.sort((a, b) => b - a);
-    const cena = z => z <= L / 2 + T ? 1 : 2; let naj = null, koraka = 0;
+    const cena = z => z <= POLA + T ? 1 : 2; let naj = null, koraka = 0;
     const trazi = (i, pl) => { const c = pl.reduce((s, p) => s + cena(p.z), 0); if (naj && c >= naj.c || koraka++ > 60000) return; if (i === kom.length) { naj = { c, pl: pl.map(p => ({ z: p.z, k: [...p.k] })) }; return; }
         const vid = new Set(); for (const p of pl) { const z = p.z + REZ + kom[i], kl = Math.round(p.z * 100); if (z > L + T || vid.has(kl)) continue; vid.add(kl); const pre = p.z; p.z = z; p.k.push(kom[i]); trazi(i + 1, pl); p.k.pop(); p.z = pre; }
         pl.push({ z: kom[i], k: [kom[i]] }); trazi(i + 1, pl); pl.pop(); };

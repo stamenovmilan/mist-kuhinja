@@ -7,6 +7,17 @@ export function postaviSecenje(testeraMm, krajcovanjeMm) { const v = (x, pod) =>
 let MIN_VISAK = [60, 100];                                               // korisni višak: [dužina (duž table), širina (preko table)] u cm
 export function postaviMinVisak(duz, sir) { if (duz > 0 && sir > 0) MIN_VISAK = [duz, sir]; }
 
+const staje = (d, D, S) => d.duzina <= D && d.sirina <= S || !d.grain && d.sirina <= D && d.duzina <= S;
+// deo na dva jednaka po dužoj meri (traženo 23.12.): na mestu spoja nema trake, ostale ivice zadržavaju svoje trake
+export function prepolovi(r) {
+    const duz = r.duzina >= r.sirina, m = duz ? "duzina" : "sirina", [prva, druga] = duz ? ["s1", "s2"] : ["d1", "d2"];
+    return [druga, prva].map((spoj, i) => { const kant = { ...(r.kant || {}) }, ime = t => t ? `${t} – ${i + 1}. deo` : t; delete kant[spoj];
+        const x = { ...r, [m]: r[m] / 2, kant, naziv: ime(r.naziv) }; if (r.kratko) x.kratko = ime(r.kratko); if (/ne staje na tablu/.test(r.napomena || "")) delete x.napomena; return x; });
+}
+// podela se pamti u projektu (ceneOpcije.podela) po materijalu, nazivu i meri dela – važi za obračun i sve krojne liste
+export const kljucPodele = r => [r.materijal, r.naziv, Math.round(Math.max(r.duzina, r.sirina) * 10), Math.round(Math.min(r.duzina, r.sirina) * 10)].join("|");
+export const primeniPodelu = (lista, podela) => podela && Object.keys(podela).length ? (lista || []).flatMap(r => podela[kljucPodele(r)] ? primeniPodelu(prepolovi(r), podela) : [r]) : lista;
+
 // slaganje u trake (giljotinski rez kao na formatizeru): traka preko cele dužine table, u traci kolone, u koloni delovi jedan iznad drugog
 export function slozi(delovi, tabla = [280, 207], opc = {}) {
     const D = tabla[0] - 2 * OKRAJAK, S = tabla[1] - 2 * OKRAJAK;
@@ -15,7 +26,10 @@ export function slozi(delovi, tabla = [280, 207], opc = {}) {
         let a = d.duzina, b = d.sirina;                                  // a duž dužine table (smer dezena), b duž širine
         if (!d.grain && (b > a ? a <= S && b <= D : false)) [a, b] = [b, a];   // bez dezena: duža strana duž table
         if (!d.grain && a > D && a <= S && b <= D) [a, b] = [b, a];
-        if (a > D || b > S) { nemaMesta.push(d); continue; }
+        if (a > D || b > S) { nemaMesta.push(d);
+            if (opc.uracunaj) { let l = [d]; for (let n = 0; n < 5 && l.some(x => !staje(x, D, S)); n++) l = l.flatMap(x => staje(x, D, S) ? [x] : prepolovi(x));   // u ceni je kao da je već podeljen na jednake delove (izbor majstora, 23.12.)
+                for (const x of l) { let [p, q] = [x.duzina, x.sirina]; if (!x.grain && (p > D || q > S || q > p && p <= S && q <= D)) [p, q] = [q, p]; if (p <= D && q <= S) komadi.push({ a: p, b: q, okret: !x.grain, naziv: x.naziv, zamena: !!x.zamena }); } }
+            continue; }
         komadi.push({ a, b, okret: !d.grain, naziv: d.naziv, zamena: !!d.zamena });
     }
     komadi.sort((x, y) => y.b - x.b || y.a - x.a);                       // najviši delovi prvi (traka dobija njihovu visinu)
@@ -62,14 +76,14 @@ export function slozi(delovi, tabla = [280, 207], opc = {}) {
         visakTable: Math.round(korisniM2 / (P / 10000) * 100) / 100, visakM2: korisniM2,
         korisni, nekorisni, korisniM2, nekorisniM2: m2(nekorisni), otpadM2: Math.round((n * P / 10000 - povDelova - korisniM2) * 100) / 100, naplataM2: Math.round(naplataM2 * 100) / 100,
         zaNaplatu: n ? Math.round(naplataM2 / (P / 10000) * 1000) / 1000 : 0, naplacujeSeCela: !korisni.length,
-        nemaMesta: nemaMesta.length, neStaje: nemaMesta.map(d => `${d.naziv || "deo"} ${Math.round(d.duzina * 10)} × ${Math.round(d.sirina * 10)}`), komada: komadi.length, raspored: table.map(t => t.delovi)
+        nemaMesta: nemaMesta.length, velikiDelovi: [...new Set(nemaMesta)], uracunato: !!opc.uracunaj, neStaje: nemaMesta.map(d => `${d.naziv || "deo"} ${Math.round(d.duzina * 10)} × ${Math.round(d.sirina * 10)}`), komada: komadi.length, raspored: table.map(t => t.delovi)
     };
 }
 
 // iskorišćenost po materijalu iz krojne liste: [{ materijal, debljina, tabla, ... rezultat slozi }]; radna ploča se ne kroji iz table
-export function tablePoMaterijalu(krojna, dezenZa = () => null, mere = {}) {
+export function tablePoMaterijalu(krojna, dezenZa = () => null, mere = {}, { podela = null, uracunaj = false } = {}) {
     const grupe = new Map();
-    for (const r of krojna || []) {
+    for (const r of primeniPodelu(krojna, podela) || []) {
         if (r.radna || /radna plo/i.test(r.materijal || "") || /^radna$/i.test(r.materijal || "")) continue;
         const k = String(r.materijal);                                  // isti materijal = iste table (deo pogrešne debljine u modelu ne pravi posebnu tablu, kao Wintable)
         if (!grupe.has(k)) grupe.set(k, []);
@@ -80,7 +94,7 @@ export function tablePoMaterijalu(krojna, dezenZa = () => null, mere = {}) {
         const deb = [...brD].sort((a, b) => b[1] - a[1])[0][0], d = dezenZa(materijal, Number(deb));
         const mr = (mere || {})[materijal];                             // ploča iz reslova (mera u mm iz pregleda krojne liste)
         const tabla = mr ? [mr[0] / 10, mr[1] / 10] : d && d.tabla && d.tabla[0] ? [d.tabla[0] / 10, d.tabla[1] / 10] : [280, 207];
-        return { materijal, debljina: Number(deb), tabla, dezen: d, reslov: !!mr, ...slozi(l, tabla) };
+        return { materijal, debljina: Number(deb), tabla, dezen: d, reslov: !!mr, ...slozi(l, tabla, { uracunaj }) };
     }).filter(x => x.table > 0 || x.nemaMesta);
 }
 
@@ -112,6 +126,6 @@ export function opisTable(t) {
 }
 
 // upozorenje za delove veće od table (posle krajcovanja)
-export const opisNeStaje = t => t.nemaMesta ? `⛔ GREŠKA: ne staje na tablu ${Math.round(t.tabla[0] * 10)} × ${Math.round(t.tabla[1] * 10)} (uz krajcovanje ${Math.round(OKRAJAK * 10)} mm): ${[...new Set(t.neStaje)].join(", ")} – ${t.nemaMesta} kom. NIJE u obračunu ploča dok se mera ne izmeni.` : "";
+export const opisNeStaje = t => t.nemaMesta ? `⛔ GREŠKA: ne staje na tablu ${Math.round(t.tabla[0] * 10)} × ${Math.round(t.tabla[1] * 10)} (uz krajcovanje ${Math.round(OKRAJAK * 10)} mm): ${[...new Set(t.neStaje)].join(", ")} – ${t.nemaMesta} kom. ${t.uracunato ? "U CENI JE (kao podeljen na dva), ali mora da se izmeni pre slanja krojne liste." : "NIJE u obračunu ploča dok se mera ne izmeni."}` : "";
 // da li deo (cm) staje na tablu (cm) posle krajcovanja (veći od table u jednom pravcu se okreće, kao u krojnoj listi)
 export const stajeNaTablu = (a, b, tabla) => { const D = tabla[0] - 2 * OKRAJAK + 0.001, S = tabla[1] - 2 * OKRAJAK + 0.001; return a <= D && b <= S || b <= D && a <= S; };
