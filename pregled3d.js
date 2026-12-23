@@ -54,11 +54,11 @@ export function podaciModela(model, vrstaPloce) {
         const fioke = new Set();                                             // fioka = podgrupa korpusa (kao „Fioka N“ u SketchUp-u)
         for (const d of ima) {
             if (d.fioka && !fioke.has(d.fioka)) { fioke.add(d.fioka); grupe.push({ id: g + ":" + d.fioka, naziv: "Fioka " + d.fioka, rod: g, el, front: [no[0], -no[1]] }); }
-            const b = d.box, dim = [b[1] - b[0], b[3] - b[2], b[5] - b[4]], deb = dim.indexOf(Math.min(...dim)), vert = /front|vrata|maska|deko/.test(d.naziv) && deb !== 2, ost = [0, 1, 2].filter(q => q !== deb);
+            const b = d.box, dim = d.mera || [b[1] - b[0], b[3] - b[2], b[5] - b[4]], deb = dim.indexOf(Math.min(...dim)), vert = /front|vrata|maska|deko/.test(d.naziv) && deb !== 2, ost = [0, 1, 2].filter(q => q !== deb);
             const duz = vert ? 2 : dim[ost[0]] >= dim[ost[1]] ? ost[0] : ost[1], sir = ost.find(q => q !== duz);
             const strana = (os, plus) => {
                 const c = b[os * 2 + (plus ? 1 : 0)], [a, q] = [0, 1, 2].filter(w => w !== os);
-                return [[0, 0], [1, 0], [1, 1], [0, 1]].map(([s, t]) => { const r = [0, 0, 0]; r[os] = c; r[a] = b[a * 2 + s]; r[q] = b[q * 2 + t]; return T(...r); });
+                return [[0, 0], [1, 0], [1, 1], [0, 1]].map(([s, t]) => { const r = [0, 0, 0]; r[os] = c; r[a] = b[a * 2 + s]; r[q] = b[q * 2 + t]; if (d.kos) r[2] = d.kos[(r[0] === b[1] ? 2 : 0) + ((os === 2 ? plus : q === 2 && t) ? 1 : 0)]; return T(...r); });   // kosa ploča (kosina): uglovi po obrisu
             };
             ploce.push({ g: d.fioka ? g + ":" + d.fioka : g, p: [strana(deb, true), strana(deb, false)], iv: { d1: strana(sir, true), d2: strana(sir, false), s1: strana(duz, true), s2: strana(duz, false) }, naziv: d.naziv, kant: d.kant || {},
                 mere: [dim[duz], dim[sir], dim[deb]], vrsta: vrstaPloce(d), src: d });

@@ -87,6 +87,7 @@ const SLIKE = {
     frizVrata: v => r(22, 2, 22, 41) + l(22, 10, 44, 10, IVICA, 1.4) + (Number(v) === 1 ? "" : l(22, 29, 44, 29, ISTAK, 1.4))
         + t(54, 7, "gornja", 5) + t(54, Number(v) === 1 ? 27 : 20, Number(v) === 1 ? "niša" : "friž.", 5) + (Number(v) === 1 ? "" : t(54, 37, "zamrz.", 5)),
     // mere i raspored kuhinje
+    radnaDubina: v => l(6, 4, 6, 42, ZID, 2.4) + r(8, 18, 40, 4, RADNA, "#5d6167") + r(8, 22, 35, 20) + l(8, 11, 48, 11, ISTAK, 1.4) + l(8, 8, 8, 14, ISTAK, 1.2) + l(48, 8, 48, 14, ISTAK, 1.2) + t(28, 8, mm(v), 7, ISTAK),
     radnaVisina: v => presek({ isticanje: "radna", vrednost: mm(v) }),
     razmak: v => presek({ isticanje: "razmak", vrednost: mm(v) }),
     boksVisina: v => v > 0 ? presek({ boks: true, isticanje: "boks", vrednost: mm(v) }) : null,
@@ -99,7 +100,8 @@ const SLIKE = {
     oblik: v => osnova(v),
     sudoperaZid: v => osnova(v === "C" ? "U" : "L", v),
     zid: (v, o) => osnova(o && o.oblik === "U" ? "U" : "L", v),
-    sudopera: v => osnova("ravna", null, v),
+    sudopera: v => osnova("ravna", null, v) + (v === "odvod" ? c(32, 8, 3, "#2f7fd0", "#fff") + t(32, 34, "odvod", 7, "#2f7fd0") : ""),
+    bezPlocica: v => pod + radnaSpreda(4, 56) + donjiSpreda(4, 28) + donjiSpreda(32, 28) + gornjiSpreda(4, 28) + gornjiSpreda(32, 28) + (v === "obloga" ? r(4, 14, 56, 6, DRVO) : v === "plocice" ? r(4, 14, 56, 6, "#dfe9ee", "#5b8aa3") + [12, 20, 28, 36, 44, 52].map(x => l(x, 14, x, 20, "#5b8aa3", .7)).join("") : ""),
     masina: v => pod + radnaSpreda(4, 56) + donjiSpreda(4, 18) + (Number(v) ? r(22, 24, Number(v) === 45 ? 11 : 15, 15, METAL, "#6d7178") + t(Number(v) === 45 ? 27.5 : 29.5, 34, Number(v) * 10, 5, "#333") + donjiSpreda(Number(v) === 45 ? 33 : 37, Number(v) === 45 ? 27 : 23) : donjiSpreda(22, 38) + l(28, 28, 52, 36, ISTAK, 1.6) + l(52, 28, 28, 36, ISTAK, 1.6)),
     rerna: v => v === "stub" ? pod + r(4, 3, 16, 36) + r(6, 18, 12, 9, "#2b2b2b", "#111") + l(7, 19.5, 17, 19.5, METAL, 1) + radnaSpreda(20, 40) + donjiSpreda(20, 20) + donjiSpreda(40, 20) + r(26, 20, 12, 1.5, "#222", "#222")
         : v === "sporet" ? pod + radnaSpreda(4, 20) + donjiSpreda(4, 20) + r(24, 21, 16, 18, BELO, "#888") + r(26, 27, 12, 8, "#2b2b2b") + [27, 30, 33, 36].map(x => c(x, 23.5, .8, "#444", "#444")).join("") + radnaSpreda(40, 20) + donjiSpreda(40, 20)
@@ -191,7 +193,7 @@ SLIKE.boksCrevo = v => { const c = Number(v) || 0, k = c ? 1 + c * 0.55 : 0;
         + r(12, 31, 14, 3, METAL, "#6d7178") + r(15, 34, 8, 3, "#3a3d42", "#2a2c30")
         + (c ? r(5.8, 3.5, k - 1.6, 24, "#9aa0a8", "#6d7178", 'rx="1"') + kota(5, 2.2, 5 + k, 2.2) + t(5 + k + 2, 10, c * 10 + " mm", 5, ISTAK) : t(47, 12, "pun boks", 5))
         + t(44, 26, c ? "crevo iza boksa" : "crevo kroz boks", 4.6); };
-const ALIAS = { rernaJedan: "rerna" };
+const ALIAS = { rernaJedan: "rerna", uzaZid: "zid" };
 export function ilu(kljuc, vrednost, opts = {}) {
     const f = SLIKE[ALIAS[kljuc] || kljuc];
     if (!f) return null;
@@ -325,7 +327,7 @@ Object.assign(SLIKE, {
     // pogled odozgo: crveno = slepi korpus; prvi ili drugi zid ugla (uloge zidova: levo / nazad / desno)
     slepiAB: (v, o = {}) => slepiOdozgo((o.uloge || [])[0] === "nazad" ? "D" : "L", v === "B", o.oblik === "U"),
     slepiBC: v => slepiOdozgo("D", v === "C", true),
-    masinaStrana: v => pod + radnaSpreda(4, 56) + (v === "levo" ? r(12, 23, 18, 17, "#e8b9a5", ISTAK) + r(30, 23, 22, 17) : r(12, 23, 22, 17) + r(34, 23, 18, 17, "#e8b9a5", ISTAK))
+    masinaStrana: v => v === "odvod" ? pod + radnaSpreda(4, 56) + r(8, 23, 14, 17, "none", ISTAK, 'stroke-dasharray="2 2"') + r(22, 23, 20, 17) + r(42, 23, 14, 17, "none", ISTAK, 'stroke-dasharray="2 2"') + c(32, 31, 3, "#2f7fd0", "#fff") : pod + radnaSpreda(4, 56) + (v === "levo" ? r(12, 23, 18, 17, "#e8b9a5", ISTAK) + r(30, 23, 22, 17) : r(12, 23, 22, 17) + r(34, 23, 18, 17, "#e8b9a5", ISTAK))
         + t(v === "levo" ? 21 : 43, 33, "maš.", 5) + t(v === "levo" ? 41 : 23, 33, "sudop.", 5, IVICA),
     zamenaGornjeg: v => { const m = v === "aspirator" ? r(24, 8, 16, 14, DRVO, ISTAK) + l(32, 8, 32, 22) + `<path d="M26 22 H38 L41 28 H23 Z" fill="${APARAT}" stroke="${ISTAK}"/>` : r(24, 8, 16, 20, v === "polica" ? "#efe6d4" : v === "staklo" ? "#d3e6ee" : DRVO, ISTAK);   // srednji viseći: šta je na njegovom mestu (aspirator: kraći korpus + napa ispod)
         return r(6, 8, 18, 20) + r(40, 8, 18, 20) + (v === "prazno" ? '<rect x="25.5" y="8" width="13" height="20" fill="none" stroke="' + ISTAK + '" stroke-dasharray="2 2"/>' + r(24, 7, 1.5, 21, ISTAK, ISTAK) + r(38.5, 7, 1.5, 21, ISTAK, ISTAK)
@@ -347,7 +349,7 @@ Object.assign(SLIKE, {
     boksIznadProzora: v => r(2, 2, 60, 40, "#f3efe8", "#cfc6b8") + r(22, 17, 20, 24, "#cfe6f5", "#7aa7c4") + r(4, 4, 16, 10) + r(44, 4, 16, 10) + r(4, 15, 16, 18) + r(44, 15, 16, 18)
         + (v === "da" ? r(21, 4, 22, 10, "#e9d3a8") + l(23, 12, 41, 12, "#3d2b14", 1.2) + t(32, 10.5, "boks", 5) : r(21, 4, 22, 11) + l(32, 4, 32, 15, "#3d2b14", .8) + t(32, 10.5, "vrata", 5)),
     frizZid: (v, o) => SLIKE.zid(v, o), stubZid: (v, o) => SLIKE.zid(v, o), plocaZid: (v, o) => v ? SLIKE.zid(v, o) : osnova(o && o.oblik === "U" ? "U" : "L"),
-    frizKraj: v => vfScena({ kraj: v }), stubKraj: v => vfScena({ kraj: v }), plocaStrana: v => osnova("ravna", null, v),
+    frizKraj: v => vfScena({ kraj: v }), stubKraj: v => vfScena({ kraj: v }), plocaStrana: v => osnova("ravna", null, v) + (v === "struja" ? c(32, 8, 3, "#e08a00", "#fff") + t(32, 34, "struja", 7, "#e08a00") : ""),
     vfMaske: v => vfScena({ var_: "B", maske: v })
 });
 // vertikalna fioka uz stub: na zajedničkom korpusu (ispod stuba i fioke isti donji korpus) ili od poda (svoje nogice)

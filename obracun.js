@@ -4,7 +4,7 @@ import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
 import { okovOsnovni, postaviRucice } from "./okov.js";
-import { STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, vfMere } from "./plan.js";
+import { STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, vfMere, plociceIzaZida } from "./plan.js";
 
 export const KANT = { pvc: 100, abs: 200, abs242: 400, abs122: 220 };       // din po metru (kant + kantovanje)
 export const PREVOZ_DIN_KM = 60;
@@ -91,6 +91,7 @@ function delovi(e) {
     // gornji slepi: umesto rasponki – ploča veličine bočne stranice + 2 cm (širina vrata), šrafi se između gornjeg slepog i susednog korpusa
     if ((e.ugao || e.slepiUgao) && e.tip === "DONJI") k.push(["rasponka ugla (zadnja, vertikalno, dezen korpusa)", RAZMAK_UGLA, H, 1]);
     if (e.tip === "GORNJI") {
+        if (e.bojler) return { korpus: [["stranica", H, Dub, 2], ["vrh", unutra, Dub, 1]], ledja: [] };   // ormarić oko bojlera: bez leđa, dna i polica
         k.push(["stranica", H, Dub, 2], ["dno i vrh", unutra, Dub, 2]);
         if (e.shelfCount) k.push(["polica", unutra - POLICA_SIRE, Dub - POLICA_DUB, e.shelfCount]);
     } else if (e.tip === "PLAKAR") {                                   // visoki ormar: kao donji – podnica cele širine, stranice na njoj, gore dve rasponke
@@ -179,6 +180,8 @@ export function obracunaj(plan, mat, cene, o = {}) {
     const KN = { pvc: (o.kant && o.kant.pvc) || KANT.pvc, abs: (o.kant && o.kant.abs) || KANT.abs, abs242: (o.kant && o.kant.abs242) || KANT.abs242, abs122: (o.kant && o.kant.abs122) || KANT.abs122 };
     for (const e of razlozi(plan.elementi)) {                        // stub: svaki njegov korpus posebno
         const d = delovi(e), f = frontovi(e);
+        if (e.kos && !e.deko) { const n = Math.hypot(1, (e.kos.d - e.kos.l) / e.sirina);   // kosi viseći: stranice različite visine, vrh duži za nagib
+            d.korpus = d.korpus.flatMap(([a, x, y, k]) => a === "stranica" ? [[a, e.kos.l, y, 1], [a, e.kos.d, y, 1]] : a === "dno i vrh" ? [["dno", x, y, 1], ["vrh", x * n, y, 1]] : a === "vrh" ? [[a, x * n, y, k]] : [[a, x, y, k]]); }
         if (e.otvoren) { const om2 = (m2(d.korpus) + m2(d.ledja)) * e.kol; if (e.tip === "GORNJI" && mat.gornji) frontGornjiM2 += om2; else frontDonjiM2 += om2; frontKant += kantDelova(d.korpus, e) * e.kol; }   // otvorena polica: korpus u dezenu fronta, ABS kant
         else { korpusM2 += m2(d.korpus) * e.kol; ledjaM2 += m2(d.ledja) * e.kol; korpusKant += kantDelova(d.korpus, e) * e.kol; }
         const fm2 = m2f(f) * e.kol;
@@ -211,6 +214,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
         if (z.podBoksomPocetak && seg.length) seg[0][0] = Math.max(seg[0][0], rb);
         if (z.podBoksomKraj && seg.length) seg[seg.length - 1][1] = Math.max(seg[seg.length - 1][0], Math.min(seg[seg.length - 1][1], z.duzina - rb));
         seg.forEach(([a, b]) => { const d = b - a; lajsnaM += d; lajsnaKom += Math.ceil(d / DEKO_LAJSNA_KOMAD - 1e-9); });
+        for (const e of g) if (e.kos && !e.deko) lajsnaM += e.sirina * (Math.hypot(1, (e.kos.d - e.kos.l) / e.sirina) - 1);   // lajsna po kosini je duža
         // boksevi: horizontalna deko maska ispod bokseva (od fronta bokseva do 50 mm od zida) + deko maska razmaka u uglu
         const bk = (z.gornjiRed || []).filter(e => e.boks).sort((a, b) => a.x - b.x), segB = [];
         for (const e of bk) { const p = segB[segB.length - 1]; if (p && e.x - p[1] < 0.5) p[1] = e.x + e.sirina; else segB.push([e.x, e.x + e.sirina]); }
@@ -273,7 +277,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     // Radna ploča: dužina donjeg reda (bez visokara), zaokruženo na 10 cm
     const donjaDuz = plan.elementi.filter(e => e.tip === "DONJI" || (e.deko && !e.visoki)).reduce((a, e) => a + e.sirina * e.kol, 0)
         + (plan.praznine || []).filter(p => p.maska || (p.stub && !p.prekidRadne)).reduce((a, p) => a + p.sirina, 0)
-        + ugloviPlana(plan.zidovi || []).reduce((a, u) => a + Math.max(0, (u.drugi ? u.z.krajUgla - radnaZida(u.s.kljuc) : (u.s.pocetak || 0) - radnaZida(u.z.kljuc)) - (STANDARD.plociceIza || 0)), 0);   // do ploče susednog zida; radna ploča ide i preko stuba (useca se oko njega)
+        + ugloviPlana(plan.zidovi || []).reduce((a, u) => a + Math.max(0, (u.drugi ? u.z.krajUgla - radnaZida(u.s.kljuc) : (u.s.pocetak || 0) - radnaZida(u.z.kljuc)) - plociceIzaZida((u.drugi ? u.s : u.z).kljuc)), 0);   // do ploče susednog zida; radna ploča ide i preko stuba (useca se oko njega)
     const radnaM = Math.max(0, Math.ceil((donjaDuz + (pd.radna || 0) * 100) / 10) / 10);   // pd.radna: izbačena radna ploča (m)
     if (mat.radna) {
         let slaz = null;                                                   // komadi radne iz krojne liste (isti kao u nacrtu); bez nje zbir dužina
@@ -336,8 +340,8 @@ export function obracunaj(plan, mat, cene, o = {}) {
     if (asp) uredjaji.push(`Aspirator ${asp.sirina * 10}mm`);
     // Sudopera nije u napomeni: računa se u ceni (kao okov u GitHub aplikaciji).
     const fz = (plan.praznine || []).find(p => p.frizider || /frižider/i.test(p.naziv));
-    if (ima(e => /frižider/i.test(e.naziv))) uredjaji.push(`Frižider ugradni, niša ${NS.frizider && NS.frizider.v ? mmN("frizider") : Math.round((Number((plan.opcije || {}).frizVisina) || 178) * 10) + "mm"}`);
-    else if (fz) uredjaji.push(`Frižider samostojeći ${Math.round((fz.frizSirina || 60) * 10)} × ${Math.round((fz.frizVisina || 186) * 10)} × ${Math.round((fz.frizDubina || 65) * 10)} mm (š × v × d), niša ${Math.round(fz.sirina * 10)}mm, iznad 30mm slobodno`);
+    if (ima(e => /frižider/i.test(e.naziv) && !e.iznadFrizidera && !e.deko)) uredjaji.push(`Frižider ugradni, niša ${NS.frizider && NS.frizider.v ? mmN("frizider") : Math.round((Number((plan.opcije || {}).frizVisina) || 178) * 10) + "mm"}`);
+    else if (fz) { const m = v => Math.round(v * 10), v = fz.frizVisina || 186; uredjaji.push(`Frižider samostojeći ${m(fz.frizSirina || 60)} × ${m(v)} × ${m(fz.frizDubina || 65)} mm (š × v × d), mesto za njega ${m(fz.sirina - (fz.frizRam ? 2 * D : 0))} × ${m(Math.ceil(v + 3))} mm (š × v)`); }   // mesto između deko maski, 30 mm iznad
     // uređaji uneti po šifri (mere pronađene po modelu), mere u mm
     const d = cm => cm ? String(Math.round(cm * 10)) : "?";
     for (const u of (o.uredjajiSifre || [])) if (u && u.sifra) uredjaji.push(`${u.oznaka || u.vrsta}: ${u.proizvodjac ? u.proizvodjac + " " : ""}${u.sifra}` + (u.sirinaCm ? ` – ${d(u.sirinaCm)} × ${d(u.visinaCm)} × ${d(u.dubinaCm)} mm` : "") + (u.nisaSirinaCm ? `, niša ${d(u.nisaSirinaCm)} × ${d(u.nisaVisinaCm)} × ${d(u.nisaDubinaCm)} mm` : ""));

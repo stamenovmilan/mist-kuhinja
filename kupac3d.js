@@ -175,16 +175,17 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
             return b1 - b0 > 4 ? null : { x, a0, a1, b0, b1, z0, z1 }; }).filter(Boolean);
         const P = okvirG(g), gore = g.ok[4] > 110, spojene = new Map();
         for (const q of F) {
-            const W = q.a1 - q.a0, H = q.z1 - q.z0, n = `${q.x.naziv} ${g.naziv}`, fp = poPloci.get(q.x), vf = /\bVF\b|vertikalna fioka/i.test(q.x.naziv);
+            const kosV = o => o.x.src && o.x.src.kos, kv = kosV(q);                 // kosa vrata ispod kosine: par i kad visine nisu iste; jedna vrata imaju šarke na višoj strani
+            const W = q.a1 - q.a0, H = kv ? Math.min(kv[1] - kv[0], kv[3] - kv[2]) : q.z1 - q.z0, n = `${q.x.naziv} ${g.naziv}`, fp = poPloci.get(q.x), vf = /\bVF\b|vertikalna fioka/i.test(q.x.naziv);
             let p = fp, r = null; const sr = (q.a0 + q.a1) / 2, dr = Math.min(32, W * 0.4) / 2;
             if (/klizn/i.test(q.x.naziv)) { const i = Number((q.x.naziv.match(/(\d+)/) || [])[1]) || 1; p = { vrsta: "klizno", smer: g.u.map(v => v * (i % 2 ? 1 : -1)), duz: W - 6, t: 0, cilj: 0 }; pokreti.push(p); poPloci.set(q.x, p); spojene.set(q, null); continue; }
             if (vf && !p) { p = { vrsta: "fioka", smer: g.f, duz: 42, t: 0, cilj: 0 }; pokreti.push(p); for (const x of g.ploce) if (/^VF/i.test(x.naziv) && !/maska|korpus|ploča|leđ|stranic/i.test(x.naziv)) poPloci.set(x, p); poPloci.set(q.x, p); }
             if (!p) {
-                const fioka = /fiok/i.test(q.x.naziv) || !gore && H < 45 && W > H * 1.15 && !/mašin/i.test(n), par = F.filter(o => o !== q && Math.abs(o.z0 - q.z0) < 1 && Math.abs(o.z1 - q.z1) < 1);
+                const fioka = /fiok/i.test(q.x.naziv) || !gore && H < 45 && W > H * 1.15 && !/mašin/i.test(n), par = F.filter(o => o !== q && Math.abs(o.z0 - q.z0) < 1 && (Math.abs(o.z1 - q.z1) < 1 || kosV(o) && kosV(q)));
                 if (fioka) p = { vrsta: "fioka", smer: g.f, duz: 40, t: 0, cilj: 0 };
                 else if (/mašin|žic/i.test(n) && !gore) p = /žic/i.test(n) ? { vrsta: "fioka", smer: g.f, duz: 40, t: 0, cilj: 0 } : { vrsta: "obrt", o: P(0, q.b1, q.z0), osa: g.u, ugao: -1.45, t: 0, cilj: 0 };
-                else if (gore && (/boks/i.test(n) || W > H * 1.2)) p = { vrsta: "obrt", o: P(0, q.b1, q.z1), osa: g.u, ugao: 1.4, t: 0, cilj: 0, klapna: true };
-                else { const desno = par.some(o => o.a1 <= q.a0 + 1.5) && !par.some(o => Math.abs(o.a0 - q.a1) < 1.5) || par.length > 1 && (par.filter(o => o.a0 < q.a0).length % 2 === 1) || !par.length && /ugaon|slepi/i.test(g.naziv) && sr < (g.ok[0] + g.ok[1]) / 2 - 2;   // par krila: levo levo, desno desno
+                else if (gore && !kv && (/boks/i.test(n) || W > H * 1.2)) p = { vrsta: "obrt", o: P(0, q.b1, q.z1), osa: g.u, ugao: 1.4, t: 0, cilj: 0, klapna: true };
+                else { const desno = par.some(o => o.a1 <= q.a0 + 1.5) && !par.some(o => Math.abs(o.a0 - q.a1) < 1.5) || par.length > 1 && (par.filter(o => o.a0 < q.a0).length % 2 === 1) || !par.length && /ugaon|slepi/i.test(g.naziv) && sr < (g.ok[0] + g.ok[1]) / 2 - 2 || !par.length && kv && kv[1] < kv[3];   // par krila: levo levo, desno desno
                     p = { vrsta: "obrt", o: P(desno ? q.a1 : q.a0, q.b1, 0), osa: [0, 0, 1], ugao: desno ? 1.75 : -1.75, desno, t: 0, cilj: 0 }; }
                 pokreti.push(p); poPloci.set(q.x, p);
             }

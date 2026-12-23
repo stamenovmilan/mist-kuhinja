@@ -833,8 +833,94 @@ Nova verzija je učitana (restart nije potreban).")
       nil
     end
 
+    # ---------- MIST Merenje (poseban dodatak): zapis prostora iz grupe „MIST Prostor“ – samo čitanje, ništa se ne upisuje ----------
+    def mist_merenje_zapis(model = Sketchup.active_model)
+      g = model.entities.grep(Sketchup::Group).find { |x| x.get_attribute("MIST_Merenje", "prostor") }
+      g ? g.get_attribute("MIST_Merenje", "prostor").to_s : ""
+    end
+
+    def posalji_mist_merenje(pid)
+      @dlg.execute_script("window.mistMerenjeIzSketchupa && window.mistMerenjeIzSketchupa(#{JSON.generate([mist_merenje_zapis])[1..-2]}, #{JSON.generate([pid.to_s])[1..-2]})") if @dlg
+    rescue StandardError => e
+      UI.messagebox("Merenje nije pročitano:\n#{e.message}")
+    end
+
+    # Otvara dodatak MIST Merenje (njegovi fajlovi se ne menjaju). Kad model još nema merenje, u njega stiže ono koje kupac već ima u aplikaciji.
+    def otvori_mist_merenje(json = "")
+      unless defined?(MIST::Merenje) && MIST::Merenje.respond_to?(:otvori)
+        UI.messagebox("Dodatak „MIST Merenje“ nije instaliran.\nInstalirajte MIST_Merenje.rbz (Extensions → Extension Manager → Install Extension).")
+        return
+      end
+      prazan = Sketchup.active_model.get_attribute("MIST_Merenje", "merenje").to_s.empty?
+      MIST::Merenje.otvori
+      povezi_laser
+      return if json.to_s.empty? || !prazan
+      pokusaj = 0
+      sat = UI.start_timer(0.5, true) do                       # strana se učitava: čeka se da bude spremna
+        pokusaj += 1
+        d = prozor_merenja
+        d.execute_script("window.MIST && window.MIST._ && !window.__mistPreuzeto && (window.__mistPreuzeto = true, window.MIST.uvezi(#{json.to_s.gsub("\u2028", '\\u2028').gsub("\u2029", '\\u2029')}))") if d && pokusaj > 1
+        UI.stop_timer(sat) if pokusaj >= 8 || d.nil?
+      end
+    rescue StandardError => e
+      UI.messagebox("MIST Merenje nije otvoreno:\n#{e.message}")
+    end
+
+    def prozor_merenja
+      d = defined?(MIST::Merenje) ? MIST::Merenje.instance_variable_get(:@dlg) : nil
+      d && d.visible? ? d : nil
+    end
+
+    # ---------- Bosch laser preko dodatka „Bosch GLM 50-27 C Bridge“ (glm_bridge; njegovi fajlovi se ne menjaju) ----------
+    # Bridge meru kuca u SketchUp alat samo kad je napred glavni prozor. Kad je napred MIST Merenje ili MiSt Nameštaj, mera ide u taj prozor.
+    module LaserPrimalac
+      private
+
+      def handle_measurement(payload)
+        gotovo = begin
+          MiSt::Kuhinja.primi_laser(payload)
+        rescue StandardError => e
+          puts "MiSt laser: #{e.message}"
+          false
+        end
+        super unless gotovo
+      end
+    end
+
+    def povezi_laser
+      return false unless defined?(GLMBridge::Protocol) && GLMBridge.respond_to?(:handle_measurement, true)
+      k = GLMBridge.singleton_class
+      k.send(:prepend, LaserPrimalac) unless k.ancestors.include?(LaserPrimalac)
+      true
+    end
+
+    # true = mera je predata prozoru, Bridge je ne kuca u SketchUp
+    def primi_laser(payload)
+      naslov = (GLMBridge::FocusGuard::WindowsWindowApi.new.foreground_window || {})
+      return false unless naslov[:process_id] == Process.pid
+      cilj = naslov[:title].to_s.start_with?("MIST Merenje") ? prozor_merenja : (naslov[:title].to_s.start_with?("MiSt Nameštaj") ? @dlg : nil)
+      return false unless cilj
+      metri = GLMBridge::Protocol.distance_meters(JSON.parse(payload))
+      return false unless metri
+      # ista korekcija i zaokruživanje kao u podešavanjima Bridge-a
+      mm = GLMBridge::MeasurementFormatter.value_mm(metri, offset_mm: GLMBridge::Settings.offset_mm, rounding_step: GLMBridge::Settings.rounding_step_mm)
+      return false unless mm
+      tekst = mm == mm.to_i ? mm.to_i.to_s : mm.to_s
+      cilj.execute_script(cilj.equal?(@dlg) ? "window.mistLaserMera && window.mistLaserMera(#{tekst})" : "window.MIST && window.MIST.laser('#{tekst}mm')")
+      true
+    end
+
+    def ukljuci_laser
+      if povezi_laser
+        GLMBridge.toolbar_connect
+      else
+        UI.messagebox("Dodatak „Bosch GLM 50-27 C Bridge“ nije instaliran ili je isključen.\nProverite Extensions → Extension Manager.")
+      end
+    end
+
     # korak 2 u aplikaciji: prostor iz aktivnog modela za postojeći projekat
     def prostor_za_projekat(pid)
+      return posalji_mist_merenje(pid) unless mist_merenje_zapis.empty?   # izmereni prostor ima prednost nad analizom crteža
       prostor = analiza_prostora(Sketchup.active_model)
       @dlg.execute_script("window.mistProstorZaProjekat && window.mistProstorZaProjekat(#{JSON.generate(JSON.generate(prostor))}, #{JSON.generate(pid.to_s)})") if @dlg
     rescue StandardError => e
@@ -1394,7 +1480,42 @@ Nova verzija je učitana (restart nije potreban).")
       [-v[0].to_f, v[1].to_f, *(v[2..] || [])]   # x se obrće: front ostaje ka +Y (kao ranije), a „desno“ iz aplikacije je desno gledano spreda
     end
 
+    # kosa ploča (viseći ispod kosine): d["kos"] = [z dole levo, z gore levo, z dole desno, z gore desno];
+    # d["mera"] = stvarne mere kad ploča leži ukoso (vrh, lajsna) – komponenta je u osama ploče, pa OpenCutList čita pravu dužinu
+    def kosa_ploca(ents, d, ex, z, mats, definicije)
+      x0, x1, y0, y1, _z0, _z1 = d["box"].map(&:to_f)
+      ld, lg, dd, dg = d["kos"].map(&:to_f)
+      po, pr, no = ogledalo(z["pocetak"].map(&:to_f)), ogledalo(z["pravac"].map(&:to_f)), ogledalo(z["normala"].map(&:to_f))
+      ugao = d["mera"] ? Math.atan2(dd - ld, x1 - x0) : 0.0
+      c, s = Math.cos(ugao), Math.sin(ugao)
+      tacke = [[0, 0], [x1 - x0, dd - ld], [x1 - x0, dg - ld], [0, lg - ld]].map { |a, b| [a * c + b * s, b * c - a * s] }   # ravan zida, u osama ploče
+      mx, mz = tacke.map(&:first).min, tacke.map(&:last).min
+      tacke = tacke.map { |a, b| [(a - mx).round(3), (b - mz).round(3)] }
+      dim = [tacke.map(&:first).max, y1 - y0, tacke.map(&:last).max].map { |v| v.round(2) }
+      naziv = d["naziv"].to_s.strip
+      kljuc = [naziv, dim, tacke, d["mat"], (d["kant"] || {}).values_at("d1", "d2", "s1", "s2"), "k1"].to_s
+      defn = definicije[kljuc] ||= begin
+        df = Sketchup.active_model.definitions.add(naziv)
+        lice = df.entities.add_face(tacke.map { |a, b| [a.cm, 0, b.cm] })
+        lice.reverse! if lice.normal.y < 0
+        lice.pushpull(dim[1].cm)
+        kant(df, d, dim, [1, 0], [0, -1], mats, true)
+        df.set_attribute("mist", "mat", d["mat"].to_s)
+        df.set_attribute("mist", "kljuc_def", kljuc)
+        df.set_attribute("mist", "ocl", 1)
+        df
+      end
+      px, pz = x0 + mx * c - mz * s, ld + mx * s + mz * c       # početak ploče nazad u osama zida
+      pocetak = Geom::Point3d.new((po[0] + pr[0] * (ex + px) + no[0] * y1).cm, (po[1] + pr[1] * (ex + px) + no[1] * y1).cm, pz.cm)
+      tr = Geom::Transformation.axes(pocetak, Geom::Vector3d.new(pr[0] * c, pr[1] * c, s), Geom::Vector3d.new(-no[0], -no[1], 0), Geom::Vector3d.new(-pr[0] * s, -pr[1] * s, c))
+      inst = ents.add_instance(defn, tr)
+      mat = mats[d["mat"]]
+      inst.material = mat if mat
+      inst
+    end
+
     def ploca(ents, d, ex, z, mats, definicije = {})
+      return kosa_ploca(ents, d, ex, z, mats, definicije) if d["kos"].is_a?(Array) && d["kos"].length == 4
       x0, x1, y0, y1, z0, z1 = d["box"].map(&:to_f)
       po, pr, no = z["pocetak"].map(&:to_f), z["pravac"].map(&:to_f), z["normala"].map(&:to_f)
       po, pr, no = ogledalo(po), ogledalo(pr), ogledalo(no)   # aplikacija: x udesno gledano spreda, y ka napred → u SketchUp-u x se obrće, pa je „desno“ i u modelu desno
@@ -1424,7 +1545,7 @@ Nova verzija je učitana (restart nije potreban).")
     end
 
     # kant: d1/d2 = ivice duž dužine ploče, s1/s2 = ivice duž širine (isto pravilo kao krojna lista u aplikaciji)
-    def kant(g, d, dim, pr, no, mats)
+    def kant(g, d, dim, pr, no, mats, kosa = false)
       k = d["kant"] || {}
       return if k.empty?
       ose = [Geom::Vector3d.new(pr[0], pr[1], 0), Geom::Vector3d.new(no[0], no[1], 0), Z_AXIS]
@@ -1435,6 +1556,13 @@ Nova verzija je učitana (restart nije potreban).")
       sir = (ostale - [duz]).first || ostale.first
       g.entities.grep(Sketchup::Face).each do |f|
         n = f.normal
+        if kosa                                                # kosa ivica pripada osi kojoj je najbliža
+          i = [0, 1, 2].max_by { |q| (n % ose[q]).abs }
+          next if i == deb
+          v = ose[i].clone
+          v.reverse! if (n % v) < 0
+          n = v
+        end
         if n.parallel?(ose[sir])
           ime = n.samedirection?(ose[sir]) ? k["d1"] : k["d2"]
           smer = ose[duz]
@@ -1521,6 +1649,10 @@ Nova verzija je učitana (restart nije potreban).")
       @dlg.add_action_callback("uvezi_skp") { |_c, json| t = UI.start_timer(0.2, false) { UI.stop_timer(t); uvezi_skp(json) } }
       @dlg.add_action_callback("github_veza") { |_c, json| github_veza_iz_aplikacije(json) }
       @dlg.add_action_callback("izaberi_korpus") { |_c, kljuc| izaberi_korpus(kljuc) }
+      @dlg.add_action_callback("mist_merenje") { |_c, pid| posalji_mist_merenje(pid) }
+      @dlg.add_action_callback("mist_merenje_otvori") { |_c, json| otvori_mist_merenje(json) }
+      @dlg.add_action_callback("mist_laser") { |_c, _a| ukljuci_laser }
+      povezi_laser
       @dlg.add_action_callback("analiziraj_prostor") { |_c, pid| prostor_za_projekat(pid) }
       @dlg.add_action_callback("nacrtaj_prostor") { |_c, json| t = UI.start_timer(0.2, false) { UI.stop_timer(t); nacrtaj_prostor(JSON.parse(json)) } }
       @dlg.add_action_callback("spreman") { |_c, _| javi_projekte_u_modelu; posalji_na_cekanju }
