@@ -23,7 +23,7 @@ const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); 
 primeniIzradu(podesavanja().izrada);   // pravila izrade iz podešavanja važe od starta, za sve projekte
 let laserCilj = null;
 
-const VERZIJA = "1.105.0";
+const VERZIJA = "1.106.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -6249,7 +6249,7 @@ function poDezenimaObracun(r) {
     const linija = (s, klasa) => h("div", { class: "pd-red " + klasa }, h("span", {}, s.naziv, h("small", {}, ` ${kol(s.kol)} ${s.jed}`)), h("span", { class: "pd-iznos pd-cena" }, `${n0(s.cena)} Din/${s.jed}`), h("span", { class: "pd-iznos" }, n0(s.iznos) + " Din"), h("b", { class: "pd-iznos" }, n0(s.iznos * kz) + " Din"));
     const m2 = v => (Math.round((v || 0) * 100) / 100).toLocaleString("sr-RS", { minimumFractionDigits: 2 });
     const statistika = sifra => (r.table || []).filter(t => t.table > 0 && t.dezen && t.dezen.s === sifra).map(t => h("div", { class: "pd-red pd-tabla" }, h("span", {},
-        `📐 ${t.projekat ? t.projekat + ": " : ""}${t.table} ${t.table === 1 ? "tabla" : t.table < 5 ? "table" : "tabli"} (${m2(t.table * t.tablaM2)} m²) · delovi ${m2(t.povrsinaDelova)} m² · korisni višak ${m2(t.korisniM2)} m² (ne naplaćuje se) · nekorisni + rez ${m2(t.otpadM2)} m² · iskorišćenje ${Math.round(t.iskoriscenost * 100)} % · za naplatu ${m2(t.naplataM2)} m²${t.nemaMesta ? " · " + opisNeStaje(t) : ""}`,
+        `📐 ${t.table} ${t.table === 1 ? "tabla" : t.table < 5 ? "table" : "tabli"} (${m2(t.table * t.tablaM2)} m²) · delovi ${m2(t.povrsinaDelova)} m² · korisni višak ${m2(t.korisniM2)} m² (ne naplaćuje se) · nekorisni + rez ${m2(t.otpadM2)} m² · iskorišćenje ${Math.round(t.iskoriscenost * 100)} % · za naplatu ${m2(t.naplataM2)} m²${t.nemaMesta ? " · " + opisNeStaje(t) : ""}`,
         t.korisni && t.korisni.length ? h("small", {}, ` · korisni: ${t.korisni.map(o => `${Math.round(o.a * 10)}×${Math.round(o.b * 10)}`).join(", ")}`) : null)));
     const blok = (naslov, ploce, trake, sifra) => { const z = zb(ploce) + zb(trake);
         return h("div", { class: "pd-dezen" }, h("div", { class: "pd-red pd-naslov" }, h("span", {}, naslov), h("span", { class: "pd-cena" }), h("span", { class: "pd-iznos" }, n0(z) + " Din"), h("b", { class: "pd-iznos" }, n0(z * kz) + " Din")),
@@ -6265,11 +6265,19 @@ function poDezenimaObracun(r) {
         h("div", { class: "pd-red pd-naslov pd-ukupno" }, h("span", {}, "Ukupno pločasti sa kantom"), h("span", { class: "pd-cena" }), h("span", { class: "pd-iznos" }, n0(zb(sve.flatMap(g => [...g.ploce, ...g.trake])) + zb(ostale)) + " Din"), h("b", { class: "pd-iznos" }, n0((zb(sve.flatMap(g => [...g.ploce, ...g.trake])) + zb(ostale)) * kz) + " Din")));
 }
 // 🧮 obračun za sve projekte kupca zajedno (traženo 23.12.): ista kartica kao za jedan projekat, sa istim stavkama, sabrano iz svih projekata.
-// Uvećanja i zarada promenjeni ovde idu u sve projekte; prevoz i potvrđena cena su kod kupca; ostali iznosi se upisuju po projektima.
+// Svako polje radi kao u jednom projektu: uvećanja i zarada idu u sve projekte; staklo, metal… u projekat koji ih već ima (inače u prvi);
+// ručni iznosi za kupca se dele srazmerno na projekte; prevoz, potvrđena cena i avans su kod kupca.
 function otvoriObracunKupca(k, stavke, rezultati, prevoz, posle = () => { }) {
     const kco = k.ceneOpcije = k.ceneOpcije || {}, ime = x => x.naziv || ikonaStavke(x), n0 = v => Math.round(v || 0).toLocaleString("sr-RS") + " Din", PROC = ["plocProc", "kantProc", "okovProc"], IZNOSI = ["staklo", "metal", "plast", "tapacirani", "izradaProjekta", "rucnoPlocasti", "rucnoOkov"];
     const nosilac = stavke.find(x => x.nosiPrevoz) || null, omot = h("div");
     const zavrseni = () => stavke.map((x, i) => ({ x, r: rezultati[i], co: opcijeCene(x) })).filter(y => y.r);
+    // table istog dezena iz svih projekata: jedan red (broj tabli, m² i viškovi sabrani)
+    const saberiTable = l => { const m = new Map();
+        for (const { x, r } of l) for (const t of r.table || []) { const kl = (t.dezen ? t.dezen.s + "|" + t.dezen.d : t.materijal) + "|" + t.tabla.join("x"), n = (t.neStaje || []).map(q => l.length > 1 ? `${ime(x)} – ${q}` : q), y = m.get(kl);
+            if (!y) { m.set(kl, { ...t, neStaje: n, korisni: [...(t.korisni || [])], velikiDelovi: [...(t.velikiDelovi || [])], uracunato: t.nemaMesta ? t.uracunato : true }); continue; }
+            for (const q of ["table", "povrsinaDelova", "korisniM2", "nekorisniM2", "visakM2", "visakTable", "otpadM2", "naplataM2", "zaNaplatu", "nemaMesta", "komada"]) y[q] = (y[q] || 0) + (t[q] || 0);
+            y.korisni.push(...(t.korisni || [])); y.neStaje.push(...n); y.velikiDelovi.push(...(t.velikiDelovi || [])); if (t.nemaMesta) y.uracunato = y.uracunato && t.uracunato; y.iskoriscenost = y.table ? y.povrsinaDelova / (y.table * y.tablaM2) : 0; }
+        return [...m.values()]; };
     const saberiR = l => {
         const zb = f => l.reduce((a, y) => a + (Number(f(y.r)) || 0), 0), m = new Map(), fin = {};
         for (const { r } of l) for (const s of r.stavke || []) { const kl = [s.grupa, s.sifra || "", s.naziv, s.jed, Math.round(s.cena * 100)].join("|"), y = m.get(kl); if (y) { y.kol += s.kol; y.iznos += s.iznos; } else m.set(kl, { ...s }); }
@@ -6278,7 +6286,7 @@ function otvoriObracunKupca(k, stavke, rezultati, prevoz, posle = () => { }) {
         const ukupno = zb(r => r.ukupno) + prevoz, zaKupca = zb(r => r.fin && r.fin.kupac ? r.fin.kupac.ukupno : r.ukupno) + prevoz, materijal = zb(r => r.materijal), izrada = zb(r => r.izrada), pr = [...new Set(l.map(y => y.r.procenat))];
         if (Math.abs(zaKupca - ukupno) >= 1) fin.kupac = { ukupno: zaKupca };
         return { stavke: [...m.values()], fin, materijal, izrada, ukupno, procenat: pr.length === 1 ? pr[0] : materijal > 0 ? izrada / materijal * 100 : 0, kurs: Number(podesavanja().kursEur) || 0, uvecanje: (l.find(y => y.r.uvecanje) || { r: {} }).r.uvecanje,
-            table: l.flatMap(({ x, r }) => (r.table || []).map(t => ({ ...t, projekat: ime(x), materijal: `${ime(x)} – ${t.materijal}` }))) };
+            table: saberiTable(l) };
     };
     const ponovo = async () => { rezultati = await Promise.all(stavke.map(x => obracunStavke(x).catch(() => null))); posle(rezultati); crtaj(); };
     const upisi = async (lista, izmena) => { for (const x of lista) { x.ceneOpcije = x.ceneOpcije || {}; izmena(x.ceneOpcije, x); await projekti.sacuvaj(x); } };
@@ -6287,40 +6295,48 @@ function otvoriObracunKupca(k, stavke, rezultati, prevoz, posle = () => { }) {
         if (q === "rucnoPrevoz") { kco[q] = v; return prevozSvuda(); }
         if (q === "potvrdjenoMaterijal") { kco[q] = v; await projekti.sacuvaj(k); return crtaj(); }
         if (q === "podela") await upisi(stavke.filter(x => (x.ceneOpcije || {}).podela), co => { co.podela = Object.fromEntries(Object.entries(co.podela).filter(([kl]) => v[kl])); });
+        else if (IZNOSI.includes(q)) await razdeli(q, v);
         else await upisi(stavke, co => { co[q] = v; if (q === "procenat") co.procenatRucno = true; });
         await ponovo();
     };
-    // iznos koji pripada određenom projektu (staklo, plastifikacija, ručno za kupca…): jedno polje za svaki projekat
-    const poProjektima = (q, naslov) => { naslov = naslov.replace(/ – 👤.*$/, "");
-        otvoriPodList(naslov + " – po projektima", h("div", { class: "obracun-naplate" }, h("section", { class: "karta" }, h("p", { class: "opis" }, /^rucno/.test(q) ? "Upišite iznos za kupca u projekat kome pripada. Prazno = automatski iznos." : "Upišite iznos u projekat kome pripada. Zbir se računa sam."),
-            h("div", { class: "fin-mreza" }, ...zavrseni().map(({ x, r }) => h("label", { class: "polje" }, h("span", {}, ime(x)), h("div", { class: "fin-unos" }, h("input", { type: "number", inputmode: "numeric", min: "0", step: "100", value: (x.ceneOpcije || {})[q] ?? "", placeholder: /^rucno/.test(q) ? String(Math.round((r.fin || {})[q === "rucnoOkov" ? "okov" : "plocasti"] || 0)) : "0",
-                onchange: async e => { const v = e.target.value === "" ? null : Math.max(0, Number(e.target.value) || 0); await upisi([x], co => { co[q] = v; }); await ponovo(); } }))))))));
+    // ukupan iznos na projekte: zbir ostaje tačno onoliko koliko je upisano
+    const razdeli = async (q, v) => {
+        const l = zavrseni(), rucno = /^rucno/.test(q), teg = l.map(y => rucno ? Number((y.r.fin || {})[q === "rucnoOkov" ? "okov" : "plocasti"]) || 0 : Number(y.co[q]) || 0), sv = teg.reduce((a, b) => a + b, 0), prvi = Math.max(0, l.findIndex(y => y.x === nosilac));
+        if (v == null || !rucno && !(v > 0)) return upisi(stavke, co => { co[q] = null; });
+        const deo = l.map((_, i) => sv > 0 ? Math.round(v * teg[i] / sv) : i === prvi ? v : 0), naj = sv > 0 ? teg.indexOf(Math.max(...teg)) : prvi; deo[naj] += v - deo.reduce((a, b) => a + b, 0);
+        for (const [i, y] of l.entries()) await upisi([y.x], co => { co[q] = rucno || deo[i] > 0 ? deo[i] : null; });
     };
+    // isti prozorčić „Avans i ostatak“: ukupno dat avans; razlika do avansa upisanih po projektima je zajednički avans kupca
+    const avansZbirno = r => { const poS = stavke.reduce((a, x) => a + avansDin(x), 0), z = poS > 0 ? { avansIznos: Math.round(poS + avansDin(k)) } : k;
+        return h("section", { class: "karta" }, h("h2", {}, "Avans i ostatak"), avansPolja(z, ukupnoZaKupca(r), async () => {
+            if (z !== k) { const d = Math.round(avansDin(z) - poS); if (d < 0) poruka(`U projektima je već upisano ${n0(poS)} avansa – manji iznos se menja u samom projektu.`); Object.assign(k, { avansIznos: d > 0 ? d : null, avansValuta: "din", avansKurs: null }); }
+            await projekti.sacuvaj(k); posle(rezultati); if (z !== k) crtaj(); })); };
     const crtaj = () => {
         const l = zavrseni(), nema = stavke.filter((x, i) => !rezultati[i]); if (!l.length) { omot.replaceChildren(h("p", { class: "opis upozorenje" }, "Nijedan projekat još nije završen.")); return; }
         const r = saberiR(l), mesano = new Set([...PROC, "procenat"].filter(q => new Set(l.map(y => q === "procenat" ? y.r.procenat : Number(y.co[q]) || 0)).size > 1)), co = { rucnoPrevoz: kco.rucnoPrevoz ?? null };
         for (const q of PROC) if (!mesano.has(q)) co[q] = Number(l[0].co[q]) || 0;
         for (const q of IZNOSI) if (l.some(y => y.co[q] != null && y.co[q] !== "")) co[q] = l.reduce((a, y) => a + (y.co[q] != null && y.co[q] !== "" ? Number(y.co[q]) || 0 : q === "rucnoPlocasti" ? (y.r.fin || {}).plocasti || 0 : q === "rucnoOkov" ? (y.r.fin || {}).okov || 0 : 0), 0);
         co.uracunajVelike = l.filter(y => (y.r.table || []).some(t => t.nemaMesta)).every(y => y.co.uracunajVelike); co.podela = Object.assign({}, ...l.map(y => y.co.podela || {}));
-        co.potvrdjenoMaterijal = kco.potvrdjenoMaterijal ?? (l.every(y => y.co.potvrdjenoMaterijal != null && y.co.potvrdjenoMaterijal !== "") ? l.reduce((a, y) => a + Number(y.co.potvrdjenoMaterijal), 0) : null);   // upisano u svakom projektu: zbir
-        const avans = avansDin(avansSvega(k, stavke)), ost = (r.fin.kupac ? r.fin.kupac.ukupno : r.ukupno) - avans, red = (t, v) => h("div", { class: "obr-red" }, h("span", {}, t), h("b", {}, v)), eurT = v => r.kurs ? Math.round(v / r.kurs).toLocaleString("sr-RS") : "–", oz = ost < -0.5 ? "PREPLAĆENO" : "OSTALO";
-        omot.replaceChildren(karticaObracuna(r, co, promena, { naslov: `Obračun – svi projekti (${l.length})`, zbir: { mesano, otvori: poProjektima }, prevoz: pomocPrevozaStavke({ kupacId: k.id, nosiPrevoz: true }, kco, prevozSvuda) },
-            avans > 0 ? h("section", { class: "karta" }, red("Dat avans ukupno", "− " + n0(avans)), h("div", { class: "obr-ukupno obr-ostalo" + (Math.round(ost) <= 0 ? " placeno" : "") }, h("div", {}, h("span", {}, oz + " Din"), h("b", {}, n0(Math.abs(ost)).replace(" Din", ""))), h("div", {}, h("span", {}, oz + " Eur"), h("b", {}, eurT(Math.abs(ost)))))) : null,
-            h("section", { class: "karta" }, h("h2", {}, "Po projektima"), ...l.map(y => { const a = avansDin(y.x); return h("div", { class: "obr-red" }, h("span", {}, ime(y.x), h("small", {}, `zarada ${y.r.procenat} %${y.x === nosilac ? " · sa prevozom" : ""}${a > 0 ? ` · avans ${n0(a)}` : ""}`)), h("div", { class: "red" }, h("b", {}, n0(y.r.ukupno)), h("a", { class: "dugme kroj-dugme", href: `#/p/${y.x.id}/ponuda` }, "Otvori ›"))); }),
-                nema.length ? h("p", { class: "opis upozorenje" }, "⚠ Još nije završeno, pa nije u zbiru: " + nema.map(ime).join(", ")) : null)));
+        // potvrđena cena materijala: zbir upisanih po projektima; iznos upisan ovde važi za celog kupca (prazno = ponovo zbir)
+        const potv = c => c.potvrdjenoMaterijal != null && c.potvrdjenoMaterijal !== "" ? Number(c.potvrdjenoMaterijal) : c.potvrdjenoPloce != null && c.potvrdjenoKant != null ? Number(c.potvrdjenoPloce) + Number(c.potvrdjenoKant) : null;
+        const upisane = l.filter(y => potv(y.co) != null), zaSve = kco.potvrdjenoMaterijal != null && kco.potvrdjenoMaterijal !== "";
+        co.potvrdjenoMaterijal = zaSve ? kco.potvrdjenoMaterijal : upisane.length ? upisane.reduce((s, y) => s + potv(y.co), 0) : null;
+        const potvApp = zaSve || !upisane.length ? null : upisane.reduce((s, y) => s + ((y.r.fin || {}).plocasti || 0), 0);
+        const potvNapomena = potvApp != null && upisane.length < l.length ? `Potvrđena cena je upisana za ${upisane.length} od ${l.length} projekta; razlika je samo za njih.` : "";
+        omot.replaceChildren(karticaObracuna(r, co, promena, { zbir: { mesano, potvApp, potvNapomena }, prevoz: pomocPrevozaStavke({ kupacId: k.id, nosiPrevoz: true }, kco, prevozSvuda) }, avansZbirno(r),
+            nema.length ? h("p", { class: "opis upozorenje" }, "⚠ Još nije završeno, pa nije u zbiru: " + nema.map(ime).join(", ")) : null));
     };
     crtaj(); otvoriList("🧮 Obračun za sve projekte – " + (k.naziv || "kupac"), omot);
 }
 function karticaObracuna(r, co, promena, ...dodatak) {
     const f = r.fin || {}, n0 = v => Math.round(v || 0).toLocaleString("sr-RS");
     const opc = dodatak[0] && !(dodatak[0] instanceof Node) && typeof dodatak[0] === "object" ? dodatak.shift() : {};
-    const zbir = opc.zbir || null, mesano = k => !!(zbir && zbir.mesano.has(k));   // zbirni obračun kupca: ista kartica; iznosi po projektima se upisuju u posebnom prozoru (traženo 23.12.)
-    const poProjektima = (el, kljuc, naslov) => { if (!zbir || kljuc === "rucnoPrevoz") return el; const i = el.matches("input") ? el : el.querySelector("input"); i.readOnly = true; i.title = "Upisuje se po projektima"; i.onclick = () => zbir.otvori(kljuc, naslov); return el; };
+    const zbir = opc.zbir || null, mesano = k => !!(zbir && zbir.mesano.has(k));   // zbirni obračun kupca: ista kartica, ista polja (traženo 23.12.)
     const postavi = (k, v) => { co[k] = v; promena(k, v); };
     const unos = (vrednost, onchange) => h("input", { type: "number", inputmode: "numeric", min: "0", step: "100", value: vrednost == null ? "" : Math.round(vrednost), placeholder: "0", onchange });
     const polje = (naslov, ...sadrzaj) => h("label", { class: "polje" }, h("span", {}, naslov), h("div", { class: "fin-unos" }, ...sadrzaj));
-    const auto = (naslov, kljuc, vrednost, autoV, ...pre) => polje(naslov + (co[kljuc] != null ? ` – 👤 samo za kupca (stvarno ${n0(vrednost)} Din)` : ""), ...pre, poProjektima(unos(co[kljuc] != null ? co[kljuc] : vrednost, e => postavi(kljuc, e.target.value === "" ? null : Number(e.target.value))), kljuc, naslov),
-        co[kljuc] != null && !(zbir && kljuc !== "rucnoPrevoz") ? h("button", { class: "vrati", title: `Vrati automatski iznos (${n0(autoV)} Din)`, onclick: e => { e.preventDefault(); postavi(kljuc, null); } }, "↺") : null);
+    const auto = (naslov, kljuc, vrednost, autoV, ...pre) => polje(naslov + (co[kljuc] != null ? ` – 👤 samo za kupca (stvarno ${n0(vrednost)} Din)` : ""), ...pre, unos(co[kljuc] != null ? co[kljuc] : vrednost, e => postavi(kljuc, e.target.value === "" ? null : Number(e.target.value))),
+        co[kljuc] != null ? h("button", { class: "vrati", title: `Vrati automatski iznos (${n0(autoV)} Din)`, onclick: e => { e.preventDefault(); postavi(kljuc, null); } }, "↺") : null);
     const rucno = (naslov, kljuc) => polje(naslov, unos(co[kljuc], e => postavi(kljuc, e.target.value === "" ? null : Number(e.target.value))));
     // uvećanje u % za svaku stavku (traženo 21.12.): pločasti, kant traka, okov
     const procSel = (kljuc, oznaka) => { const v = Number(co[kljuc]) || 0, marks = [...new Set([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, v])].sort((a, b) => a - b);
@@ -6337,7 +6353,7 @@ function karticaObracuna(r, co, promena, ...dodatak) {
     const stavkaRed = s => h("div", { class: "el-red" }, h("span", { style: "flex:1" }, s.naziv), h("span", { class: "sitno" }, `${kol(s.kol)} ${s.jed} × ${n0(s.cena)}`), h("b", {}, n0(s.iznos) + " Din"));
     const klik = (naslov, iznos, otvori, opis) => h("button", { type: "button", class: "obr-red obr-klik", onclick: otvori }, h("span", {}, naslov + " ›", opis ? h("small", {}, opis) : null), h("b", {}, n0(iznos) + " Din"));
     const okviri = co.rucnoPlocasti != null ? "👤 za kupca ručno (ploče + kant): " + n0(co.rucnoPlocasti) + " Din" : "";
-    const mini = (naslov, kljuc) => h("label", { class: "polje" }, h("span", {}, naslov), h("div", { class: "fin-unos" }, poProjektima(unos(co[kljuc], e => postavi(kljuc, e.target.value === "" ? null : Number(e.target.value))), kljuc, naslov)));
+    const mini = (naslov, kljuc) => h("label", { class: "polje" }, h("span", {}, naslov), h("div", { class: "fin-unos" }, unos(co[kljuc], e => postavi(kljuc, e.target.value === "" ? null : Number(e.target.value)))));
     const ogledalo = st.filter(s => s.opis && /^Ogledalo/.test(s.opis)).reduce((a, s) => a + s.iznos, 0);
     // podprozori (Pločasti, Kant, Okov): posle svake izmene u njima sadržaj se odmah preračuna (prozor ostaje otvoren)
     const PODOVI = {
@@ -6357,10 +6373,10 @@ function karticaObracuna(r, co, promena, ...dodatak) {
     const potvrda = (naslov, kljuc, app) => h("div", { class: "potv-red" },
         h("b", {}, naslov), h("div", {}, h("small", {}, "Cena aplikacije"), h("span", {}, n0(app) + " Din")),
         h("label", {}, h("small", {}, "Potvrđena cena"), h("input", { type: "number", inputmode: "numeric", min: "0", step: "100", "aria-label": "Potvrđena cena – " + naslov, placeholder: "upišite", value: imaP(kljuc) ? Math.round(co[kljuc]) : "", onchange: e => postavi(kljuc, e.target.value === "" ? null : Math.max(0, Number(e.target.value) || 0)) })),
-        imaP(kljuc) ? razlika(app, Number(co[kljuc])) : h("small", { class: "potv-razlika" }, "nije upisana"));
+        imaP(kljuc) ? razlika(zbir && zbir.potvApp != null ? zbir.potvApp : app, Number(co[kljuc])) : h("small", { class: "potv-razlika" }, "nije upisana"));
     const potvrdjeno = () => h("div", { class: "potv" }, h("h3", {}, "✔ Potvrđena cena"), h("p", { class: "sitno" }, "🔒 Samo za vas. Ne menja ukupnu cenu i ne vidi se u ponudi, PDF-u ni kod kupca."),
         potvrda("🧱 Materijal ukupno", "potvrdjenoMaterijal", ploce + kant),
-        h("p", { class: "sitno" }, `Pločasti materijal ${n0(ploce)} + kant traka ${n0(kant)} Din`));   // jedna ukupna cena, tako je daje radnja (traženo 23.12.)
+        h("p", { class: "sitno" }, `Pločasti materijal ${n0(ploce)} + kant traka ${n0(kant)} Din`), zbir && zbir.potvNapomena ? h("p", { class: "sitno" }, zbir.potvNapomena) : null);   // jedna ukupna cena, tako je daje radnja (traženo 23.12.)
     const neStaju = (r.table || []).filter(t => t.nemaMesta), greskaTable = neStaju.length ? h("div", { class: "obr-greska" }, h("b", {}, "⛔ Deo ne staje na tablu – mora da se izmeni"), ...neStaju.map(t => h("p", {}, `${t.materijal}: ${opisNeStaje(t)}`)),
         h("button", { class: "obr-uracunaj" + (co.uracunajVelike ? " ukljuceno" : ""), onclick: () => postavi("uracunajVelike", !co.uracunajVelike) }, co.uracunajVelike ? "✓ Uračunato u naplatu – isključi" : "💰 Uračunaj u naplatu, izmeniću kasnije"),
         h("p", { class: "sitno" }, "Pre slanja krojne liste aplikacija će ponovo upozoriti, prikazati deo u nacrtu i ponuditi podelu na dva jednaka.")) : null;
@@ -6369,7 +6385,7 @@ function karticaObracuna(r, co, promena, ...dodatak) {
     const otvoriPod = naslov => { const l = otvoriPodList(naslov, PODOVI[naslov]()); l.obracunPod = naslov; };
     setTimeout(() => { for (const l of document.querySelectorAll(".list")) if (l.obracunPod && PODOVI[l.obracunPod]) l.querySelector(".list-telo").replaceChildren(PODOVI[l.obracunPod]()); }, 0);
     return h("div", { class: "obracun-naplate" },
-        h("section", { class: "karta" }, h("h2", {}, opc.naslov || "Obračun"), greskaTable, podeljenoTabla,
+        h("section", { class: "karta" }, h("h2", {}, "Obračun"), greskaTable, podeljenoTabla,
             klik("🧱 Pločasti materijali", ploce, () => otvoriPod("🧱 Pločasti materijali"), [okviri, uvTekst("plocProc")].filter(Boolean).join(" · ")),
             klik("🎗 Kant traka", kant, () => otvoriPod("🎗 Kant traka"), uvTekst("kantProc")),
             potvrdjeno(),
