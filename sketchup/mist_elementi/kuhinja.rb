@@ -1551,7 +1551,7 @@ Nova verzija je učitana (restart nije potreban).")
       ose = [Geom::Vector3d.new(pr[0], pr[1], 0), Geom::Vector3d.new(no[0], no[1], 0), Z_AXIS]
       deb = dim.each_with_index.min_by { |v, _| v }[1]
       ostale = [0, 1, 2] - [deb]
-      vert = d["naziv"].to_s =~ /front|vrata|maska|deko/ && deb != 2
+      vert = d["naziv"].to_s =~ /front|vrata|maska|deko| obloge$/ && deb != 2
       duz = vert ? 2 : ostale.max_by { |i| dim[i] }
       sir = (ostale - [duz]).first || ostale.first
       g.entities.grep(Sketchup::Face).each do |f|

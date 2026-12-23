@@ -363,6 +363,14 @@ SLIKE.boksBoja = v => r(6, 3, 52, 8, v === "donji" ? TAMNO : v === "poseban" ? D
 SLIKE.sidroSirine = v => { const x = v === "levo" ? 26 : v === "sredina" ? 20 : 14, d = v === "sredina" ? 6 : 12; return r(x, 8, 24, 30, BELO, IVICA) + (v !== "levo" ? r(x + 24, 8, d, 30, DRVO, IVICA) : "") + (v !== "desno" ? r(x - d, 8, d, 30, DRVO, IVICA) : "") + l(2, 40, 62, 40, ZID, 1.2); };
 // 📺 TV set (21.12.): širina zida, veličina TV-a (inči) i vrste elemenata
 SLIKE.tvZid = () => l(4, 40, 60, 40, ZID, 1.2) + r(6, 30, 52, 8, DRVO, IVICA) + r(18, 8, 28, 16, "#2b2b2b", IVICA) + l(6, 4, 58, 4, ISTAK, 1) + l(6, 2, 6, 6, ISTAK, 1) + l(58, 2, 58, 6, ISTAK, 1);
+SLIKE.oblogaTip = v => l(4, 41, 60, 41, ZID, 1.2) + (v === "letvice" ? r(8, 4, 48, 36, BELO, IVICA) + [0, 1, 2, 3, 4, 5].map(i => r(8 + i * 8.7, 4, 4.5, 36, DRVO, IVICA)).join("") : v === "ploce" ? r(8, 4, 16, 36) + r(24, 4, 16, 36) + r(40, 4, 16, 36) : r(8, 4, 48, 36, "#eceae4", ZID));
+SLIKE.oblogaSirina = () => r(4, 4, 56, 28, BELO, IVICA) + r(14, 4, 14, 28) + r(42, 4, 14, 28) + l(14, 37, 28, 37, ISTAK, 1.4) + l(14, 34, 14, 40, ISTAK, 1.4) + l(28, 34, 28, 40, ISTAK, 1.4);
+SLIKE.oblogaRazmak = () => r(4, 4, 56, 28, BELO, IVICA) + r(10, 4, 14, 28) + r(40, 4, 14, 28) + l(24, 37, 40, 37, ISTAK, 1.4) + l(24, 34, 24, 40, ISTAK, 1.4) + l(40, 34, 40, 40, ISTAK, 1.4);
+SLIKE.oblogaVisina = () => l(4, 41, 60, 41, ZID, 1.2) + r(14, 12, 42, 28) + l(8, 12, 8, 40, ISTAK, 1.4) + l(5, 12, 11, 12, ISTAK, 1.4) + l(5, 40, 11, 40, ISTAK, 1.4);
+SLIKE.oblogaKrajL = () => r(10, 6, 46, 32) + l(10, 4, 10, 40, ISTAK, 2.4) + r(56, 2, 5, 40, ZID, ZID);
+SLIKE.oblogaKrajD = () => r(8, 6, 46, 32) + l(54, 4, 54, 40, ISTAK, 2.4) + r(3, 2, 5, 40, ZID, ZID);
+SLIKE.oblogaPloca = () => r(8, 6, 16, 32) + r(24, 6, 16, 32) + r(40, 6, 16, 32) + t(16, 25, "1", 9) + t(32, 25, "2", 9) + t(48, 25, "3", 9);
+SLIKE.oblogaUticnica = () => r(4, 2, 56, 40, BELO, IVICA) + r(8, 2, 6, 40) + r(50, 2, 6, 40) + r(20, 10, 24, 24, "#fff", IVICA) + r(26, 16, 12, 12, "#fff", APARAT) + `<circle cx="30" cy="22" r="1.2" fill="${APARAT}"/><circle cx="34" cy="22" r="1.2" fill="${APARAT}"/>`;
 SLIKE.tvInci = () => r(10, 6, 44, 26, "#2b2b2b", IVICA) + l(12, 30, 52, 8, ISTAK, 1.2) + t(32, 41, "inči", 6, IVICA);
 SLIKE.tvVrsta = v => l(4, 41, 60, 41, ZID, 1.2) + (v === "boks" ? r(6, 28, 52, 10, DRVO, IVICA) + l(32, 28, 32, 38, IVICA, .6) : v === "polica" ? r(24, 4, 16, 34, DRVO, IVICA) + l(24, 14, 40, 14, IVICA, .6) + l(24, 24, 40, 24, IVICA, .6) : v === "maska" ? r(10, 8, 44, 24, BELO, IVICA) + r(16, 12, 32, 16, "#2b2b2b", "#2b2b2b") : [0, 1, 2, 3, 4, 5].map(i => r(18 + i * 5, 4, 3, 34, DRVO, IVICA)).join(""));
 SLIKE.kantKorpusa = v => { const G = "#c9a06a", w = v === "front";   // viseći (front svetao drvo) gore, donji (tamni front) dole; debela ivica = kant korpusa

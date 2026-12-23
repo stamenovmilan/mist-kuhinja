@@ -3,6 +3,7 @@ import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 // Pravila korisnika: korpus W908 18 mm + PVC kant samo na vidnim ivicama (100 din/m); frontovi izabrani dezen + ABS (200 din/m);
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
+import { merilaObloge, NAZIV_OZ } from "./obloga.js";
 import { okovOsnovni, postaviRucice } from "./okov.js";
 import { STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, vfMere, plociceIzaZida } from "./plan.js";
 
@@ -246,12 +247,14 @@ export function obracunaj(plan, mat, cene, o = {}) {
         const n = Math.max(1, Math.ceil((b - a) / OBLOGA_KOMAD - 1e-9));
         oblogaM2 += (b - a) * STANDARD.razmak / 10000; dekoKant += ((b - a) + 2 * n * STANDARD.razmak) / 100;
     }
+    const oz = {}; if (mat.oblogeZida && o.oblogaKuhinje) try { Object.assign(oz, merilaObloge(o.oblogaKuhinje(plan, mat))); } catch (e) { console.error(e); }   // 🧱 obloge zida (24.12.)
     // ploče izbačene iz liste (🗑) i ploče u drugom dezenu (🎨 samo taj deo): m² po materijalu modela (kuhinja, 21.12.)
     const pd = o.plocaDelta || {}, nn = v => Math.max(0, v);
     for (const [k, v] of Object.entries(pd)) { if (k === "dodatno" || !v) continue;
         if (k === "korpus") korpusM2 = nn(korpusM2 + v); else if (k === "hdf") ledjaM2 = nn(ledjaM2 + v); else if (k === "front") frontDonjiM2 = nn(frontDonjiM2 + v);
         else if (k === "frontGornji") { if (mat.gornji) frontGornjiM2 = nn(frontGornjiM2 + v); else frontDonjiM2 = nn(frontDonjiM2 + v); }
         else if (k === "deko") dekoM2 = nn(dekoM2 + v); else if (k === "dekoGornji") dekoGornjiM2 = nn(dekoGornjiM2 + v); else if (k === "obloga") oblogaM2 = nn(oblogaM2 + v);
+        else if (oz[k]) oz[k].m2 = nn(oz[k].m2 + v);
         else if (/^dz:/.test(k) && poElementu[k.slice(3)]) poElementu[k.slice(3)].m2 = nn(poElementu[k.slice(3)].m2 + v); }
     const sOtpadom = x => x * (1 + OTPAD);
     dodaj("Ploče", `Korpus: ${mat.korpus.n}`, sOtpadom(korpusM2), "m²", mat.korpus.c, { sifra: mat.korpus.s });
@@ -259,6 +262,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     const naFront = (d, m2x) => { if (!(m2x > 0)) return; if (mat.gornji && d && d.s === mat.gornji.s && d.m === mat.gornji.m) frontGornjiM2 += m2x; else if (!d || (d.s === mat.front.s && d.m === mat.front.m)) frontDonjiM2 += m2x; else dodaj("Ploče", `Deko obloge: ${d.n}`, sOtpadom(m2x), "m²", d.c, { sifra: d.s }); };
     naFront(mat.deko || mat.front, dekoM2); naFront(mat.dekoGornji || mat.gornji || mat.deko || mat.front, dekoGornjiM2);
     if (oblogaM2 > 0) dodaj("Ploče", `Obloga zida: ${mat.obloga.n}`, sOtpadom(oblogaM2), "m²", mat.obloga.c, { sifra: mat.obloga.s });
+    for (const [k, q] of Object.entries(oz)) { const d = (mat.oz || {})[k.slice(3)]; if (d) dodaj("Ploče", `${NAZIV_OZ[k]}: ${d.n}`, sOtpadom(q.m2), d.j || "m²", d.c, { sifra: d.s }); }
     dodaj("Ploče", `Frontovi${mat.gornji ? " – donji" : ""}: ${mat.front.n}`, sOtpadom(frontDonjiM2), "m²", mat.front.c, { sifra: mat.front.s });
     if (mat.gornji) dodaj("Ploče", `Frontovi – gornji: ${mat.gornji.n}`, sOtpadom(frontGornjiM2), "m²", mat.gornji.c, { sifra: mat.gornji.s });
     for (const { d, m2: m2x } of Object.values(poElementu)) dodaj("Ploče", `Frontovi i maske izabranih elemenata: ${d.n}`, sOtpadom(m2x), "m²", d.c, { sifra: d.s });
@@ -272,6 +276,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     dodaj("Kant", "PVC kant korpusa (vidne ivice)", korpusKant, "m", KN.pvc, { sifra: mat.korpus.s });
     dodaj("Kant", "ABS kant frontova 2 mm (u dezenu)", frontKant, "m", KN.abs, { sifra: mat.front.s });
     dodaj("Kant", "PVC kant deko obloga 0,5 mm (u dezenu: maske, lajsne, cokla)", dekoKant, "m", KN.pvc, { sifra: mat.front.s });
+    for (const [k, q] of Object.entries(oz)) { const d = (mat.oz || {})[k.slice(3)]; if (d) dodaj("Kant", `PVC kant: ${NAZIV_OZ[k].toLowerCase()} (u dezenu)`, q.kant, "m", KN.pvc, { sifra: d.s }); }
     if (a242) dodaj("Kant", "ABS 2/42 (po dizajnu)", a242, "m", KN.abs242);
 
     // Radna ploča: dužina donjeg reda (bez visokara), zaokruženo na 10 cm

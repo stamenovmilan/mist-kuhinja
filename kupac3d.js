@@ -267,6 +267,9 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
             const tac = u => [0.35, 0.7, 1].flatMap(k => [0.1, 0.5, 0.9].map(v => { const d = zb(q.P(p.desno ? q.a1 - W * k : q.a0 + W * k, q.b1, q.z0 + (q.z1 - q.z0) * v), p.o, -1), c = Math.cos(u), s = Math.sin(u); return [p.o[0] + d[0] * c - d[1] * s, p.o[1] + d[0] * s + d[1] * c, p.o[2] + d[2]]; }));
             const naj = [1.75, 1.66, 1.57, 1.48, 1.31, 1.13].find(u => slobodno(p, tac(u * zn))); p.ugao = (naj || 1.48) * zn; }
     }
+    // 🧱 obloga zida (24.12.): kad se zid ispred posmatrača sakrije, sakrije se i obloga na njemu (dugme „Zidovi“ je ne gasi)
+    const zO = new Map(zidovi.map(w => [w, { ...w, obloga: true }]));
+    for (const t of tela) if (t.ploca && / obloge$/.test(t.ploca.naziv || "")) { const tt = t.ploca.p.flat(), raz = w => Math.max(...tt.map(q => Math.abs(sk(zb(q, w.P(0, 0, 0), -1), w.n)))), l = zidovi.filter(w => raz(w) < 8 && tt.every(v => { const s = sk(zb(v, w.P(w.a0, 0, 0), -1), jed(zb(w.P(1, 0, 0), w.P(0, 0, 0), -1))); return s > -3 && s < w.a1 - w.a0 + 3; })).sort((a, b) => raz(a) - raz(b)); if (l[0]) t.zid = zO.get(l[0]); }
     for (const t of tela) if (t.zid) t.n = t.zid.n;
     const levo = zidovi.some(w => w.n[0] > 0.7), desno = zidovi.some(w => w.n[0] < -0.7);
     return { tela, pokreti, zidovi, tacke, oznake, ok: [X0, X1, Y0, Y1, dno, Z1], yaw: levo && desno ? 0.12 : desno ? -0.55 : 0.55 };
@@ -412,7 +415,7 @@ export function prikazKupca(podaci, opcije = {}) {
         const a = (i * 0.754877) % 1, b = (i * 0.56984) % 1; gl.uniform2f(u("pom"), (a - 0.5) * 2 / W, (b - 0.5) * 2 / H);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tS); gl.uniform1i(u("senke"), 1); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u("slika"), 0);
         for (const r of red) {
-            if (!r.n || r.zid && (S.bezZidova || sk(zb(K.oko, r.zid.P(0, 0, 0), -1), r.zid.n) < 0)) continue;                         // zid ispred posmatrača se ne vidi
+            if (!r.n || r.zid && (S.bezZidova && !r.zid.obloga || sk(zb(K.oko, r.zid.P(0, 0, 0), -1), r.zid.n) < 0)) continue;                         // zid ispred posmatrača se ne vidi
             const m = r.mat, t = tek.get(m); if (og && m.pod) continue; gl.bindTexture(gl.TEXTURE_2D, t || prazna); gl.uniform1f(u("ima"), t ? 1 : 0); gl.uniform3fv(u("boja"), m.l || (m.l = lin(m.boja || "#e7e0d3"))); gl.uniform4f(u("s"), m.sjaj || 0, m.metal || 0, m.alfa || 1, 0); gl.uniform1f(u("svetli"), m.svetli || 0);
             gl.uniform3f(u("pod"), C[0], C[1], m.pod ? Rs * 2.6 : 0);
             if (m.alfa < 1) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }

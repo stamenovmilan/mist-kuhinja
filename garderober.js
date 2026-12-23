@@ -2,6 +2,7 @@
 // Jedinice: cm. Koordinate ploče su u okviru zida: x duž zida (od levog kraja), y od zida ka prostoriji, z od poda.
 // Pravila korisnika (specifikacija-garderober-boksevi.md): sve mere su predlozi i menjaju se u projektu.
 import { KANTOVI, kantStrane, materijaliIKantovi, krojnaLista, zakosi, merePloce } from "./model3d.js";
+import { napraviOblogu, NAZIV_OZ } from "./obloga.js";
 import { podeleVanZona } from "./plan.js";
 import { spoji, najblize } from "./merenje.js";
 import { OTPAD, zavrsiObracun, KONSTR, kutijaFioke, visinaStraniceFioke } from "./obracun.js";
@@ -354,7 +355,8 @@ export function modelGarderobera(plan, mat = {}, ceneKanta = {}) {
     const zidovi = plan.zidovi.map(z => { const u = uloge[z.kljuc];
         return { kljuc: z.kljuc, naziv: z.naziv, uloga: u, duzina: z.duzina, pocetak: u === "levo" ? [0, z.duzina] : [0, 0], pravac: u === "levo" ? [0, -1] : [1, 0], normala: u === "levo" ? [1, 0] : [0, 1] }; });
     void Wz;
-    const { materijali, kantovi } = materijaliIKantovi(elementi, { korpus: mat.korpus, front: mat.front, deko: mat.front, dekoGornji: mat.front, gornji: null, hdf: mat.hdf, kantKorpusa: mat.kantKorpusa || mat.korpus }, ceneKanta);
+    if (mat.oblogeZida) elementi.push(...napraviOblogu(mat.oblogeZida, zidovi, elementi));   // 🧱 obloge zida (24.12.)
+    const { materijali, kantovi } = materijaliIKantovi(elementi, { korpus: mat.korpus, front: mat.front, deko: mat.front, dekoGornji: mat.front, gornji: null, hdf: mat.hdf, kantKorpusa: mat.kantKorpusa || mat.korpus, oz: mat.oz }, ceneKanta);
     return { format: "mist-kuhinja-model", verzija: 2, jedinica: "cm", vrsta: "garderober", zidovi, elementi, materijali, kantovi };
 }
 
@@ -368,7 +370,7 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
         for (const [s, v] of Object.entries(d.kant || {})) if (v) kant[v] = (kant[v] || 0) + (s[0] === "d" ? dim[0] : dim[1]) / 100;
     }
     const naziv = { korpus: "Korpus", front: "Frontovi, maske, lajsne i cokla", hdf: "Leđa i dno fioka" };
-    for (const [k, v] of Object.entries(m2)) { const d = mat[k]; if (!d) continue; dodaj("Ploče", `${naziv[k] || k}: ${d.n}`, v * (1 + OTPAD), "m²", d.c, { sifra: d.s }); }
+    for (const [k, v] of Object.entries(m2)) { const d = mat[k] || (/^oz:/.test(k) && (mat.oz || {})[k.slice(3)]); if (!d) continue; dodaj("Ploče", `${naziv[k] || NAZIV_OZ[k] || k}: ${d.n}`, v * (1 + OTPAD), "m²", d.c, { sifra: d.s }); }
     const KN = o.kant || {};
     for (const [ime, m] of Object.entries(kant)) { const c = /\bPVC\b/i.test(ime) ? (KN.pvc || 100) : (KN.abs || 200); dodaj("Kant", ime, m, "m", c); }
     // okov

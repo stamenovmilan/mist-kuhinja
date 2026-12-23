@@ -54,7 +54,7 @@ export function podaciModela(model, vrstaPloce) {
         const fioke = new Set();                                             // fioka = podgrupa korpusa (kao „Fioka N“ u SketchUp-u)
         for (const d of ima) {
             if (d.fioka && !fioke.has(d.fioka)) { fioke.add(d.fioka); grupe.push({ id: g + ":" + d.fioka, naziv: "Fioka " + d.fioka, rod: g, el, front: [no[0], -no[1]] }); }
-            const b = d.box, dim = d.mera || [b[1] - b[0], b[3] - b[2], b[5] - b[4]], deb = dim.indexOf(Math.min(...dim)), vert = /front|vrata|maska|deko/.test(d.naziv) && deb !== 2, ost = [0, 1, 2].filter(q => q !== deb);
+            const b = d.box, dim = d.mera || [b[1] - b[0], b[3] - b[2], b[5] - b[4]], deb = dim.indexOf(Math.min(...dim)), vert = /front|vrata|maska|deko| obloge$/.test(d.naziv) && deb !== 2, ost = [0, 1, 2].filter(q => q !== deb);
             const duz = vert ? 2 : dim[ost[0]] >= dim[ost[1]] ? ost[0] : ost[1], sir = ost.find(q => q !== duz);
             const strana = (os, plus) => {
                 const c = b[os * 2 + (plus ? 1 : 0)], [a, q] = [0, 1, 2].filter(w => w !== os);
