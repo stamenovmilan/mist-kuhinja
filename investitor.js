@@ -3,6 +3,9 @@
 import { stablo } from "./pregled3d.js";
 import { prikazKupca } from "./kupac3d.js";
 
+// link važi 30 dana od pravljenja (traženo 23.12.); linkovi poslati pre toga nemaju datum i ne ističu
+export const DANA_LINKA = 30; const DAN = 864e5;
+export const rokLinka = (dan = Math.floor(Date.now() / DAN)) => new Date((dan + DANA_LINKA) * DAN);   // poslednji dan važenja
 const VERZIJA_LINKA = 1, mm = v => Math.round(v * 10), cm = v => v / 10, r3 = v => Math.round(v * 1000) / 1000;
 const uB64 = b => { let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 const izB64 = t => { let s = t.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
@@ -42,7 +45,7 @@ export async function spakuj(iz, o = {}, naslov = "Kuhinja") {
     const kut = reda.filter(q => q[6] !== 3).sort((a, b) => a[0] - b[0]), KOL = [0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13], RAZ = new Set([0, 8, 9, 10]);
     const ploce = [KOL.map(k => { let pre = 0; return kut.map(q => { const v = q[k]; if (!RAZ.has(k)) return v; const d = v - pre; pre = v; return d; }); }), reda.filter(q => q[6] === 3)];
     const p = o.prostor || null, pr = p && { visina: p.visina, prozori: p.prozori, plocice: p.plocice, skica: p.skica, zidovi: p.zidovi && p.zidovi.map(z => ({ kljuc: z.kljuc, duzina: z.duzina, pocetak: z.pocetak, pravac: z.pravac, normala: z.normala })) };
-    const u = o.uredjaji || null, sadrzaj = { v: VERZIJA_LINKA, n: naslov, bz: await bojeZaLink(o.bojeZidova), r: reci, g: grupe, p: ploce, pr, pl: planZaLink(o.plan), up: planZaLink(o.uredjajiPlan), ru: o.rucke !== false, rv: o.ruckeVidljive !== false, u: u && { sudopera: u.sudopera, ploca: u.ploca, plocaTip: u.plocaTip, rucice: u.rucice },
+    const u = o.uredjaji || null, sadrzaj = { v: VERZIJA_LINKA, n: naslov, t: Math.floor(Date.now() / DAN), bz: await bojeZaLink(o.bojeZidova), r: reci, g: grupe, p: ploce, pr, pl: planZaLink(o.plan), up: planZaLink(o.uredjajiPlan), ru: o.rucke !== false, rv: o.ruckeVidljive !== false, u: u && { sudopera: u.sudopera, ploca: u.ploca, plocaTip: u.plocaTip, rucice: u.rucice },
         d: dez.map(({ d }) => ({ s: d.s, v: d.v, slika: d.slika, img: d.slika ? undefined : d.img, isecak: d.isecak, n: /gloss|sjaj|\bPG\b|\bHG\b|high/i.test(`${d.s} ${d.n}`) ? "sjaj" : undefined })) };
     return uB64(await kroz(new TextEncoder().encode(JSON.stringify(sadrzaj)), new CompressionStream("deflate-raw")));
 }
@@ -57,7 +60,7 @@ export async function raspakuj(kod) {
         let A, B; if (osa === 3) { const [t, dod] = q; A = []; for (let i = 0; i < t.length; i += 3) A.push([cm(t[i]), cm(t[i + 1]), cm(t[i + 2])]); B = dod ? A.map(a => a.map((v, i) => v + cm(dod[i]))) : null; }
         else { const [plus, x, y, z, a, b, c] = q, mn = [x, y, z], mx = [x + a, y + b, z + c], [e, f] = [0, 1, 2].filter(i => i !== osa), strana = p => [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => { const r = [0, 0, 0]; r[osa] = cm((p ? mx : mn)[osa]); r[e] = cm((u ? mx : mn)[e]); r[f] = cm((v ? mx : mn)[f]); return r; }); A = strana(plus); B = strana(!plus); }
         const x = { g: id(g) || "0", p: B ? [A, B] : [A], iv: {}, naziv: s.r[n], vrsta: s.r[vr], kant: {}, mere: [...mere].sort((a, b) => b - a).map(cm), src: {}, gx: gd === 1 ? "s" : undefined }; if (d >= 0) dz.set(x, dez[d]); if (Array.isArray(gd)) god.set(x, gd); return x; });
-    return { naslov: s.n, podaci: { ploce, grupe }, opcije: { naziv: s.n, dezenZa: x => dz.get(x) || null, godPloce: x => god.get(x) || null, prostor: s.pr, plan: s.pl, uredjajiPlan: s.up, rucke: s.ru, ruckeVidljive: s.rv, uredjaji: s.u || {}, bojeZidova: bojeIzLinka(s.bz) } };
+    return { naslov: s.n, dan: Number.isFinite(s.t) ? s.t : null, podaci: { ploce, grupe }, opcije: { naziv: s.n, dezenZa: x => dz.get(x) || null, godPloce: x => god.get(x) || null, prostor: s.pr, plan: s.pl, uredjajiPlan: s.up, rucke: s.ru, ruckeVidljive: s.rv, uredjaji: s.u || {}, bojeZidova: bojeIzLinka(s.bz) } };
 }
 
 // stranica koju otvara investitor (investitor.html#k=…)
@@ -67,7 +70,9 @@ async function otvori() {
     if (!kod) { greska("Link nije ceo. Zamolite majstora da ga pošalje ponovo."); return; }
     if (typeof DecompressionStream === "undefined") { greska("Pregledač je zastareo. Otvorite link u novijem Chrome-u ili Safariju."); return; }
     try {
-        const { naslov, podaci, opcije } = await raspakuj(kod), el = prikazKupca(podaci, opcije);
+        const { naslov, dan, podaci, opcije } = await raspakuj(kod);
+        if (dan != null && Date.now() >= (dan + DANA_LINKA + 1) * DAN) { greska(`Link je istekao ${rokLinka(dan).toLocaleDateString("sr-RS")} Zamolite majstora da vam pošalje nov.`); return; }
+        const el = prikazKupca(podaci, opcije);
         document.title = `${naslov} – 3D prikaz`; document.querySelector("#naslov").textContent = naslov; mesto.className = ""; mesto.replaceChildren(el);
         const u = document.createElement("p"); u.className = "k3-uputstvo"; u.textContent = matchMedia("(pointer: coarse)").matches ? "Prevucite prstom: okretanje · dodirnite vrata: otvaranje · dva prsta: zum" : "Prevucite mišem: okretanje · klik na vrata: otvaranje · točkić: zum · desni taster: pomeranje"; el.append(u);
     } catch (e) { console.error(e); greska("Link nije ispravan ili je oštećen pri slanju. Zamolite majstora da ga pošalje ponovo."); }

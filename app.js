@@ -30,7 +30,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => primiMeru(Number(mm));
 
-const VERZIJA = "2.3.0";
+const VERZIJA = "2.3.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3191,11 +3191,13 @@ async function linkInvestitora(p) {
 async function otvoriLinkInvestitora(p) {
     const telo = h("div", {}, h("p", { class: "opis" }, "Pravim link…")); otvoriList("🔗 Link za investitora", telo);
     let link; try { link = await linkInvestitora(p); } catch (e) { console.error(e); telo.replaceChildren(h("p", { class: "opis upozorenje" }, "Link ne može da se napravi: prvo izaberite raspored i dezene.")); return; }
-    const tekst = "Pogledajte vaš nameštaj u 3D. Okrećite ga prstom i dodirnite vrata da ih otvorite:\n" + link, polje = h("textarea", { readonly: true, rows: 4, class: "inv-link", "aria-label": "Link za investitora" }); polje.value = link;
+    const vaziDo = (await import("./investitor.js")).rokLinka().toLocaleDateString("sr-RS");
+    const tekst = "Pogledajte vaš nameštaj u 3D. Okrećite ga prstom i dodirnite vrata da ih otvorite (link važi do " + vaziDo + "):\n" + link, polje = h("textarea", { readonly: true, rows: 4, class: "inv-link", "aria-label": "Link za investitora" }); polje.value = link;
     const kopiraj = async t => { try { await navigator.clipboard.writeText(t); } catch (e) { polje.select(); document.execCommand("copy"); } poruka("📋 Link je kopiran."); };
     telo.replaceChildren(h("section", { class: "karta" },
         h("p", {}, "Investitor otvara link u telefonu ili računaru, bez prijave: okreće nameštaj u 3D, zumira i otvara vrata i fioke."),
         h("p", { class: "opis" }, "🔒 U linku nema cena, imena kupca ni telefona. Ko ima link može da vidi 3D prikaz. Posle izmene projekta pošaljite nov link – stari prikazuje staro stanje."),
+        h("p", { class: "opis" }, `⏳ Link važi 30 dana, do ${vaziDo} Posle toga se 3D ne otvara, a investitor vidi poruku da zatraži nov link.`),
         h("div", { class: "red", style: "flex-wrap:wrap;gap:8px" }, navigator.share ? h("button", { class: "glavno", onclick: () => navigator.share({ title: "3D prikaz nameštaja", text: tekst }).catch(() => { }) }, "📤 Pošalji (Viber, WhatsApp, e-pošta…)") : null,
             h("button", { class: navigator.share ? "" : "glavno", onclick: () => kopiraj(link) }, "📋 Kopiraj link"),
             h("button", { onclick: () => window.open(link.replace(SAJT, new URL("./", location.href.split("#")[0]).href), "_blank", "noopener") }, "👁 Pogledaj kao investitor")),
