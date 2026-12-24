@@ -111,8 +111,9 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
     const slepiEl = new Set([...naziviEl].filter(([, l]) => l.some(d => /^slepi/.test(norm(d.naziv)))).map(([k]) => k));
     for (const d of delovi) {
         const n = norm(d.naziv), el = norm(d.element), kol = d.kol, zica = /\bzic/.test(el), bezSarki = zica || /fiok|slepi|masin|^vf /.test(n);   // front fioke, slepi (fiksni), mašine, vertikalne fioke, žičani element: bez šarki
-        const naDole = /front|vrata|klapn/.test(n) && !/fiok/.test(n) && /obara|obaraj|na ?dole|barsk|\bbar\b|\btv (vrata|front|klapn)|(vrata|front|klapna) tv\b/.test(n + " " + el.replace(/\btv\b|\bbar\b/g, ""));   // vrata koja se obaraju na dole: 2 barska amortizera
-        if (ima("front", n) && !/^slepi|rasponk|mask|lajsn|cokl/.test(n)) { if (/fiok/.test(n)) frontFioke = true; if (!(uFiokaru && /fiok/.test(n) && !/vidljiv/.test(n) && !/po meri/.test(el))) r.front += kol;   // fioke u fiokaru garderobera su iza vrata: bez ručica (hvat u razmaku)
+        const otvorena = /otvoren/.test(el) && !/^(vrata|front|klapn)/.test(n), jeF = !otvorena && ima("front", n.replace(/\(?(u )?dezenu? fronta\)?/g, "")) && !/^le(đ|dj)a/.test(n);   // „(dezen fronta)“ je boja ploče, a ne vrata: otvorena polica nema vrata, ručice ni šarke
+        const naDole = !otvorena && /front|vrata|klapn/.test(n) && !/fiok/.test(n) && /obara|obaraj|na ?dole|barsk|\bbar\b|\btv (vrata|front|klapn)|(vrata|front|klapna) tv\b/.test(n + " " + el.replace(/\btv\b|\bbar\b/g, ""));   // vrata koja se obaraju na dole: 2 barska amortizera
+        if (jeF && !/^slepi|rasponk|mask|lajsn|cokl/.test(n)) { if (/fiok/.test(n)) frontFioke = true; if (!(uFiokaru && /fiok/.test(n) && !/vidljiv/.test(n) && !/po meri/.test(el))) r.front += kol;   // fioke u fiokaru garderobera su iza vrata: bez ručica (hvat u razmaku)
 
             if (!bezSarki) { const ns = naDole || /^klapna/.test(n) ? 2 : brojSarki(duz(d)); r[slepiEl.has(d.element || "") ? "slepe" : "sarke"] += ns * kol; } }   // vrata pored slepog fronta: šarke za slepi ugao
         if (!P.sink.iskljuceno && !sadrzi(n, P.sink.keyword) && sadrzi(d.element, P.sink.keyword)) sudopere.add(d.element);

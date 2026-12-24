@@ -75,6 +75,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
         const p = Math.max(a, x0), q = Math.min(b, x1), s = Math.max(c, y0), t = Math.min(d, y1); if (p >= q || s >= t) return [[x0, x1, y0, y1]];
         return [[x0, p, y0, y1], [q, x1, y0, y1], [p, q, y0, s], [p, q, t, y1]].filter(([m, n, o, w]) => n - m > 0.02 && w - o > 0.02); }), [r]);
 
+    const imaLice = g => g.ploce.some(x => x.vrsta === "front") || /otvoren/i.test(g.naziv || "");   // otvorena polica nema vrata, ali ima lice
     // koordinate elementa: a duž lica (sleva nadesno), b od zida ka posmatraču
     const okvirG = g => (a, b, z) => [g.u[0] * a + g.f[0] * b, g.u[1] * a + g.f[1] * b, z];
     const gornja = (c, z0) => gornjaV(c, z0, x => x.vrsta === "radna") || gornjaV(c, z0, x => { const t = x.p.flat().map(q => q[2]), z = Math.max(...t); return z - z0 > 40 && z - z0 < 90; });   // nema radne u listi: vodoravna ploča na visini radne
@@ -151,7 +152,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
         }
         if (g.nivo === 0 && g.ploce.length > 3 && W > 20 && b1 - b0 > 30 && z0 - najnize > 4 && z0 - najnize < 20) for (const a of [a0 + 6, a1 - 6]) for (const b of [b0 + 6, b1 - 8]) cev(telo(MAT.tamno), [P(a, b, najnize), P(a, b, z0)], 2);   // nogice
         if (/za aspirator/i.test(n)) aspirator(P, a0, a1, b0, b1, z0);
-        if (g.nivo === 0 && z0 - najnize > 120 && z0 - najnize < 175 && W > 20 && g.ploce.some(x => x.vrsta === "front")) { kutija(telo(MAT.celik, { senka: false }), P, a0 + 1.8, a1 - 1.8, b1 - 7.6, b1 - 4.2, z0 - 1.1, z0); kutija(telo(MAT.lampa, { senka: false }), P, a0 + 2, a1 - 2, b1 - 7.2, b1 - 4.6, z0 - 1.25, z0 - 1.05);
+        if (g.nivo === 0 && z0 - najnize > 120 && z0 - najnize < 175 && W > 20 && imaLice(g)) { kutija(telo(MAT.celik, { senka: false }), P, a0 + 1.8, a1 - 1.8, b1 - 7.6, b1 - 4.2, z0 - 1.1, z0); kutija(telo(MAT.lampa, { senka: false }), P, a0 + 2, a1 - 2, b1 - 7.2, b1 - 4.6, z0 - 1.25, z0 - 1.05);
             lice(telo(MAT.sjajLed, { senka: false }), [P(a0, b0 + 1, z0 - 1.2), P(a1, b0 + 1, z0 - 1.2), P(a1, b0 + 1, z0 - 50), P(a0, b0 + 1, z0 - 50)], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]); }   // LED profil sa svetlom ispod visećih
         if (g.nivo === 0 && /fri[zž]id/i.test(n) && !g.ploce.some(x => x.vrsta === "front") && W > 50 && !uredjajiPlan) { const w2 = Math.min(60, W - 4.6); frizider(P, s - w2 / 2, s + w2 / 2, b0 + 3, b0 + 66, Math.min(186, z1 - najnize - 3)); }   // niša frižidera iz SketchUp-a
         for (const q of (g.el && g.el.info && g.el.info.sipke) || []) if (g.nivo === 0) { const d = Math.min(q.duzina, W - 3.6), ls = q.duzina < W - 8 ? a0 + 1.8 : s - d / 2; cev(telo(MAT.hrom), [P(ls, b0 + 28, q.z), P(ls + d, b0 + 28, q.z)], 1.3); }
@@ -236,7 +237,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
             zidovi.push({ P: zidT(z), n: [z.normala[0], -z.normala[1], 0], a0: t(1) ? 0 : -SOBA, a1: t(-1) ? z.duzina : z.duzina + SOBA, H, prozori: pz, kljuc: z.kljuc }); }
     } else {                                                                // prostor nije poznat (SketchUp): zid iza elemenata svakog pravca, ako iza njega nema ničega
         const pr = [];
-        for (const g of vrhovi) if (g.ploce.some(x => x.vrsta === "front")) { const q = pr.find(w => sk(w.f, g.f) > 0.99); if (q) { q.b = Math.min(q.b, g.ok[2]); q.n++; } else pr.push({ f: g.f, u: g.u, b: g.ok[2], n: 1 }); }
+        for (const g of vrhovi) if (imaLice(g)) { const q = pr.find(w => sk(w.f, g.f) > 0.99); if (q) { q.b = Math.min(q.b, g.ok[2]); q.n++; } else pr.push({ f: g.f, u: g.u, b: g.ok[2], n: 1 }); }
         const gl = [...pr].sort((a, b) => b.n - a.n)[0];                   // zidovi samo duž glavnog reda i pod pravim uglom na njega
         const ok = pr.filter(w => op(w.f)[0] > w.b - 4 && (Math.abs(sk(w.f, gl.f)) > 0.99 || Math.abs(sk(w.f, gl.f)) < 0.02)).map(w => ({ ...w, b: Math.min(w.b, op(w.f)[0]) - 0.1 }));
         for (const w of ok) { const l = tacke, [s0, s1] = op(w.u, l); let a0 = s0 - SOBA, a1 = s1 + SOBA;

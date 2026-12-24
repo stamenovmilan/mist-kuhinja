@@ -158,7 +158,8 @@ export function stablo({ ploce, grupe }) {
 const kosV = o => o.x.src && o.x.src.kos;
 // frontovi elementa u njegovim osama: a = po širini, b = po dubini (b1 lice), z = visina
 export function frontoviGrupe(g) {
-    return g.ploce.filter(x => x.vrsta === "front" && x.p && x.p[0] && !/fiksn|slepi|mask|lajsn|cokl|rasponk|pregrad|leđ/i.test(x.naziv) && Math.abs(normala(x.p[0])[2]) < 0.3).map(x => {
+    const otvorena = /otvoren/i.test(g.naziv || "");                  // otvorena polica: ceo korpus je u dezenu fronta, ali vrata nema
+    return g.ploce.filter(x => x.vrsta === "front" && (!otvorena || /^(vrata|front|klapn)/i.test(x.naziv)) && x.p && x.p[0] && !/fiksn|slepi|mask|lajsn|cokl|rasponk|pregrad|leđ|ledj/i.test(x.naziv) && Math.abs(normala(x.p[0])[2]) < 0.3).map(x => {
         if (Math.abs(pl(normala(x.p[0]), g.f)) < 0.9) return null;
         const t = x.p.flat(), op = v => { const q = t.map(p => pl(p, v)); return [Math.min(...q), Math.max(...q)]; }, [a0, a1] = op(g.u), [b0, b1] = op(g.f), [z0, z1] = op([0, 0, 1]);
         return b1 - b0 > 4 ? null : { x, a0, a1, b0, b1, z0, z1 }; }).filter(Boolean);

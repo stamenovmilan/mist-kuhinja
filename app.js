@@ -3159,9 +3159,11 @@ async function obojPloce(el, dezenZa) {
 }
 const VRSTA_MAT = m => /^(front|frontGornji)$|^dz:/.test(m) ? "front" : /^deko|^oz:/.test(m) ? "maska" : m === "hdf" ? "ledja" : /radna/.test(m) ? "radna" : /staklo/.test(m) ? "staklo" : /^alu/.test(m) ? m : "korpus";
 // { podaci, dezenZa, boja } za model aplikacije (kuhinja, garderober, jedan korpus)
+const KORPUS_U_FRONTU = /^(stranica|podnica|dno|vrh|rasponka (prednja|zadnja))/i;   // otvorena polica: korpus je u dezenu fronta, ali to nisu vrata
+const vrstaPloceM = d => { const v = VRSTA_MAT(d.mat); return v !== "front" ? v === "korpus" && /polic/i.test(d.naziv) ? "polica" : v : /^polica/i.test(d.naziv) ? "polica" : /^leđa/i.test(d.naziv) ? "ledja" : KORPUS_U_FRONTU.test(d.naziv) ? "korpus" : v; };
 function izvor3dModela(model, svi) {
     const mat = x => (model.materijali || {})[x.src.mat] || {};
-    return { podaci: Object.assign(podaciModela(model, d => /maska|lajsna|cokla|deko/i.test(d.naziv) ? "maska" : VRSTA_MAT(d.mat) === "korpus" && /polic/i.test(d.naziv) ? "polica" : VRSTA_MAT(d.mat)), { garderober: model.vrsta === "garderober" }),
+    return { podaci: Object.assign(podaciModela(model, d => /maska|lajsna|cokla|deko/i.test(d.naziv) ? "maska" : vrstaPloceM(d)), { garderober: model.vrsta === "garderober" }),
         dezenZa: x => { const l = svi.filter(d => d.s === mat(x).sifra), r = /^radna/.test(x.src.mat); return l.find(d => (tipPloce(d) === "R") === r) || l[0] || null; }, boja: (t, x) => bojaKanta(t, mat(x).sifra || ""), opis: x => mat(x).sifra || x.src.mat };
 }
 // kuhinja i garderober: dok dezen frontova (radne ploče) nije izabran, ploče nose privremeni W908 – na crtežu su plave. Ploča kojoj je dezen promenjen pojedinačno je u svom dezenu.
@@ -5672,7 +5674,7 @@ function vrstePloca3d(p, pl) {
     for (const x of pl) { const t = licaPloce(x).flat(); if (!t.length) continue; const z0 = Math.min(...t.map(q => q[2])), z1 = Math.max(...t.map(q => q[2])); x._z = [z0, z1];
         const o = opseg.get(x.g) || [Infinity, -Infinity]; opseg.set(x.g, [Math.min(o[0], z0), Math.max(o[1], z1)]); }
     for (const x of pl) { const i = po.get(x.k), n = i ? nz(i.d.naziv) : "", z = x._z || [0, 0], o = opseg.get(x.g) || [0, 0];
-        if (i && /^front/.test(i.u)) r.set(x, "front");
+        if (i && /^front/.test(i.u) && !/stranic|podnic|^dno|^vrh|polic|rasponka (prednja|zadnja)|^ledj/.test(n)) r.set(x, "front");   // ploče korpusa u dezenu fronta (otvorena polica) nisu vrata
         else if (/polic/.test(n) || (i && i.u === "korpus" && !/fiok|podnic|plafon|^dno|^vrh|rasponk/.test(n) && z[1] - z[0] < 4 && z[0] - o[0] > 3 && o[1] - z[1] > 3)) r.set(x, "polica"); }
     return r;
 }
@@ -6881,7 +6883,7 @@ async function korakDezeniSpoljni(p, deo = "dezeni") {
     const karticaGresaka = () => {
         const ok = new Set(p.greskeOk || []), l = [], dodaj = (d, tip, tekst) => { const k = kljucSkice(d) + "#" + tip; if (!ok.has(k)) l.push({ d, k, tekst }); };
         for (const d of delovi) { if (jeOgledalo(d)) continue; const dz0 = dezenPoImenu(d.materijal || "", svi), dm = Math.round(d.debljina * 10);
-            if (d.debljina >= 1 && !Object.values(d.kant || {}).some(Boolean)) dodaj(d, "kant", "nema kant ni na jednoj ivici");
+            if (d.debljina >= 1 && !/^le(đ|dj)a/i.test(d.naziv || "") && !Object.values(d.kant || {}).some(Boolean)) dodaj(d, "kant", "nema kant ni na jednoj ivici");   // leđa otvorene police su između ploča: bez trake
             if (dz0 && dz0.d && !jeSpojen(d) && Math.abs(dm - dz0.d) > 0.5) dodaj(d, "deb", `debljina ${dm} mm, a ploča je ${dz0.d} mm`);
             if (d.mat2 && d.mat2 !== d.materijal && dezenPoImenu(d.mat2, svi) !== dz0) dodaj(d, "strana", `druga strana ploče je „${d.mat2}“`);
             const tb = dz0 && !jeSpojen(d) && !/^[RC]$/.test(tipPloce(dz0)) && ((p.krojnaTable || {})[d.materijal] || dz0.tabla);   // veća od table (posle krajcovanja): ne ulazi u obračun ploča (traženo 23.12.)
