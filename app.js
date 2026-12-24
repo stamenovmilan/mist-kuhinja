@@ -7901,15 +7901,13 @@ async function pregledKrojne(p, dugme = "") {
                 h("button", { onclick: () => ured.remove() }, "Odustani"));
             mesto.append(ured);
         };
+        // dezen reda krojne liste: „šifra naziv“ (kuhinja, garderober), „šifra - naziv“ (uvučeni, TV set) ili samo šifra (dodata ploča)
+        const dezenKroja = ime => { const n = t => String(t || "").toLowerCase().replace(/\s+-\s+/g, " ").replace(/\s+/g, " ").trim(), k = n(ime); return svi.find(d => k === n(`${d.s} ${d.n}`) || k === n(`${d.s} ${nazivDezena(d)}`)) || dezenPoImenu(String(ime || ""), svi) || svi.find(d => k === n(d.s)) || null; };
         // skica dela: ivice dužine (D1 gore, D2 dole) i širine (Š1 levo, Š2 desno); traka boje table = svetla, druge boje = ljubičasta, bez trake = isprekidano
         const skicaTraka = (r, kant) => {
             const nr = t => String(t || "").toUpperCase().replace(/\s+/g, ""), boja = t => { if (!t) return null; const sf = String(t).replace(/\s+(PVC|ABS)\b.*$/i, "").trim(); return !sf || /^(PVC|ABS)/i.test(t) || nr(r.materijal).startsWith(nr(sf)) ? "#d9a441" : "#8a6fd6"; };
-            const W = 96, H = Math.max(24, Math.min(60, Math.round(96 * r.sirina / r.duzina))), iv = { d1: [4, 4, W - 4, 4], d2: [4, H - 4, W - 4, H - 4], s1: [4, 4, 4, H - 4], s2: [W - 4, 4, W - 4, H - 4] };
-            const el = h("span", { class: "kroj-skica" });
-            el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><rect x="4" y="4" width="${W - 8}" height="${H - 8}" fill="#C9D0DA"/>`
-                + IVICE.map(s => { const [x1, y1, x2, y2] = iv[s], c = boja(kant[s]); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c || "#777"}" stroke-width="${c ? 4 : 1.2}" ${c ? "" : 'stroke-dasharray="3 3"'}/>`; }).join("")
-                + `<text x="${W / 2}" y="${H / 2 + 4}" font-size="10" text-anchor="middle" fill="#d9c39b">D</text></svg>`;
-            return el;
+            // ista skica kao u Rasporedu: linije goda po dužini (prva mera), kod širokog fronta uspravno; jednobojni dezen nema linije
+            return skicaPloce({ duzina: r.duzina, sirina: r.sirina, kant }, imaPravacD(dezenKroja(r.materijal)), boja);
         };
         const traka = (k, r) => {
             const orig = r.kant || {}, kant = { ...orig, ...((p.krojnaTrake || {})[k] || {}) };
