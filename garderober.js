@@ -1,5 +1,5 @@
 import { mestaSarki, brojSarki } from "./pregled3d.js";
-import { OP, golaArtikal, snaleCokle, okovMontaze, primeniLed, BEZ_CENE, samoBarski, spisakNabavke, postojeciKlizac } from "./okov.js";
+import { OP, golaUOkov, snaleCokle, okovMontaze, primeniLed, BEZ_CENE, samoBarski, spisakNabavke, postojeciKlizac } from "./okov.js";
 // Garderober po meri: raspored korpusa, ploče (model za SketchUp / OpenCutList i krojnu listu), crtež spreda i obračun.
 // Jedinice: cm. Koordinate ploče su u okviru zida: x duž zida (od levog kraja), y od zida ka prostoriji, z od poda.
 // Pravila korisnika (specifikacija-garderober-boksevi.md): sve mere su predlozi i menjaju se u projektu.
@@ -420,7 +420,7 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
         for (const f of e.info?.fioke || []) { const push = f.vidljiva && sis === "push"; plus(`${push ? "Push klizač" : "Klizač"} ${f.klizac} mm (po paru)`, 1, "par"); if (f.vidljiva && sis === "rucica") { plus("Ručica", 1); plus("Šraf za ručicu", OP.srucica); } plus("Šraf 4x30", OP.s430fioka); plus("Šraf 4x50", OP.s450fioka); plus("Šraf 3,5x16", OP.s164klizac); }
     }
     const sviD = model.elementi.filter(e => !e.slobodan).flatMap(e => e.delovi); plus(GEROVANJE, sviD.filter(d => d.kosina).length);
-    for (const v of ["L", "U"]) { const cm = sviD.filter(d => d.naziv === "gola profil " + v).reduce((a, d) => a + d.box[1] - d.box[0], 0); if (cm > 0) plus(golaArtikal(v, plan.opcije.golaBoja), Math.ceil(cm - 1e-6) / 100, "m"); }
+    const komG = v => sviD.filter(d => d.naziv === "gola profil " + v).map(d => d.box[1] - d.box[0]); golaUOkov(okov, { L: komG("L"), U: komG("U") }, plan.opcije.golaBoja, cene);
     for (const d of model.elementi.filter(e => !e.slobodan).flatMap(e => e.delovi).filter(d => d.naziv === "cokla")) plus("Šnale za coklu", snaleCokle(merePloce(d).reduce((a, b) => Math.max(a, b), 0)));   // po svakom komadu cokle
     for (const z of plan.zidovi) for (const k of kliznaZida(z)) {
         plus("Gornja šina 1m", Math.ceil(k.span / 100), "kom"); plus("Donja šina 1m", Math.ceil(k.span / 100), "kom");

@@ -11,7 +11,7 @@
 import { RAZMAK_UGLA } from "./plan.js";
 export const HVAT = { zazor: 3, visina: 5, prednja: 1.8, visecaIspod: 1, testera: 0.4, kosinaRavno: 0.5 };
 // pravi gola profili (mere korisnika 24.12.2026.): L ispod radne ploče 57 mm, U između fioka 74 mm, dubina useka 26 mm
-export const GOLA_PROFIL = { L: 5.7, U: 7.4, dubina: 2.6, sipka: 273 };
+export const GOLA_PROFIL = { L: 5.7, U: 7.4, dubina: 2.6, sipka: 400 };
 const D = 1.8;
 export const OTVARANJA = [["rucica", "Ručica"], ["push", "Push sistem"], ["golaAlu", "Gola sa U i L lajsnama"], ["golaDeko", "Gola sa deko lajsnama"], ["gero", "Gerovana vrata"]];
 // push sistem: samo maska ugradne mašine za sudove ima ručicu (kupac bira koju)
@@ -24,7 +24,7 @@ export const kosinaGera = () => Math.round((D - HVAT.kosinaRavno) * 100) / 100; 
 export const OPIS_KOSINE = { gore: "gornja ivica: 5 mm ravno, pa kosina 45° ka pozadi – traka i na ravnom delu i na kosini", dole: "donja ivica: 5 mm ravno, pa kosina 45° ka pozadi – traka i na ravnom delu i na kosini" };
 export function postaviHvat(p = {}) { const br = (v, d) => (Number(v) > 0 ? Number(v) : d);
     HVAT.zazor = br(p.golaZazor, 3); HVAT.visina = br(p.golaVisina, 5); HVAT.visecaIspod = br(p.visecaIspod, 1);
-    GOLA_PROFIL.L = br(p.profilL, 5.7); GOLA_PROFIL.U = br(p.profilU, 7.4); GOLA_PROFIL.dubina = br(p.profilDubina, 2.6); GOLA_PROFIL.sipka = br(p.profilSipka, 273); }
+    GOLA_PROFIL.L = br(p.profilL, 5.7); GOLA_PROFIL.U = br(p.profilU, 7.4); GOLA_PROFIL.dubina = br(p.profilDubina, 2.6); GOLA_PROFIL.sipka = br(p.profilSipka, 400); }
 export const dubinaUseka = () => D + HVAT.prednja;                      // 36 mm
 export const sirinaKomada = () => HVAT.visina + HVAT.testera + HVAT.prednja;   // 72 mm
 
@@ -100,11 +100,12 @@ export function useciStranice(e, visine, fuga) {
 }
 // gornja lajsna po zidu, u celini preko više korpusa; duža od table se nastavlja na spoju dva korpusa. Vraća [[od, do]] po x
 export function gornjeLajsne(z, najduza = aluBoja([z]) ? GOLA_PROFIL.sipka : 273) {
-    const l = [], red = z.donjiRed || [];
+    const l = [], red = z.donjiRed || [], ug = aluBoja([z]) ? RAZMAK_UGLA : 0;   // profil koji ide u ugao duži je za masku razmaka: i sa njom mora da stane u šipku
+    const uUglu = x => (z.pocetak || 0) > 0 && Math.abs(x - z.pocetak) < 0.5 || (z.krajUgla || 0) > 0 && Math.abs(x - (z.duzina - z.krajUgla)) < 0.5 ? ug : 0;
     red.forEach((e, i) => {
         if (!e.hvat || !e.hvat.top) return;
         const p = l[l.length - 1], a = e.x, b = e.x + e.sirina;
-        if (p && p.i === i - 1 && Math.abs(p.b - a) < 0.5 && b - p.a <= najduza) { p.b = b; p.i = i; } else l.push({ a, b, i });
+        if (p && p.i === i - 1 && Math.abs(p.b - a) < 0.5 && b - p.a + uUglu(p.a) + uUglu(b) <= najduza + 0.001) { p.b = b; p.i = i; } else l.push({ a, b, i });
     });
     // u uglu: preko maske razmaka, do linije korpusa susednog zida
     if (l.length && (z.pocetak || 0) > 0 && Math.abs(l[0].a - z.pocetak) < 0.5) l[0].a -= RAZMAK_UGLA;
@@ -113,3 +114,25 @@ export function gornjeLajsne(z, najduza = aluBoja([z]) ? GOLA_PROFIL.sipka : 273
 }
 // frontovi fioka iz jednog parčeta (drvo): visina celog komada = zbir + testera; opis rasecanja ide u krojnu listu
 export const komadFronta = visine => visine.reduce((s, h) => s + h, 0) + HVAT.testera * (visine.length - 1);
+
+// Gola profili se naplaćuju po celoj šipki (korisnik 24.12.2026.): 4 m i 3 m. Komadi (cm) se slažu u šipke tako da ukupna cena bude najmanja; po rezu 4 mm.
+// Vraća [{ duzina: 4 | 3, kol, rez: [[mm, …], …] }]
+export const SIPKE = [4, 3];
+export function sipkeProfila(komadi, cena4 = 4000, cena3 = 3000) {
+    const c4 = Number(cena4) > 0 ? Number(cena4) : 4000, c3 = Number(cena3) > 0 ? Number(cena3) : 3000, T = Math.round(HVAT.testera * 10), l = [];
+    for (const k of komadi) { let v = Math.round(k * 10); while (v > 4000) { l.push(4000); v -= 4000; } if (v > 0) l.push(v); }
+    if (!l.length) return [];
+    l.sort((a, b) => b - a);
+    const C = z => (z <= 3000 && c3 <= c4 ? c3 : c4), po = Math.min(c3 / 3000, c4 / 4000), donja = l.reduce((a, b) => a + b, 0) * po; let naj = null, najC = Infinity, koraka = 0;
+    const g = [], idi = (i, cena) => {                                 // najduži komad prvo; staje u otvorenu šipku ili otvara novu
+        if (cena >= najC - 0.001 || najC <= donja + 0.001 || koraka++ > 150000 && naj) return;
+        if (i === l.length) { najC = cena; naj = g.map(q => [...q.k]); return; }
+        const bilo = new Set(), red = g.map((q, n) => n).sort((a, b) => g[b].z - g[a].z);
+        for (const n of red) { const q = g[n], z = q.z + T + l[i]; if (z > 4000 || bilo.has(q.z)) continue; bilo.add(q.z); const pre = q.z; q.k.push(l[i]); q.z = z; idi(i + 1, cena - C(pre) + C(z)); q.k.pop(); q.z = pre; }
+        g.push({ z: l[i], k: [l[i]] }); idi(i + 1, cena + C(l[i])); g.pop();
+    };
+    idi(0, 0);
+    const zb = k => k.reduce((a, b) => a + b, 0) + T * (k.length - 1), u3 = k => zb(k) <= 3000 && c3 <= c4;
+    return SIPKE.map(d => { const rez = naj.filter(k => u3(k) === (d === 3)); return { duzina: d, kol: rez.length, rez }; }).filter(x => x.kol);
+}
+export const opisSipki = rez => " · seče se: " + rez.map(k => k.join(" + ")).join(" | ") + " mm";

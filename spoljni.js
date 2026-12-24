@@ -4,7 +4,7 @@
 import { OTPAD, zavrsiObracun, saDodatim, dodajDodatePloce, cenaTrake, pushKlizaci, BARSKI, sloziRadnu, opisSlozeneRadne } from "./obracun.js";
 import { deloviSlobodnih } from "./slobodan.js";
 import { HVAT, OPIS_KOSINE, GEROVANJE, sirinaKomada } from "./hvat.js";
-import { OP, golaArtikal, artikalRuciceMasine, brojSarki, snaleCokle, okovMontaze, primeniLed, BEZ_CENE, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
+import { OP, golaUOkov, artikalRuciceMasine, brojSarki, snaleCokle, okovMontaze, primeniLed, BEZ_CENE, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
 
 // ---------- Pravila prepoznavanja okova po nazivu dela (⚙ Podešavanja → Pravila okova) ----------
 export const PRAVILA_OSNOVNA = {
@@ -215,16 +215,16 @@ export const saKosinom = (delovi, o) => golaS(o) ? (delovi || []).map(d => { con
 // gola sa deko lajsnama: u modelu su dva komada (50 + 18), a kroji se jedan od 72 mm koji se raseca
 const golaZaKroj = delovi => (delovi || []).filter(d => !/^gola lajsna .*prednja 18/.test(norm(d.naziv))).map(d => { if (!/^gola lajsna/.test(norm(d.naziv)) || Math.abs(Math.min(d.duzina, d.sirina) - HVAT.visina) > 0.15) return d;
     const k = d.kant || {}, t = Object.values(k).find(Boolean), lezi = d.duzina >= d.sirina, mm = v => String(Math.round(v * 10)); return { ...d, ...(lezi ? { sirina: sirinaKomada() } : { duzina: sirinaKomada() }), kant: t ? (lezi ? { d1: t, d2: t } : { s1: t, s2: t }) : {}, koso: `raseca se po dužini na ${mm(HVAT.visina)} + ${mm(HVAT.prednja)} mm (testera ${mm(HVAT.testera)} mm)` }; });
-// dužina L i U profila (cm): iz modela ako su nacrtani, inače po širini donjih frontova i broju fioka
-export function metriProfila(delovi, izostavljeni = []) {
-    const L = v => [...(delovi || []), ...(izostavljeni || [])].filter(d => norm(d.naziv) === "gola profil " + v).reduce((a, d) => a + Math.max(d.duzina, d.sirina) * (d.kol || 1), 0), l = L("l"), u = L("u");
-    if (l || u) return { L: l, U: u };
-    const po = new Map(); let zl = 0, zu = 0;
+// komadi L i U profila (cm): iz modela ako su nacrtani, inače po širini donjih frontova i broju fioka
+export function komadiProfila(delovi, izostavljeni = []) {
+    const L = v => [...(delovi || []), ...(izostavljeni || [])].filter(d => norm(d.naziv) === "gola profil " + v).flatMap(d => Array(Math.round(d.kol || 1)).fill(Math.max(d.duzina, d.sirina))), l = L("l"), u = L("u");
+    if (l.length || u.length) return { L: l, U: u };
+    const po = new Map(); const zl = [], zu = [], put = (l, w, n) => { for (let i = 0; i < n; i++) l.push(w); };
     for (const d of delovi || []) { const ime = d.koren || d.element || "", q = po.get(ime) || { st: 0, f: 0, w: 0 }, n = norm(d.naziv); po.set(ime, q);
         if (/^(bocna )?stranica/.test(n) && !/fiok/.test(n)) q.st += d.kol; if (/garderob/.test(norm(ime)) && /^bocna$/.test(n)) (q.boc = q.boc || []).push(d); if (!jeFrontS(d) || mestoFronta(d) !== "dole" || /masin/.test(n) || /rern/.test(norm(d.element + " " + (d.koren || "")))) continue;
-        if (/fiok/.test(n)) { q.f += d.kol; q.h = Math.min(d.duzina, d.sirina); q.w = Math.max(q.w, sirinaFronta(d) + 0.3); } else zl += (sirinaFronta(d) + 0.3) * d.kol; }
+        if (/fiok/.test(n)) { q.f += d.kol; q.h = Math.min(d.duzina, d.sirina); q.w = Math.max(q.w, sirinaFronta(d) + 0.3); } else put(zl, sirinaFronta(d) + 0.3, d.kol); }
     for (const q of po.values()) if (q.f) { if (q.boc) q.st = q.boc.filter(d => { const v = Math.max(d.duzina, d.sirina), w = Math.min(d.duzina, d.sirina); return [v, w].some(m => [1, 2, 3, 4, 5].some(i => [0, 3.6].some(t => Math.abs(m + t - i * (q.h + 0.4)) < 0.15))); }).reduce((a, d) => a + d.kol, 0);   // garderober: samo korpus vidljivih fioka
-        const k = Math.max(1, Math.round(q.st / 2)), n = Math.round(q.f / k); zl += q.w * k; for (let i = 1; i < n; i++) if (i % 2 === 0 || i === n - 1) zu += q.w * k; }
+        const k = Math.max(1, Math.round(q.st / 2)), n = Math.round(q.f / k); put(zl, q.w, k); for (let i = 1; i < n; i++) if (i % 2 === 0 || i === n - 1) put(zu, q.w, k); }
     return { L: zl, U: zu };
 }
 // push klizač dobija samo onoliko fioka koliko ih ima vidljiv front na push (fioke iza vrata ostaju na običnim)
@@ -290,7 +290,7 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     // opcije projekta (⚙ Opcije): push umesto ručica, LED, aspirator, sudopera, pop-up šuko – pre ručnih izmena okova
     const opc = o.opcijeS || {}, postavi = (art, kol, jed = "kom") => { if (kol > 0) okov.set(art, { artikal: art, kol, jed }); else okov.delete(art); };
     okovOtvaranja(okov, izD, opc);
-    if (sistemS(opc) === "golaAlu") { const m = metriProfila(delovi, o.izostavljeni); for (const v of ["L", "U"]) if (m[v] > 0) { const a = golaArtikal(v, opc.golaBoja); okov.set(a, { artikal: a, kol: Math.ceil(m[v] - 1e-6) / 100, jed: "m" }); } }
+    if (sistemS(opc) === "golaAlu") golaUOkov(okov, komadiProfila(delovi, o.izostavljeni), opc.golaBoja, cene);
     if (opc.led === "ne") { postavi("LED traka (po m)", 0); postavi("LED profil (po m)", 0); }
     else if (Number(opc.led) > 0) { postavi("LED traka (po m)", Number(opc.led), "m"); postavi("LED profil (po m)", Number(opc.led), "m"); }
     const ledOpis = primeniLed(okov, { ...o, ledDaljinski: o.ledDaljinski || opc.ledDaljinski });   // kabal, napajanje (W), boja i upravljanje

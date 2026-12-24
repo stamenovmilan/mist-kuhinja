@@ -57,7 +57,7 @@ export function trakeDezena(d, cene = {}) {
 // lajsne i profili sistema otvaranja: isto za kuhinju i vidljive fioke garderobera
 export function lajsneSistema(lajsnaMat, aluMat) {
     const D = 1.8, US = dubinaUseka();
-    // alu gola profil (L ispod radne ploče, U između fioka): lim 2 mm, usek ga pokriva u celini; ne kroji se iz ploče, naplaćuje se u okovu po metru
+    // alu gola profil (L ispod radne ploče, U između fioka): lim 2 mm, usek ga pokriva u celini; ne kroji se iz ploče, naplaćuje se u okovu po celoj šipki
     const golaProfil = (vrsta, x0, x1, yF, zv) => { const M = mereGole({ hvat: { alu: true } }), v = M[vrsta], r2 = q => Math.round(q * 100) / 100, t = 0.2, y = yF - M.dub, d = (n, ...b) => ({ naziv: `gola profil ${vrsta}${n}`, mat: aluMat, box: [x0, x1, ...b].map(r2), kant: {}, pravac: "h", bezKroja: true });
         return [d("", y, y + t, zv - v, zv), d(" – donja ivica", y + t, yF, zv - v, zv - v + t), d(" – gornja ivica", y + t, yF, zv - t, zv)]; };
     // gola lajsna (18 × 50 pozadi + 18 × 18 ispred, dole): u krojnu listu ide jedan komad 72 mm koji se raseca; yF = prednja ivica korpusa, zv = gornja ivica

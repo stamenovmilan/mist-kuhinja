@@ -6,7 +6,7 @@ import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
 import { merilaObloge, NAZIV_OZ } from "./obloga.js";
-import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, primeniLed, postaviNajRadnu, BEZ_CENE, golaArtikal, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
+import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, primeniLed, postaviNajRadnu, BEZ_CENE, golaUOkov, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
 import { STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, vfMere, plociceIzaZida } from "./plan.js";
 
 import { HVAT, mereGole, kutijaGole, aluBoja, spustFronta, visinaVrata, razmaciFioka, gornjeLajsne, sirinaKomada, ispodDna, geroZid, GEROVANJE } from "./hvat.js";
@@ -255,12 +255,12 @@ export function obracunaj(plan, mat, cene, o = {}) {
         dekoKant += 2 * lajsnaM / 100;                                // PVC u dezenu po obe duže ivice
     }
     // Gola sa deko lajsnama: komad 72 mm (raseca se na 50 + 18), ABS na obe duže strane; gornja po zidu u celini, između fioka u širini korpusa; kosina fioke ispod rerne ima traku i na kosom delu
-    let golaM = 0, golaU = 0, gerovano = 0; const gero = geroZid(zidoviPlana), golaAlu = aluBoja(zidoviPlana);   // alu profili: L i U po metru u okovu, ne u ploči
-    for (const z of zidoviPlana) for (const [a, b] of gornjeLajsne(z)) golaM += b - a;
+    let golaM = 0, golaU = 0, gerovano = 0; const komL = [], komU = []; const gero = geroZid(zidoviPlana), golaAlu = aluBoja(zidoviPlana);   // alu profili: L i U u okovu (cele šipke), ne u ploči
+    for (const z of zidoviPlana) for (const [a, b] of gornjeLajsne(z)) { golaM += b - a; komL.push(b - a); }
     for (const e of plan.elementi) { if (!e.hvat) continue;
         if (e.hvat.rerna) { frontKant += (e.sirina - FUGA) / 100 * (e.kol || 1); if (gero) gerovano += e.kol || 1; continue; }
         if (gero && !e.deko && !e.maska) { let f = frontovi(e); if (e.slepoCm) f = f.slice(1, 2); for (const [a, , n] of f) { gerovano += n * (e.kol || 1); frontKant += a * n / 100 * (e.kol || 1); } }   // svaki gerovan front (vrata, fioka, maska mašine): 500 din i traka na kosini
-        if (e.drawerCount && !e.frontCount) golaU += razmaciFioka(e, Math.round(e.drawerCount), FUGA).filter((g, i) => i && g === HVAT.zazor && g !== FUGA).length * e.sirina * (e.kol || 1); }
+        if (e.drawerCount && !e.frontCount) { const n = razmaciFioka(e, Math.round(e.drawerCount), FUGA).filter((g, i) => i && g === HVAT.zazor && g !== FUGA).length * (e.kol || 1); golaU += n * e.sirina; for (let i = 0; i < n; i++) komU.push(e.sirina); } }
     const golaL = golaM; golaM = golaAlu ? 0 : golaM + golaU;
     const golaM2 = golaM * (gero ? HVAT.visina : sirinaKomada()) / 10000; if (golaM > 0) frontKant += (gero ? golaL + 2 * golaU : 2 * golaM) / 100;   // gero: gornja lajsna ima traku samo dole
     // Samostojeći frižider: samo dve deko maske sa strana (bez W908 stranica) i deko lajsna preko vrha
@@ -342,7 +342,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
         for (const x of l) if (x.kol > 0) { const r = okov.get(x.artikal) || { naziv: x.naziv || x.artikal, kol: 0, jed: x.jed }; r.kol += x.kol; okov.set(x.artikal, r); }
     }
     if (gerovano > 0) okov.set(GEROVANJE, { naziv: "Gerovanje frontova", kol: gerovano, jed: "kom" });
-    if (golaAlu) for (const [v, cm] of [["L", golaL], ["U", golaU]]) if (cm > 0) { const art = golaArtikal(v, golaAlu); okov.set(art, { naziv: art.replace(" (po m)", ""), kol: Math.ceil(cm - 1e-6) / 100, jed: "m" }); }
+    if (golaAlu) golaUOkov(okov, { L: komL, U: komU }, golaAlu, cene);
     if ((plan.opcije || {}).popupSuko) okov.set("Pop up šuko utičnica", { naziv: "Pop-up šuko utičnica u radnoj ploči", kol: 1, jed: "kom" });
     let dihtN = 0; if (o.deloviKuhinje) try { dihtN = dihtKom(o.deloviKuhinje(plan, mat)); } catch (e) { console.error(e); }
     if (!dihtN && donjaDuz > 0) dihtN = Math.ceil((donjaDuz + 120) / 400);   // bez nacrta: dužina + dve strane od 60 cm

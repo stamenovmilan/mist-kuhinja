@@ -38,7 +38,7 @@ export const ZAZORI_IZRADE = [
     ["profilL", "Visina L profila", 57, "Gola sistem sa U i L lajsnama"],
     ["profilU", "Visina U profila", 74, "Gola sistem sa U i L lajsnama"],
     ["profilDubina", "Dubina useka za profil", 26, "Gola sistem sa U i L lajsnama"],
-    ["profilSipka", "Najduži komad L profila", 2730, "Gola sistem sa U i L lajsnama"],
+    ["profilSipka", "Najduži komad L profila (šipka 4 m)", 4000, "Gola sistem sa U i L lajsnama"],
     ["golaZazor", "Kanal za prste iznad fronta (gola i gerovana vrata)", 30, "Gola sistem sa deko lajsnama"],
     ["golaVisina", "Visina useka i zadnje lajsne (i gerovana vrata)", 50, "Gola sistem sa deko lajsnama"],
     ["visecaIspod", "Viseća vrata ispod dna korpusa (gola i gerovana vrata)", 10, "Gola sistem sa deko lajsnama"],

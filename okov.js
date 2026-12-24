@@ -1,7 +1,7 @@
 // Okov po elementu – PRENETO IZ SketchUp dodatka (sketchup-dodatak/mist_elementi/dialog.html: ARTIKLI, okovOsnovni, okovElementa).
 // Od 2.7.0 pravila se vode OVDE (izbor korisnika 24.12.): ista za kuhinju, garderober, TV set i projekte iz SketchUp-a.
 // Opšta pravila (⚙ Pravila okova → Opšta pravila); visine u mm. Šarke po visini vrata; šnale: osnova za prvi metar cokle + po jedna za svaki sledeći (započeti) metar.
-import { nacinOkova, GEROVANJE } from "./hvat.js";
+import { nacinOkova, GEROVANJE, sipkeProfila, opisSipki } from "./hvat.js";
 export const GRUPE_OPSTIH = [
     ["Šarke", [["sarke2", 1000, "2 šarke: vrata do (mm)"], ["sarke3", 1600, "3 šarke: vrata do (mm)"], ["sarke4", 2200, "4 šarke: vrata do (mm), više = 5"], ["s164sarka", 4, "Šrafova 3,5×16 po šarki"]]],
     ["Cokla i nogice", [["snaleOsnova", 2, "Šnala po cokli (do 1 m)"], ["snalePoMetru", 1, "Šnala za svaki sledeći metar"], ["nogice", 4, "Nogica po korpusu"], ["nogiceSrednje", 2, "Dodatnih nogica: garderober i slepi ugao širi od 600 mm"], ["s418nogica", 4, "Šrafova 4×18 po nogici"]]],
@@ -177,8 +177,12 @@ export const LED_BOJE = [["", "nije izabrana"], ["3000", "topla bela 3000K"], ["
 export const LED_UPRAVLJANJE = [["prekidac", "običan prekidač"], ["daljinski", "daljinski"], ["pokret", "senzor pokreta"], ["vrata", "senzor na otvaranje vrata"]];
 const LED_ARTIKAL = { daljinski: "Daljinska kontrola LED", pokret: "Senzor pokreta za LED", vrata: "Senzor na vrata za LED" }, SNAGE = [20, 30, 40, 60, 75, 100, 150, 200, 250, 300], LED_T = "LED traka (po m)", LED_RGB = "LED traka RGB (po m)";
 export const artikalRuciceMasine = v => ARTIKLI["rucMas" + (v === "preko" ? "preko" : "ukopana")][0];
-export const golaArtikal = (vrsta, boja) => `Gola profil ${vrsta} ${boja === "crna" ? "crni" : "aluminijum"} (po m)`;
-export const BEZ_CENE = new Set([golaArtikal("L"), golaArtikal("U"), golaArtikal("L", "crna"), golaArtikal("U", "crna"), "Montaž kit", "Klizač vertikalne fioke", artikalRuciceMasine("ukopana"), artikalRuciceMasine("preko"), LED_RGB, "RGB kontroler sa daljinskim", LED_ARTIKAL.pokret, LED_ARTIKAL.vrata]);   // u cenovniku su sa 0 dok se cena ne upiše
+export const golaArtikal = (vrsta, boja, duzina = 4) => `Gola profil ${vrsta} ${boja === "crna" ? "crni" : "aluminijum"} ${duzina} m`;
+// L i U profili u okov: cele šipke od 4 i 3 m, sa planom sečenja; komadi u cm, isto za sve vrste projekata
+export function golaUOkov(okov, komadi, boja, cene = {}) {
+    for (const v of ["L", "U"]) for (const s of sipkeProfila(komadi[v] || [], cene[golaArtikal(v, boja, 4)], cene[golaArtikal(v, boja, 3)])) { const a = golaArtikal(v, boja, s.duzina); okov.set(a, { artikal: a, naziv: a, kol: s.kol, jed: "kom", dodatak: opisSipki(s.rez) }); }
+}
+export const BEZ_CENE = new Set(["Montaž kit", "Klizač vertikalne fioke", artikalRuciceMasine("ukopana"), artikalRuciceMasine("preko"), LED_RGB, "RGB kontroler sa daljinskim", LED_ARTIKAL.pokret, LED_ARTIKAL.vrata]);   // u cenovniku su sa 0 dok se cena ne upiše
 export const ledIzbor = o => { const l = o.ledO || {}; return { ...l, boja: l.boja || "", upravljanje: l.upravljanje || (o.ledDaljinski ? "daljinski" : "prekidac"), kol: Math.max(1, Math.round(Number(l.kol) || 1)) }; };
 // okov: Map artikal → { kol, jed, naziv? }. Dodaje kabal, napajanje i upravljanje uz LED traku; vraća { kupac, izrada } (tekst) ili null kad LED-a nema
 export function primeniLed(okov, o = {}) {
@@ -259,10 +263,10 @@ const NABAVKA = {
     "Vertikalna lajsna za vrata 2,7m": [GARD, "vertikalna lajsna (rukohvat) za klizno krilo, dužina 2,7 m", "2 po krilu", "boja"]
 };
 export function opisNabavke(x, nazivi = {}) {
-    const a = x.artikal || x.naziv || "", dod = String(x.dodatak || "").replace(/^ · /, ""), m = /^(Push k|K)lizač (\d+) mm/.exec(a), g = /^Gola profil (L|U) (.+) \(po m\)$/.exec(a), e = /^Dodatak za escajg K(\d+)/.exec(a);
+    const a = x.artikal || x.naziv || "", dod = String(x.dodatak || "").replace(/^ · /, ""), m = /^(Push k|K)lizač (\d+) mm/.exec(a), g = /^Gola profil (L|U) (\S+) (\d) m$/.exec(a), e = /^Dodatak za escajg K(\d+)/.exec(a);
     let [grupa, opis, gde, proveri] = NABAVKA[a] || (m ? [KLZ, m[1] === "K" ? `GTV klizač za fioku, dužina ${m[2]} mm, SA USPORIVAČEM (soft close), par = levi + desni` : `push klizač za fioku, dužina ${m[2]} mm, otvaranje na pritisak, bez ručke, par = levi + desni`, "fioka"]
         : a === "Klizač vertikalne fioke" ? [KLZ, "klizač za vertikalnu izvlačnu fioku", "2 na dnu i bočni na 100, 500, 900 … mm", "dužina prema dubini korpusa i nosivost"]
-        : g ? [SAR, `gola profil ${g[1]}, ${g[2]}, visina ${g[1] === "L" ? 57 : 74} mm, dubina 26 mm`, g[1] === "L" ? "ispod radne ploče" : "između dve fioke", "dužina šipke, završni čepovi i nosači"]
+        : g ? [SAR, `gola profil ${g[1]}, ${g[2]}, ŠIPKA ${g[3]} m, visina ${g[1] === "L" ? 57 : 74} mm, dubina 26 mm`, g[1] === "L" ? "ispod radne ploče" : "između dve fioke", "završni čepovi i nosači"]
         : e ? [KUH, `uložak za escajg za fioku korpusa ${e[1]} mm`, "fioka", "boja"] : ["Ostalo", "", "", "mere i model"]);
     if (typeof opis === "function") opis = opis(); const bez = /\(po m\)$/.test(a);
     if (/^LED traka \(/.test(a) && !dod) proveri = "boja svetla nije izabrana (3000 / 4000 / 6000 K), " + proveri;
