@@ -208,7 +208,7 @@ function glx() {
     } catch (e) { console.error(e); GLX = null; }
     return GLX;
 }
-const BOJE = { front: "#2F62BE", polica: "#24509F", ledja: "#1D4389", radna: "#3A6CC4", maska: "#2B59AE", korpus: "#24509F", ogledalo: "#bfd8e4", staklo: "#bfe0ea" };
+const BOJE = { front: "#2F62BE", polica: "#24509F", ledja: "#1D4389", radna: "#3A6CC4", maska: "#2B59AE", korpus: "#24509F", ogledalo: "#bfd8e4", staklo: "#bfe0ea", alu: "#c4c8cb", aluCrna: "#1e2022" };
 const bojaPloce = x => x.boja || BOJE[x.vrsta] || BOJE.korpus;
 const svetlaLin = x => !x.boja || tamnaBoja(x.boja);                       // svetle linije: tamni dezen ili plava ploča bez dezena
 const rgb = (h, a = 1) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).concat(a);
@@ -444,7 +444,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     function stanje() {
         const ok = S.g.ok; izborEl.value = S.g.id == null ? "" : S.g.id;
         for (const [g, b] of stavke) { const a = g === S.g; b.classList.toggle("aktivan", a); b.setAttribute("aria-selected", a); if (a && b.isConnected && stubac.clientHeight && (b.offsetTop < stubac.scrollTop || b.offsetTop + b.offsetHeight > stubac.scrollTop + stubac.clientHeight)) stubac.scrollTop = b.offsetTop - stubac.clientHeight / 2; }
-        opis.textContent = `${S.g.naziv}: širina ${mm1(ok[1] - ok[0])} × visina ${mm1(ok[5] - ok[4])} × dubina ${mm1(ok[3] - ok[2])} mm · ploča: ${S.g.ploce.length}`;
+        opis.textContent = `${S.g.naziv}: širina ${mm1(ok[1] - ok[0])} × visina ${mm1(ok[5] - ok[4])} × dubina ${mm1(ok[3] - ok[2])} mm · ploča: ${S.g.ploce.filter(x => !(x.src && x.src.bezKroja)).length}`;
         okl.forEach(b => b.classList.toggle("aktivan", S.okolina === b.dataset.v)); fr.classList.toggle("aktivan", S.frontovi); me.classList.toggle("aktivan", S.mere);
     }
     const omot = elem("div", { class: "p3 " + klasa },

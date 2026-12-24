@@ -17,6 +17,7 @@ module MiSt
   module Kuhinja
     OCL = "ladb_opencutlist".freeze      # OpenCutList: atributi materijala
     OCL_PLOCA = 2                         # tip materijala: ploča (sheet good)
+    OCL_OKOV = 5                          # tip materijala: okov (hardware)
     OCL_KANT = 4                          # tip materijala: kant (edge)
     PODESAVANJA = "MiSt_Kuhinja".freeze
     module_function
@@ -1394,6 +1395,10 @@ Nova verzija je učitana (restart nije potreban).")
       if kljuc.to_s == "staklo"                        # staklena vrata visećih: providno
         mat.color = Sketchup::Color.new(190, 215, 225)
         mat.alpha = 0.4
+      end
+      if d["tip"].to_s == "alu"                         # gola profil: okov po metru, ne ploča za krojenje
+        mat.set_attribute(OCL, "type", OCL_OKOV)
+        mat.color = Sketchup::Color.new(d["boja"].to_s) if d["boja"].to_s =~ /\A#\h{6}\z/
       end
       mat.set_attribute(OCL, "uuid", SecureRandom.uuid) if mat.get_attribute(OCL, "uuid").to_s.empty?
       mat.set_attribute("mist", "vrsta", "ploca")

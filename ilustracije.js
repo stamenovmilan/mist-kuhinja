@@ -123,8 +123,10 @@ const SLIKE = {
     rucice: v => pod + radnaSpreda(4, 56) + donjiSpreda(4, 28, da(v)) + donjiSpreda(32, 28, da(v)) + gornjiSpreda(4, 28, da(v)) + gornjiSpreda(32, 28, da(v)) + (da(v) ? "" : t(32, 19.5, "push", 6, ISTAK)),
     // sistem otvaranja (24.12.): presek gornje ivice donjeg korpusa – radna ploča, front, ono za šta se hvata
     otvaranje: v => { const tamno = "#3a2a17", bela = "#f4f1ea", pl = r(6, 6, 46, 6, RADNA, "#5d6167");
+        if (v === "golaAlu") return pl + p("M8 12 H30 V28 H38 V42 H8 Z", bela, IVICA, .9) + p("M38 13 H31 V27 H38 V25", "none", "#8d9499", 2.2) + r(39, 20, 6, 22) + p("M56 12 C54 15 50 15 42 16 M42 16 l4 -2.4 M42 16 l4 2.4", "none", ISTAK, 1.8);
         if (v === "golaDeko") return pl + p("M8 12 H26 V26 H38 V42 H8 Z", bela, IVICA, .9) + r(26, 12, 5, 14) + r(31, 21, 6, 5) + r(39, 20, 6, 22) + p("M56 12 C54 15 50 15 42 15 M42 15 l4 -2.4 M42 15 l4 2.4", "none", ISTAK, 1.8);
         return pl + r(8, 12, 29, 30, bela, IVICA) + r(39, 12.5, 6, 29.5) + (v === "push" ? r(27, 17, 10, 3.4, METAL, "#6d7178") + p("M59 19 H47 M47 19 l4 -2.6 M47 19 l4 2.6", "none", ISTAK, 1.8) : p("M45 18 h5 v9 h-5", "none", tamno, 2.2)); },
+    golaBoja: v => pod + r(8, 10, 48, 4, RADNA, "#5d6167") + r(10, 14, 44, 5, v === "crna" ? "#1e2022" : "#c4c8cb", "#6d7178") + r(10, 19, 21.5, 20) + r(32.5, 19, 21.5, 20),
     lajsnaPreko: v => pod + r(4, da(v) ? 15 : 18.5, 56, 2.5, RADNA, "#5d6167") + (da(v) ? r(4, 17.5, 56, 3.5, "#8a6636", IVICA) : r(4, 21, 18, 3, "#8a6636", IVICA) + r(42, 21, 18, 3, "#8a6636", IVICA)) + r(4, 24, 18, 15) + r(22, da(v) ? 21 : 21, 20, 18, "#cfd3d6", "#6d7178") + t(32, 32, "mašina", 5, "#333") + r(42, 24, 18, 15),
     led: v => pod + radnaSpreda(4, 56) + donjiSpreda(4, 28) + donjiSpreda(32, 28) + gornjiSpreda(4, 28) + gornjiSpreda(32, 28)
         + (v === "nema" || v === false || v === "false" ? "" : p("M8 14.5 l-3 6 M18 14.5 v6 M28 14.5 l2 6 M36 14.5 l-2 6 M46 14.5 v6 M56 14.5 l3 6", "none", SVETLO, 1.5))

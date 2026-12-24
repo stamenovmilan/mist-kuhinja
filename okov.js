@@ -165,7 +165,8 @@ export function okovMontaze(delovi) {
 export const LED_BOJE = [["", "nije izabrana"], ["3000", "topla bela 3000K"], ["4000", "neutralna bela 4000K"], ["6000", "hladna bela 6000K"], ["rgb", "RGB (menja boje)"], ["druga", "druga (upiši)"]];
 export const LED_UPRAVLJANJE = [["prekidac", "običan prekidač"], ["daljinski", "daljinski"], ["pokret", "senzor pokreta"], ["vrata", "senzor na otvaranje vrata"]];
 const LED_ARTIKAL = { daljinski: "Daljinska kontrola LED", pokret: "Senzor pokreta za LED", vrata: "Senzor na vrata za LED" }, SNAGE = [20, 30, 40, 60, 75, 100, 150, 200, 250, 300], LED_T = "LED traka (po m)", LED_RGB = "LED traka RGB (po m)";
-export const BEZ_CENE = new Set(["Montaž kit", LED_RGB, "RGB kontroler sa daljinskim", LED_ARTIKAL.pokret, LED_ARTIKAL.vrata]);   // u cenovniku su sa 0 dok se cena ne upiše
+export const golaArtikal = (vrsta, boja) => `Gola profil ${vrsta} ${boja === "crna" ? "crni" : "aluminijum"} (po m)`;
+export const BEZ_CENE = new Set([golaArtikal("L"), golaArtikal("U"), golaArtikal("L", "crna"), golaArtikal("U", "crna"), "Montaž kit", LED_RGB, "RGB kontroler sa daljinskim", LED_ARTIKAL.pokret, LED_ARTIKAL.vrata]);   // u cenovniku su sa 0 dok se cena ne upiše
 export const ledIzbor = o => { const l = o.ledO || {}; return { ...l, boja: l.boja || "", upravljanje: l.upravljanje || (o.ledDaljinski ? "daljinski" : "prekidac"), kol: Math.max(1, Math.round(Number(l.kol) || 1)) }; };
 // okov: Map artikal → { kol, jed, naziv? }. Dodaje kabal, napajanje i upravljanje uz LED traku; vraća { kupac, izrada } (tekst) ili null kad LED-a nema
 export function primeniLed(okov, o = {}) {

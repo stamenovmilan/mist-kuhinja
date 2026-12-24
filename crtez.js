@@ -10,7 +10,7 @@ import { visineFrontovaFioka, vrataFrizidera } from "./obracun.js";
 import { visineIzMera } from "./ilustracije.js";
 import { kanali, ispodDna, razmaciFioka, spustFronta } from "./hvat.js";
 const FUGA_C = 0.3, kanaliE = e => kanali(e, e.drawerCount && !e.frontCount && !e.rerna ? visineFrontovaFioka(e) : null, FUGA_C), nisaE = e => 59.5 + (e.nadRernom || 0);   // gola: kanal iznad fronta; niša rerne ispod lajsne
-const KANAL = k => (k.lajsna ? "rgba(20,18,16,.42)" : "#8f9397");
+const KANAL = k => (k.lajsna && k.alu ? (k.alu === "crna" ? "#1e2022" : "#b4b9bd") : k.lajsna ? "rgba(20,18,16,.42)" : "#8f9397");
 // granice frontova fioka (cm od vrha korpusa, sredina fuge 3 mm) i vrhovi frontova
 const graniceFioka = e => { const hs = visineFrontovaFioka(e), rz = razmaciFioka(e, hs.length, FUGA_C); let y = rz[0] || 0.15; const g = [], vrh = []; hs.forEach((h, i) => { vrh.push(y); y += h; if (i < hs.length - 1) { g.push(y + 0.15); y += rz[i + 1]; } }); return { hs, g, vrh }; };
 

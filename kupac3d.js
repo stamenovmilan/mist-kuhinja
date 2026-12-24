@@ -37,6 +37,7 @@ const slikaSjaja = () => platno2d(64, 256, (x, W, H) => {                  // to
     for (let i = 0; i < H; i++) { const t = i / H, a = Math.pow(1 - t, 1.8) * 0.8; const g = x.createLinearGradient(0, 0, W, 0); g.addColorStop(0, `rgba(255,226,170,${a})`); g.addColorStop(1, `rgba(255,226,170,${a})`); x.fillStyle = g; x.fillRect(0, i, W, 1); }
 });
 const MAT = {
+    alu: { boja: "#b9bdc0", metal: 0.35, sjaj: 0.55 }, aluCrna: { boja: "#202224", metal: 0.3, sjaj: 0.5 },
     zid: { boja: "#d8d2c8" }, pod: { slika: slikaPoda, vel: [160, 160], ponovi: true, sjaj: 0.22, pod: true }, plocice: { slika: slikaPlocica, vel: [30, 20], ponovi: true, sjaj: 0.45 },
     okvir: { boja: "#f7f7f5", sjaj: 0.3 }, dan: { boja: "#e8f2fb", svetli: 1.25 }, celik: { boja: "#e2e4e5", metal: 0.6, sjaj: 0.7 }, hrom: { boja: "#dfe2e5", metal: 1, sjaj: 1 },
     korito: { boja: "#a9adb1", metal: 0.45, sjaj: 0.5 }, crnoStaklo: { boja: "#0c0e11", sjaj: 1 }, tamno: { boja: "#1b1d20", sjaj: 0.4 }, rucka: { boja: "#26282b", metal: 0.35, sjaj: 0.7 }, lampa: { boja: "#fff3d8", svetli: 1.6 }, sjajLed: { slika: slikaSjaja, vel: [1, 1], svetli: 1.15, alfa: 0.99, kljuc: "sjajLed" },
@@ -204,7 +205,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
     // ---------- ploče ----------
     for (const x of podaci.ploce) {
         const m = [...x.mere].sort((a, b) => a - b), d = dezenZa(x), blok = m[0] > 8;
-        const mat = x.vrsta === "staklo" ? MAT.staklo : x.vrsta === "ogledalo" ? MAT.ogledalo : d ? dezenMat(d) : blok ? (/fri[zž]|rern|ma[sš]in|[sš]poret/i.test(x.naziv + " " + (lista.find(g => g.id === x.g) || {}).naziv) ? MAT.celik : MAT.uredjaj) : x.vrsta === "ledja" ? MAT.hdf : MAT.bez;
+        const mat = x.vrsta === "alu" ? MAT.alu : x.vrsta === "aluCrna" ? MAT.aluCrna : x.vrsta === "staklo" ? MAT.staklo : x.vrsta === "ogledalo" ? MAT.ogledalo : d ? dezenMat(d) : blok ? (/fri[zž]|rern|ma[sš]in|[sš]poret/i.test(x.naziv + " " + (lista.find(g => g.id === x.g) || {}).naziv) ? MAT.celik : MAT.uredjaj) : x.vrsta === "ledja" ? MAT.hdf : MAT.bez;
         const iv = x.iv || {}; let god = godPloce && godPloce(x);
         if (!god) { const gx = x.gx || (x.src && x.src.gx);   // god po crvenoj osi komada iz SketchUp-a (dodatak 1.46+): "s" = po kraćoj strani
             if (gx === "s" && iv.d1 && iv.d2) god = jed(zb(sredina(iv.d1), sredina(iv.d2), -1)); else if (iv.s1 && iv.s2) god = jed(zb(sredina(iv.s1), sredina(iv.s2), -1)); else { const A = (x.p && x.p[0]) || [], kr = gx === "s"; let naj = kr ? Infinity : 0; A.forEach((q, i) => { const w = zb(A[(i + 1) % A.length], q, -1), l = Math.hypot(...w); if (l > 0.01 && (kr ? l < naj : l > naj)) { naj = l; god = jed(w); } }); god = god || [0, 0, 1]; } }

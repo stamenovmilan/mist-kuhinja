@@ -6,10 +6,10 @@ import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
 import { merilaObloge, NAZIV_OZ } from "./obloga.js";
-import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, primeniLed, postaviNajRadnu, BEZ_CENE } from "./okov.js";
+import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, primeniLed, postaviNajRadnu, BEZ_CENE, golaArtikal } from "./okov.js";
 import { STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, vfMere, plociceIzaZida } from "./plan.js";
 
-import { HVAT, spustFronta, visinaVrata, razmaciFioka, gornjeLajsne, sirinaKomada, ispodDna } from "./hvat.js";
+import { HVAT, mereGole, kutijaGole, aluBoja, spustFronta, visinaVrata, razmaciFioka, gornjeLajsne, sirinaKomada, ispodDna } from "./hvat.js";
 
 export const KANT = { pvc: 100, abs: 200, abs242: 400, abs122: 220 };       // din po metru (kant + kantovanje)
 export const PREVOZ_DIN_KM = 60;
@@ -103,7 +103,7 @@ function delovi(e) {
     let ledja = [["leđa", W - 2 * KONSTR.lesonitManji, H - 2 * KONSTR.lesonitManji, 1]];
     // spoj slepog korpusa sa korpusom na drugom zidu: dupla rasponka 50 mm od dna do vrha – zadnja u dezenu korpusa (šrafi se između korpusa)
     // gornji slepi: umesto rasponki – ploča veličine bočne stranice + 2 cm (širina vrata), šrafi se između gornjeg slepog i susednog korpusa
-    if ((e.ugao || e.slepiUgao) && e.tip === "DONJI") k.push(["rasponka ugla (zadnja, vertikalno, dezen korpusa)", RAZMAK_UGLA, e.hvat ? H - HVAT.visina : H, 1]);
+    if ((e.ugao || e.slepiUgao) && e.tip === "DONJI") k.push(["rasponka ugla (zadnja, vertikalno, dezen korpusa)", RAZMAK_UGLA, e.hvat ? H - mereGole(e).L : H, 1]);
     if (e.tip === "GORNJI") {
         if (e.bojler) return { korpus: [["stranica", H, Dub, 2], ["vrh", unutra, Dub, 1]], ledja: [] };   // ormarić oko bojlera: bez leđa, dna i polica
         k.push(["stranica", H, Dub, 2], ["dno i vrh", unutra, Dub, 2]);
@@ -125,7 +125,7 @@ function delovi(e) {
         if (!e.rerna && e.drawerCount && !e.frontCount) visineFrontovaFioka(e).forEach((hf, i) => {
             // širina kutije = korpus − 36 mm (stranice) − 26 mm (klizači 2 × 13); dubina = dužina klizača;
             // prednja i zadnja idu celom širinom kutije, bočne stranice su između njih
-            const kf = kutijaFioke(i + 1, unutra - KLIZAC_ZAZOR, klizacFioke(e) / 10, visinaStraniceFioke(hf - (e.hvat && i === Math.round(e.drawerCount) - 1 ? 0.7 : 0)));   // gola: donja kutija 7 mm niža, da prođe ispod lajsne; način sklapanja i dno: Podešavanja izrade
+            const kf = kutijaFioke(i + 1, unutra - KLIZAC_ZAZOR, klizacFioke(e) / 10, visinaStraniceFioke(hf - kutijaGole(e, i, Math.round(e.drawerCount), FUGA).manje));   // gola: donja kutija 7 mm niža, da prođe ispod lajsne; način sklapanja i dno: Podešavanja izrade
             k.push(...kf.delovi); ledja.push(kf.dno);
         });
     }
@@ -255,11 +255,12 @@ export function obracunaj(plan, mat, cene, o = {}) {
         dekoKant += 2 * lajsnaM / 100;                                // PVC u dezenu po obe duže ivice
     }
     // Gola sa deko lajsnama: komad 72 mm (raseca se na 50 + 18), ABS na obe duže strane; gornja po zidu u celini, između fioka u širini korpusa; kosina fioke ispod rerne ima traku i na kosom delu
-    let golaM = 0;
+    let golaM = 0, golaU = 0; const golaAlu = aluBoja(zidoviPlana);   // alu profili: L i U po metru u okovu, ne u ploči
     for (const z of zidoviPlana) for (const [a, b] of gornjeLajsne(z)) golaM += b - a;
     for (const e of plan.elementi) { if (!e.hvat) continue;
         if (e.hvat.rerna) { frontKant += (e.sirina - FUGA) / 100 * (e.kol || 1); continue; }
-        if (e.drawerCount && !e.frontCount) golaM += razmaciFioka(e, Math.round(e.drawerCount), FUGA).filter((g, i) => i && g === HVAT.zazor && g !== FUGA).length * e.sirina * (e.kol || 1); }
+        if (e.drawerCount && !e.frontCount) golaU += razmaciFioka(e, Math.round(e.drawerCount), FUGA).filter((g, i) => i && g === HVAT.zazor && g !== FUGA).length * e.sirina * (e.kol || 1); }
+    const golaL = golaM; golaM = golaAlu ? 0 : golaM + golaU;
     const golaM2 = golaM * sirinaKomada() / 10000; if (golaM > 0) frontKant += 2 * golaM / 100;
     // Samostojeći frižider: samo dve deko maske sa strana (bez W908 stranica) i deko lajsna preko vrha
     const vrhK = vrhKuhinje();
@@ -339,6 +340,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
         l.push(...okovSlobodnih(slob, { push: o.rucice === false }).filter(x => x.artikal !== "Šnale za coklu"));   // šnale su već izbrojane gore, iz krojne liste
         for (const x of l) if (x.kol > 0) { const r = okov.get(x.artikal) || { naziv: x.naziv || x.artikal, kol: 0, jed: x.jed }; r.kol += x.kol; okov.set(x.artikal, r); }
     }
+    if (golaAlu) for (const [v, cm] of [["L", golaL], ["U", golaU]]) if (cm > 0) { const art = golaArtikal(v, golaAlu); okov.set(art, { naziv: art.replace(" (po m)", ""), kol: Math.ceil(cm - 1e-6) / 100, jed: "m" }); }
     const ledOpis = primeniLed(okov, o);                              // kabal, napajanje (W), boja i upravljanje
     // ručne izmene okova u projektu (🔩 Okov u koraku 6): ispravljena količina automatskog artikla (0 = bez njega) i dodatni artikli iz cenovnika
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }

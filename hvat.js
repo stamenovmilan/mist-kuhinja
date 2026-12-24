@@ -9,25 +9,32 @@
 import { RAZMAK_UGLA } from "./plan.js";
 export const HVAT = { zazor: 3, visina: 5, prednja: 1.8, visecaIspod: 1, testera: 0.4, kosinaRavno: 0.5 };
 // pravi gola profili (mere korisnika 24.12.2026.): L ispod radne ploče 57 mm, U između fioka 74 mm, dubina useka 26 mm
-export const GOLA_PROFIL = { L: 5.7, U: 7.4, dubina: 2.6 };
+export const GOLA_PROFIL = { L: 5.7, U: 7.4, dubina: 2.6, sipka: 273 };
 const D = 1.8;
-export const OTVARANJA = [["rucica", "Ručica"], ["push", "Push sistem"], ["golaDeko", "Gola sa deko lajsnama"]];
+export const OTVARANJA = [["rucica", "Ručica"], ["push", "Push sistem"], ["golaAlu", "Gola sa U i L lajsnama"], ["golaDeko", "Gola sa deko lajsnama"]];
+export const GOLA_BOJE = [["alu", "Aluminijum"], ["crna", "Crna"]];
 export const LAJSNA_TOP = "gola lajsna gornja", LAJSNA_FIOKE = "gola lajsna između fioka";
 export function postaviHvat(p = {}) { const br = (v, d) => (Number(v) > 0 ? Number(v) : d);
-    HVAT.zazor = br(p.golaZazor, 3); HVAT.visina = br(p.golaVisina, 5); HVAT.visecaIspod = br(p.visecaIspod, 1); }
+    HVAT.zazor = br(p.golaZazor, 3); HVAT.visina = br(p.golaVisina, 5); HVAT.visecaIspod = br(p.visecaIspod, 1);
+    GOLA_PROFIL.L = br(p.profilL, 5.7); GOLA_PROFIL.U = br(p.profilU, 7.4); GOLA_PROFIL.dubina = br(p.profilDubina, 2.6); GOLA_PROFIL.sipka = br(p.profilSipka, 273); }
 export const dubinaUseka = () => D + HVAT.prednja;                      // 36 mm
 export const sirinaKomada = () => HVAT.visina + HVAT.testera + HVAT.prednja;   // 72 mm
 
-const GOLE = new Set(["golaDeko"]);
+const GOLE = new Set(["golaDeko", "golaAlu"]);
 export const otvaranje = (o = {}) => o && o.rucice === false ? (GOLE.has(o.otvaranje) ? o.otvaranje : "push") : "rucica";
 export const jeGola = o => GOLE.has(otvaranje(o));
+// mere sistema: L = usek ispod radne ploče, U = usek između fioka, dub = dubina useka; preklop = koliko U ide iza donje ivice gornjeg fronta
+const mereSistema = s => s === "golaAlu" ? { L: GOLA_PROFIL.L, U: GOLA_PROFIL.U, dub: GOLA_PROFIL.dubina, preklop: Math.max(0, Math.round((GOLA_PROFIL.U - HVAT.zazor) * 50) / 100) } : { L: HVAT.visina, U: HVAT.visina, dub: dubinaUseka(), preklop: 0 };
+export const mereGole = e => mereSistema(e && e.hvat && e.hvat.alu ? "golaAlu" : "golaDeko");
+export const visinaLajsne = o => mereSistema(otvaranje(o)).L;
+export const aluBoja = zidovi => { for (const z of zidovi) for (const e of z.donjiRed || []) if (e.hvat) return e.hvat.alu || null; return null; };   // null = nije sistem sa alu profilima
 export const postaviOtvaranje = (o, v) => { o.otvaranje = v; o.rucice = v === "rucica"; return o; };
 // viša kuhinja: lajsna prelazi preko mašine / rerne, korpusi su viši za njenu visinu (izbor kupca)
-export const povisenje = o => (jeGola(o) && o.lajsnaPreko === true ? HVAT.visina : 0);
+export const povisenje = o => (jeGola(o) && o.lajsnaPreko === true ? visinaLajsne(o) : 0);
 
 // Upisuje sistem na elemente (posle rasporeda). e.hvat: front spušten, usek u stranici; e.hvat.top: iznad elementa ide lajsna
 export function oznaciHvat(zidovi, o) {
-    const gola = jeGola(o), preko = povisenje(o) > 0;
+    const gola = jeGola(o), preko = povisenje(o) > 0, alu = otvaranje(o) === "golaAlu" ? { alu: o.golaBoja === "crna" ? "crna" : "alu" } : {};
     for (const z of zidovi) {
         for (const e of [...z.donjiRed, ...z.gornjiRed]) { delete e.hvat; delete e.hvatG; delete e.hvatPush; delete e.nadRernom; }
         if (!gola) continue;
@@ -35,8 +42,8 @@ export function oznaciHvat(zidovi, o) {
         for (const e of z.donjiRed) {
             if (e.deko || e.samostojeca || (e.prazno && !e.maska)) continue;
             if (e.tip === "PLAKAR" || e.kolona || e.vertFioka) { e.hvatPush = true; continue; }
-            if (e.rerna) { e.hvat = { rerna: true, top: preko }; if (preko) e.nadRernom = HVAT.visina; }
-            else e.hvat = { top: !e.masina || preko };
+            if (e.rerna) { e.hvat = { rerna: true, top: preko, ...alu }; if (preko) e.nadRernom = povisenje(o); }
+            else e.hvat = { top: !e.masina || preko, ...alu };
         }
         for (const e of z.gornjiRed) {
             if (e.deko || e.otvoren || e.prazno) continue;
@@ -59,23 +66,30 @@ export function razmaciFioka(e, n, fuga) {
     for (let i = 1; i < n; i++) if (i % 2 === 0 || i === n - 1) r[i] = HVAT.zazor;
     return r;
 }
+// kutija fioke: donja je niža da prođe ispod lajsne; iznad U profila se kutija podiže jer profil ide iza donje ivice fronta
+export function kutijaGole(e, i, n, fuga) {
+    if (!e.hvat || e.hvat.rerna) return { digni: 0, manje: 0 };
+    if (i === n - 1) return { digni: 0, manje: 0.7 };
+    const p = mereGole(e).preklop, d = p > 0 && razmaciFioka(e, n, fuga)[i + 1] === HVAT.zazor ? Math.round(Math.max(0, p - 1.5) * 100) / 100 : 0;   // dno kutije je inače 20 mm iznad ivice fronta: ostaje 5 mm do profila
+    return { digni: d, manje: d };
+}
 // vidljivi kanali na nacrtu: [{ od, do, lajsna }] od vrha korpusa (cm); lajsna = false kad je prekinuta (vidi se mašina)
 export function kanali(e, visine, fuga) {
     if (!e.hvat) return [];
-    if (e.hvat.rerna) return e.hvat.top ? [{ od: 0, do: HVAT.visina, lajsna: true }] : [];
-    const k = [{ od: 0, do: HVAT.zazor, lajsna: e.hvat.top }];
-    if (visine && visine.length) { let y = 0; razmaciFioka(e, visine.length, fuga).forEach((g, i) => { if (i && g === HVAT.zazor && g !== fuga) k.push({ od: y, do: y + g, lajsna: true }); y += g + visine[i]; }); }
+    if (e.hvat.rerna) return e.hvat.top ? [{ od: 0, do: mereGole(e).L, lajsna: true, alu: e.hvat.alu }] : [];
+    const alu = e.hvat.alu, k = [{ od: 0, do: HVAT.zazor, lajsna: e.hvat.top, alu }];
+    if (visine && visine.length) { let y = 0; razmaciFioka(e, visine.length, fuga).forEach((g, i) => { if (i && g === HVAT.zazor && g !== fuga) k.push({ od: y, do: y + g, lajsna: true, alu }); y += g + visine[i]; }); }
     return k;
 }
-// useci u stranici donjeg korpusa: [{ od, do }] visine od VRHA korpusa (cm); dubina: dubinaUseka()
+// useci u stranici donjeg korpusa: [{ od, do }] visine od VRHA korpusa (cm); dubina: mereGole(e).dub
 export function useciStranice(e, visine, fuga) {
     if (!e.hvat || e.masina || e.maska) return [];
-    const u = e.hvat.top ? [{ od: 0, do: HVAT.visina, gornja: true }] : [];
-    if (visine && visine.length) { let y = 0; razmaciFioka(e, visine.length, fuga).forEach((g, i) => { if (i && g === HVAT.zazor && g !== fuga) u.push({ od: y, do: y + HVAT.visina, fioka: i + 1 }); y += g + visine[i]; }); }
+    const M = mereGole(e), u = e.hvat.top ? [{ od: 0, do: M.L, gornja: true }] : [];
+    if (visine && visine.length) { let y = 0; razmaciFioka(e, visine.length, fuga).forEach((g, i) => { if (i && g === HVAT.zazor && g !== fuga) u.push({ od: y - M.preklop, do: y - M.preklop + M.U, fioka: i + 1 }); y += g + visine[i]; }); }
     return u;
 }
 // gornja lajsna po zidu, u celini preko više korpusa; duža od table se nastavlja na spoju dva korpusa. Vraća [[od, do]] po x
-export function gornjeLajsne(z, najduza = 273) {
+export function gornjeLajsne(z, najduza = aluBoja([z]) ? GOLA_PROFIL.sipka : 273) {
     const l = [], red = z.donjiRed || [];
     red.forEach((e, i) => {
         if (!e.hvat || !e.hvat.top) return;
