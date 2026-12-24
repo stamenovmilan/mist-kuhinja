@@ -324,7 +324,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
 
     // Okov po pravilima iz SketchUp dodatka i aplikacije
     const okov = new Map(), okovPush = new Map(), gola = plan.elementi.some(e => e.hvat || e.hvatG || e.hvatPush);
-    for (const e of razlozi(plan.elementi).filter(x => !x.deko)) for (const s of okovOsnovni({ ...e, klizac: klizacFioke(e), sarki: sarkiElementa(e) })) {   // klizač po dubini korpusa
+    for (const e of razlozi(plan.elementi).filter(x => !x.deko).map(x => x.vrataPoVisini && !x.kolona && Number(x.frontCount) ? { ...x, frontCount: frontovi(x).reduce((n, q) => n + q[2], 0) } : x)) for (const s of okovOsnovni({ ...e, klizac: klizacFioke(e), sarki: sarkiElementa(e) })) {   // klizač po dubini korpusa; ugradni frižider: stvaran broj vrata (uz boksove ih je troje)
         const kljuc = s.artikal;
         const u = gola && e.hvatPush ? okovPush : okov, r = u.get(kljuc) || { naziv: s.naziv, kol: 0, jed: s.jedinica };
         r.kol += s.kol; u.set(kljuc, r);

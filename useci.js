@@ -12,6 +12,21 @@ export function stranicePoObliku(model) {
     }
     return [...m.values()].map((q, i) => ({ ...q, oznaka: "S" + (i + 1) }));
 }
+// projekat iz SketchUp-a: stranice sa usecima i gerovani frontovi iz skice (p3 u cm, z = visina); kosina(naziv, element, mere) → "gore" | "dole" | null
+export function modelIzSkice(p3, g3, kosina, kant = () => ({})) {
+    const el = new Map(), r1 = v => Math.round(v * 100) / 100;
+    for (const x of p3 || []) {
+        const naziv = String(x.k).split("|").slice(0, -3).join("|").replace(/¦.*$/, ""), element = String((g3 || {})[x.g] || ""), t = (x.p || []).flat(); if (!t.length) continue;
+        const d = { naziv, mat: x.mat || "", kant: kant(x) || {} }, zz = t.map(q => q[2]), z0 = Math.min(...zz), z1 = Math.max(...zz), osa = Math.max(...t.map(q => q[0])) - Math.min(...t.map(q => q[0])) >= Math.max(...t.map(q => q[1])) - Math.min(...t.map(q => q[1])) ? 0 : 1, hh = t.map(q => q[osa]), h0 = Math.min(...hh), h1 = Math.max(...hh);
+        if (/stranica/i.test(naziv) && !/fiok/i.test(naziv) && x.p[0].length > 4) {
+            const un = x.p[0].filter(q => q[osa] > h0 + 0.3 && q[osa] < h1 - 0.3).sort((a, b) => a[2] - b[2]); if (!un.length || un.length % 2) continue;
+            const desno = h1 - un[0][osa] < un[0][osa] - h0, dub = q => (desno ? h1 - q[osa] : q[osa] - h0); if (un.some(q => Math.abs(dub(q) - dub(un[0])) > 0.05)) continue;
+            d.box = [0, 1.8, 0, h1 - h0, z0, z1].map(r1); d.useci = []; for (let i = 0; i < un.length; i += 2) d.useci.push({ z0: r1(un[i][2]), z1: r1(un[i + 1][2]), dub: r1(dub(un[0])) });
+        } else { const k = kosina(naziv, element, x.m || [], x.g); if (!k) continue; d.box = [0, h1 - h0, 0, 1.8, z0, z1].map(r1); d.kosina = k; d.kosinaMera = 1.3; }
+        const e = el.get(x.g) || { naziv: element.replace(/^mist\s*[–-]?\s*/i, "") || "element", delovi: [] }; e.delovi.push(d); el.set(x.g, e);
+    }
+    return { materijali: {}, elementi: [...el.values()] };
+}
 // obris u mm, x od zadnje ivice ka prednjoj, y od donje ivice
 export function obrisStranice(q) {
     const t = [[0, 0], [q.S, 0]];
