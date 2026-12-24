@@ -63,6 +63,8 @@ export function postaviMere(o = {}) {
     STANDARD.boksCrevoStrana = ["levo", "desno"].includes(o.boksCrevoStrana) ? o.boksCrevoStrana : "kraj";   // plići boksevi od aspiratora ka levom / desnom kraju zida (kraj = bliži kraj)
     STANDARD.gornjiDubina = ogranici(o.gornjiDubina, 30, 40, ERGONOMIJA.gornjiDubina);
     STANDARD.donjiDubina = ogranici(o.donjiDubina, 30, 70, 56);              // dubina donjeg reda (ceo red), standard 560 mm
+    STANDARD.umanjenje = Math.min(ogranici(o.umanjenjeDubine, 0, 20, 0), STANDARD.donjiDubina - 30);   // plići donji korpusi (cm): front i radna ploča ostaju, prazan prostor je iza korpusa (izbor korisnika 24.12.)
+    STANDARD.lesonitSvi = o.lesonitLedja === "svi";                        // lesonit na leđima svih donjih korpusa, i kod sudopere, rerne i instalacija
     STANDARD.dubineZidova = Object.fromEntries(Object.entries(o.dubineZidova || {}).filter(([, v]) => Number(v) >= 30 && Number(v) <= 70).map(([z, v]) => [z, Number(v)]));   // uža strana L/П: dubina radne ploče po zidu (npr. { B: 45 })
     // pločice od poda: donji red (korpusi, radna, cokla, donje maske) odmaknut od zida za debljinu pločica; gornji i visoki uz goli zid
     STANDARD.plociceIza = o.plociceOdPoda && Number(o.plociceDebljina) > 0 ? Math.round(Number(o.plociceDebljina) * 10) / 10 : 0;
@@ -447,7 +449,7 @@ export function stubElement(vVis, rerna, mikro, sirina = 60, izmene = null) {
     const h3 = r(Math.max(30, vVis - h1 - h2));
     const fk = iz.stubFiokar || "C";                                                                 // fiokar u stubu: A 150+150+150+duboka, B 150+150+duboka, C 150+150+2 duboke
     const sta = lista.map(x => x[1]).join(" + ") || "niše";
-    const sacuvane = Object.fromEntries(["stubDonjiH", "stubGornjiH", "stubMikroNisa", "stubFiokar", "dubinaRucna", "stubDonji", "vfSklop"].filter(k => iz[k] != null && iz[k] !== "").map(k => [k, iz[k]]));
+    const sacuvane = Object.fromEntries(["stubDonjiH", "stubGornjiH", "stubMikroNisa", "stubFiokar", "dubinaRucna", "stubDonji", "vfSklop", "frontKomad"].filter(k => iz[k] != null && iz[k] !== "").map(k => [k, iz[k]]));
     const vfW = iz.vfSklop ? Number(iz.vfSklop.W) || 0 : 0, vrataD = iz.stubDonji === "vrata";   // sklop sa vertikalnom fiokom: stub 600 + fioka; donji korpus: fiokar ili 2 vrata (1 polica)
     return element({ naziv: `Stub ${sirina} (${sta})` + (vfW ? ` + vertikalna fioka ${Math.round(vfW * 10)}` : ""), vrsta: "Stub", tip: "PLAKAR", kolona: true, sirina: r(sirina + vfW), visina: r(h1 + h2 + h3), frontCount: 2, shelfCount: 3, drawerCount: 0, ...sacuvane,
         ...(iz.dubinaRucna > 20 ? { dubina: iz.dubinaRucna } : {}),
@@ -556,7 +558,7 @@ export const zoneZida = (o, k) => (o && o.zone && o.zone[k]) || [];
 // od poda, visina i dubina korpusa (y0: prednja strana lesonita, mereno od golog zida)
 function telo(e, z) {
     const gornji = e.tip === "GORNJI", Dub = e.dubina || (gornji ? STANDARD.gornjiDubina : STANDARD.donjiDubina), DZ = korpusDubinaZida(z.kljuc), T = gornji || e.tip === "PLAKAR" ? 0 : plociceIzaZida(z.kljuc);
-    const odmak = e.tip === "PLAKAR" ? odmakDoMaske(Dub) + (e.vrataPoVisini ? plociceFrizZida(z.kljuc) : 0) : e.iznadFrizidera && Dub <= 58.5 ? odmakDoMaske(Dub) + plociceFrizZida(z.kljuc) : e.tip === "DONJI" && (e.rerna || e.stub) && Dub < DZ ? DZ - Dub : e.odZida || 0;
+    const odmak = e.tip === "PLAKAR" ? odmakDoMaske(Dub) + (e.vrataPoVisini ? plociceFrizZida(z.kljuc) : 0) : e.iznadFrizidera && Dub <= 58.5 ? odmakDoMaske(Dub) + plociceFrizZida(z.kljuc) : e.tip === "DONJI" && (e.rerna || e.stub || e.umanjen) && Dub < DZ ? DZ - Dub : e.odZida || 0;
     const z0 = gornji ? (e.zOd ?? gornjiDno()) : STANDARD.nogice; return { z0, z1: z0 + e.visina, y0: 0.3 + odmak + T, y1: 0.3 + odmak + T + Dub };
 }
 const imaTelo = e => e && !e.deko && !e.prazno && !e.masina && !e.vertFioka && ["DONJI", "GORNJI", "PLAKAR"].includes(e.tip);
@@ -752,7 +754,7 @@ function primeniZone(zidovi, o) {
         const ime = `${vise ? z.kljuc : ""}${sl}${brojni.indexOf(e) + 1}`, t = telo(e, z), a = e.x, b = e.x + e.sirina, ima = (q, x1, x2, z1, z2, y0, y1) => q.x1 < x2 - 0.01 && q.x2 > x1 + 0.01 && q.y1 < z2 - 0.01 && q.y2 > z1 + 0.01 && STUPA(q, y0, y1), kaz = q => `${q.ime} ${q.o}`;
         const losa = (tekst, q) => { e.uZoni = true; out.push(`${ime} (${e.naziv}): ${tekst} ${kaz(q)}.`); };
         for (const q of l.filter(q => q.st)) for (const [x, s] of [[a, "leva"], [b - ZD, "desna"]]) if (ima(q, x, x + ZD, t.z0, e.kos ? t.z0 + (s === "leva" ? e.kos.l : e.kos.d) : t.z1, t.y0, t.y1)) { losa(`${s} stranica je u crvenoj zoni –`, q); }
-        const bezLedja = e.instalacija || e.bojler || e.hasSink || e.rerna;
+        const bezLedja = e.instalacija || e.bojler || !STANDARD.lesonitSvi && (e.hasSink || e.rerna);
         for (const q of l.filter(q => ima(q, a, b, t.z0, t.z1, t.y0 - 0.3, t.y0) && !bezLedja)) {
             if (q.le === "otvor") (e.otvori = e.otvori || []).push({ o: q.o, ime: q.ime, x1: r1(Math.max(q.x1, a) - a), x2: r1(Math.min(q.x2, b) - a), y1: r1(Math.max(q.y1, t.z0) - t.z0), y2: r1(Math.min(q.y2, t.z1) - t.z0) });
             else if (q.le === "ne" && q.tip !== "bojler") losa("korpus sa leđima ovde ne može, iza je", q);
@@ -776,6 +778,8 @@ function primeniZone(zidovi, o) {
 function zavrsi(zidovi, o, rucno) {
     for (const z of zidovi) z.donjiRed.forEach(e => { if (e.tip === "DONJI" || e.tip === "PLAKAR") e.kanta = !!(o.kanta && e.hasSink); });   // ugradna kanta za đubre (izbor korisnika): u korpusu sudopere → okov
     for (const z of zidovi) { const dk = korpusDubinaZida(z.kljuc); if (dk < STANDARD.donjiDubina) z.donjiRed.forEach(e => { if (!e.kolona && e.tip !== "PLAKAR" && !e.visoki && !e.vertFioka && (e.dubina || STANDARD.donjiDubina) > dk) e.dubina = dk; }); }   // uža strana: plići korpusi tog zida
+    for (const z of zidovi) for (const e of z.donjiRed) { delete e.umanjen; if (!(STANDARD.umanjenje > 0) || e.tip !== "DONJI" || e.kolona || e.stub || e.masina || e.prazno || e.deko || e.vertFioka) continue;
+        const d = Math.max(30, r1(korpusDubinaZida(z.kljuc) - STANDARD.umanjenje)); e.umanjen = true; if (!e.dubinaRucna && (e.dubina || STANDARD.donjiDubina) > d) e.dubina = d; }   // ručno upisana dubina ostaje, front je u ravni sa ostalima
     const L = zidovi.length > 1;
     const bz = o.bokseviZid && o.bokseviZid !== "svi" ? [o.bokseviZid] : Array.isArray(o.bokseviZidovi) && o.bokseviZidovi.length ? o.bokseviZidovi : null;   // izbor u ⚙ Raspored ima prednost nad merama
     const imaBoks = z => !!z && STANDARD.boksevi && (!bz || bz.includes(z.kljuc));   // boksevi samo na izabranim zidovima
@@ -800,7 +804,7 @@ function zavrsi(zidovi, o, rucno) {
         z.bezB = !imaBoks(z); z.vrhVisecih = z.bezB && STANDARD.boksevi && !z.viseciNizi ? vrhKuhinje() : 0;
         // instalacija iza korpusa (automatski): sudopera, rerna i korpusi iza kojih su po merama voda ili struja → bez lesonita, treća rasponka dole pozadi
         const tacke = (o.instalacije || []).filter(t => t && t.zid === z.kljuc && t.x != null && !zoneZida(o, z.kljuc).some(q => q.x1 <= t.x && q.x2 >= t.x)).map(t => t.x);   // izmereno u MIST Merenju: običan korpus zadržava lesonit, sa otvorom po meri
-        z.donjiRed.forEach(e => { if (!e.prazno && e.tip === "DONJI" && !e.masina) e.instalacija = !!(e.hasSink || e.rerna || tacke.some(x => x >= e.x && x <= e.x + e.sirina)); });
+        z.donjiRed.forEach(e => { if (!e.prazno && e.tip === "DONJI" && !e.masina) e.instalacija = !STANDARD.lesonitSvi && !!(e.hasSink || e.rerna || tacke.some(x => x >= e.x && x <= e.x + e.sirina)); });
         napraviGornji(z, o);
         zameniGornje(z, o, imaBoks(z));                                  // viseći zamenjen otvorenom policom, staklenim vratima ili praznim mestom
         // gornje bočne deko maske: iznad svake donje (niske) deko maske, kad ima gornjih – visine gornjeg + 18 mm (do vrha položene deko lajsne)

@@ -1076,14 +1076,18 @@ const majstor = () => podesavanja().majstor || {};
 const otvoreneGrupe = new Set(["kant"]); const IMA_SLIKU = new Map([["fuga", "Fuga frontova"], ["slepiZazor", "Slepi ugao"], ["ugaoRazmak", "Deko maska u uglu"], ["zidRazmak", "Od zida"], ["plafonRazmak", "Od plafona"], ["maskaDubina", "Dubina maske"], ["lajsnaSirina", "Širina lajsne"]]);   // mere sa slikom: kratak naziv
 let crtezKant = "donji", plocaKant = null;   // plocaKant: ploča otvorena za izbor kantova
 // mera: jedno standardno dugme (mm) i pored polje za drugu meru; dodatno: izbori koji nisu mera („do plafona“). Vrednosti su u cm.
-function standardIliUnos({ naslov, kljuc, std, sada, min, max, upisi, dodatno = [], atr = (k, v) => ({ "data-mk": k, "data-mv": String(v) }), slika = null }) {
+function standardIliUnos({ naslov, kljuc, std, stdTekst = null, sada, min, max, upisi, dodatno = [], atr = (k, v) => ({ "data-mk": k, "data-mv": String(v) }), slika = null }) {
     const jeStd = Number(sada) === std, druga = !jeStd && !dodatno.some(([v]) => String(v) === String(sada)) && Number(sada) > 0;
     const dugme = (v, t, akt) => h("button", { class: "cip" + (akt ? " aktivan" : ""), type: "button", ...atr(kljuc, v), onclick: () => upisi(v) }, slika ? ilu(slika, v, { oblik: "ravna" }) : null, t);
-    return h("div", { class: "rg-izbor" }, h("span", { class: "sitno" }, naslov), h("div", { class: "cipovi" }, dugme(std, `${Math.round(std * 10)} mm`, jeStd),
+    return h("div", { class: "rg-izbor" }, h("span", { class: "sitno" }, naslov), h("div", { class: "cipovi" }, dugme(std, stdTekst || `${Math.round(std * 10)} mm`, jeStd),
         h("label", { class: "jedinica unos-mere" + (druga ? " aktivan" : "") }, h("input", { type: "number", inputmode: "numeric", min: min * 10, max: max * 10, step: "1", placeholder: "druga mera", "aria-label": `${naslov} – druga mera`, "data-unos": kljuc, value: druga ? Math.round(Number(sada) * 10) : "",
             onchange: e => { const v = Number(e.target.value); if (e.target.value === "") { if (druga) upisi(std); return; } if (!(v >= min * 10 && v <= max * 10)) { e.target.value = druga ? Math.round(Number(sada) * 10) : ""; poruka(`${naslov}: dozvoljeno je od ${min * 10} do ${max * 10} mm.`); return; } upisi(v / 10); } }), h("span", {}, "mm")),
         ...dodatno.map(([v, t]) => dugme(v, t, String(sada) === String(v)))));
 }
+// plići donji korpusi i lesonit na leđima: isti izbor u 🔧 Podešavanjima majstora, na strani podešavanja nove kuhinje i u ⚙ Raspored (24.12.)
+const LESONIT_LEDJA = [["standard", "osim kod sudopere, rerne i instalacija"], ["svi", "na svim"]];
+const unosUmanjenja = (sada, upisi, dubina, atr) => h("div", {}, standardIliUnos({ naslov: "Umanji dubinu donjeg korpusa za", kljuc: "umanjenjeDubine", std: 0, stdTekst: "bez umanjenja", sada: Number(sada) || 0, min: 1, max: 20, slika: "umanjenje", upisi, ...(atr ? { atr } : {}) }),
+    Number(sada) > 0 ? h("p", { class: "sitno" }, `Korpus ${Math.round((dubina - Math.min(Number(sada), dubina - 30)) * 10)} mm, iza njega prazno ${Math.round(Math.min(Number(sada), dubina - 30) * 10)} mm. Front i radna ploča ostaju na svom mestu.`) : null);
 // Računar (24.12.): na svakom koraku crtež levo, uputstva i podešavanja desno. Na telefonu vraća null i sve ostaje jedno ispod drugog.
 const crtezLevo = (...deca) => SIROKO.matches ? h("div", { class: "crtez-levo" }, ...bez(...deca)) : null;
 const slikaLevo = html => { const e = crtezLevo(); if (e) e.innerHTML = html; return e; };
@@ -1131,8 +1135,10 @@ function podesavanjaMajstora(levo = null) {
         grupa("zazori", "📏 Zazori i slepi ugao", `fuga ${String(iz.fuga).replace(".", ",")} · slepi ugao ${iz.slepiZazor} mm`, "sve",
             zazori("fuga", "slepiZazor", "zidRazmak", "plafonRazmak"),
             jos("zazori", zazori("ugaoRazmak", "prozorRazmak", "stubRazmak", "rasponka", "policaUza", "policaKraca", "klizacZazor", "fiokaNiza", "lesonitManji", "lesonit")));
-        grupa("mere", "📐 Dubine, visine i police", `korpus ${dubK} · radna ${s.radnaVisina * 10} mm`, "Za nove kuhinje",
+        grupa("mere", "📐 Dubine, visine i police", `korpus ${dubK - (Number(M.umanjenjeDubine) || 0) * 10} · radna ${s.radnaVisina * 10} mm`, "Za nove kuhinje",
             standardIliUnos({ naslov: "Dubina donjeg korpusa", kljuc: "dubinaKorpusa", std: 56, sada: dubK / 10, min: 36, max: 66, upisi: v => uM("radnaDubina", Math.round((v + 4) * 10) / 10) }),
+            unosUmanjenja(M.umanjenjeDubine, v => uM("umanjenjeDubine", v), dubK / 10),
+            red("Lesonit na leđima donjih korpusa", "lesonitLedja", LESONIT_LEDJA, M.lesonitLedja || "standard", v => uM("lesonitLedja", v)),
             standardIliUnos({ naslov: "Visina radne ploče", kljuc: "radnaVisina", std: 85, sada: s.radnaVisina, min: 80, max: 100, upisi: v => izmeni(q => { q.radnaVisina = v; q.majstor = { ...(q.majstor || {}), radnaVisina: v }; }) }),
             standardIliUnos({ naslov: "Razmak radna – viseći", kljuc: "razmak", std: 60, sada: s.razmak, min: 30, max: 100, upisi: v => uS("razmak", v) }),
             standardIliUnos({ naslov: "Visina visećih", kljuc: "gornjiVisina", std: 72, sada: M.gornjiVisina ?? 72, min: 40, max: 130, dodatno: [["plafon", "do plafona"]], slika: "gornjiVisina", upisi: v => izmeni(q => { q.gornjiVisina = v; q.majstor = { ...(q.majstor || {}), gornjiVisina: v }; }) }),
@@ -1170,10 +1176,10 @@ function podesavanjaMajstora(levo = null) {
 }
 const otvoriPodesavanjaMajstora = () => { const levo = crtezLevo(), maj = podesavanjaMajstora(levo), l = otvoriList("🔧 Podešavanja majstora", levo ? h("div", { class: "list-dve" }, levo, maj) : maj); if (levo) l.classList.add("list-siroka"); return l; };
 // početne opcije nove kuhinje i dezen korpusa po podešavanjima majstora
-const opcijeNove = s => { const M = s.majstor || {}; return { radnaVisina: s.radnaVisina, razmak: s.razmak, gornjiVisina: s.gornjiVisina, policeGornji: s.policeGornji, ...(M.gornjiDubina ? { gornjiDubina: M.gornjiDubina, ...(M.gornjiDubina === 35 ? { gornjiDubinaRucno: true } : {}) } : {}), ...(M.policeDonji != null ? { policeDonji: M.policeDonji } : {}) }; };
+const opcijeNove = s => { const M = s.majstor || {}; return { radnaVisina: s.radnaVisina, razmak: s.razmak, gornjiVisina: s.gornjiVisina, policeGornji: s.policeGornji, ...(M.gornjiDubina ? { gornjiDubina: M.gornjiDubina, ...(M.gornjiDubina === 35 ? { gornjiDubinaRucno: true } : {}) } : {}), ...(M.policeDonji != null ? { policeDonji: M.policeDonji } : {}), ...(M.umanjenjeDubine ? { umanjenjeDubine: M.umanjenjeDubine } : {}), ...(M.lesonitLedja ? { lesonitLedja: M.lesonitLedja } : {}) }; };
 const dezenKorpusaNov = () => { const d = majstor().dezenKorpusa; return d ? { korpus: { s: d.s, m: d.m } } : {}; };
 // izbori majstora → pitanja nove kuhinje; dok kuhinja nije napravljena prate podešavanja, a ono što je u projektu izabrano drugačije ostaje
-const MAJSTOR_MERE = ["otvaranje", "golaBoja", "rucicaMasine", "lajsnaPreko", "frizider", "kuvanje", "mikrotalasna", "zica", "popupSuko", "kanta", "masina", "masinaTip", "boksevi", "radnaDubina", "radnaVisina"], MAJSTOR_DODATNO = ["kantDonjih", "zavrsnaMaska", "gornji", "gornjiVisina", "gornjiDubina", "policeGornji", "policeDonji", "aspirator", "led", "visokar", "ploca", "plocaTip"];
+const MAJSTOR_MERE = ["otvaranje", "golaBoja", "rucicaMasine", "lajsnaPreko", "frizider", "kuvanje", "mikrotalasna", "zica", "popupSuko", "kanta", "masina", "masinaTip", "boksevi", "radnaDubina", "radnaVisina"], MAJSTOR_DODATNO = ["kantDonjih", "zavrsnaMaska", "gornji", "gornjiVisina", "gornjiDubina", "policeGornji", "policeDonji", "umanjenjeDubine", "lesonitLedja", "aspirator", "led", "visokar", "ploca", "plocaTip"];
 function preuzmiMajstora(m, dod, pocetno = {}) {
     const M = majstor(), iz = m.izMajstora = m.izMajstora || {};
     const prenesi = (cilj, k, kl, v) => { if (cilj[k] != null && cilj[k] !== iz[kl]) return; if (v == null) { if (iz[kl] != null) { delete cilj[k]; delete iz[kl]; } return; } cilj[k] = v; iz[kl] = v; };
@@ -2942,7 +2948,8 @@ function stranaPodesavanja(p, m, sacuvaj, crtaj) {
         grupa("Ručice i otvaranje", stavka("otvaranje"), gola ? red("Kant donjih korpusa", "kantDonjih", [["front", "u dezenu fronta"], ["korpus", "kao ostali korpusi"]], dod.kantDonjih ?? (p.dezeni || {}).kantDonjih ?? "front", v => { dod.kantDonjih = v; }) : null),
         grupa("Deko maske i uglovi", dodatno("Završna deko maska na kraju kuhinje", "zavrsnaMaska", [["obe", "donja i viseća"], ["cela", "jedna od poda do vrha"], ["donji", "samo donja"]]), stavka("stubIspred"), stavka("slepi")),
         grupa("Visine i dubina", stavka("radnaVisina", ["gornjiVisina"]),
-            gornji && !boks ? standardIliUnos({ naslov: "Visina visećih", kljuc: "gornjiVisina", std: 72, sada: visG(), min: 40, max: 130, dodatno: [["plafon", "do plafona"]], slika: "gornjiVisina", atr: (k, v) => ({ "data-k": k, "data-v": String(v) }), upisi: v => { dod.gornjiVisina = v; m.gornjiVisina = v === "plafon" ? null : v; izmena(); crtaj(); } }) : null, stavka("radnaDubina"), p.rucniRaspored ? null : dodatno("Police u donjim", "policeDonji", [[0, "bez"], [1, "1"], [2, "2"]])),
+            gornji && !boks ? standardIliUnos({ naslov: "Visina visećih", kljuc: "gornjiVisina", std: 72, sada: visG(), min: 40, max: 130, dodatno: [["plafon", "do plafona"]], slika: "gornjiVisina", atr: (k, v) => ({ "data-k": k, "data-v": String(v) }), upisi: v => { dod.gornjiVisina = v; m.gornjiVisina = v === "plafon" ? null : v; izmena(); crtaj(); } }) : null, stavka("radnaDubina"), unosUmanjenja(dod.umanjenjeDubine ?? po.umanjenjeDubine, v => { dod.umanjenjeDubine = v; izmena(); crtaj(); }, (m.radnaDubina ?? 60) - 4, (k, v) => ({ "data-k": k, "data-v": String(v) })),
+            dodatno("Lesonit na leđima donjih korpusa", "lesonitLedja", LESONIT_LEDJA), p.rucniRaspored ? null : dodatno("Police u donjim", "policeDonji", [[0, "bez"], [1, "1"], [2, "2"]])),
         grupa("Viseći elementi i boksevi", dodatno("Viseći elementi", "gornji", [[true, "da"], [false, "ne"]]),
             ...(gornji ? [stavka("boksevi"), dodatno("Aspirator", "aspirator", [[true, "da"], [false, "ne (običan viseći)"]]), dodatno("LED ispod visećih", "led", [[true, "da"], [false, "ne"]]), dodatno("Police u visećim", "policeGornji", [["auto", "automatski"], [1, "1"], [2, "2"], [3, "3"]])] : [])),
         grupa("Frižider i visoki elementi", stavka("frizider"), dodatno("Visokar (ostava)", "visokar", [[false, "ne"], [true, "da"]]), stavka("vf")),
@@ -3864,7 +3871,7 @@ async function korakDezeni(p) {
 }
 
 async function ceneOkova() { return ceneArtikala(); }                  // 💲 cenovnik: podrazumevani + izmene (uređaj / GitHub)
-const OPCIJE_PLANA = { aspirator: true, boksPodela: "jednako", zavrsnaMaska: "obe", policeGornji: "auto", radnaVisina: 85, razmak: 60, gornjiVisina: "plafon", gornjiDubina: 30, oblik: "ravna", duzina: 300, duzina2: 240, duzina3: 240, sudoperaZid: "A", sudopera: "levo", masina: 60, rerna: "donji", frizider: "samostojeci", visokar: false, led: true, gornji: true, ploca: "velika", plocaTip: "indukciona", frizVrata: 2, rucice: true, mikrotalasna: "ne", popupSuko: false, kanta: true, boksevi: false, boksDubina: 45 };
+const OPCIJE_PLANA = { umanjenjeDubine: 0, lesonitLedja: "standard", aspirator: true, boksPodela: "jednako", zavrsnaMaska: "obe", policeGornji: "auto", radnaVisina: 85, razmak: 60, gornjiVisina: "plafon", gornjiDubina: 30, oblik: "ravna", duzina: 300, duzina2: 240, duzina3: 240, sudoperaZid: "A", sudopera: "levo", masina: 60, rerna: "donji", frizider: "samostojeci", visokar: false, led: true, gornji: true, ploca: "velika", plocaTip: "indukciona", frizVrata: 2, rucice: true, mikrotalasna: "ne", popupSuko: false, kanta: true, boksevi: false, boksDubina: 45 };
 // 🗑 kanta je standard u elementu sudopere (izbor korisnika 24.12.); projekti napravljeni pre toga zadržavaju svoj izbor, da se data cena ne promeni
 const stdKanta = p => !p.napravljen || p.napravljen >= "2026-12-24T08:41", opcijePlana = p => ({ ...OPCIJE_PLANA, kanta: stdKanta(p), ...(p.planOpcije || {}) });
 // Napomena uz svaku ponudu (tekst korisnika)
@@ -4090,7 +4097,8 @@ async function korakPredlog(p, sl, deo = "raspored") {
         samoIliRed(kljucMere === "visina" ? "Visina korpusa" : "Dubina korpusa",
             () => { e[kljucMere === "visina" ? "visinaRucna" : "dubinaRucna"] = cm; sacuvaj(); preracunaj(); },
             () => { if (kljucMere === "visina") { po.radnaVisina = Math.round((STANDARD.nogice + cm + STANDARD.radnaDebljina - (STANDARD.povisenje || 0)) * 10) / 10; po.radnaVisinaRucno = true; }
-                    else po.donjiDubina = cm;
+                    else if (STANDARD.umanjenje > 0 && cm < STANDARD.donjiDubina) po.umanjenjeDubine = Math.round((STANDARD.donjiDubina - cm) * 10) / 10;   // plići korpusi: front i radna ostaju
+                    else { po.donjiDubina = cm; po.umanjenjeDubine = 0; }
                     p.rucniRaspored.zidovi.forEach(z => z.donjiRed.forEach(x => { delete x[kljucMere === "visina" ? "visinaRucna" : "dubinaRucna"]; }));
                     sacuvaj(); preracunaj(); });
     }
@@ -4611,13 +4619,13 @@ async function korakPredlog(p, sl, deo = "raspored") {
             const meraReda = (t, pol, std, min, max) => { const rucno = red === "d" ? e[pol + "Rucna"] : ((po.gornjiMere || {})[gK] || {})[pol], m = cm => red === "d" ? meraKorpusa(plan, zi, i, pol, cm) : meraGornjeg(gK, pol, cm);
                 return { t, z: mmTxt(e[pol]), deca: [S("Kao red", !rucno, () => { if (red === "d") delete izR()[pol + "Rucna"]; else if ((po.gornjiMere || {})[gK]) delete po.gornjiMere[gK][pol]; }, { z: mmTxt(std) }), kUnos(naslov(t.toLowerCase()), e[pol], min, max, cm => kaoIzbor("samo", () => m(cm))),
                     kUnos(`Ceo red: ${t.toLowerCase()}`, e[pol], min, max, cm => kaoIzbor("red", () => m(cm)), "Ceo red", "upiši")] }; };
-            const mere = red === "d" ? [sirina, ...(donji && !e.masina ? [meraReda("Visina", "visina", st.donjiVisina, 300, 1000), meraReda("Dubina", "dubina", st.donjiDubina, 300, 700)] : []),
+            const mere = red === "d" ? [sirina, ...(donji && !e.masina ? [meraReda("Visina", "visina", st.donjiVisina, 300, 1000), meraReda("Dubina", "dubina", e.rerna ? Math.min(51, st.donjiDubina - st.umanjenje) : st.donjiDubina - st.umanjenje, 300, 700)] : []),
                     visok && !e.vrataPoVisini ? { t: "Visina", z: mmTxt(e.visina), deca: [S("Do vrha", !e.visinaRucna, () => { delete izR().visinaRucna; }), kUnos(naslov("visina"), e.visina, 1000, 2750, cm => { izR().visinaRucna = cm; })] } : null]
                 : e.boks ? [sirina, kUnos("Svi boksevi: visina", st.boksVisina, 150, 1000, cm => { const g = visinaReda("boks", cm); if (g) poruka(g); }, "Visina", "svi boksevi")]
                 : [sirina, meraReda("Visina", "visina", st.gornjiVisina, 200, 1400), meraReda("Dubina", "dubina", st.gornjiDubina, 200, 600)];
             // front
             const V = (v, n) => () => promeniVrstuKorpusa(plan, zi, i, v, n), zam = v => () => { po.zamenaGornjih = { ...(po.zamenaGornjih || {}) }; if (v === "vrata") delete po.zamenaGornjih[gK]; else po.zamenaGornjih[gK] = v; if (v === "aspirator") po.gornjiSirine = { ...(po.gornjiSirine || {}), [gK]: 60 }; };
-            const drvo = frontDrvo({ d: pl.l.map(x => x.d), model: pl.model }) && imaStubFioka(pl.l) && !e.kolona, komad = e.frontKomad ?? !!p.frontKomad;
+            const drvo = frontDrvo({ d: pl.l.map(x => x.d), model: pl.model }) && imaStubFioka(pl.l), komad = e.frontKomad ?? !!p.frontKomad;
             const jedan = drvo ? S("Iz jednog", komad, () => { izR().frontKomad = !komad; }, { z: "komada" }) : null;
             const fA = vr === "fiokar" && !e.dveDuboke && !e.jednakeFioke;
             const front = obican ? [{ t: "Vrata", akt: vr === "vrata", deca: [1, 2].map(n => S(n + " vrata", vr === "vrata" && e.frontCount === n, V("vrata", n), { sl: () => ikonaKorpusa("v" + n) })) },
@@ -4893,6 +4901,8 @@ async function korakPredlog(p, sl, deo = "raspored") {
                     h("p", { class: "sitno" }, "Na plićoj strani kuhinje i završna deko maska je plića." + (imaBoks() ? " U uglu bokseva: prednja deko maska 50 mm (dezen fronta) i zadnja (dezen korpusa); deko maska ispod bokseva pokriva ugao." : "")),
                     izborOtvaranja(po, () => { sacuvaj(); preracunaj(); crtajL(); }),
                     brojMm("Radna visina (mm)", "radnaVisina", po, { min: "800", max: "1000" }),
+                    unosUmanjenja(po.umanjenjeDubine, v => { po.umanjenjeDubine = v; sacuvaj(); preracunaj(); crtajL(); }, STANDARD.donjiDubina),
+                    izborC("Lesonit na leđima donjih korpusa", "lesonitLedja", LESONIT_LEDJA),
                     dugme("↕ Visine svih korpusa (pojedinačno)", () => { preracunaj.izabran = preracunaj.izabranGornji = null; otvoriList("↕ Visine svih korpusa", karticaVisina()); })]]];
             const crtajL = () => {
                 const ot = listRaspored.otvorena ?? -1;

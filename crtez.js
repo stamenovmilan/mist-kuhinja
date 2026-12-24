@@ -441,7 +441,8 @@ export function crtajBocno(plan, front, gornji, radna, opts = {}) {
     const T = STANDARD.plociceIza || 0;                                    // pločice od poda: donji red uz lice pločica
     if (T > 0) s.el("rect", { x: x(0), y: y(RADNA_VRH), width: Math.max(2, T * S), height: RADNA_VRH * S, fill: B.plocice, stroke: B.linija, "stroke-width": 1 });
     s.el("rect", { x: x(T + 4), y: y(STANDARD.nogice), width: (STANDARD.donjiDubina - 8) * S, height: STANDARD.nogice * S, fill: B.nogice });
-    s.el("rect", { x: x(T), y: y(RADNA_VIS), width: STANDARD.donjiDubina * S, height: STANDARD.donjiVisina * S, fill: B.korpus, stroke: B.linija, "stroke-width": 1.5 });
+    const um = STANDARD.umanjenje || 0;                                    // plići korpus: prazno iza njega, front i radna na svom mestu
+    s.el("rect", { x: x(T + um), y: y(RADNA_VIS), width: (STANDARD.donjiDubina - um) * S, height: STANDARD.donjiVisina * S, fill: B.korpus, stroke: B.linija, "stroke-width": 1.5 });
     s.el("rect", { x: x(T + STANDARD.donjiDubina), y: y(RADNA_VIS), width: 1.8 * S, height: STANDARD.donjiVisina * S, fill: fD, stroke: B.linija });
     s.el("rect", { x: x(T), y: y(RADNA_VRH), width: 60 * S, height: STANDARD.radnaDebljina * S, fill: fR, stroke: B.linija });
     // pločice (sa lepkom) na zidu od radne ploče do gornjih: gornji stoje uz zid, dno im naleže na gornju ivicu pločica
@@ -479,7 +480,8 @@ export function crtajBocno(plan, front, gornji, radna, opts = {}) {
     }
     kota(0, H, kx + 120, `${Math.round(H * 10)}mm plafon`);
     const kotaV = (x1, x2, yy, t) => { s.el("line", { x1: x(x1), x2: x(x2), y1: yy, y2: yy, stroke: B.kota }); s.el("text", { x: (x(x1) + x(x2)) / 2, y: yy - 4, "text-anchor": "middle", "font-size": 10, fill: B.kota }, t); };
-    kotaV(0, STANDARD.donjiDubina, y(0) + 14, String(STANDARD.donjiDubina * 10));
+    kotaV(um, STANDARD.donjiDubina, y(0) + 14, String(Math.round((STANDARD.donjiDubina - um) * 10)));
+    if (um) kotaV(0, um, y(0) + 14, String(Math.round(um * 10)));
     if (plan.gornjiRed.length) kotaV(0, STANDARD.gornjiDubina, y(GORNJI_DNO + STANDARD.gornjiVisina) - 6, String(STANDARD.gornjiDubina * 10));
     return s;
 }
