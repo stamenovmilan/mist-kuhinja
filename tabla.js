@@ -59,11 +59,11 @@ export function slozi(delovi, tabla = [280, 207], opc = {}) {
         }
     });
     const jeKoristan = o => o.a >= MIN_VISAK[0] && o.b >= MIN_VISAK[1], korM2 = l => l.filter(jeKoristan).reduce((s, o) => s + o.a * o.b, 0);
-    if (n && !opc.bezAlt) {                                              // poslednja tabla: i poprečni kroj (trake preko širine) – bira se veći korisni višak
+    if (n && !opc.bezAlt) {                                              // poslednja tabla: vodoravni rez ide celom dužinom table (traženo 24.12.); poprečni kroj samo kad vodoravnim ne ostaje korisni višak
         const z = table[n - 1], alt = slozi(z.delovi.map(d => ({ duzina: d.b, sirina: d.a, kom: 1, grain: true, naziv: d.naziv, zamena: d.zamena })), [tabla[1], tabla[0]], { bezAlt: true });
         if (alt.table === 1) {
             const altO = [...alt.korisni, ...alt.nekorisni].map(o => ({ tabla: n - 1, a: o.b, b: o.a, x: o.y, y: o.x })), sad = ostaci.filter(o => o.tabla === n - 1);
-            if (korM2(altO) > korM2(sad) + 1) { ostaci.splice(0, ostaci.length, ...ostaci.filter(o => o.tabla !== n - 1), ...altO); z.delovi = alt.raspored[0].map(d => ({ ...d, x: d.y, y: d.x, a: d.b, b: d.a })); }
+            if (!sad.some(jeKoristan) && altO.some(jeKoristan)) { ostaci.splice(0, ostaci.length, ...ostaci.filter(o => o.tabla !== n - 1), ...altO); z.delovi = alt.raspored[0].map(d => ({ ...d, x: d.y, y: d.x, a: d.b, b: d.a })); }
         }
     }
     for (const o of ostaci) o.koristan = jeKoristan(o);
