@@ -2,13 +2,14 @@
 require 'sketchup.rb'
 require 'json'
 require 'time'
+require File.join(File.dirname(__FILE__), 'merenje')
 require File.join(File.dirname(__FILE__), 'kuhinja')
 
 module MiSt
   module Elementi
-    VERZIJA = "2.1.4".freeze
+    VERZIJA = "2.2.0".freeze
     FASCIKLA = File.dirname(__FILE__)
-    FAJLOVI_KODA = %w[kuhinja main].freeze
+    FAJLOVI_KODA = %w[merenje kuhinja main].freeze
 
     module_function
 

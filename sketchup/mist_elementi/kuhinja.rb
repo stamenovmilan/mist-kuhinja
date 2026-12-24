@@ -850,6 +850,18 @@ Nova verzija je učitana (restart nije potreban).")
       UI.messagebox("Merenje nije pročitano:\n#{e.message}")
     end
 
+    def js_tekst(s)
+      JSON.generate([s.to_s])[1..-2].gsub("\u2028", '\\u2028').gsub("\u2029", '\\u2029')
+    end
+
+    def nacrtaj_izmereno(json)
+      ok = MiSt::Merenje.nacrtaj(JSON.parse(json))
+      @dlg.execute_script("window.mistProstorNacrtan && window.mistProstorNacrtan(#{ok})") if @dlg
+    rescue StandardError => e
+      puts "#{e.message}\n#{e.backtrace.to_a.first(5).join("\n")}"
+      UI.messagebox("Mere su sačuvane, ali prostor nije nacrtan u modelu:\n#{e.message}")
+    end
+
     # Otvara dodatak MIST Merenje (njegovi fajlovi se ne menjaju). Kad model još nema merenje, u njega stiže ono koje kupac već ima u aplikaciji.
     def otvori_mist_merenje(json = "")
       unless defined?(MIST::Merenje) && MIST::Merenje.respond_to?(:otvori)
@@ -1685,6 +1697,8 @@ Nova verzija je učitana (restart nije potreban).")
       @dlg.add_action_callback("izaberi_korpus") { |_c, kljuc| izaberi_korpus(kljuc) }
       @dlg.add_action_callback("mist_merenje") { |_c, pid| posalji_mist_merenje(pid) }
       @dlg.add_action_callback("mist_merenje_otvori") { |_c, json| otvori_mist_merenje(json) }
+      @dlg.add_action_callback("mist_prostor") { |_c, json| t = UI.start_timer(0.05, false) { UI.stop_timer(t); nacrtaj_izmereno(json) } }   # merenje završeno u aplikaciji (2.2.0)
+      @dlg.add_action_callback("mist_merenje_stanje") { |_c, _a| @dlg.execute_script("window.mistMerenjeStanje && window.mistMerenjeStanje(#{js_tekst(JSON.generate(MiSt::Merenje.stanje))})") }
       @dlg.add_action_callback("mist_laser") { |_c, _a| ukljuci_laser }
       povezi_laser
       @dlg.add_action_callback("analiziraj_prostor") { |_c, pid| prostor_za_projekat(pid) }
