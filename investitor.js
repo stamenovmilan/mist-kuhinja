@@ -66,13 +66,17 @@ export async function raspakuj(kod) {
 
 // stranica koju otvara investitor (investitor.html#k=…)
 async function otvori() {
-    const mesto = document.querySelector("#mesto"), kod = (location.hash.match(/k=([\w-]+)/) || [])[1];
+    const mesto = document.querySelector("#mesto"), kratak = (location.hash.match(/[#&]m=([a-z0-9]+)/) || [])[1]; let kod = (location.hash.match(/[#&]k=([\w-]+)/) || [])[1];
     const greska = t => { mesto.className = "inv-greska"; mesto.textContent = t; };
+    if (kratak) {                                                           // kratak link: model stoji na maloj stranici projekta (linkovi.js) dok se projekat ne završi
+        try { const r = await fetch(`/mist-3d/${kratak}/m.txt?v=${(location.hash.match(/[#&]v=([a-z0-9]+)/) || [])[1] || ""}`, { cache: "no-cache" }); if (r.status === 404) { greska("Ovaj link više nije aktivan. Zamolite majstora da vam pošalje nov."); return; } if (!r.ok) throw new Error(r.status); kod = (await r.text()).trim(); }
+        catch (e) { greska("Nema veze sa internetom. Proverite vezu, pa otvorite link ponovo."); return; }
+    }
     if (!kod) { greska("Link nije ceo. Zamolite majstora da ga pošalje ponovo."); return; }
     if (typeof DecompressionStream === "undefined") { greska("Pregledač je zastareo. Otvorite link u novijem Chrome-u ili Safariju."); return; }
     try {
         const { naslov, dan, podaci, opcije } = await raspakuj(kod);
-        if (dan != null && Date.now() >= (dan + DANA_LINKA + 1) * DAN) { greska(`Link je istekao ${rokLinka(dan).toLocaleDateString("sr-RS")} Zamolite majstora da vam pošalje nov.`); return; }
+        if (!kratak && dan != null && Date.now() >= (dan + DANA_LINKA + 1) * DAN) { greska(`Link je istekao ${rokLinka(dan).toLocaleDateString("sr-RS")} Zamolite majstora da vam pošalje nov.`); return; }
         const el = prikazKupca(podaci, opcije);
         document.title = `${naslov} – 3D prikaz`; document.querySelector("#naslov").textContent = naslov; mesto.className = ""; mesto.replaceChildren(el);
         const u = document.createElement("p"); u.className = "k3-uputstvo"; u.textContent = matchMedia("(pointer: coarse)").matches ? "Prevucite prstom: okretanje · dodirnite vrata: otvaranje · dva prsta: zum" : "Prevucite mišem: okretanje · klik na vrata: otvaranje · točkić: zum · desni taster: pomeranje"; el.append(u);

@@ -1103,6 +1103,7 @@ async function obrisiProjekat(id, { lokalno = false } = {}) {
     for (const k of [id, id + "#render"]) for (const s of await slike.zaProjekat(k)) await slike.obrisi(s.id);
     await projekti.obrisi(id);
     if (lokalno) return;
+    if (p && p.link3d) { localStorage.setItem(KLJ_GASI, JSON.stringify([...zaGasenje(), p.link3d.id])); ugasiLinkove(); }
     // brisanje svuda: id ide u spisak obrisanih (u telefonu, pa na GitHub) – nestaje sa svih uređaja i ne vraća se ni kad je obrisan bez interneta
     const ob = lokalniObrisani(); ob[id] = new Date().toISOString(); sacuvajObrisane(ob);
     if (podesavanja().githubToken) { try { const g = await import("./github.js"); await g.obrisiSaGithuba(id); await g.dodajObrisane({ [id]: ob[id] }); } catch (e) { /* bez interneta: šalje se pri sledećoj sinhronizaciji */ } }
@@ -1216,6 +1217,7 @@ async function zakljucajKupca(k) {
         else delete p.zakljucano;
         await projekti.sacuvaj(p);
     }
+    if (k.zavrsen) { await projekti.sacuvaj(k); ugasiLinkove(); }   // link za investitora se gasi (traženo 24.12.)
 }
 const bannerZakljucan = p => p && p.zakljucano ? h("div", { class: "info-par" }, `🔒 Projekat je završen i zaključan ${datum(p.zakljucano.datum)} (pravila v${p.zakljucano.verzija}${p.zakljucano.ukupno ? `, cena ${din(p.zakljucano.ukupno)}` : ""}). Nova pravila iz kasnijih update-a se na njega ne primenjuju – prikaz ispod je samo pregled; za izmene skinite oznaku „✅ Projekat završen“ kod kupca.`) : null;
 // posle update-a: svi nezavršeni projekti (kuhinje, garderoberi, elementi) dobijaju nova pravila; javi koliko ih je
@@ -3235,7 +3237,7 @@ async function otvoriKupca(iz, opcije = {}) {
 // ista 3D slika za štampu (početni pogled, zatvorena vrata): crta se van ekrana, vraća sliku ili null
 async function slikaKupca(iz, opcije) {
     const [{ prikazKupca }, { slikaIzBloba }] = await Promise.all([import("./kupac3d.js"), import("./izvestaj.js")]), dpr = Math.min(2, window.devicePixelRatio || 1);
-    const vk = opcije.mala ? 0.5 : 1, okvir = h("div", { style: `position:fixed;left:-10000px;top:0;width:${1800 * vk / dpr}px;height:${1150 * vk / dpr}px;display:flex;pointer-events:none` }), el = prikazKupca(iz.podaci, { dezenZa: iz.dezenZa, ...opcije });
+    const vk = opcije.mala ? 0.5 : opcije.razmera || 1, okvir = h("div", { style: `position:fixed;left:-10000px;top:0;width:${1800 * vk / dpr}px;height:${1150 * vk / dpr}px;display:flex;pointer-events:none` }), el = prikazKupca(iz.podaci, { dezenZa: iz.dezenZa, ...opcije });
     okvir.append(el); document.body.append(okvir);
     try { const b = await el.k3.gotovaSlika({ sOznakama: !!opcije.oznake, brojevi: opcije.brojevi || null }); return b ? await slikaIzBloba(b) : null; } finally { el.k3.zatvori(); okvir.remove(); }
 }
@@ -3287,25 +3289,53 @@ async function podaciKupca(p) {
     if (!r || !r.iz || !r.iz.podaci.ploce.length) throw new Error("nema crteža");
     return r;
 }
-async function linkInvestitora(p) {
-    const r = await podaciKupca(p);
-    const { spakuj } = await import("./investitor.js"), naslov = jeSamoObloga(p) ? "Obloga zida" : p.tvset ? "TV set" : p.vrsta === "garderober" || /garderob|plakar|ormar/i.test(p.naziv || "") ? "Garderober" : /tv/i.test(p.naziv || "") ? "TV set" : /kupatil/i.test(p.naziv || "") ? "Kupatilo" : "Kuhinja";
-    return `${/\.github\.io$/.test(location.hostname) ? new URL("./", location.href.split("#")[0]).href : SAJT}investitor.html#k=${await spakuj(r.iz, r.opcije, naslov)}`;
+const nazivZaLink = p => jeSamoObloga(p) ? "Obloga zida" : p.tvset ? "TV set" : p.vrsta === "garderober" || /garderob|plakar|ormar/i.test(p.naziv || "") ? "Garderober" : /tv/i.test(p.naziv || "") ? "TV set" : /kupatil/i.test(p.naziv || "") ? "Kupatilo" : "Kuhinja";
+// slika modela za link (Viber, WhatsApp): 1200 × 630, ceo nameštaj u kadru; vraća base64 JPEG
+async function slikaZaLink(r) {
+    const im = await slikaKupca(r.iz, { ...r.opcije, samoSlika: true, oznake: false, razmera: 0.6 }); if (!im) throw new Error("slika modela nije uspela");
+    const W = 1200, H = 630, w = im.naturalWidth || im.width, v = im.naturalHeight || im.height, c = document.createElement("canvas"), g = c.getContext("2d"), crtaj = k => g.drawImage(im, (W - w * k) / 2, (H - v * k) / 2, w * k, v * k); c.width = W; c.height = H;
+    g.filter = "blur(24px)"; crtaj(Math.max(W / w, H / v) * 1.1); g.filter = "none"; crtaj(Math.min(W / w, H / v)); return c.toDataURL("image/jpeg", 0.82).split(",")[1];
 }
+const kopirajLink = async (t, polje) => { try { await navigator.clipboard.writeText(t); } catch (e) { polje.select(); document.execCommand("copy"); } poruka("📋 Link je kopiran."); };
+const dugmadLinka = (link, tekst, polje) => h("div", { class: "red", style: "flex-wrap:wrap;gap:8px" }, navigator.share ? h("button", { class: "glavno", onclick: () => navigator.share({ title: "3D prikaz nameštaja", text: tekst }).catch(() => { }) }, "📤 Pošalji (Viber, WhatsApp, e-pošta…)") : null,
+    h("button", { class: navigator.share ? "" : "glavno", onclick: () => kopirajLink(link, polje) }, "📋 Kopiraj link"), h("button", { onclick: () => window.open(link, "_blank", "noopener") }, "👁 Pogledaj kao investitor"));
 async function otvoriLinkInvestitora(p) {
-    const telo = h("div", {}, h("p", { class: "opis" }, "Pravim link…")); otvoriList("🔗 Link za investitora", telo);
-    let link; try { link = await linkInvestitora(p); } catch (e) { console.error(e); telo.replaceChildren(h("p", { class: "opis upozorenje" }, "Link ne može da se napravi: prvo izaberite raspored i dezene.")); return; }
-    const vaziDo = (await import("./investitor.js")).rokLinka().toLocaleDateString("sr-RS");
-    const tekst = "Pogledajte vaš nameštaj u 3D. Okrećite ga prstom i dodirnite vrata da ih otvorite (link važi do " + vaziDo + "):\n" + link, polje = h("textarea", { readonly: true, rows: 4, class: "inv-link", "aria-label": "Link za investitora" }); polje.value = link;
-    const kopiraj = async t => { try { await navigator.clipboard.writeText(t); } catch (e) { polje.select(); document.execCommand("copy"); } poruka("📋 Link je kopiran."); };
-    telo.replaceChildren(h("section", { class: "karta" },
-        h("p", {}, "Investitor otvara link u telefonu ili računaru, bez prijave: okreće nameštaj u 3D, zumira i otvara vrata i fioke."),
-        h("p", { class: "opis" }, "🔒 U linku nema cena, imena kupca ni telefona. Ko ima link može da vidi 3D prikaz. Posle izmene projekta pošaljite nov link – stari prikazuje staro stanje."),
-        h("p", { class: "opis" }, `⏳ Link važi 30 dana, do ${vaziDo} Posle toga se 3D ne otvara, a investitor vidi poruku da zatraži nov link.`),
-        h("div", { class: "red", style: "flex-wrap:wrap;gap:8px" }, navigator.share ? h("button", { class: "glavno", onclick: () => navigator.share({ title: "3D prikaz nameštaja", text: tekst }).catch(() => { }) }, "📤 Pošalji (Viber, WhatsApp, e-pošta…)") : null,
-            h("button", { class: navigator.share ? "" : "glavno", onclick: () => kopiraj(link) }, "📋 Kopiraj link"),
-            h("button", { onclick: () => window.open(link.replace(SAJT, new URL("./", location.href.split("#")[0]).href), "_blank", "noopener") }, "👁 Pogledaj kao investitor")),
-        polje, h("p", { class: "sitno" }, `Link je dug (${link.length.toLocaleString("sr-RS")} znakova) jer nosi ceo crtež u sebi. Pošaljite ga ceo, najbolje dugmetom.`)));
+    const telo = h("div", {}, h("p", { class: "opis" }, "Pravim link…")), lista = otvoriList("🔗 Link za investitora", telo);
+    if (p.zakljucano) { telo.replaceChildren(h("p", { class: "opis upozorenje" }, "🔒 Projekat je završen, pa je njegov link ugašen. Za nov link skinite oznaku „✅ Projekat završen“ kod kupca.")); return; }
+    const L = await import("./linkovi.js"), { spakuj } = await import("./investitor.js"), naslov = nazivZaLink(p); let r, kod;
+    try { r = await podaciKupca(p); kod = await spakuj(r.iz, r.opcije, naslov); } catch (e) { console.error(e); telo.replaceChildren(h("p", { class: "opis upozorenje" }, "Link ne može da se napravi: prvo izaberite raspored i dezene.")); return; }
+    const kratak = async () => {
+        telo.replaceChildren(h("p", { class: "opis" }, "Pravim sliku modela i stavljam 3D prikaz na internet…"));
+        try {
+            if (!L.imaVezu()) throw new L.NemaPristupa("uređaj nije povezan sa GitHub-om");
+            await L.proveriPristup(); const slika = await slikaZaLink(r), id = (p.link3d || {}).id || L.noviId3d(); await L.objavi3d(id, { kod, slika, naslov });
+            p.link3d = { id, datum: new Date().toISOString() }; await projekti.sacuvaj(p);
+            const link = L.adresa3d(id), tekst = "Pogledajte vaš nameštaj u 3D. Okrećite ga prstom i dodirnite vrata da ih otvorite:\n" + link, polje = h("input", { type: "text", readonly: true, class: "inv-link", "aria-label": "Link za investitora", value: link }), st = h("p", { class: "opis" }, "⏳ Link je napravljen. Proradiće za oko minut – sačekajte, da bi se uz njega videla i slika…"), mesto = h("div");
+            telo.replaceChildren(h("section", { class: "karta" }, h("img", { class: "inv-slika", src: "data:image/jpeg;base64," + slika, alt: "Slika koja se vidi uz link" }), polje, st, mesto,
+                h("p", { class: "opis" }, "Posle izmene projekta otvorite ovaj prozor ponovo: link ostaje isti, a prikaz se obnovi. Link se gasi kad projekat označite kao završen."),
+                h("p", { class: "opis" }, "🔒 Na linku nema cena, imena kupca ni telefona. Ko ima link može da vidi 3D prikaz.")));
+            const radi = await L.sacekaj3d(id, kod, 240000, () => lista.isConnected); if (!lista.isConnected) return;
+            st.textContent = radi ? "✓ Link radi. Možete da ga pošaljete." : "⚠ Link još nije proradio. GitHub ponekad kasni – probajte „👁 Pogledaj“ za koji minut, pa ga tek onda pošaljite."; mesto.replaceChildren(dugmadLinka(link, tekst, polje));
+        } catch (e) { console.error(e); const pristup = e instanceof L.NemaPristupa;
+            telo.replaceChildren(h("section", { class: "karta" }, h("p", { class: "opis upozorenje" }, "⚠ Kratak link nije napravljen: " + (pristup ? "GitHub ključ ove aplikacije nema pristup repozitorijumu „mist-3d“." : e.message)),
+                pristup ? h("p", { class: "opis" }, "Na GitHub-u otvorite svoj ključ (Fine-grained tokens) → Edit → Repository access → dodajte „mist-3d“ → Update. Ključ ostaje isti, pa se na uređajima ništa ne menja.") : null,
+                h("div", { class: "red", style: "flex-wrap:wrap;gap:8px" }, pristup ? h("button", { class: "glavno", onclick: () => window.open("https://github.com/settings/personal-access-tokens", "_blank", "noopener") }, "🔑 Otvori GitHub ključeve") : null, h("button", { onclick: kratak }, "↻ Pokušaj ponovo"), h("button", { onclick: dugacak }, "Napravi dugačak link (bez slike)")))); }
+    };
+    // rezerva bez GitHub-a: ceo model u linku, važi 30 dana
+    const dugacak = async () => { const link = `${/\.github\.io$/.test(location.hostname) ? new URL("./", location.href.split("#")[0]).href : SAJT}investitor.html#k=${kod}`, vaziDo = (await import("./investitor.js")).rokLinka().toLocaleDateString("sr-RS"), polje = h("textarea", { readonly: true, rows: 4, class: "inv-link", "aria-label": "Link za investitora" }); polje.value = link;
+        telo.replaceChildren(h("section", { class: "karta" }, h("p", { class: "opis" }, `Dugačak link (${link.length.toLocaleString("sr-RS")} znakova) nosi ceo crtež u sebi i nema sliku. Važi 30 dana, do ${vaziDo} – i ako projekat završite pre toga.`), dugmadLinka(link, `Pogledajte vaš nameštaj u 3D (link važi do ${vaziDo}):\n${link}`, polje), polje)); };
+    await kratak();
+}
+// završen ili obrisan projekat: njegova stranica se briše sa interneta; bez veze se pokušava ponovo pri sledećoj sinhronizaciji
+const KLJ_GASI = "mist-gasi-linkove", zaGasenje = () => { try { return JSON.parse(localStorage.getItem(KLJ_GASI)) || []; } catch (e) { return []; } };
+let gasenjeUToku = false;
+async function ugasiLinkove() {
+    if (gasenjeUToku) return; gasenjeUToku = true;
+    try { const svi = await projekti.sve(), zavrseni = new Set(svi.filter(x => x.vrsta === "kupac" && x.zavrsen).map(x => x.id)), gotovi = svi.filter(x => x.link3d && (x.zakljucano || zavrseni.has(x.kupacId))), red = zaGasenje(), ids = [...new Set([...gotovi.map(x => x.link3d.id), ...red])]; if (!ids.length) return;
+        const L = await import("./linkovi.js"); if (!L.imaVezu()) return; await L.ugasi3d(ids);
+        for (const x of gotovi) { const p = await projekti.uzmi(x.id); if (p && p.link3d && ids.includes(p.link3d.id)) { delete p.link3d; await projekti.sacuvaj(p); } }
+        localStorage.setItem(KLJ_GASI, JSON.stringify(zaGasenje().filter(i => !ids.includes(i)))); poruka(ids.length === 1 ? "🔗 Link za investitora je ugašen." : `🔗 Ugašeno linkova za investitora: ${ids.length}.`);
+    } catch (e) { console.warn("gašenje linka", e); } finally { gasenjeUToku = false; }
 }
 // 🎨 Boja zidova (traženo 23.12.): p.bojaZidova = { svi | A | B | C…: { boja, slika?, cm?, odnos? } } – isto za sve vrste projekata; ne utiče na cenu ni krojnu listu
 const BOJE_ZIDA = [["Bela", "#f4f3ef"], ["Slonova kost", "#efe7d6"], ["Krem", "#e6d8bd"], ["Bež", "#d6c4a6"], ["Pesak", "#c9b493"], ["Kapućino", "#a98d74"], ["Svetlo siva", "#d9dadb"], ["Siva", "#a9acaf"], ["Greige", "#bdb5a9"], ["Antracit", "#4a4e53"],
@@ -8360,7 +8390,7 @@ async function novaVerzija(p) {
     while (imena.has(`${osnova} v${n}`)) n++;
     const nov = JSON.parse(JSON.stringify(p));
     Object.assign(nov, { id: noviId(), naziv: `${osnova} v${n}`, napravljen: new Date().toISOString(), verzijaOd: p.id });
-    delete nov.github; delete nov.skpModel; delete nov.avansIznos; delete nov.avansValuta; delete nov.avansKurs;   // uplaćen avans ostaje na staroj verziji (da se ne računa dva puta)
+    delete nov.github; delete nov.skpModel; delete nov.avansIznos; delete nov.avansValuta; delete nov.avansKurs; delete nov.link3d;   // uplaćen avans ostaje na staroj verziji (da se ne računa dva puta)
     podaciKupcaUStavku(k, nov);
     for (const s of await slike.zaProjekat(p.id)) { await slike.dodaj(nov.id, s.blob); await new Promise(r => setTimeout(r, 5)); }   // isti redosled slika (3D, spreda, odozgo)
     await projekti.sacuvaj(nov);
@@ -8425,7 +8455,7 @@ async function autoSinhronizacija({ tiho = true, javi = () => { } } = {}) {
         else if (preuzeto && tiho) poruka(`☁ Stigli su projekti sa drugih uređaja (${preuzeto}).`);
         return { preuzeto, poslato };
     } catch (e) { if (!tiho) poruka("GitHub: " + e.message); return null; }
-    finally { sinhUToku = false; stanjeMreze(); }
+    finally { sinhUToku = false; stanjeMreze(); ugasiLinkove(); }
 }
 // ---------- pokazatelj u gornjoj traci: bez interneta / koliko projekata čeka slanje / sve sinhronizovano ----------
 let mrezaTajmer = 0;
