@@ -7,7 +7,8 @@ export const GRUPE_OPSTIH = [
     ["Korpus i fioke", [["s450", 14, "Šrafova 4×50 po korpusu"], ["s430", 4, "Šrafova 4×30 po korpusu"], ["s450vertikala", 4, "Šrafova 4×50 po srednjoj vertikali"], ["s430fioka", 11, "Šrafova 4×30 po fioci"], ["s450fioka", 0, "Šrafova 4×50 po fioci"], ["s164klizac", 6, "Šrafova 3,5×16 po paru klizača"], ["pinovi", 4, "Pinova po polici"], ["srucica", 2, "Šrafova po ručici"]]],
     ["Viseći, klapne i šipka", [["nosaci", 2, "Nosača, tipli i šrafova 6×80 po visećem"], ["amortizer", 2, "Gasnih amortizera po klapni"], ["granicaAmort", 600, "Amortizer 60N do širine (mm), šire 80N"], ["barski", 2, "Barskih amortizera po klapni na dole"], ["sipkaNosac", 2, "Nosača po garderobnoj šipki"], ["s418sipka", 2, "Šrafova 4×18 po nosaču šipke"]]],
     ["Učvršćivanje na zid", [["vinkle", 2, "Vinkli po visokom korpusu (preko 1,5 m i stub)"], ["vinklaZid", 1, "Šrafova 6×80 i tipli po vinkli"], ["vinkla418", 2, "Šrafova 4×18 po vinkli"], ["tvRazmak", 600, "TV set: šraf 6×80 i tipla na svakih (mm)"]]],
-    ["Obloga, maske, radna ploča i LED", [["kitM2", 2, "Montaž kit: jedan na (m²) obloge zida"], ["letvicaRazmak", 500, "Letvice i lamele: šraf 4×30 na svakih (mm)"], ["maska", 4, "Šrafova 4×30 po deko maski i lajsni (do 1 m)"], ["maskaMetar", 2, "Šrafova 4×30 za svaki sledeći metar maske"], ["radnaMetar", 6, "Šrafova 4×30 po metru radne ploče"], ["tLajsna", 1, "T lajsni po uglu radne ploče"], ["ledKabal", 5, "Kabla za LED po projektu (m)"]]]
+    ["Obloga, maske, radna ploča i LED", [["kitM2", 2, "Montaž kit: jedan na (m²) obloge zida"], ["letvicaRazmak", 500, "Letvice i lamele: šraf 4×30 na svakih (mm)"], ["maska", 4, "Šrafova 4×30 po deko maski i lajsni (do 1 m)"], ["maskaMetar", 2, "Šrafova 4×30 za svaki sledeći metar maske"], ["radnaMetar", 6, "Šrafova 4×30 po metru radne ploče"], ["tLajsna", 1, "T lajsni po spoju radne ploče (ugao ili nastavak)"]]],
+    ["LED rasveta", [["ledKabal", 5, "Kabla za LED po projektu (m)"], ["ledWm", 10, "Snaga LED trake (W po metru)"], ["ledRezerva", 20, "Rezerva napajanja (%)"]]]
 ];   // [grupa, [[ključ, ugrađena vrednost, opis]]]
 export const OPSTA_PRAVILA = Object.fromEntries(GRUPE_OPSTIH.flatMap(([, l]) => l.map(([k, v]) => [k, v])));
 export const OP = { ...OPSTA_PRAVILA };
@@ -39,13 +40,13 @@ const ARTIKLI = {
     crevo: ["Crevo za aspirator", "Crevo za aspirator F120, 1,5 m", "kom"],
     reducir: ["Reducir za crevo aspiratora", "Reducir za crevo aspiratora", "kom"],
     snale: ["Šnale za coklu", "Šnala (štipaljka) za coklu, na nogicu", "kom"],
-    ledM: ["LED traka (po m)", "LED traka 12 V, cena po metru (navesti boju i snagu W/m)", "m"],
+    ledM: ["LED traka (po m)", "LED traka 12 V, cena po metru", "m"],
     ledProfil: ["LED profil (po m)", "Aluminijumski LED profil za nameštaj, cena po metru", "m"],
     ledNapajanje: ["LED napajanje 12V", "LED napajanje 12 V, proveriti snagu u W", "kom"],
     ledDaljinski: ["Daljinska kontrola LED", "LED dimer DC12–24 V", "kom"],
     kit: ["Montaž kit", "Montaž kit (montažni lepak), kartuša", "kom"],
     vinkla: ["Vinkla", "Vinkla za učvršćivanje visokog korpusa uz zid", "kom"],
-    tLajsna: ["T lajsna za radnu ploču", "T lajsna za spoj radne ploče u uglu", "kom"],
+    tLajsna: ["T lajsna za radnu ploču", "T lajsna za spoj radne ploče", "kom"],
     ledKabal: ["Kabal za LED 2x0.35 (po m)", "Kabal za LED 2×0,35, po metru", "m"],
     vfKlizac: ["Klizač vertikalne fioke", "Klizač za vertikalnu izvlačnu fioku (2 na dnu + bočni na 100, 500, 900 … mm)", "kom"]
 };
@@ -138,10 +139,12 @@ function okovOsnovni(e) {
 }
 
 
+let najRadna = 408;                                                   // iskoristiva dužina radne ploče (cm); duži komad se nastavlja
+export function postaviNajRadnu(cm) { najRadna = cm > 50 ? cm : 408; }
 // Montaža i učvršćivanje (izbor korisnika 24.12.): računa se iz spiska delova, ista funkcija za kuhinju, garderober, TV set i uvučene projekte.
 // delovi: [{ naziv, element, duzina, sirina, kol }] u cm. Vraća [{ artikal, naziv, kol, jed }].
 export function okovMontaze(delovi) {
-    const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase(), r = { kit: 0, s430: 0, s418: 0, s680: 0, vinkla: 0, radna: 0 }, zidoviRadne = new Set();
+    const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase(), r = { kit: 0, s430: 0, s418: 0, s680: 0, vinkla: 0, radna: 0 }, zidoviRadne = new Set(); let nastavaka = 0;
     const naSvakih = (L, mm) => (mm > 0 ? Math.ceil(L * 10 / mm - 0.01) : 0);
     for (const d of delovi || []) {
         const n = norm(d.naziv), el = norm(d.element), kol = Number(d.kol) || 1, L = Math.max(Number(d.duzina) || 0, Number(d.sirina) || 0), W = Math.min(Number(d.duzina) || 0, Number(d.sirina) || 0), m2 = L * W / 10000 * kol;
@@ -149,14 +152,33 @@ export function okovMontaze(delovi) {
         else if (/^(letvica|lamela)/.test(n)) r.s430 += Math.max(OP.letvicaRazmak > 0 ? 2 : 0, naSvakih(L, OP.letvicaRazmak)) * kol;             // na podlogu, sa zadnje strane
         else if (/montazna letva|^zidna maska/.test(n) || /^tv polica/.test(el) && /^ledja|^leda/.test(n)) r.s680 += (OP.tvRazmak > 0 ? (naSvakih(L, OP.tvRazmak) + 1) * (W > 60 ? 2 : 1) : 0) * kol;   // široka maska: dva reda
         else if (/mask|deko lajsna/.test(n) && !/maskica|maska iza|zadnja|\(sina\)|front/.test(n.replace("dezen fronta", ""))) r.s430 += (OP.maska + OP.maskaMetar * Math.max(0, Math.ceil(L / 100 - 0.001) - 1)) * kol;
-        else if (/radna/.test(n) && !/lajsn/.test(n)) { r.radna += L * kol; const z = el.match(/(levi|desni|ceoni) zid/); if (z) zidoviRadne.add(z[1]); }
+        else if (/radna/.test(n) && !/lajsn/.test(n)) { r.radna += L * kol; nastavaka += Math.max(0, Math.ceil((L - 0.051) / najRadna) - 1) * kol; const z = el.match(/(levi|desni|ceoni) zid/); if (z) zidoviRadne.add(z[1]); }
         else if (/stranica|^bocna/.test(n) && !/fiok|lajsn|^vf |rama/.test(n) && !/^tv /.test(el) && (L >= 150 || /^stub . gornji/.test(el))) r.vinkla += OP.vinkle / 2 * kol;   // dve stranice = jedan korpus
     }
     const v = Math.ceil(r.vinkla - 1e-9); r.s680 += v * OP.vinklaZid; r.s418 += v * OP.vinkla418; r.s430 += Math.ceil(r.radna / 100 * OP.radnaMetar - 0.01);
-    return [["kit", OP.kitM2 > 0 ? Math.ceil(r.kit / OP.kitM2 - 0.001) : 0], ["vinkla", v], ["s680", r.s680], ["tipl1080", r.s680], ["s418", r.s418], ["s430", r.s430], ["tLajsna", Math.max(0, zidoviRadne.size - 1) * OP.tLajsna]]
+    return [["kit", OP.kitM2 > 0 ? Math.ceil(r.kit / OP.kitM2 - 0.001) : 0], ["vinkla", v], ["s680", r.s680], ["tipl1080", r.s680], ["s418", r.s418], ["s430", r.s430], ["tLajsna", (Math.max(0, zidoviRadne.size - 1) + nastavaka) * OP.tLajsna]]
         .filter(([, k]) => k > 0).map(([k, kol]) => ({ artikal: ARTIKLI[k][0], naziv: ARTIKLI[k][1], kol, jed: ARTIKLI[k][2] }));
 }
-export const okovLed = () => ({ artikal: ARTIKLI.ledKabal[0], naziv: ARTIKLI.ledKabal[1], kol: OP.ledKabal, jed: "m" });   // jednom po projektu sa LED trakom
+// 💡 LED rasveta (izbor korisnika 24.12.): ista pravila za sve vrste projekata. Izbor je u p.ceneOpcije.ledO = { boja, bojaTekst, upravljanje, kol, metara (garderober) }.
+export const LED_BOJE = [["", "nije izabrana"], ["3000", "topla bela 3000K"], ["4000", "neutralna bela 4000K"], ["6000", "hladna bela 6000K"], ["rgb", "RGB (menja boje)"], ["druga", "druga (upiši)"]];
+export const LED_UPRAVLJANJE = [["prekidac", "običan prekidač"], ["daljinski", "daljinski"], ["pokret", "senzor pokreta"], ["vrata", "senzor na otvaranje vrata"]];
+const LED_ARTIKAL = { daljinski: "Daljinska kontrola LED", pokret: "Senzor pokreta za LED", vrata: "Senzor na vrata za LED" }, SNAGE = [20, 30, 40, 60, 75, 100, 150, 200, 250, 300], LED_T = "LED traka (po m)", LED_RGB = "LED traka RGB (po m)";
+export const BEZ_CENE = new Set(["Montaž kit", LED_RGB, "RGB kontroler sa daljinskim", LED_ARTIKAL.pokret, LED_ARTIKAL.vrata]);   // u cenovniku su sa 0 dok se cena ne upiše
+export const ledIzbor = o => { const l = o.ledO || {}; return { ...l, boja: l.boja || "", upravljanje: l.upravljanje || (o.ledDaljinski ? "daljinski" : "prekidac"), kol: Math.max(1, Math.round(Number(l.kol) || 1)) }; };
+// okov: Map artikal → { kol, jed, naziv? }. Dodaje kabal, napajanje i upravljanje uz LED traku; vraća { kupac, izrada } (tekst) ili null kad LED-a nema
+export function primeniLed(okov, o = {}) {
+    const t = okov.get(LED_T), l = ledIzbor(o); if (!t || !(t.kol > 0)) return null;
+    const rgb = l.boja === "rgb", art = rgb ? LED_RGB : LED_T, izm = (o.okovIzmene || {})[art], m = izm != null ? Number(izm) || 0 : t.kol; if (!(m > 0)) return null;
+    const boja = l.boja === "druga" ? String(l.bojaTekst || "").trim() : l.boja ? (rgb ? "RGB" : LED_BOJE.find(q => q[0] === l.boja)[1]) : "", stavi = (artikal, kol, jed = "kom", dodatak = "") => { if (kol > 0) okov.set(artikal, { artikal, naziv: artikal, kol, jed, dodatak }); };
+    if (rgb) { okov.delete(LED_T); okov.set(LED_RGB, { ...t, artikal: LED_RGB, naziv: "LED traka RGB 12 V, cena po metru" }); } else t.dodatak = boja ? ` · ${boja}` : "";
+    const W = m * OP.ledWm * (1 + OP.ledRezerva / 100), naj = SNAGE[SNAGE.length - 1], kom = Math.max(1, Math.ceil(W / naj - 1e-9)), sn = SNAGE.find(s => s >= W / kom - 1e-9) || naj;
+    stavi("LED napajanje 12V", kom, "kom", ` · najmanje ${sn} W`); stavi(ARTIKLI.ledKabal[0], OP.ledKabal, "m");
+    const daljinski = l.upravljanje === "daljinski";
+    if (rgb) stavi("RGB kontroler sa daljinskim", 1);
+    if (l.upravljanje !== "prekidac" && !(rgb && daljinski)) stavi(LED_ARTIKAL[l.upravljanje], daljinski ? 1 : l.kol);
+    const up = LED_UPRAVLJANJE.find(q => q[0] === l.upravljanje)[1] + (/pokret|vrata/.test(l.upravljanje) && l.kol > 1 ? ` (${l.kol} kom)` : ""), kupac = [`${String(Math.round(m * 100) / 100).replace(".", ",")} m`, boja, up].filter(Boolean).join(", ");
+    return { kupac, izrada: `LED rasveta: ${kupac}${boja ? "" : " (boja trake nije izabrana)"}; napajanje 12 V najmanje ${sn} W${kom > 1 ? ` × ${kom}` : ""}.` };
+}
 
 export function postaviRucice(v) { rucice = !!v; }
 export { ARTIKLI, okovOsnovni, okovElementa, rernaSaFiokom, fiokeZaObracun };

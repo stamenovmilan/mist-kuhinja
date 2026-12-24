@@ -2,7 +2,7 @@
 // Delovi → ploče (m² po materijalu, sa otpadom), kant (m po kant traci), okov po pravilima prepoznavanja (kao obračun naplate).
 // delovi: [{ naziv, element, kol, duzina, sirina, debljina (cm), materijal, kant: { d1, d2, s1, s2 } }]
 import { OTPAD, zavrsiObracun, saDodatim, dodajDodatePloce, cenaTrake, pushKlizaci, BARSKI, sloziRadnu, opisSlozeneRadne } from "./obracun.js";
-import { OP, brojSarki, snaleCokle, okovMontaze, okovLed } from "./okov.js";
+import { OP, brojSarki, snaleCokle, okovMontaze, primeniLed, BEZ_CENE } from "./okov.js";
 
 // ---------- Pravila prepoznavanja okova po nazivu dela (⚙ Podešavanja → Pravila okova) ----------
 export const PRAVILA_OSNOVNA = {
@@ -146,7 +146,7 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
     dodaj("Amortizer 60N", C(r.am60 || 0)); dodaj("Amortizer 80N", C(r.am80 || 0)); dodaj(BARSKI, C(r.barski || 0));
     dodaj("Nosač viseći", C(r.nos)); dodaj("Šraf 6x80", C(r.s680)); dodaj("DuoPower tipla 10×80", C(r.tipl));
     dodaj("Šraf 4x50", C(r.korpusa * OP.s450 + r.vertikala * OP.s450vertikala + r.fioka * OP.s450fioka)); dodaj("Šraf 4x30", C(r.korpusa * OP.s430 + r.fioka * OP.s430fioka)); dodaj("Šraf 3,5x16", C((r.sarke + r.slepe) * OP.s164sarka + r.fioka * OP.s164klizac)); dodaj("Šraf 4x18", C(r.nog * OP.s418nogica));
-    if (r.led > 0) { const m = Math.round(r.led) / 100; dodaj("LED traka (po m)", m, "m"); dodaj("LED profil (po m)", m, "m"); const k = okovLed(); dodaj(k.artikal, k.kol, k.jed); }
+    if (r.led > 0) { const m = Math.round(r.led) / 100; dodaj("LED traka (po m)", m, "m"); dodaj("LED profil (po m)", m, "m"); }
     for (const x of okovMontaze(delovi)) dodaj(x.artikal, x.kol, x.jed);   // vinkle, TV na zid, obloga, maske, radna ploča
     if (radna > 0) dodaj("Ugaona lajsna za radnu ploču 4m", C(radna / 100 / 4));
     if (asp) { dodaj("Crevo za aspirator", 1); dodaj("Reducir za crevo aspiratora", 1); }
@@ -195,7 +195,7 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     if (opc.otvaranje === "push") { const fr = (okov.get("Ručica") || {}).kol || 0; postavi("Ručica", 0); postavi("Šraf za ručicu", 0); postavi("Push sistem za vrata", fr); pushKlizaci(okov); }   // push: po jedan umesto svake ručice, a fioke dobijaju push klizače
     if (opc.led === "ne") { postavi("LED traka (po m)", 0); postavi("LED profil (po m)", 0); }
     else if (Number(opc.led) > 0) { postavi("LED traka (po m)", Number(opc.led), "m"); postavi("LED profil (po m)", Number(opc.led), "m"); }
-    if ((okov.get("LED traka (po m)") || {}).kol > 0) { postavi("LED napajanje 12V", 1); if (opc.ledDaljinski) postavi("Daljinska kontrola LED", 1); }
+    const ledOpis = primeniLed(okov, { ...o, ledDaljinski: o.ledDaljinski || opc.ledDaljinski });   // kabal, napajanje (W), boja i upravljanje
     if (opc.aspirator === "ne") { postavi("Crevo za aspirator", 0); postavi("Reducir za crevo aspiratora", 0); }
     else if (opc.aspirator === "da" && !okov.has("Crevo za aspirator")) { postavi("Crevo za aspirator", 1); postavi("Reducir za crevo aspiratora", 1); }
     const sud = opc.sudopera === "ne" ? 0 : opc.sudopera === "da" ? 1 : ((okov.get("Silikon sanitarni") || {}).kol > 0 ? 1 : 0);   // automatski: kad je sudopera prepoznata u modelu
@@ -204,13 +204,14 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     if (opc.kanta) postavi("Kanta za đubre", 1);                                            // ugradna kanta za đubre (izbor korisnika)
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
     for (const x of o.dodatniOkov || []) { if (!x || !x.artikal || !(Number(x.kol) > 0)) continue; const r = okov.get(x.artikal) || { artikal: x.artikal, kol: 0, jed: x.jed || "kom" }; r.kol += Number(x.kol); r.rucno = true; okov.set(x.artikal, r); }
-    for (const [art, r] of okov) { const c = cene[art] ?? (/^Amortizer \d+N$/.test(art) ? cene["Amortizer"] : undefined); if (c == null) { nemaCene.push(art); continue; } if (c === 0 && art === "Montaž kit") nemaCene.push(art); if (r.kol > 0) st.push({ grupa: "Okov", naziv: (o.naziviArtikala || {})[art] || art, artikal: art, kol: r.kol, jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!r.rucno }); }
+    for (const [art, r] of okov) { const c = cene[art] ?? (/^Amortizer \d+N$/.test(art) ? cene["Amortizer"] : undefined); if (c == null) { nemaCene.push(art); continue; } if (c === 0 && BEZ_CENE.has(art)) nemaCene.push(art); if (r.kol > 0) st.push({ grupa: "Okov", naziv: ((o.naziviArtikala || {})[art] || art) + (r.dodatak || ""), artikal: art, kol: r.kol, jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!r.rucno }); }
     dodajDodatePloce(st, o);
     if (o.tableZa && !o.table) try { o = { ...o, table: o.tableZa(saDodatim(krojnaSpoljnog(delovi), o, o.imeDezena), [], {}, { podela: o.podela, uracunaj: !!o.uracunajVelike }) }; } catch (e) { console.error(e); }
     const { materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, uv, fin } = zavrsiObracun(st, o);
     const sp = spojeniPregled(delovi), napomeneIzrade = sp.komada ? [`Spojeni delovi 36 mm: ${sp.komada} kom (svaki od 2 iverice po 18 mm – u krojnoj listi duplo). Kant ABS 2/42 u dezenu iverice: ${String(sp.kantM).replace(".", ",")} m.`, ...delovi.filter(donjaPloca).map(d => `Donja ploča spoja u drugom dezenu: ${d.naziv} ${Math.round(d.duzina * 10)}×${Math.round(d.sirina * 10)} mm, ${d.kol} kom – gornja ${d.materijal}, donja ${donjaPloca(d)} (bez kanta).`)] : [];
     const dm = cm => cm ? String(Math.round(cm * 10)) : "?";
     const uredjaji = (o.uredjajiSifre || []).filter(u => u && u.sifra).map(u => `${u.oznaka || u.vrsta}: ${u.proizvodjac ? u.proizvodjac + " " : ""}${u.sifra}` + (u.sirinaCm ? ` – ${dm(u.sirinaCm)} × ${dm(u.visinaCm)} × ${dm(u.dubinaCm)} mm` : "") + (u.nisaSirinaCm ? `, niša ${dm(u.nisaSirinaCm)} × ${dm(u.nisaVisinaCm)} × ${dm(u.nisaDubinaCm)} mm` : ""));
-    return { stavke: st, nemaCene, uredjaji, napomeneIzrade, materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, ukupnoEur: kurs ? ukupno / kurs : null, fin,
+    if (ledOpis) napomeneIzrade.push(ledOpis.izrada);
+    return { ledOpis, stavke: st, nemaCene, uredjaji, napomeneIzrade, materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, ukupnoEur: kurs ? ukupno / kurs : null, fin,
         uvecanje: uv * 100, raspon: [Math.round(ukupno * 0.95 / 1000) * 1000, Math.round(ukupno * 1.15 / 1000) * 1000], table: o.table || [] };
 }

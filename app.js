@@ -20,7 +20,7 @@ import { ilu, iluURazmeri, visineIzMera } from "./ilustracije.js";
 import { modelKuhinje as modelKuhinjeT, krojnaLista as krojnaListaT, deloviZaMontazu } from "./model3d.js";
 import { tablePoMaterijalu, opisTable, postaviMinVisak, postaviSecenje, opisNeStaje, stajeNaTablu, kljucPodele, primeniPodelu, prepolovi } from "./tabla.js";
 import { trakeDezena, nazivDezena, osaGoda, merePloce } from "./model3d.js";
-import { postaviOpsta, OPSTA_PRAVILA, GRUPE_OPSTIH, OP } from "./okov.js";
+import { postaviOpsta, OPSTA_PRAVILA, GRUPE_OPSTIH, OP, LED_BOJE, LED_UPRAVLJANJE, ledIzbor } from "./okov.js";
 import { pregled3d, podaciModela, podaciSkice, mm1, stablo, linijeOtvaranja } from "./pregled3d.js";
 // padajući izbor / polje sa sličicom koja prati izabranu vrednost (sličica desno od pitanja, ne gura tekst)
 const iluMesto = (kljuc, v, opts) => { const el = h("span", { class: "ilu-mesto" }, ilu(kljuc, v, opts)); el.osvezi = nv => el.replaceChildren(...bez(ilu(kljuc, nv, opts))); return el.firstChild ? el : null; };
@@ -32,7 +32,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => primiMeru(Number(mm));
 
-const VERZIJA = "2.8.0";
+const VERZIJA = "2.9.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -4346,8 +4346,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
             broj("Kilometara (u jednom pravcu)", "km", co, { min: "0", step: "1" }),
             broj("Spratova bez lifta", "sprat", co, { min: "0", max: "20", step: "1" }),
             broj("Cena po spratu (din)", "spratCena", co, { min: "0", step: "100" }),
-            broj("Ostale naplate (din)", "dodatno", co, { min: "0", step: "500" }),
-            izbor("Daljinski za LED", "ledDaljinski", [[false, "ne"], [true, "da"]], co)),
+            broj("Ostale naplate (din)", "dodatno", co, { min: "0", step: "500" })),
         prevozUzivo,
         h("p", { class: "sitno" }, "Prevoz = km × 2 × din/km + spratovi × cena po spratu – upisuje se sam u stavku „Prevoz“ (dok nije upisan ručno)."));
     // put se računa sam (jednom po lokaciji) i odmah ulazi u ponudu
@@ -6002,7 +6001,7 @@ function karticaOpcijaSpoljnog(p) {
             izbor("LED ispod gornjih", "led", [["auto", "automatski"], ["ne", "bez LED"]], "led", v => v !== "ne"),
             saIlu(h("label", { class: "polje" }, "LED – tačno metara (prazno = kako je izabrano gore)", h("input", { type: "number", inputmode: "decimal", min: "0", step: "0.1", value: Number(o.led) > 0 ? o.led : "",
                 onchange: e => { const v = Number(String(e.target.value).replace(",", ".")); o.led = v > 0 ? v : "auto"; osvezi(); } })), iluMesto("led", true)),
-            izbor("Daljinski za LED", "ledDaljinski", [[false, "ne"], [true, "da"]]),
+            h("p", { class: "sitno" }, "💡 Boja LED trake, daljinski i senzori: korak „6. Okov“."),
             izbor("Aspirator (crevo i reducir)", "aspirator", [["auto", "automatski"], ["da", "da"], ["ne", "ne"]], "aspirator", v => v !== "ne"),
             izbor("Sudopera u ceni", "sudopera", [["auto", "automatski"], ["da", "da"], ["ne", "ne (kupac ima svoju)"]], "sudopera", v => v === "ne" ? "ne" : "sredina"),
             izbor("Pop-up šuko u radnoj ploči", "popupSuko", [[false, "ne"], [true, "da"]]),
@@ -7361,6 +7360,7 @@ function karticaOkova(p, co, posle) {
                     h("button", { "aria-label": "više", onclick: () => postavi(x, x.kol + 1) }, "+"), h("span", { class: "sitno" }, x.jed)),
                 h("div", { class: "okov-iznos" }, din(x.iznos))))),
             h("div", { class: "okov-zbir" }, h("span", {}, `${okov.length} artikala`), h("b", {}, "Ukupno okov: " + din(zbir))),
+            karticaLed(p, co, zadnji, async () => { await posle(); await crtaj(); }),
             h("div", { class: "okov-dodaj" }, h("b", {}, "＋ Dodaj artikal"), h("div", { class: "okov-dodaj-red" }, trazi, kol, h("button", { class: "glavno", onclick: dodaj }, "Dodaj")), dl),
             h("button", { onclick: () => otvoriPravilaOkova(async () => { await posle(); crtaj(); }) }, "⚙ Pravila okova (za sve projekte)"),
             Object.keys(co.okovIzmene).length || co.dodatniOkov.length ? h("button", { onclick: () => { co.okovIzmene = {}; co.dodatniOkov = []; delete co.barskiPo; posle(); crtaj(); } }, "↺ Vrati automatski okov") : null,
@@ -7369,6 +7369,18 @@ function karticaOkova(p, co, posle) {
     crtaj();
     return omot;
 }
+// 💡 LED rasveta (24.12.): boja trake i upravljanje, isto za sve vrste projekata; u garderoberu se upisuje i dužina
+function karticaLed(p, co, r, posle) {
+    const l = ledIzbor({ ...co, ledDaljinski: co.ledDaljinski || (p.vrsta === "spoljni" && (p.opcijeS || {}).ledDaljinski) }), gar = p.vrsta === "garderober", zapis = async x => { co.ledO = { ...l, ...x }; await posle(); };
+    const cipovi = (naslov, k, izb) => h("div", { class: "deko-red" }, h("span", { class: "sitno" }, naslov), ...izb.map(([v, t]) => h("button", { class: "cip" + (l[k] === v ? " aktivan" : ""), onclick: () => zapis({ [k]: v }) }, k === "boja" && LED_UZORAK[v] ? h("span", { class: "led-uzorak", style: `background:${LED_UZORAK[v]}` }) : "", t)));
+    const metri = gar ? h("label", { class: "polje jedinica" }, "Dužina LED trake u garderoberu (prazno = bez LED-a)", h("input", { type: "number", inputmode: "decimal", min: 0, step: "0.1", value: Number(l.metara) > 0 ? l.metara : "", onchange: e => zapis({ metara: Math.max(0, Number(String(e.target.value).replace(",", ".")) || 0) }) }), h("span", {}, "m")) : null;
+    return h("section", { class: "karta led-karta" }, h("h2", {}, "💡 LED rasveta"), metri,
+        !r.ledOpis ? (gar ? null : h("p", { class: "sitno" }, p.vrsta === "spoljni" ? "U projektu nema LED trake. Dužinu možeš da upišeš u „⚙ Opcije“ (korak 4)." : "U projektu nema LED trake. Uključuje se u „⚙ Raspored“ (korak 4)."))
+            : h("div", {}, cipovi("Boja trake", "boja", LED_BOJE), l.boja === "druga" ? h("label", { class: "polje" }, "Boja trake", h("input", { type: "text", value: l.bojaTekst || "", placeholder: "npr. plava ili 2700K", onchange: e => zapis({ bojaTekst: e.target.value.trim() }) })) : null,
+                cipovi("Uključivanje", "upravljanje", LED_UPRAVLJANJE), /pokret|vrata/.test(l.upravljanje) ? h("label", { class: "polje jedinica" }, "Broj senzora", h("input", { type: "number", inputmode: "numeric", min: 1, value: l.kol, onchange: e => zapis({ kol: Math.max(1, Math.round(Number(e.target.value) || 1)) }) }), h("span", {}, "kom")) : null,
+                h("p", { class: "opis" }, r.ledOpis.izrada)));
+}
+const LED_UZORAK = { 3000: "#ffd9a0", 4000: "#fff4dc", 6000: "#dcebff", rgb: "linear-gradient(90deg,#f33,#3c3,#36f)" };
 // ===== 🖨 Štampa: dokumenti projekta (svaki svoj PDF) =====
 function karticaStampe(p, m, zadnji) {
     const s = podesavanja(), sacuvaj = () => projekti.sacuvaj(p);
@@ -7459,7 +7471,7 @@ async function stampaPonude(p, m, zadnji, interno) {
     const b = [];
     if (!interno) b.push({ tekst: ["Izvođač: MiSt Enterijer – nameštaj po meri", (s.firmaPDF || "").trim(), s.kontaktPDF ? "Telefon: " + s.kontaktPDF : ""].filter(Boolean).join("\n"), okvir: true, vel: 19 });
     b.push(metaKupca(p, datum));
-    if (!interno) b.push(...await crteziZaKupca(p, m, plan));
+    if (!interno) { b.push(...await crteziZaKupca(p, m, plan)); if (r.ledOpis) b.push({ naslov: "LED rasveta" }, { tekst: r.ledOpis.kupac, vel: 19 }); }
     else b.push(...blokoviNabavke(await nabavkaSaIzmenama(p, r)));
     const grupe = [...new Set(r.stavke.map(x => x.grupa))], zbir = g => r.stavke.filter(x => x.grupa === g).reduce((a, x) => a + x.iznos, 0);
     const fz = r.fin || {}, avansR = redoviAvansa(p, ukupnoZaKupca(r), r.kurs);

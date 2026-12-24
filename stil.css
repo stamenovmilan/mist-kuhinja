@@ -1199,3 +1199,6 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 
 .obloga-element { align-items: center; gap: 8px; margin: 8px 0; }
 .obloga-element > svg, .obloga-element > .ilu, .obloga-element > .ilu svg { flex: 0 0 64px; width: 64px; height: 44px; }
+.led-uzorak { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255,255,255,.5); margin-right: 6px; vertical-align: middle; }
+.led-karta .deko-red { display: flex; flex-wrap: wrap; gap: 6px; }
+.led-karta .deko-red > .sitno { flex: 1 0 100%; }
