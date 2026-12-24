@@ -3571,12 +3571,23 @@ async function otvoriLinkInvestitora(p, stavke = null) {   // stavke: p je kupac
                 h("p", { class: "opis" }, "🔒 Na linku nema cena, imena kupca ni telefona. Ko ima link može da vidi 3D prikaz.")));
             const radi = await L.sacekaj3d(id, kod, bezPages ? 330000 : 240000, () => lista.isConnected, bezPages); if (!lista.isConnected) return;
             st.textContent = radi ? "✓ Link radi. Možete da ga pošaljete." : "⚠ Link još nije proradio. GitHub ponekad kasni – probajte „👁 Pogledaj“ za koji minut, pa ga tek onda pošaljite."; mesto.replaceChildren(dugmadLinka(link, tekst, polje));
-        } catch (e) { console.error(e); const pristup = e instanceof L.NemaPristupa;
-            telo.replaceChildren(h("section", { class: "karta" }, h("p", { class: "opis upozorenje" }, "⚠ Kratak link nije napravljen: " + (pristup ? "GitHub ključ ove aplikacije nema pristup repozitorijumu „mist-3d“." : e.message)),
-                pristup ? h("p", { class: "opis" }, "Na GitHub-u otvorite svoj ključ (Fine-grained tokens) → Edit → Repository access → dodajte „mist-3d“ → Update. Ključ ostaje isti, pa se na uređajima ništa ne menja.") : null,
-                h("div", { class: "red", style: "flex-wrap:wrap;gap:8px" }, pristup ? h("button", { class: "glavno", onclick: () => window.open("https://github.com/settings/personal-access-tokens", "_blank", "noopener") }, "🔑 Otvori GitHub ključeve") : null, h("button", { onclick: kratak }, "↻ Pokušaj ponovo"), h("button", { onclick: dugacak }, "Napravi dugačak link (bez slike)")))); }
+        } catch (e) { console.error(e); if (e instanceof L.NemaPristupa) { await bezGithuba(); return; }   // ključ nema pristup „mist-3d“: link bez GitHub-a
+            telo.replaceChildren(h("section", { class: "karta" }, h("p", { class: "opis upozorenje" }, "⚠ Link preko GitHub-a nije napravljen: " + e.message),
+                h("div", { class: "red", style: "flex-wrap:wrap;gap:8px" }, h("button", { class: "glavno", onclick: bezGithuba }, "Napravi link bez GitHub-a"), h("button", { onclick: kratak }, "↻ Pokušaj ponovo"), h("button", { onclick: dugacak }, "Napravi dugačak link")))); }
     };
-    // rezerva bez GitHub-a: ceo model u linku, važi 30 dana
+    // kratak link bez GitHub-a: ne treba ključ; važi 30 dana i ne može ranije da se ugasi
+    const bezGithuba = async () => {
+        telo.replaceChildren(h("p", { class: "opis" }, "Pravim kratak link…"));
+        const link = await L.skrati(L.adresaSaKodom(kod));
+        if (!link) { telo.replaceChildren(h("section", { class: "karta" }, h("p", { class: "opis upozorenje" }, navigator.onLine === false ? "⚠ Nema interneta, pa kratak link ne može da se napravi." : "⚠ Servis za kratke linkove sada ne odgovara ili je crtež prevelik za njega."),
+            h("div", { class: "red", style: "flex-wrap:wrap;gap:8px" }, h("button", { class: "glavno", onclick: bezGithuba }, "↻ Pokušaj ponovo"), h("button", { onclick: dugacak }, "Napravi dugačak link")))); return; }
+        const vaziDo = (await import("./investitor.js")).rokLinka().toLocaleDateString("sr-RS"), polje = h("input", { type: "text", readonly: true, class: "inv-link", "aria-label": "Link za investitora", value: link });
+        telo.replaceChildren(h("section", { class: "karta" }, h("p", { class: "opis" }, "✓ Link je napravljen. Pogledajte ga, pa pošaljite."), polje, dugmadLinka(link, `Pogledajte vaš nameštaj u 3D (link važi do ${vaziDo}). Okrećite ga prstom i dodirnite vrata da ih otvorite:\n${link}`, polje),
+            stavke && modeli.length > 1 || bez.length ? h("p", { class: "opis" }, `U linku: ${modeli.map(m => m.ime || m.n).join(", ")}.` + (bez.length ? ` Nije u linku (nema crtež): ${bez.join(", ")}.` : "")) : null,
+            h("p", { class: "opis" }, `Važi 30 dana, do ${vaziDo.replace(/\.$/, "")}. Posle izmene projekta napravite nov link: stari i dalje pokazuje staro stanje.`),
+            h("p", { class: "opis" }, "🔒 Na linku nema cena, imena kupca ni telefona. Ko ima link može da vidi 3D prikaz.")));
+    };
+    // rezerva bez servisa: ceo model u linku, važi 30 dana
     const dugacak = async () => { const link = `${/\.github\.io$/.test(location.hostname) ? new URL("./", location.href.split("#")[0]).href : SAJT}investitor.html#k=${kod}`, vaziDo = (await import("./investitor.js")).rokLinka().toLocaleDateString("sr-RS"), polje = h("textarea", { readonly: true, rows: 4, class: "inv-link", "aria-label": "Link za investitora" }); polje.value = link;
         telo.replaceChildren(h("section", { class: "karta" }, h("p", { class: "opis" }, `Dugačak link (${link.length.toLocaleString("sr-RS")} znakova) nosi ceo crtež u sebi i nema sliku. Važi 30 dana, do ${vaziDo} – i ako projekat završite pre toga.`), dugmadLinka(link, `Pogledajte vaš nameštaj u 3D (link važi do ${vaziDo}):\n${link}`, polje), polje)); };
     await kratak();

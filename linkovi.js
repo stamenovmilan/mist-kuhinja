@@ -9,6 +9,17 @@ export const adresa3d = id => `https://${vlasnik().toLowerCase()}.github.io/${RE
 export const adresaBez = id => `${APLIKACIJA}3d/#${id}`;
 const izvorBez = id => `https://raw.githubusercontent.com/${vlasnik()}/${REPO}/main/${id}/`;
 export async function imaPages() { try { return (await fetch(`https://${vlasnik().toLowerCase()}.github.io/${REPO}/robots.txt?t=${Date.now()}`, { cache: "no-store" })).ok; } catch (e) { return false; } }
+// kratak link bez GitHub-a (traženo 24.12.): ceo model je u adresi, a javni servis za skraćivanje čuva samo tu adresu (oblik i dezeni, bez cena i podataka kupca). Bez ključa; ako jedan servis ne radi, ide sledeći.
+export const adresaSaKodom = kod => `${APLIKACIJA}3d/#k=${kod}`;
+export const SKRACIVACI = [["is.gd", u => ["https://is.gd/create.php", { format: "simple", url: u }]], ["v.gd", u => ["https://v.gd/create.php", { format: "simple", url: u }]], ["da.gd", u => ["https://da.gd/s", { url: u }]]];
+export async function skrati(dug) {
+    for (const [ime, zahtev] of SKRACIVACI) try {
+        const [adresa, polja] = zahtev(dug), r = await fetch(`${adresa}?${new URLSearchParams(polja)}`, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", ...(typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(12000) } : {}) }), t = (await r.text()).trim();
+        if (r.ok && t.length < 60 && new RegExp(`^https?://${ime.replace(".", "\\.")}/[\\w-]+$`).test(t)) return t.replace(/^http:/, "https:");
+        console.warn("skraćivanje", ime, r.status, t.slice(0, 120));
+    } catch (e) { console.warn("skraćivanje", ime, e); }
+    return null;
+}
 export const noviId3d = () => { const A = "abcdefghjkmnpqrstuvwxyz23456789"; return Array.from(crypto.getRandomValues(new Uint8Array(8)), v => A[v % A.length]).join(""); };
 export class NemaPristupa extends Error { }
 
