@@ -24,7 +24,7 @@ import { trakeDezena, nazivDezena, osaGoda, merePloce, godPoKracoj } from "./mod
 import { postaviOpsta, OPSTA_PRAVILA, GRUPE_OPSTIH, OP, LED_BOJE, LED_UPRAVLJANJE, ledIzbor, opisNabavke, GRUPE_NABAVKE, postojeciKlizac } from "./okov.js";
 import { cncOblici } from "./cnc.js";
 import { malaSlika, oznaciLinije, pratiCrteze } from "./linije.js";
-import { OTVARANJA, otvaranje, jeGola, postaviOtvaranje, GOLA_BOJE, visinaLajsne, povisenje } from "./hvat.js";
+import { OTVARANJA, otvaranje, jeGola, jeGero, imaLajsnu, postaviOtvaranje, GOLA_BOJE, visinaLajsne, povisenje } from "./hvat.js";
 import { pregled3d, podaciModela, podaciSkice, mm1, stablo, linijeOtvaranja } from "./pregled3d.js";
 // padajući izbor / polje sa sličicom koja prati izabranu vrednost (sličica desno od pitanja, ne gura tekst)
 const iluMesto = (kljuc, v, opts) => { const el = h("span", { class: "ilu-mesto" }, ilu(kljuc, v, opts)); el.osvezi = nv => el.replaceChildren(...bez(ilu(kljuc, nv, opts))); return el.firstChild ? el : null; };
@@ -36,7 +36,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => primiMeru(Number(mm));
 
-const VERZIJA = "2.18.1";
+const VERZIJA = "2.19.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -2509,7 +2509,8 @@ function prozorUBoksu(m) {
 // „Ručice“: sistem otvaranja frontova (izbor na početku kuhinje, u Rasporedu i u Okovu)
 const OPIS_OTVARANJA = { rucica: "Ručica na svakom frontu.", push: "Bez ručica: po jedan push na svakim vratima, fioke na push klizačima.",
     golaAlu: "Pravi gola profili: L ispod radne ploče i U između fioka (jedan za dve). Front je spušten 30 mm. Viseća vrata idu 10 mm ispod korpusa, a boksevi i visoki elementi su na push.",
-    golaDeko: "Imitacija gole od iverice: front je spušten 30 mm, iza njega su dve lajsne u useku 50 × 36 mm. Viseća vrata idu 10 mm ispod korpusa, a boksevi i visoki elementi su na push." };
+    golaDeko: "Imitacija gole od iverice: front je spušten 30 mm, iza njega su dve lajsne u useku 50 × 36 mm. Viseća vrata idu 10 mm ispod korpusa, a boksevi i visoki elementi su na push.",
+    gero: "Gornja ivica donjih vrata, svake fioke i maske mašine za sudove seče se pod 45° i kantuje. Front je spušten 30 mm, a iza kanala je deko lajsna 18 × 50 mm u dezenu fronta. Viseća vrata idu 10 mm ispod korpusa, a boksevi i visoki elementi su na push. Gerovanje se naplaćuje po frontu." };
 const izborPreko = sistem => [["ne", "Lajsna se prekida – standardna visina"], ["da", `Lajsna prelazi preko njih – kuhinja ${Math.round(visinaLajsne({ otvaranje: sistem, rucice: false }) * 10)} mm viša`]];
 function izborOtvaranja(po, posle) {
     const v = otvaranje(po), radna = Math.round(((Number(po.radnaVisina) || 85)) * 10), uredjaj = (Number(po.masina) && po.masinaTip !== "samostojeca") || po.rerna === "donji", cip = (akt, slika, t, f) => h("button", { class: "cip" + (akt ? " aktivan" : ""), onclick: f }, slika, t);
@@ -2524,7 +2525,7 @@ function koraciMera(m) {
     const L = viseZidova(m), U = m.oblik === "U", nz = naziviZidova(m), vis = visineIzMera(m), boks = m.boksevi === "da", zB = ZIDOVI_MERA(m), bezB = L && zB.some(([v]) => m["boksZid" + v] === "ne") && zB.some(([v]) => m["boksZid" + v] !== "ne");
     // redosled (osnovno pravilo 19.12.): prvo sve mere prostora, zatim mere korpusa i elemenata
     const RED_MERA = ["otvaranje", "visina", "duzina", "plocice", "voda", "struja", "led", "stubOd", "stub2Od", "aspirator", "prozorOd", "prozor2Od", "prozor3Od"], mesto = x => { const i = RED_MERA.indexOf(x.k); return i < 0 ? 99 : i; };
-    const gola = /^gola/.test(m.otvaranje || ""), imaM = m.masina && m.masina !== "ne" && m.masinaTip !== "samostojeca", imaR = m.kuvanje === "donji";
+    const gola = /^(gola|gero)/.test(m.otvaranje || ""), imaM = m.masina && m.masina !== "ne" && m.masinaTip !== "samostojeca", imaR = m.kuvanje === "donji";
     return [
         { k: "otvaranje", naslov: "Ručice", opis: OPIS_OTVARANJA[m.otvaranje || "rucica"], izbor: OTVARANJA, izborPod: "rucica",
             izbori: [...(m.otvaranje === "golaAlu" ? [["golaBoja", "Boja lajsni:", GOLA_BOJE, "alu"]] : []), ...(gola && (imaM || imaR || m.masina == null || m.kuvanje == null) ? [["lajsnaPreko", "Mašina za sudove i rerna:", izborPreko(m.otvaranje), "ne"]] : [])] },
@@ -2688,7 +2689,7 @@ function tekstMere(m, x) {
     x.k === "stubOd" || x.k === "stub2Od" ? (() => { const q = x.k === "stubOd" ? "stub" : "stub2"; return m[q + "Sirina"] > 0 ? `od ${mmTxt(m[q + "Od"] || 0)}, ${dim(m[q + "Sirina"])}×${dim(m[q + "Dubina"])}mm${zidTxt(m[q + "Zid"])}` + (q === "stub" ? ` · ispred: ${{ police: "otvorene police", maska: "maska" }[m.stubIspred] || "plitak korpus"}` : "") : "nema"; })() :
     x.k === "frizSirina" ? (m.frizSirina ? `${mmTxt(m.frizSirina)} × ${mmTxt(m.frizVisina || 186)} × ${mmTxt(m.frizDubina || 65)} (š × v × d)` : "ne znam") :
     x.k === "prozorOd" ? (m.prozorSirina ? `od ${mmTxt(m.prozorOd)}, ${mmTxt(m.prozorSirina)} × ${mmTxt(m.prozorVisina || 140)}, parapet ${mmTxt(m.prozorParapet)}${zidTxt(m.prozorZid)}` : "nema") :
-    x.k === "otvaranje" ? (OTVARANJA.find(([v]) => v === (m.otvaranje || "rucica")) || ["", ""])[1] + (m.otvaranje === "golaAlu" ? (m.golaBoja === "crna" ? ", crne" : ", aluminijum") : "") + (/^gola/.test(m.otvaranje || "") && m.lajsnaPreko === "da" ? ", lajsna prelazi preko mašine i rerne" : "") :
+    x.k === "otvaranje" ? (OTVARANJA.find(([v]) => v === (m.otvaranje || "rucica")) || ["", ""])[1] + (m.otvaranje === "golaAlu" ? (m.golaBoja === "crna" ? ", crne" : ", aluminijum") : "") + (/^(gola|gero)/.test(m.otvaranje || "") && m.lajsnaPreko === "da" ? ", lajsna prelazi preko mašine i rerne" : "") :
     x.izbor && !x.polja ? ((x.izbor.find(([v]) => v === m[x.k]) || [null, "nije izabrano"])[1]) :
     m[x.k] == null ? "ne znam" : mmTxt(m[x.k]) + (x.zid ? zidTxt(m[x.zid]) : "")) + pozTxt(x.k);
 }
@@ -3565,10 +3566,10 @@ async function korakDezeni(p) {
                 h("button", { class: "cip", onclick: () => { p.dezeni.obloga = null; if (polje === "obloga") polje = null; sacuvaj(); crtaj(); } }, "↺ kao radna ploča")) : null,
             polje && !SIROKO.matches ? null : h("div", { class: "deko-red" }, h("span", { class: "sitno" }, "Kant korpusa (PVC 0,5)"),
                 ...[["w908", "W908 (boja korpusa)"], ["front", "u dezenu fronta tog korpusa"]].map(([v, t]) => h("button", { class: "cip" + ((p.dezeni.kantKorpusa || "w908") === v ? " aktivan" : ""), onclick: () => { p.dezeni.kantKorpusa = v; sacuvaj(); crtaj(); } }, ilu("kantKorpusa", v), t))),
-            jeGola(p.planOpcije) && !(polje && !SIROKO.matches) ? h("div", { class: "deko-red" }, h("span", { class: "sitno" }, "Kant donjih korpusa (gola)"),
+            jeGola(p.planOpcije) && !(polje && !SIROKO.matches) ? h("div", { class: "deko-red" }, h("span", { class: "sitno" }, "Kant donjih korpusa" + (jeGero(p.planOpcije) ? "" : " (gola)")),
                 ...[["front", "u dezenu fronta"], ["korpus", "kao ostali korpusi"]].map(([v, t]) => h("button", { class: "cip" + ((p.dezeni.kantDonjih || "front") === v ? " aktivan" : ""), onclick: () => { p.dezeni.kantDonjih = v; sacuvaj(); crtaj(); } }, ilu("kantKorpusa", v === "front" ? "front" : "w908"), t))) : null,
-            otvaranje(p.planOpcije) === "golaDeko" ? redIzbora("lajsna", p.dezeni.lajsna ? "Gola lajsna" : "Gola lajsna (kao front)") : null,
-            otvaranje(p.planOpcije) === "golaDeko" && p.dezeni.lajsna ? h("div", { class: "deko-red" }, h("span", { class: "sitno" }, "Gola lajsna"), h("button", { class: "cip", onclick: () => { p.dezeni.lajsna = null; if (polje === "lajsna") polje = null; sacuvaj(); crtaj(); } }, "↺ kao front")) : null));
+            imaLajsnu(p.planOpcije) ? redIzbora("lajsna", (jeGero(p.planOpcije) ? "Lajsna iza frontova" : "Gola lajsna") + (p.dezeni.lajsna ? "" : " (kao front)")) : null,
+            imaLajsnu(p.planOpcije) && p.dezeni.lajsna ? h("div", { class: "deko-red" }, h("span", { class: "sitno" }, jeGero(p.planOpcije) ? "Lajsna iza frontova" : "Gola lajsna"), h("button", { class: "cip", onclick: () => { p.dezeni.lajsna = null; if (polje === "lajsna") polje = null; sacuvaj(); crtaj(); } }, "↺ kao front")) : null));
         pregled.style.display = polje && !SIROKO.matches ? "none" : "";          // dok se bira dezen: mesto za listu (na širokom ekranu nacrt ostaje levo)
         mreza.style.cssText = polje ? "flex:1 1 auto;min-height:0;display:flex;flex-direction:column" : "flex:0 0 auto";
         if (listaPloca) listaPloca.style.display = polje ? "none" : "";
@@ -7406,7 +7407,7 @@ function karticaStampe(p, m, zadnji) {
         dok("📐", "Krojna lista", "ploče po materijalu sa merama i kant trakama (uvek na posebnom papiru)", () => stampaKrojne(p, m)),
         dok("🪚", "Krojna lista za formatizer", `za uvoz u program mašine – format: ${({ wintable: "Maretta Wintable – Selco SK4 (.TAB)", bnest: "Biesse B_Nest / bSolid (CSV)", optiplanning: "Biesse OptiPlanning (CSV)", opsti: "opšti CSV" })[s.formatMasine || "wintable"]} (menja se u ⚙)`, () => izveziZaMasinu(p)),
         ...(p.vrsta !== "spoljni" && p.vrsta !== "garderober" && jeGola(p.planOpcije) ? [
-            dok("📏", "Stranice sa usecima – nacrt za CNC", "svaka stranica sa merama useka za gola lajsnu", () => stampaUseka(p, false)),
+            dok("📏", "Stranice sa usecima – nacrt za CNC", "svaka stranica sa merama useka za lajsnu" + (jeGero(p.planOpcije) ? ", presek i spisak gerovanih frontova" : ""), () => stampaUseka(p, false)),
             dok("💾", "Stranice sa usecima – DXF", "obrisi 1:1 u milimetrima, za CNC program", () => stampaUseka(p, true))] : []),
         ...dugmadCnc(dok, p, [p]),
         dok("🛠", "Montaža", p.vrsta === "spoljni" || p.vrsta === "garderober" ? "nacrt sa merama, elementi redom, napomene za montažu" : "nacrt spreda sa merama, mere prostora, elementi, uređaji i niše, napomene", () => stampaMontaze(p, m, zadnji())),
@@ -7931,14 +7932,16 @@ async function stampaKruznih(vl, stavke, dxf) {
     sacuvajBlob(await pdfDokument({ naslov: "Ogledala i kružni delovi", podnaslov: podnaslovPdf(vl), logo: await ucitajLogo(), blokovi: b }), imeFajla(vl, "pdf", "Ogledala i kruzni delovi"));
 }
 async function stampaUseka(p, dxf) {
-    const { stranicePoObliku, crtezStranice, dxfStranica } = await import("./useci.js"), pk = await paketProjekta(p, { saSlikama: false });
+    const { stranicePoObliku, crtezStranice, dxfStranica, gerovaniFrontovi, crtezGera } = await import("./useci.js"), pk = await paketProjekta(p, { saSlikama: false });
     const l = pk.model ? stranicePoObliku(pk.model) : []; if (!l.length) throw new Error("nema stranica sa usecima");
     if (dxf) { sacuvajBlob(new Blob([dxfStranica(l)], { type: "application/dxf" }), imePdf(p, "stranice-useci").replace(/\.pdf$/i, "") + ".dxf"); return; }
     const { pdfDokument, svgUSliku } = await import("./izvestaj.js"), opisKanta = k => [...new Set(Object.values(k).filter(Boolean))].join(", ") || "bez trake";
     const b = [metaKupca(p, new Date().toLocaleDateString("sr-RS"), true), { tekst: "Mere u mm. Leva i desna stranica su isti komad (desna se okrene). Usek je na prednjoj ivici i ne kantuje se.", vel: 19 }];
     for (const [i, q] of l.entries()) { if (i && i % 2 === 0) b.push({ novaStrana: true });
         b.push({ naslov: `${q.oznaka} · ${mmT1(q.V)} × ${mmT1(q.S)} mm · ${q.kom} kom`, slika: await svgUSliku(crtezStranice(q), 1400), maxH: 540 }, { tekst: `${[...q.el].map(([n, k]) => `${n} (${k})`).join(", ")} · ${q.dezen} · traka: ${opisKanta(q.kant)}`, vel: 18 }); }
-    sacuvajBlob(await pdfDokument({ naslov: "Stranice sa usecima", podnaslov: podnaslovPdf(p), logo: await ucitajLogo(), blokovi: b }), imePdf(p, "stranice-useci"));
+    const ge = gerovaniFrontovi(pk.model); if (ge.length) b.push({ novaStrana: true }, { naslov: "Gerovani frontovi – presek ivice", slika: await svgUSliku(crtezGera(), 1200), maxH: 420 }, { tekst: "Front se kroji na punu meru iz tabele, pa se ivica seče pod 45°. Traka ABS 2/22 ide i na ravan deo od 5 mm i na kosinu. Na crtežu je gornja ivica; kod fioke ispod rerne isto se radi na donjoj ivici.", vel: 19 },
+        { tabela: { vel: 17, prelom: true, zaglavlje: ["Front", "Širina", "Visina", "Kosina", "Kom", "Dezen"], kolone: [[330, false], [110, true], [110, true], [120, false], [70, true], [340, false]], redovi: ge.map(q => [q.naziv, mmT1(q.W), mmT1(q.H), q.gde, String(q.kom), q.dezen]) } });
+    sacuvajBlob(await pdfDokument({ naslov: ge.length ? "Stranice sa usecima i gerovani frontovi" : "Stranice sa usecima", podnaslov: podnaslovPdf(p), logo: await ucitajLogo(), blokovi: b }), imePdf(p, "stranice-useci"));
 }
 const mmT1 = v => String(v).replace(".", ",");
 async function stampaKrojne(p, m) {

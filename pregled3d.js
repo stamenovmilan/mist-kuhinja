@@ -67,6 +67,10 @@ export function podaciModela(model, vrstaPloce) {
             const obris = plus => { const U = [...d.useci].sort((a, c) => a.z0 - c.z0), x = b[plus ? 1 : 0], t = [[b[2], b[4]], [b[3], b[4]]]; for (const u of U) { t.push([b[3], u.z0], [b[3] - u.dub, u.z0], [b[3] - u.dub, u.z1]); if (u.z1 < b[5] - 0.01) t.push([b[3], u.z1]); } if (U[U.length - 1].z1 < b[5] - 0.01) t.push([b[3], b[5]]); t.push([b[2], b[5]]); return t.map(([y, zz]) => T(x, y, zz)); };
             const saUsekom = d.useci && d.useci.length && deb === 0 && !d.kos, prednja = () => { let z0 = b[4], naj = [b[4], b[4]]; for (const u of [...d.useci].sort((a, c) => a.z0 - c.z0)) { if (u.z0 - z0 > naj[1] - naj[0]) naj = [z0, u.z0]; z0 = u.z1; } if (b[5] - z0 > naj[1] - naj[0]) naj = [z0, b[5]]; return [[0, 0], [1, 0], [1, 1], [0, 1]].map(([s, t]) => T(b[s], b[3], naj[t])); };
             const ivica = (os, plus) => (saUsekom && os === 1 && plus ? prednja() : strana(os, plus));
+            // gerovan front: 5 mm ravno, pa 45° ka pozadi (gore ili dole) – zadnja strana je kraća, ivica ima ravan i kosi deo
+            const kos = d.kosina && deb === 1 && d.kosinaMera ? d.kosinaMera : 0, G = d.kosina === "gore", zk = G ? b[5] : b[4], zz = G ? zk - kos : zk + kos, ym = b[2] + kos, Q = (...t) => t.map(q => T(...q)), bok = x => G ? Q([x, b[2], b[4]], [x, b[3], b[4]], [x, b[3], zk], [x, ym, zk], [x, b[2], zz]) : Q([x, b[2], b[5]], [x, b[3], b[5]], [x, b[3], zk], [x, ym, zk], [x, b[2], zz]);
+            if (kos && duz === 2) { const zad = Q([b[0], b[2], G ? b[4] : zz], [b[1], b[2], G ? b[4] : zz], [b[1], b[2], G ? zz : b[5]], [b[0], b[2], G ? zz : b[5]]), rav = Q([b[0], ym, zk], [b[1], ym, zk], [b[1], b[3], zk], [b[0], b[3], zk]), nak = Q([b[0], b[2], zz], [b[1], b[2], zz], [b[1], ym, zk], [b[0], ym, zk]);
+                ploce.push({ g: d.fioka ? g + ":" + d.fioka : g, p: [strana(1, true), zad], iv: { d1: bok(b[1]), d2: bok(b[0]), s1: G ? rav : strana(2, true), s2: G ? strana(2, false) : rav, koso: nak }, naziv: d.naziv, kant: d.kant || {}, mere: [dim[duz], dim[sir], dim[deb]], vrsta: vrstaPloce(d), src: d }); continue; }
             ploce.push({ g: d.fioka ? g + ":" + d.fioka : g, p: saUsekom ? [obris(true), obris(false)] : [strana(deb, true), strana(deb, false)], iv: { d1: ivica(sir, true), d2: ivica(sir, false), s1: ivica(duz, true), s2: ivica(duz, false) }, naziv: d.naziv, kant: d.kant || {},
                 mere: [dim[duz], dim[sir], dim[deb]], vrsta: vrstaPloce(d), src: d });
         }
@@ -275,7 +279,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     function linijeGoda() {
         L.length = duzinaL; god = [];
         for (const x of ploce) { if (!x.god || !x.p || !x.p.length) continue; const iv = x.iv || {}, sr = f => [0, 1, 2].map(i => f.reduce((a, q) => a + q[i], 0) / f.length), [A, B] = x.god === "s" ? [iv.d1, iv.d2] : [iv.s1, iv.s2]; if (!A || !B) continue;
-            const g = jed(raz(sr(A), sr(B))), c = sr(x.p.flat()), l = [];
+            const n0 = normala(x.p[0]), g0 = raz(sr(A), sr(B)), kos = pl(g0, n0), g = jed(g0.map((v, j) => v - n0[j] * kos)) /* u ravni lica, i kad je ivica gerovana */, c = sr(x.p.flat()), l = [];
             for (const f of x.p.slice(0, 2)) { if (f.length < 3) continue; let n = normala(f); if (pl(n, raz(sr(f), c)) < 0) n = n.map(v => -v);
                 const h = jed([n[1] * g[2] - n[2] * g[1], n[2] * g[0] - n[0] * g[2], n[0] * g[1] - n[1] * g[0]]), T = f.map(q => [pl(q, g), pl(q, h)]), h0 = Math.min(...T.map(t => t[1])), h1 = Math.max(...T.map(t => t[1])), br = Math.max(1, Math.min(40, Math.round((h1 - h0) / 5))), dn = pl(f[0], n) + 0.06;
                 for (let i = 0; i < br; i++) { const v = h0 + (h1 - h0) * (i + 0.5 + 0.28 * Math.sin(i * 2.4 + 1)) / br, u = [];   // blago nejednak razmak; linija se seče po obrisu ploče (usek, kosina)

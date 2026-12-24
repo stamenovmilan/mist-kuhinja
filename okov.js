@@ -1,7 +1,7 @@
 // Okov po elementu – PRENETO IZ SketchUp dodatka (sketchup-dodatak/mist_elementi/dialog.html: ARTIKLI, okovOsnovni, okovElementa).
 // Od 2.7.0 pravila se vode OVDE (izbor korisnika 24.12.): ista za kuhinju, garderober, TV set i projekte iz SketchUp-a.
 // Opšta pravila (⚙ Pravila okova → Opšta pravila); visine u mm. Šarke po visini vrata; šnale: osnova za prvi metar cokle + po jedna za svaki sledeći (započeti) metar.
-import { nacinOkova } from "./hvat.js";
+import { nacinOkova, GEROVANJE } from "./hvat.js";
 export const GRUPE_OPSTIH = [
     ["Šarke", [["sarke2", 1000, "2 šarke: vrata do (mm)"], ["sarke3", 1600, "3 šarke: vrata do (mm)"], ["sarke4", 2200, "4 šarke: vrata do (mm), više = 5"], ["s164sarka", 4, "Šrafova 3,5×16 po šarki"]]],
     ["Cokla i nogice", [["snaleOsnova", 2, "Šnala po cokli (do 1 m)"], ["snalePoMetru", 1, "Šnala za svaki sledeći metar"], ["nogice", 4, "Nogica po korpusu"], ["nogiceSrednje", 2, "Dodatnih nogica: garderober i slepi ugao širi od 600 mm"], ["s418nogica", 4, "Šrafova 4×18 po nogici"]]],
@@ -267,8 +267,8 @@ export function opisNabavke(x, nazivi = {}) {
 }
 // klizač od 550 mm ne postoji u ponudi: ručno dodat u starijem projektu poručuje se kao najduži koji postoji, 500 mm
 export const postojeciKlizac = a => String(a || "").replace(/^(Push k|K)lizač 550 mm/, "$1lizač 500 mm");
-// spisak svega što se poručuje (i artikli koji još nemaju cenu u cenovniku); aspirator je uređaj, ne okov
-export const spisakNabavke = okov => [...okov].filter(([a, r]) => r.kol > 0 && a !== ARTIKLI.aspirator[0]).map(([a, r]) => ({ artikal: a, kol: Math.round(r.kol * 100) / 100, jed: r.jed || "kom", dodatak: r.dodatak || (a === ARTIKLI.zica[0] && /(\d+ cm)$/.test(r.naziv || "") ? ` · za korpus širine ${RegExp.$1}` : "") }));
+// spisak svega što se poručuje (i artikli koji još nemaju cenu u cenovniku); aspirator je uređaj, a gerovanje usluga
+export const spisakNabavke = okov => [...okov].filter(([a, r]) => r.kol > 0 && a !== ARTIKLI.aspirator[0] && a !== GEROVANJE).map(([a, r]) => ({ artikal: a, kol: Math.round(r.kol * 100) / 100, jed: r.jed || "kom", dodatak: r.dodatak || (a === ARTIKLI.zica[0] && /(\d+ cm)$/.test(r.naziv || "") ? ` · za korpus širine ${RegExp.$1}` : "") }));
 // klapne na dole (TV set, bar) idu samo na barske amortizere: običan „Amortizer“ (ručno dodat ili iz pravila po šifri) se ne poručuje uz njih (izbor korisnika 24.12.)
 export function samoBarski(okov) { const ima = a => ((okov.get(a) || {}).kol || 0) > 0; if (ima("Amortizer barski") && !ima("Amortizer 60N") && !ima("Amortizer 80N")) okov.delete("Amortizer"); }
 

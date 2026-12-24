@@ -36,6 +36,28 @@ export function crtezStranice(q) {
     if (q.V - od > 0.05) kotaV(X(q.S) + 40, od, q.V, tx(Math.round((q.V - od) * 10) / 10));
     return s;
 }
+// gerovani frontovi za radionicu: [{ naziv, W, H (mm), gde, dezen, kom }]
+export function gerovaniFrontovi(model) {
+    const m = new Map();
+    for (const el of model.elementi || []) for (const d of el.delovi || []) { if (!d.kosinaMera) continue; const b = d.box, mt = (model.materijali || {})[d.mat] || {}, x = { naziv: `${d.naziv} – ${el.naziv}`, W: mm(b[1] - b[0]), H: mm(b[5] - b[4]), gde: d.kosina === "gore" ? "gornja ivica" : "donja ivica", dezen: mt.sifra ? `${mt.sifra} ${mt.naziv || ""}`.trim() : d.mat }, k = JSON.stringify(x), q = m.get(k) || { ...x, kom: 0 }; q.kom++; m.set(k, q); }
+    return [...m.values()];
+}
+// presek gerovane ivice (gore): 18 mm debljina, 5 mm ravno, 13 mm kosina, kosi deo 18,4 mm; levo lice fronta
+export function crtezGera() {
+    const s = document.createElementNS(NS, "svg"), K = 14; s.setAttribute("viewBox", "0 0 900 520");
+    const el = (t, a, txt) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); if (txt != null) e.textContent = txt; s.append(e); }, C = "#000", x0 = 320, y0 = 110, X = v => x0 + v * K, Y = v => y0 + v * K;
+    const T = (x, y, t, a = {}) => el("text", { x, y, "font-size": 24, "font-family": "Arial,sans-serif", fill: C, "text-anchor": "middle", ...a }, t), li = (x1, y1, x2, y2) => el("line", { x1, y1, x2, y2, stroke: C, "stroke-width": 1.4 });
+    el("rect", { x: 0, y: 0, width: 900, height: 520, fill: "#fff" }); el("path", { d: `M${X(0)} ${Y(24)}V${Y(0)}H${X(5)}L${X(18)} ${Y(13)}V${Y(24)}`, fill: "none", stroke: C, "stroke-width": 3 });
+    el("path", { d: `M${X(0)} ${Y(0) - 5}H${X(5) + 2}L${X(18) + 4} ${Y(13) - 4}`, fill: "none", stroke: C, "stroke-width": 7 });   // traka
+    el("path", { d: `M${X(0)} ${Y(24)}l60 -12 l60 24 l60 -24 L${X(18)} ${Y(24)}`, fill: "none", stroke: C, "stroke-width": 1.2 });
+    li(X(0), Y(0) - 34, X(5), Y(0) - 34); li(X(0), Y(0) - 42, X(0), Y(0) - 14); li(X(5), Y(0) - 42, X(5), Y(0) - 14); T(X(2.5), Y(0) - 46, "5");
+    li(X(5), Y(0) - 34, X(18), Y(0) - 34); li(X(18), Y(0) - 42, X(18), Y(13) - 14); T(X(11.5), Y(0) - 46, "13");
+    li(X(18) + 60, Y(0), X(18) + 60, Y(13)); li(X(5) + 14, Y(0), X(18) + 68, Y(0)); li(X(18) + 12, Y(13), X(18) + 68, Y(13)); T(X(18) + 84, Y(6.5) + 8, "13");
+    li(X(0), Y(24) + 46, X(18), Y(24) + 46); li(X(0), Y(24) + 10, X(0), Y(24) + 54); li(X(18), Y(24) + 10, X(18), Y(24) + 54); T(X(9), Y(24) + 74, "18");
+    T(X(9), Y(14), "45°", { "font-weight": 700 }); T(X(0) - 16, Y(14), "LICE FRONTA", { "text-anchor": "end", "font-weight": 700 }); T(X(18) + 16, Y(19), "zadnja strana", { "text-anchor": "start" });
+    T(X(18) + 116, Y(5) + 4, "kosi deo 18,4 mm", { "text-anchor": "start", "font-size": 20 }); T(X(18) + 116, Y(5) + 30, "traka ABS 2/22", { "text-anchor": "start", "font-size": 20 });
+    return s;
+}
 // DXF R12: svaki oblik jednom, jedan pored drugog; sloj KONTURA je za glodanje, TEKST samo opis
 export function dxfStranica(lista) {
     const o = ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1009", "9", "$INSUNITS", "70", "4", "0", "ENDSEC", "0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", "2"];
