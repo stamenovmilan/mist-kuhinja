@@ -1,5 +1,5 @@
 # encoding: UTF-8
-# MIST Merenje: prozor za merenje (html/index.html, ista strana kao u aplikaciji), čuvanje mera u modelu i crtanje grupe „MIST Prostor“.
+# MIST Merenje: prozor za merenje (html/index.html: isti ekrani kao u aplikaciji; html/detaljno.html: pređašnji prikaz sa svim merama), čuvanje mera u modelu i crtanje grupe „MIST Prostor“.
 # Aplikacija MiSt Nameštaj se oslanja na: MIST::Merenje.otvori, @dlg, naslov prozora „MIST Merenje“,
 # atribut modela MIST_Merenje/merenje i atribut grupe MIST_Merenje/prostor. Ta imena se ne menjaju.
 require 'sketchup.rb'
@@ -52,9 +52,15 @@ module MIST
         @dlg.add_action_callback("izvoz")       { |_c, ime, json| kasnije { izvezi(ime, json) } }
         @dlg.add_action_callback("uvoz")        { |_c, *_a| kasnije { uvezi } }
         @dlg.add_action_callback("nacrtaj")     { |_c, json| kasnije { nacrtaj(JSON.parse(json)) } }
-        @dlg.set_file(File.join(FOLDER, "html", "index.html"))
+        @dlg.add_action_callback("prikaz")      { |_c, ime| kasnije { prikaz(ime) } }
+        prikaz("index")
         @dlg.show
         povezi_laser
+      end
+
+      # „index“ = korak po korak, „detaljno“ = sve mere na jednom ekranu; oba rade sa istim merama iz modela
+      def prikaz(ime)
+        @dlg.set_file(File.join(FOLDER, "html", ime == "detaljno" ? "detaljno.html" : "index.html")) if @dlg
       end
 
       def drugi_model
@@ -90,7 +96,7 @@ module MIST
         d = model.attribute_dictionary(SLIKE)
         d.each_pair { |zid, s| slike[zid] = s } if d
         pod = Sketchup.read_default(RECNIK, "podesavanja", "").to_s.unpack("m")[0].to_s.force_encoding("UTF-8")
-        @dlg.execute_script("MIST.ucitaj(#{mere.empty? ? 'null' : js(mere)}, #{js(slike)}, #{pod.empty? ? 'null' : js(pod)})")
+        @dlg.execute_script("MIST.ucitaj(#{mere.empty? ? 'null' : js(mere)}, #{js(slike)}, #{pod.empty? ? 'null' : js(pod)}, #{laser_ima?})")
       end
 
       def sacuvaj(kljuc, json)
@@ -162,6 +168,7 @@ module MIST
           g.set_attribute(RECNIK, "prostor", prostor)
         end
         m.active_view.zoom_extents if nova
+        @dlg.execute_script("window.MIST && MIST.nacrtano && MIST.nacrtano()") if @dlg && nije.empty?
         UI.messagebox("Prostor je nacrtan, ali ovo nije uspelo:\n#{nije.uniq.join("\n")}") unless nije.empty?
       end
 
@@ -261,6 +268,10 @@ module MIST
       end
 
       # ---------- laser ----------
+      def laser_ima?
+        !!(defined?(GLMBridge::Protocol) && GLMBridge.respond_to?(:handle_measurement, true))
+      end
+
       def povezi_laser
         return MiSt::Kuhinja.povezi_laser if defined?(MiSt::Kuhinja) && MiSt::Kuhinja.respond_to?(:povezi_laser)
         return false unless defined?(GLMBridge::Protocol) && GLMBridge.respond_to?(:handle_measurement, true)
