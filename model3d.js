@@ -399,6 +399,7 @@ export function kratakNaziv(deo, element) {
     const t = FI[d] || (kome ? `${d} - ${NOM[kome] || kome}` : d);
     return t.charAt(0).toUpperCase() + t.slice(1);
 }
+export const deloviZaMontazu = model => model.elementi.flatMap(e => (e.delovi || []).filter(d => d.box).map(d => { const q = [...merePloce(d)].sort((a, b) => b - a); return { naziv: d.naziv, element: e.naziv, duzina: q[0], sirina: q[1], kol: 1 }; }));   // za pravila okova (okovMontaze)
 export function krojnaLista(model, { poElementu = false } = {}) {
     const mapa = new Map(), r20 = v => { const t = Math.round(v * 100) / 100; return Math.round(t * 100) % 10 === 5 ? t : Math.round(t * 10) / 10; };   // mere u mm; tačno pola mm ostaje (npr. 348,5)
     for (const el of model.elementi) for (const d of el.delovi) {

@@ -1,9 +1,15 @@
 // Okov po elementu – PRENETO IZ SketchUp dodatka (sketchup-dodatak/mist_elementi/dialog.html: ARTIKLI, okovOsnovni, okovElementa).
 // Od 2.7.0 pravila se vode OVDE (izbor korisnika 24.12.): ista za kuhinju, garderober, TV set i projekte iz SketchUp-a.
 // Opšta pravila (⚙ Pravila okova → Opšta pravila); visine u mm. Šarke po visini vrata; šnale: osnova za prvi metar cokle + po jedna za svaki sledeći (započeti) metar.
-export const OPSTA_PRAVILA = { sarke2: 1000, sarke3: 1600, sarke4: 2200, snaleOsnova: 2, snalePoMetru: 1, s450: 14, s430: 4, s430fioka: 11, s164sarka: 4, s164klizac: 6, s418nogica: 4 };
-export const OPIS_OPSTIH = [["sarke2", "2 šarke: vrata do (mm)"], ["sarke3", "3 šarke: vrata do (mm)"], ["sarke4", "4 šarke: vrata do (mm), više = 5"], ["snaleOsnova", "Šnala po cokli (do 1 m)"], ["snalePoMetru", "Šnala za svaki sledeći metar"],
-    ["s450", "Šrafova 4×50 po korpusu"], ["s430", "Šrafova 4×30 po korpusu"], ["s430fioka", "Šrafova 4×30 po fioci"], ["s164sarka", "Šrafova 3,5×16 po šarki"], ["s164klizac", "Šrafova 3,5×16 po paru klizača"], ["s418nogica", "Šrafova 4×18 po nogici"]];
+export const GRUPE_OPSTIH = [
+    ["Šarke", [["sarke2", 1000, "2 šarke: vrata do (mm)"], ["sarke3", 1600, "3 šarke: vrata do (mm)"], ["sarke4", 2200, "4 šarke: vrata do (mm), više = 5"], ["s164sarka", 4, "Šrafova 3,5×16 po šarki"]]],
+    ["Cokla i nogice", [["snaleOsnova", 2, "Šnala po cokli (do 1 m)"], ["snalePoMetru", 1, "Šnala za svaki sledeći metar"], ["nogice", 4, "Nogica po korpusu"], ["nogiceSrednje", 2, "Dodatnih nogica: garderober i slepi ugao širi od 600 mm"], ["s418nogica", 4, "Šrafova 4×18 po nogici"]]],
+    ["Korpus i fioke", [["s450", 14, "Šrafova 4×50 po korpusu"], ["s430", 4, "Šrafova 4×30 po korpusu"], ["s450vertikala", 4, "Šrafova 4×50 po srednjoj vertikali"], ["s430fioka", 11, "Šrafova 4×30 po fioci"], ["s450fioka", 0, "Šrafova 4×50 po fioci"], ["s164klizac", 6, "Šrafova 3,5×16 po paru klizača"], ["pinovi", 4, "Pinova po polici"], ["srucica", 2, "Šrafova po ručici"]]],
+    ["Viseći, klapne i šipka", [["nosaci", 2, "Nosača, tipli i šrafova 6×80 po visećem"], ["amortizer", 2, "Gasnih amortizera po klapni"], ["granicaAmort", 600, "Amortizer 60N do širine (mm), šire 80N"], ["barski", 2, "Barskih amortizera po klapni na dole"], ["sipkaNosac", 2, "Nosača po garderobnoj šipki"]]],
+    ["Učvršćivanje na zid", [["vinkle", 2, "Vinkli po visokom korpusu (preko 1,5 m i stub)"], ["vinklaZid", 1, "Šrafova 6×80 i tipli po vinkli"], ["vinkla418", 2, "Šrafova 4×18 po vinkli"], ["tvRazmak", 600, "TV set: šraf 6×80 i tipla na svakih (mm)"]]],
+    ["Obloga, maske, radna ploča i LED", [["kitM2", 2, "Montaž kit: jedan na (m²) obloge zida"], ["letvicaRazmak", 500, "Letvice i lamele: šraf 4×30 na svakih (mm)"], ["maska", 4, "Šrafova 4×30 po deko maski i lajsni (do 1 m)"], ["maskaMetar", 2, "Šrafova 4×30 za svaki sledeći metar maske"], ["radnaMetar", 6, "Šrafova 4×30 po metru radne ploče"], ["tLajsna", 1, "T lajsni po uglu radne ploče"], ["ledKabal", 5, "Kabla za LED po projektu (m)"]]]
+];   // [grupa, [[ključ, ugrađena vrednost, opis]]]
+export const OPSTA_PRAVILA = Object.fromEntries(GRUPE_OPSTIH.flatMap(([, l]) => l.map(([k, v]) => [k, v])));
 export const OP = { ...OPSTA_PRAVILA };
 export function postaviOpsta(x) { Object.assign(OP, OPSTA_PRAVILA); for (const [k, v] of Object.entries(x || {})) if (k in OP && v !== "" && Number(v) >= 0) OP[k] = Number(v); }
 export const brojSarki = H => { const mm = Math.round(H * 10); return mm <= OP.sarke2 ? 2 : mm <= OP.sarke3 ? 3 : mm <= OP.sarke4 ? 4 : 5; };   // H u cm
@@ -37,6 +43,10 @@ const ARTIKLI = {
     ledProfil: ["LED profil (po m)", "Aluminijumski LED profil za nameštaj, cena po metru", "m"],
     ledNapajanje: ["LED napajanje 12V", "LED napajanje 12 V, proveriti snagu u W", "kom"],
     ledDaljinski: ["Daljinska kontrola LED", "LED dimer DC12–24 V", "kom"],
+    kit: ["Montaž kit", "Montaž kit (montažni lepak), kartuša", "kom"],
+    vinkla: ["Vinkla", "Vinkla za učvršćivanje visokog korpusa uz zid", "kom"],
+    tLajsna: ["T lajsna za radnu ploču", "T lajsna za spoj radne ploče u uglu", "kom"],
+    ledKabal: ["Kabal za LED 2x0.35 (po m)", "Kabal za LED 2×0,35, po metru", "m"],
     vfKlizac: ["Klizač vertikalne fioke", "Klizač za vertikalnu izvlačnu fioku (2 na dnu + bočni na 100, 500, 900 … mm)", "kom"]
 };
 let rucice = true; // „Frontovi imaju ručice“ (pamti se u modelu, ide u fajl, aplikacija ga preuzima)
@@ -48,8 +58,7 @@ const rernaSaFiokom = e => !!e.rerna && donjiTip(e);
 const fiokeZaObracun = e => Math.max(0, Math.round(Number(e.drawerCount) || 0) - (rernaSaFiokom(e) && Number(e.drawerCount) > 0 ? 1 : 0));
 
 // Jačina amortizera po širini fronta klapne: do 60 cm = 60 N, šire = 80 N (ista granica i u aplikaciji).
-const AMORTIZER_GRANICA_CM = 60;
-const amortizerSnaga = e => ((Number(e.sirina) || 0) / Math.max(1, Math.round(Number(e.frontCount) || 0))) > AMORTIZER_GRANICA_CM ? 80 : 60;
+const amortizerSnaga = e => ((Number(e.sirina) || 0) / Math.max(1, Math.round(Number(e.frontCount) || 0))) > OP.granicaAmort / 10 ? 80 : 60;
 
 // Spisak okova za element sa ručnim izmenama iz prozora „Okov“ (okovIzmene: { artikal: količina za 1 kom, 0 = isključeno }).
 function okovElementa(e) {
@@ -72,16 +81,16 @@ function okovOsnovni(e) {
     };
     // Mašina za sudove: samo front (bez elementa) – ručica sa 2 šrafa, ako kuhinja ima ručice.
     if (e.masina) {
-        if (rucice) { dodaj("rucice", fr * k); dodaj("srucica", fr * 2 * k); }
+        if (rucice) { dodaj("rucice", fr * k); dodaj("srucica", fr * OP.srucica * k); }
         return L;
     }
     // Vertikalna fioka: 2 klizača na dnu + bočni na 100, 500, 900 … mm od dna fioke (Hf = H − 62 mm); front ide sa fiokom (1 ručica)
     if (e.vertFioka) {
         const Hf = (Number(e.visina) || 0) - 6.2, bocni = Hf > 15 ? Math.floor((Hf - 15) / 40) + 1 : 0;
         dodaj("vfKlizac", (2 + bocni) * k);
-        if (rucice) { dodaj("rucice", k); dodaj("srucica", 2 * k); } else dodaj("push", k);
-        if (e.odPoda) { dodaj("nogice", 4 * k); dodaj("s418", 4 * OP.s418nogica * k); }      // od poda: sopstvene nogice
-        dodaj("s450", 14 * k); dodaj("s430", 15 * k); dodaj("s164", (2 + bocni) * 6 * k);
+        if (rucice) { dodaj("rucice", k); dodaj("srucica", OP.srucica * k); } else dodaj("push", k);
+        if (e.odPoda) { dodaj("nogice", OP.nogice * k); dodaj("s418", OP.nogice * OP.s418nogica * k); }      // od poda: sopstvene nogice
+        dodaj("s450", (OP.s450 + OP.s450fioka) * k); dodaj("s430", (OP.s430 + OP.s430fioka) * k); dodaj("s164", (2 + bocni) * OP.s164klizac * k);
         return L;
     }
     const kliz = {};
@@ -98,12 +107,12 @@ function okovOsnovni(e) {
         sarki = fr * n;
     }
     Object.keys(kliz).sort((a, b) => a - b).forEach(d => L.push({ artikal: "Klizač " + d + " mm (po paru)", naziv: "GTV klizač za fioku sa usporivačem " + d + " mm, par", kol: kliz[d], jedinica: "par" }));
-    dodaj("pinovi", po * 4 * k);
-    if (rucice) { dodaj("rucice", (fr + fioke) * k); dodaj("srucica", (fr + fioke) * 2 * k); }
+    dodaj("pinovi", po * OP.pinovi * k);
+    if (rucice) { dodaj("rucice", (fr + fioke) * k); dodaj("srucica", (fr + fioke) * OP.srucica * k); }
     else dodaj("push", (fr + fioke) * k);
-    if (e.tip === "DONJI" || e.tip === "KUHINJA") { const ng = 4 + (Number(e.slepiUgao) && Number(e.sirina) > 60 ? 2 : 0); dodaj("nogice", ng * k); dodaj("s418", ng * OP.s418nogica * k); } // slepi korpus širi od 60 cm: + 2 srednje nogice // 4 nogice, po 4 šrafa 4×18
-    if (e.tip === "PLAKAR" && !e.uStubu && !e.deko) { dodaj("nogice", 4 * k); dodaj("s418", 4 * OP.s418nogica * k); }   // visokar i ugradni frižider stoje na nogicama
-    if ((e.tip === "GORNJI" && !e.uStubu) || e.aspirator) { dodaj("nosaci", 2 * k); dodaj("tipl1080", 2 * k); dodaj("s680", 2 * k); }
+    if (e.tip === "DONJI" || e.tip === "KUHINJA") { const ng = OP.nogice + (Number(e.slepiUgao) && Number(e.sirina) > 60 ? OP.nogiceSrednje : 0); dodaj("nogice", ng * k); dodaj("s418", ng * OP.s418nogica * k); } // slepi korpus širi od 60 cm: + 2 srednje nogice // 4 nogice, po 4 šrafa 4×18
+    if (e.tip === "PLAKAR" && !e.uStubu && !e.deko) { dodaj("nogice", OP.nogice * k); dodaj("s418", OP.nogice * OP.s418nogica * k); }   // visokar i ugradni frižider stoje na nogicama
+    if ((e.tip === "GORNJI" && !e.uStubu) || e.aspirator) { for (const q of ["nosaci", "tipl1080", "s680"]) dodaj(q, OP.nosaci * k); }
     if (e.aspirator) { dodaj("aspirator", k); dodaj("crevo", k); dodaj("reducir", k); }
     if (e.zica) {
         dodaj("zica", k);
@@ -114,7 +123,7 @@ function okovOsnovni(e) {
     // Gasni amortizeri: uvek u paru – 2 po klapni; front do 60 cm = 60 N, širi = 80 N.
     if (e.amortizer) {
         const klapni = Math.max(1, fr);
-        dodaj(amortizerSnaga(e) === 80 ? "amortizer80" : "amortizer60", 2 * klapni * k);
+        dodaj(amortizerSnaga(e) === 80 ? "amortizer80" : "amortizer60", OP.amortizer * klapni * k);
     }
     if (e.led) {
         const m = (Number(e.ledM) || 0) * k;
@@ -122,12 +131,32 @@ function okovOsnovni(e) {
     }
     // Šrafovi: 4×50 – 14 po elementu (spajanje stranica); 4×30 – 4 po elementu (spajanje elemenata)
     // + po fioci 8 + 3 za vezivanje fronta; 3,5×16 – 4 po šarki + 6 po paru klizača (3 po klizaču).
-    dodaj("s450", OP.s450 * k);
+    dodaj("s450", (OP.s450 + fioke * OP.s450fioka) * k);
     dodaj("s430", (OP.s430 + fioke * OP.s430fioka) * k);
     dodaj("s164", (sarki * OP.s164sarka + fioke * OP.s164klizac) * k);
     return L;
 }
 
 
+// Montaža i učvršćivanje (izbor korisnika 24.12.): računa se iz spiska delova, ista funkcija za kuhinju, garderober, TV set i uvučene projekte.
+// delovi: [{ naziv, element, duzina, sirina, kol }] u cm. Vraća [{ artikal, naziv, kol, jed }].
+export function okovMontaze(delovi) {
+    const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase(), r = { kit: 0, s430: 0, s418: 0, s680: 0, vinkla: 0, radna: 0 }, zidoviRadne = new Set();
+    const naSvakih = (L, mm) => (mm > 0 ? Math.ceil(L * 10 / mm - 0.01) : 0);
+    for (const d of delovi || []) {
+        const n = norm(d.naziv), el = norm(d.element), kol = Number(d.kol) || 1, L = Math.max(Number(d.duzina) || 0, Number(d.sirina) || 0), W = Math.min(Number(d.duzina) || 0, Number(d.sirina) || 0), m2 = L * W / 10000 * kol;
+        if (/^obloga zida|^podloga lamela/.test(n) || /^obloga zida/.test(el) && /^(podloga|ploca)/.test(n)) r.kit += m2;                       // lepi se na zid ili pločice
+        else if (/^(letvica|lamela)/.test(n)) r.s430 += Math.max(OP.letvicaRazmak > 0 ? 2 : 0, naSvakih(L, OP.letvicaRazmak)) * kol;             // na podlogu, sa zadnje strane
+        else if (/montazna letva|^zidna maska/.test(n) || /^tv polica/.test(el) && /^ledja|^leda/.test(n)) r.s680 += (OP.tvRazmak > 0 ? (naSvakih(L, OP.tvRazmak) + 1) * (W > 60 ? 2 : 1) : 0) * kol;   // široka maska: dva reda
+        else if (/mask|deko lajsna/.test(n) && !/maskica|maska iza|zadnja|\(sina\)|front/.test(n.replace("dezen fronta", ""))) r.s430 += (OP.maska + OP.maskaMetar * Math.max(0, Math.ceil(L / 100 - 0.001) - 1)) * kol;
+        else if (/radna/.test(n) && !/lajsn/.test(n)) { r.radna += L * kol; const z = el.match(/(levi|desni|ceoni) zid/); if (z) zidoviRadne.add(z[1]); }
+        else if (/stranica|^bocna/.test(n) && !/fiok|lajsn|^vf |rama/.test(n) && !/^tv /.test(el) && (L >= 150 || /^stub . gornji/.test(el))) r.vinkla += OP.vinkle / 2 * kol;   // dve stranice = jedan korpus
+    }
+    const v = Math.ceil(r.vinkla - 1e-9); r.s680 += v * OP.vinklaZid; r.s418 += v * OP.vinkla418; r.s430 += Math.ceil(r.radna / 100 * OP.radnaMetar - 0.01);
+    return [["kit", OP.kitM2 > 0 ? Math.ceil(r.kit / OP.kitM2 - 0.001) : 0], ["vinkla", v], ["s680", r.s680], ["tipl1080", r.s680], ["s418", r.s418], ["s430", r.s430], ["tLajsna", Math.max(0, zidoviRadne.size - 1) * OP.tLajsna]]
+        .filter(([, k]) => k > 0).map(([k, kol]) => ({ artikal: ARTIKLI[k][0], naziv: ARTIKLI[k][1], kol, jed: ARTIKLI[k][2] }));
+}
+export const okovLed = () => ({ artikal: ARTIKLI.ledKabal[0], naziv: ARTIKLI.ledKabal[1], kol: OP.ledKabal, jed: "m" });   // jednom po projektu sa LED trakom
+
 export function postaviRucice(v) { rucice = !!v; }
-export { ARTIKLI, okovOsnovni, okovElementa, rernaSaFiokom, fiokeZaObracun, AMORTIZER_GRANICA_CM };
+export { ARTIKLI, okovOsnovni, okovElementa, rernaSaFiokom, fiokeZaObracun };

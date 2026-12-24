@@ -17,10 +17,10 @@ import { tvElement } from "./tvset.js";
 import { napraviOblogu, crtajOblogu, napomeneObloge, OBLOGA_PODRAZ, brLetvica } from "./obloga.js";
 import { G, VRSTE_KORPUSA, OPCIJE_GARDEROBERA, planGarderobera, modelGarderobera, obracunGarderobera, crtajGarderober } from "./garderober.js";
 import { ilu, iluURazmeri, visineIzMera } from "./ilustracije.js";
-import { modelKuhinje as modelKuhinjeT, krojnaLista as krojnaListaT } from "./model3d.js";
+import { modelKuhinje as modelKuhinjeT, krojnaLista as krojnaListaT, deloviZaMontazu } from "./model3d.js";
 import { tablePoMaterijalu, opisTable, postaviMinVisak, postaviSecenje, opisNeStaje, stajeNaTablu, kljucPodele, primeniPodelu, prepolovi } from "./tabla.js";
 import { trakeDezena, nazivDezena, osaGoda, merePloce } from "./model3d.js";
-import { postaviOpsta, OPSTA_PRAVILA, OPIS_OPSTIH } from "./okov.js";
+import { postaviOpsta, OPSTA_PRAVILA, GRUPE_OPSTIH, OP } from "./okov.js";
 import { pregled3d, podaciModela, podaciSkice, mm1, stablo, linijeOtvaranja } from "./pregled3d.js";
 // padajući izbor / polje sa sličicom koja prati izabranu vrednost (sličica desno od pitanja, ne gura tekst)
 const iluMesto = (kljuc, v, opts) => { const el = h("span", { class: "ilu-mesto" }, ilu(kljuc, v, opts)); el.osvezi = nv => el.replaceChildren(...bez(ilu(kljuc, nv, opts))); return el.firstChild ? el : null; };
@@ -32,7 +32,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => primiMeru(Number(mm));
 
-const VERZIJA = "2.7.0";
+const VERZIJA = "2.8.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -145,7 +145,7 @@ const dinEur = (n, kurs) => din(n) + (kurs ? ` (≈ ${eur(n / kurs)})` : "");
 function obracunIzPodesavanja() {
     const s = podesavanja(); postaviOpsta((s.pravilaOkova || {}).opsta); postaviRadnuDuz(s.radnaDuz); postaviSecenje(s.testera, s.krajcovanje); postaviMdf();
     return { kant: { pvc: s.kantPVC, abs: s.kantABS, abs242: s.kantABS242, abs122: s.kantABS122 }, prevozDinKm: s.prevozDinKm, uvecanje: s.uvecanje, uvecanjeNa: s.uvecanjeNa, kurs: s.kursEur, ogledaloEur: s.cenaOgledalaEur, stakloEur: s.cenaStaklaEur, naziviArtikala: naziviArtikala(),
-        imeDezena: nazivDezena, tableZa: tableIzKrojne, krojnaKuhinje: (plan, mat) => krojnaListaT(modelKuhinjeT(plan, mat, {})), oblogaKuhinje: (plan, mat) => modelKuhinjeT(plan, mat, {}).elementi.filter(e => e.obloga) };   // ploče po tablama 2800 × 2070 (višak > pola table se ne naplaćuje)
+        imeDezena: nazivDezena, tableZa: tableIzKrojne, krojnaKuhinje: (plan, mat) => krojnaListaT(modelKuhinjeT(plan, mat, {})), oblogaKuhinje: (plan, mat) => modelKuhinjeT(plan, mat, {}).elementi.filter(e => e.obloga), deloviKuhinje: (plan, mat) => deloviZaMontazu(modelKuhinjeT(plan, mat, {})) };   // ploče po tablama 2800 × 2070 (višak > pola table se ne naplaćuje)
 }
 // iskorišćenost tabli iz krojne liste: dezen se prepoznaje po „šifra naziv“ iz izabranih materijala, a ako ga nema – po šifri iz baze
 function tableIzKrojne(krojna, materijali = [], mere = {}, opc = {}) {
@@ -7205,7 +7205,7 @@ function otvoriPravilaOkova(posle = null) {
     const s = podesavanja(), sacuvaj = () => sacuvajPodesavanja(s);
     s.pravilaOkova = s.pravilaOkova || {}; s.pravilaSifre = s.pravilaSifre || [];
     const osnovna = OPIS_PRAVILA.map(([k, naslov, polja]) => h("section", { class: "karta" }, h("b", {}, naslov),
-        h("div", { class: "dve" }, ...polja.map(([pk, oz]) => h("label", { class: "polje" }, oz, h("input", { type: pk === "keyword" ? "text" : "number", value: (s.pravilaOkova[k] || {})[pk] ?? PRAVILA_OSNOVNA[k][pk],
+        h("div", { class: "dve" }, ...polja.map(([pk, oz]) => h("label", { class: "polje" }, oz, h("input", { type: pk === "keyword" ? "text" : "number", value: (s.pravilaOkova[k] || {})[pk] ?? PRAVILA_OSNOVNA[k][pk] ?? OP[pk === "legs" ? "nogice" : pk === "pins" ? "pinovi" : "nosaci"],
             onchange: e => { s.pravilaOkova[k] = { ...(s.pravilaOkova[k] || {}), [pk]: pk === "keyword" ? e.target.value : Number(e.target.value) }; sacuvaj(); } }))))));
     const sifreMesto = h("div");
     const crtajSifre = async () => {
@@ -7223,8 +7223,8 @@ function otvoriPravilaOkova(posle = null) {
     const lista = otvoriList("⚙ Pravila prepoznavanja okova",
         h("p", { class: "opis" }, "Ugrađena pravila: tekst koji se traži u nazivu dela (iz SketchUp-a ili krojne liste) i količine okova po delu."),
         h("section", { class: "karta" }, h("b", {}, "Opšta pravila: kuhinja, garderober, TV set i SketchUp"),
-            h("div", { class: "dve" }, ...OPIS_OPSTIH.map(([k, oz]) => h("label", { class: "polje" }, oz, h("input", { type: "number", min: "0", value: (s.pravilaOkova.opsta || {})[k] ?? OPSTA_PRAVILA[k],
-                onchange: e => { s.pravilaOkova.opsta = { ...(s.pravilaOkova.opsta || {}), [k]: e.target.value === "" ? OPSTA_PRAVILA[k] : Number(e.target.value) }; postaviOpsta(s.pravilaOkova.opsta); sacuvaj(); } }))))),
+            ...GRUPE_OPSTIH.map(([grupa, polja]) => h("div", {}, h("p", { class: "opis", style: "margin:10px 0 2px" }, h("b", {}, grupa)), h("div", { class: "dve" }, ...polja.map(([k, , oz]) => h("label", { class: "polje" }, oz, h("input", { type: "number", min: "0", value: (s.pravilaOkova.opsta || {})[k] ?? OPSTA_PRAVILA[k],
+                onchange: e => { s.pravilaOkova.opsta = { ...(s.pravilaOkova.opsta || {}), [k]: e.target.value === "" ? OPSTA_PRAVILA[k] : Number(e.target.value) }; postaviOpsta(s.pravilaOkova.opsta); sacuvaj(); } }))))))),
         ...osnovna,
         h("button", { onclick: () => { s.pravilaOkova = {}; postaviOpsta(); sacuvaj(); document.querySelectorAll(".list").forEach(x => x.remove()); otvoriPravilaOkova(posle); } }, "↺ Vrati ugrađena pravila"),
         h("h2", {}, "Pravila po šifri dela"),

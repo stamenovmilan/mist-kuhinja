@@ -4,7 +4,7 @@ import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
 import { merilaObloge, NAZIV_OZ } from "./obloga.js";
-import { okovOsnovni, postaviRucice, brojSarki, snaleCokle } from "./okov.js";
+import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, okovLed } from "./okov.js";
 import { STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, vfMere, plociceIzaZida } from "./plan.js";
 
 export const KANT = { pvc: 100, abs: 200, abs242: 400, abs122: 220 };       // din po metru (kant + kantovanje)
@@ -310,6 +310,11 @@ export function obracunaj(plan, mat, cene, o = {}) {
         if (!kom.length && coklaM > 0) kom = [coklaM * 100];
         const n = kom.reduce((a, L) => a + snaleCokle(L), 0); if (n) okov.set("Šnale za coklu", { naziv: "Šnala za coklu", kol: n, jed: "kom" });
     }
+    {   // montaža i učvršćivanje (vinkle, montaž kit, maske, radna ploča, T lajsna) iz svih delova modela; kabal za LED
+        const l = []; if (o.deloviKuhinje) try { l.push(...okovMontaze(o.deloviKuhinje(plan, mat))); } catch (e) { console.error(e); }
+        if (plan.elementi.some(e => e.led && e.ledM > 0)) l.push(okovLed());
+        for (const x of l) if (x.kol > 0) { const r = okov.get(x.artikal) || { naziv: x.naziv, kol: 0, jed: x.jed }; r.kol += x.kol; okov.set(x.artikal, r); }
+    }
     // ručne izmene okova u projektu (🔩 Okov u koraku 6): ispravljena količina automatskog artikla (0 = bez njega) i dodatni artikli iz cenovnika
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
     for (const x of o.dodatniOkov || []) {
@@ -324,7 +329,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     for (const [art, r] of okov) {
         if (UREDJAJI.has(art)) continue;               // uređaji idu samo u napomenu, ne u cenu
         const c = cene[art] ?? cene[art.replace(/ \(po paru\)$/, " (po paru)")] ?? (/^Amortizer \d+N$/.test(art) ? cene["Amortizer"] : undefined);   // amortizer 60N / 80N: cena „Amortizer“ iz cenovnika
-        if (c == null) { nemaCene.push(art); continue; }
+        if (c == null) { nemaCene.push(art); continue; } if (c === 0 && art === "Montaž kit") nemaCene.push(art);
         if (r.kol > 0) st.push({ grupa: "Okov", naziv: (o.naziviArtikala || {})[art] || r.naziv, artikal: art, kol: Math.round(r.kol * 100) / 100, jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!(r.rucno || r.dodatno) });
     }
     const ledM = plan.elementi.reduce((a, e) => a + (e.led ? e.ledM * e.kol : 0), 0);

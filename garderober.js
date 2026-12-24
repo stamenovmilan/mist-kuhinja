@@ -1,9 +1,9 @@
 import { mestaSarki, brojSarki } from "./pregled3d.js";
-import { OP, snaleCokle } from "./okov.js";
+import { OP, snaleCokle, okovMontaze } from "./okov.js";
 // Garderober po meri: raspored korpusa, ploče (model za SketchUp / OpenCutList i krojnu listu), crtež spreda i obračun.
 // Jedinice: cm. Koordinate ploče su u okviru zida: x duž zida (od levog kraja), y od zida ka prostoriji, z od poda.
 // Pravila korisnika (specifikacija-garderober-boksevi.md): sve mere su predlozi i menjaju se u projektu.
-import { KANTOVI, kantStrane, materijaliIKantovi, krojnaLista, zakosi, merePloce } from "./model3d.js";
+import { KANTOVI, kantStrane, materijaliIKantovi, krojnaLista, zakosi, merePloce, deloviZaMontazu } from "./model3d.js";
 import { napraviOblogu, NAZIV_OZ } from "./obloga.js";
 import { podeleVanZona } from "./plan.js";
 import { spoji, najblize } from "./merenje.js";
@@ -378,24 +378,25 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
     // okov
     const okov = new Map(), plus = (art, kol, jed = "kom") => { if (kol > 0) { const r = okov.get(art) || { kol: 0, jed }; r.kol += kol; okov.set(art, r); } };
     const korpusi = model.elementi.filter(e => e.kljuc), vrata = model.elementi.flatMap(e => e.delovi.filter(d => /^vrata/.test(d.naziv)).map(d => ({ ...d, slepi: e.delovi.some(q => /^slepi/.test(q.naziv)) })));
-    for (const v of vrata) { const vis = v.box[5] - v.box[4]; const n = brojSarki(vis); plus(v.slepi ? "Klap šarka slepi ugao" : "Klap šarka ravna", n); plus("Šraf 3,5x16", n * OP.s164sarka); if (o.rucice === false) plus("Push sistem za vrata", 1); else { plus("Ručica", 1); plus("Šraf za ručicu", 2); } }   // push (bez ručica): izbor korisnika
+    for (const v of vrata) { const vis = v.box[5] - v.box[4]; const n = brojSarki(vis); plus(v.slepi ? "Klap šarka slepi ugao" : "Klap šarka ravna", n); plus("Šraf 3,5x16", n * OP.s164sarka); if (o.rucice === false) plus("Push sistem za vrata", 1); else { plus("Ručica", 1); plus("Šraf za ručicu", OP.srucica); } }   // push (bez ručica): izbor korisnika
     for (const e of korpusi) {
-        if (e.visece) { plus("Nosač viseći", 2); plus("Šraf 6x80", 2); plus("DuoPower tipla 10×80", 2); }
-        plus("Nogica PVC 100mm", e.nogice || 4); plus("Šraf 4x18", (e.nogice || 4) * OP.s418nogica);
+        if (e.visece) { for (const q of ["Nosač viseći", "Šraf 6x80", "DuoPower tipla 10×80"]) plus(q, OP.nosaci); }
+        const ng = OP.nogice + (e.nogice > 4 ? OP.nogiceSrednje : 0); plus("Nogica PVC 100mm", ng); plus("Šraf 4x18", ng * OP.s418nogica);
         const kor = Math.max(1, e.delovi.filter(d => /^podnica/.test(d.naziv)).length);   // korpusa u elementu: donji + gornji + fiokar
-        plus("Šraf 4x50", kor * OP.s450 + e.delovi.filter(d => /vertikala/.test(d.naziv)).length * 4); plus("Šraf 4x30", kor * OP.s430);
-        plus("Pinovi za police", e.delovi.filter(d => /^polica$/.test(d.naziv)).length * 4);
-        for (const s of e.info?.sipke || []) { plus("Garderoberna šipka (po m)", Math.ceil(s.duzina) / 100, "m"); plus("Nosač garderoberne šipke", 2); }
-        for (const f of e.info?.fioke || []) { plus(`Klizač ${f.klizac} mm (po paru)`, 1, "par"); plus("Šraf 4x30", OP.s430fioka); plus("Šraf 3,5x16", OP.s164klizac); }
+        plus("Šraf 4x50", kor * OP.s450 + e.delovi.filter(d => /vertikala/.test(d.naziv)).length * OP.s450vertikala); plus("Šraf 4x30", kor * OP.s430);
+        plus("Pinovi za police", e.delovi.filter(d => /^polica$/.test(d.naziv)).length * OP.pinovi);
+        for (const s of e.info?.sipke || []) { plus("Garderoberna šipka (po m)", Math.ceil(s.duzina) / 100, "m"); plus("Nosač garderoberne šipke", OP.sipkaNosac); }
+        for (const f of e.info?.fioke || []) { plus(`Klizač ${f.klizac} mm (po paru)`, 1, "par"); plus("Šraf 4x30", OP.s430fioka); plus("Šraf 4x50", OP.s450fioka); plus("Šraf 3,5x16", OP.s164klizac); }
     }
     for (const d of model.elementi.flatMap(e => e.delovi).filter(d => d.naziv === "cokla")) plus("Šnale za coklu", snaleCokle(merePloce(d).reduce((a, b) => Math.max(a, b), 0)));   // po svakom komadu cokle
     for (const z of plan.zidovi) for (const k of kliznaZida(z)) {
         plus("Gornja šina 1m", Math.ceil(k.span / 100), "kom"); plus("Donja šina 1m", Math.ceil(k.span / 100), "kom");
         plus("Vertikalna lajsna za vrata 2,7m", 2 * k.n); plus("Usporivači", k.n);
     }
+    for (const x of okovMontaze(deloviZaMontazu(model))) plus(x.artikal, x.kol, x.jed);   // vinkle, maske i lajsne, montaž kit za oblogu
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
     for (const x of o.dodatniOkov || []) { if (!x || !x.artikal || !(Number(x.kol) > 0)) continue; const r = okov.get(x.artikal) || { kol: 0, jed: x.jed || "kom" }; r.kol += Number(x.kol); r.rucno = true; okov.set(x.artikal, r); }
-    for (const [art, r] of okov) { const c = cene[art]; if (c == null) { nemaCene.push(art); continue; } if (r.kol > 0) st.push({ grupa: "Okov", naziv: (o.naziviArtikala || {})[art] || art, artikal: art, kol: r2(r.kol), jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!r.rucno }); }
+    for (const [art, r] of okov) { const c = cene[art]; if (c == null) { nemaCene.push(art); continue; } if (c === 0 && art === "Montaž kit") nemaCene.push(art); if (r.kol > 0) st.push({ grupa: "Okov", naziv: (o.naziviArtikala || {})[art] || art, artikal: art, kol: r2(r.kol), jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!r.rucno }); }
     dodajDodatePloce(st, o);
     if (o.tableZa && !o.table) try { o = { ...o, table: o.tableZa(saDodatim(krojnaLista(model), o, o.imeDezena), Object.values(mat).filter(x => x && x.s), {}, { podela: o.podela, uracunaj: !!o.uracunajVelike }) }; } catch (e) { console.error(e); }
     const { materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, uv, fin } = zavrsiObracun(st, o);
