@@ -361,7 +361,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
                 s.el("text", { x: x + w / 2, y: y(vH) - 8, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: B.kota }, mm(e.sirina));
             }
             if (opts.naKlik) {
-                const r = s.el("rect", { x, y: y(vH), width: w, height: vH * S, fill: "transparent", style: "cursor:pointer" });
+                const r = s.el("rect", { x, y: y(vH), width: w, height: vH * S, fill: "transparent", style: "cursor:pointer", "data-krug": `${z.kljuc}:d:${i}` });
                 r.addEventListener("click", ev => opts.naKlik(z.kljuc, i, ev));
             }
         });
@@ -376,7 +376,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             }
             if (e.boks && opts.naKlikGornji && opts.izabranGornji !== z.kljuc + ":" + i) s.el("text", { x: x + w / 2, y: gy + gh / 2 + 4, "text-anchor": "middle", "font-size": 10, fill: B.kota, "paint-order": "stroke", stroke: "#fff", "stroke-width": 2.5, "pointer-events": "none" }, String(Math.round(e.sirina * 10)));   // širina svakog boksa
             if (opts.naKlikGornji) {
-                const r = s.el("rect", { x, y: gy, width: w, height: gh, fill: "transparent", style: "cursor:pointer" });
+                const r = s.el("rect", { x, y: gy, width: w, height: gh, fill: "transparent", style: "cursor:pointer", "data-krug": `${z.kljuc}:g:${i}` });
                 r.addEventListener("click", ev => opts.naKlikGornji(z.kljuc, i, ev));
             }
         });

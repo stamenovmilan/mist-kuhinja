@@ -505,7 +505,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         elem("div", { class: "p3-sredina" }, stubac, okvir), info);
     if (pocetni != null) { const g = lista.find(q => q.id === String(pocetni)); if (g) { S.g = g; if (!prati && !POGLEDI.has(pamti)) uklopi = true; } }
     stanje();
-    omot.v3 = { lista, sve, linijeGoda, stanje: S, izaberi, osvezi, crtaj, okvir, platno,
+    omot.v3 = { podTackom, vrhPloce, lista, sve, linijeGoda, stanje: S, izaberi, osvezi, crtaj, okvir, platno,
         // istakni ploču (skok: prikaži element kome pripada); vraća njenu sredinu u px platna – za strelicu prozorčića
         istakni(x, { skok = true, isti = null } = {}) {
             if (x && skok && (S.g === sve ? vrhovi.length > 1 : !S.g.ploce.includes(x))) { const g = vrhPloce(x); if (g) izaberi(g.id, { tiho: true }); }

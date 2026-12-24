@@ -140,7 +140,7 @@ function osnovniPlan(ulaz = {}, visinaProstora = 260) {
             const k = zad[i] || {}, sir = r2(fiks[i] || w);
             z.korpusi.push({ i, x: r2(x), sirina: sir, vrsta: k.vrsta || (i % 2 ? "police" : "sipka"), fioke: Number(k.fioke) || G.fioke, sipka: k.sipka !== false, vidljive: k.vrsta === "tv" || (k.vrata || glob) === "klizna" ? 0 : Math.min(5, Math.max(0, Math.round(Number(k.vidljive) || 0))), vidVis: Number(k.vidVis) >= 10 ? Number(k.vidVis) : G.fiokaFront,
                 tvDonja: Number(k.tvDonja) || G.tvDonja, tvOtvor: Number(k.tvOtvor) || G.tvOtvor, rucnaSirina: !!fiks[i], pravacLica: k.pravacLica || null, pravacKorpusa: k.pravacKorpusa || null,
-                vrata: k.vrata || glob, klizna: mesano && (k.vrata || glob) === "klizna" });
+                komad: k.frontKomad, vrata: k.vrata || glob, klizna: mesano && (k.vrata || glob) === "klizna" });
             x += sir;
         }
         if (z.slepi) z.korpusi.push({ i: n, x: z.slepi.x, sirina: z.slepi.sirina, vrsta: "police", slepi: true, slepo: z.slepi.slepo, vrata: "obicna", klizna: false });
@@ -313,7 +313,7 @@ export function modelGarderobera(plan, mat = {}, ceneKanta = {}) {
             }
             L.forEach(d => { const pr = /^(gola|gero) /.test(d.naziv) ? null : d.mat === "front" ? k.pravacLica : d.mat === "korpus" && !d.fioka ? k.pravacKorpusa : null; if (pr) d.pravac = pr; });   // pravac dezena izabran klikom na korpus
             const naziv = k.slepi ? `Garderober – slepi ugaoni ${Math.round(k.sirina * 10)}` : `Garderober – ${(k.bojler ? "oko bojlera" : (VRSTE_KORPUSA.find(([v]) => v === k.vrsta) || [, "korpus"])[1].toLowerCase())} ${Math.round(k.sirina * 10)}`;
-            elementi.push({ naziv: naziv + (k.vidljive ? " + vidljive fioke" : "") + (k.klizna ? " (klizna vrata)" : "") + (k.kos ? " (kosi)" : ""), zid: z.kljuc, x: k.x, sirina: k.sirina, delovi: L, kljuc: `${z.kljuc}:g:${k.i}`, info, vrsta: k.vrsta, nogice: k.sirina > 60 ? 6 : 4, visece: k.vrsta === "tv" && k.delovi.length > 1 });
+            elementi.push({ naziv: naziv + (k.vidljive ? " + vidljive fioke" : "") + (k.klizna ? " (klizna vrata)" : "") + (k.kos ? " (kosi)" : ""), zid: z.kljuc, x: k.x, sirina: k.sirina, delovi: L, kljuc: `${z.kljuc}:g:${k.i}`, ...(k.komad == null ? {} : { komad: k.komad }), info, vrsta: k.vrsta, nogice: k.sirina > 60 ? 6 : 4, visece: k.vrsta === "tv" && k.delovi.length > 1 });
         }
         // L ugaoni korpus: krak na zidu A do zida B, krak na zidu B (od dubine korpusa do 1000 mm); vrata pod 90°
         if (plan.ugaoL) {
@@ -404,9 +404,9 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
         if (d.kosina && Object.values(d.kant || {})[0]) { const v = d.kant.d1 || Object.values(d.kant)[0]; kant[v] = (kant[v] || 0) + (d.box[1] - d.box[0]) / 100; }   // gerovana ivica: traka i na kosini
     }
     const naziv = { korpus: "Korpus", front: "Frontovi, deko maske, deko lajsne i cokla", hdf: "Leđa i dno fioka" };
-    for (const [k, v] of Object.entries(m2)) { const d = mat[k] || (/^oz:/.test(k) && (mat.oz || {})[k.slice(3)]); if (!d) continue; dodaj("Ploče", `${naziv[k] || NAZIV_OZ[k] || k}: ${d.n}`, v * (1 + OTPAD), "m²", d.c, { sifra: d.s }); }
+    for (const [k, v] of Object.entries(m2)) { const drugi = /^dz:/.test(k) && (mat.dz || {})[k.slice(3)], d = mat[k] || drugi || (/^oz:/.test(k) && (mat.oz || {})[k.slice(3)]) || (/^(deko|dekoGornji|frontGornji)$/.test(k) && mat.front); if (!d) { if ((model.materijali[k] || {}).tip === "ploca") console.error("Ploča bez cene: " + k); continue; } dodaj("Ploče", `${drugi ? "Ploče u drugom dezenu" : naziv[k] || NAZIV_OZ[k] || (/^(deko|front)/.test(k) ? naziv.front : k)}: ${d.n}`, v * (1 + OTPAD), "m²", d.c, { sifra: d.s }); }   // dz: ploče kojima je promenjen dezen (24.12.: ranije nisu ulazile u cenu)
     const KN = o.kant || {};
-    for (const [ime, m] of Object.entries(kant)) { const c = /\bPVC\b/i.test(ime) ? (KN.pvc || 100) : (KN.abs || 200); dodaj("Kant", ime, m, "m", c); }
+    for (const [ime, m] of Object.entries(kant)) { const c = /\bPVC\b/i.test(ime) ? (KN.pvc || 100) : /2\/42|\b42\b/.test(ime) ? (KN.abs242 || 400) : (KN.abs || 200); dodaj("Kant", ime, m, "m", c); }
     // okov
     const okov = new Map(), plus = (art, kol, jed = "kom") => { if (kol > 0) { const r = okov.get(art) || { kol: 0, jed }; r.kol += kol; okov.set(art, r); } };
     const korpusi = model.elementi.filter(e => e.kljuc), vrata = model.elementi.filter(e => !e.slobodan).flatMap(e => e.delovi.filter(d => /^vrata/.test(d.naziv)).map(d => ({ ...d, slepi: e.delovi.some(q => /^slepi/.test(q.naziv)) })));
@@ -437,7 +437,7 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
     samoBarski(okov);
     for (const [art, r] of okov) { const c = cene[art]; if (c == null) { nemaCene.push(art); continue; } if (c === 0 && BEZ_CENE.has(art)) nemaCene.push(art); if (r.kol > 0) st.push({ grupa: "Okov", naziv: ((o.naziviArtikala || {})[art] || art) + (r.dodatak || ""), artikal: art, kol: r2(r.kol), jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!r.rucno }); }
     dodajDodatePloce(st, o);
-    if (o.tableZa && !o.table) try { o = { ...o, table: o.tableZa(saDodatim(krojnaLista(model), o, o.imeDezena), Object.values(mat).filter(x => x && x.s), {}, { podela: o.podela, uracunaj: !!o.uracunajVelike }) }; } catch (e) { console.error(e); }
+    if (o.tableZa && !o.table) try { o = { ...o, table: o.tableZa(saDodatim(krojnaLista(model), o, o.imeDezena), [...Object.values(mat), ...Object.values(mat.dz || {})].filter(x => x && x.s), {}, { podela: o.podela, uracunaj: !!o.uracunajVelike }) }; } catch (e) { console.error(e); }
     const { materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, uv, fin } = zavrsiObracun(st, o);
     const napomeneIzrade = plan.zidovi.flatMap(z => kliznaZida(z).map(k => `Klizna vrata (${z.naziv}${k.prvi != null ? `, korpus ${k.prvi + 1}${k.poslednji > k.prvi ? "–" + (k.poslednji + 1) : ""}` : ""}): ${k.n} krila po ${Math.round(k.krilo * 10)} mm (preklop ${Math.round(k.preklop * 10)} mm), ispuna ${Math.round(k.sirina * 10)} × ${Math.round(k.visina * 10)} mm.` + (k.upozorenje ? ` ⚠ ${k.upozorenje}` : "")));
     if (ledOpis) napomeneIzrade.push(ledOpis.izrada);
@@ -503,7 +503,7 @@ export function crtajGarderober(plan, model, { saVratima = false, boje = {}, naK
             el("text", { x: (x0 + x1) / 2, y: yy + 9, "text-anchor": "middle", "font-size": Math.min(6.5, k.sirina / 5), "font-weight": 700, fill: kz }, `${plan.zidovi.length > 1 ? z.kljuc : ""}${j + 1}` + (k.klizna ? " ↔" : ""));
             el("text", { x: (x0 + x1) / 2, y: yy + 17, "text-anchor": "middle", "font-size": Math.min(5.5, k.sirina / 6.5), fill: kz }, `${Math.round(k.sirina * 10)}×${Math.round(v * 10)}`); });
         else for (const k of z.korpusi) el("text", { x: ox + k.x + k.sirina / 2, y: H + 12, "text-anchor": "middle", "font-size": 6, fill: "#333" }, String(Math.round(k.sirina * 10)) + (k.klizna ? " ↔" : ""));   // ↔ = korpus sa kliznim vratima
-        if (naKlik) for (const k of z.korpusi) { const r = el("rect", { x: ox + k.x, y: 0, width: k.sirina, height: H, fill: "transparent", stroke: izabran === z.kljuc + ":" + k.i ? "#c0392b" : "none", "stroke-width": 1.5, style: "cursor:pointer" }); const zk = z.kljuc; r.addEventListener("click", () => naKlik(zk, k.i)); }
+        if (naKlik) for (const k of z.korpusi) { const r = el("rect", { x: ox + k.x, y: 0, width: k.sirina, height: H, fill: "transparent", stroke: izabran === z.kljuc + ":" + k.i ? "#c0392b" : "none", "stroke-width": 1.5, style: "cursor:pointer", "data-krug": `${z.kljuc}:g:${k.i}` }); const zk = z.kljuc; r.addEventListener("click", () => naKlik(zk, k.i)); }
         ox += z.duzina + razmak;
     }
     return s;

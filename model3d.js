@@ -86,7 +86,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         const DZ = korpusDubinaZida(z.kljuc);                                   // dubina donjeg reda ovog zida (uža strana L/П)
         const pomeri = (lista, t) => t && lista.forEach(d => { d.box[2] = Math.round((d.box[2] + t) * 100) / 100; d.box[3] = Math.round((d.box[3] + t) * 100) / 100; });
         const uzPlocice = e => T > 0 && !e.uStubu && !e.vertFioka && e.tip !== "PLAKAR" && e.tip !== "GORNJI" && !(e.deko && (e.visoki || e.gornjiDeko));
-        const ploce = (e, lista) => (uzPlocice(e) && lista.forEach(d => { d.box[2] = Math.round((d.box[2] + T) * 100) / 100; d.box[3] = Math.round((d.box[3] + T) * 100) / 100; }), elementi.push({ naziv: e.naziv || e.vrsta || "Element", zid: z.kljuc, x: e.x || 0, sirina: e.sirina, delovi: lista, kf: e.tip === "GORNJI" && !e.uStubu && mat.gornji && !e.boksDonji ? "frontGornji" : "front", ...(e.hvat && !mat.kantDonjihKorpus ? { kantMat: mat.kantDonjih ? "dz:" + mat.kantDonjih.s : e.dezenLica ? "dz:" + e.dezenLica.s : "front" } : {}), kljuc: e.__kljuc || null, ...(e.boks ? { boks: true } : {}), ...(e.uStubu ? { grupa: e.stubNaziv || "Stub", deoStuba: e.stubDeo } : {}) }));
+        const ploce = (e, lista) => (uzPlocice(e) && lista.forEach(d => { d.box[2] = Math.round((d.box[2] + T) * 100) / 100; d.box[3] = Math.round((d.box[3] + T) * 100) / 100; }), elementi.push({ naziv: e.naziv || e.vrsta || "Element", zid: z.kljuc, x: e.x || 0, sirina: e.sirina, delovi: lista, kf: e.tip === "GORNJI" && !e.uStubu && mat.gornji && !e.boksDonji ? "frontGornji" : "front", ...(e.hvat && !mat.kantDonjihKorpus ? { kantMat: mat.kantDonjih ? "dz:" + mat.kantDonjih.s : e.dezenLica ? "dz:" + e.dezenLica.s : "front" } : {}), kljuc: e.__kljuc || null, ...(e.frontKomad == null ? {} : { komad: e.frontKomad }), ...(e.boks ? { boks: true } : {}), ...(e.uStubu ? { grupa: e.stubNaziv || "Stub", deoStuba: e.stubDeo } : {}) }));
         // oznaka korpusa (zid:red:indeks) – po njoj se korpus prepoznaje u SketchUp-u i bira u aplikaciji (d = donji red, g = gornji red)
         const svi = [...z.donjiRed.map((x, i) => [x, `${z.kljuc}:d:${i}`]), ...z.gornjiRed.map((x, i) => [x, `${z.kljuc}:g:${i}`])]
             .flatMap(([x, kl]) => (x.kolona ? deloviStuba(x) : [x]).map(y => { y.__kljuc = kl; return y; }));
@@ -449,7 +449,7 @@ export function godPoKracoj(d, mt = {}, duz) {
 }
 export function krojnaLista(model, { poElementu = false } = {}) {
     const mapa = new Map(), r20 = v => { const t = Math.round(v * 100) / 100; return Math.round(t * 100) % 10 === 5 ? t : Math.round(t * 10) / 10; };   // mere u mm; tačno pola mm ostaje (npr. 348,5)
-    for (const el of model.elementi) for (const d of model.frontKomad ? komadModela(el.delovi, model.materijali, tablaMaterijala) : el.delovi) {   // frontovi fioka iz jednog komada
+    for (const el of model.elementi) for (const d of (el.komad ?? model.frontKomad) ? komadModela(el.delovi, model.materijali, tablaMaterijala) : el.delovi) {   // frontovi fioka iz jednog komada
         if (d.mat === "staklo" || d.bezKroja) continue;                               // staklena vrata se ne kroje
         const dim = merePloce(d).map(r20);
         const debI = dim.indexOf(Math.min(...dim)), deb = dim[debI], ostale = [0, 1, 2].filter(i => i !== debI);

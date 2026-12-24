@@ -30,10 +30,10 @@ export function komadModela(delovi, materijali = {}, tablaZa = () => [280, 207])
     return van.size ? [...delovi.filter(d => !van.has(d)), ...novi] : delovi;
 }
 // projekat iz delova (SketchUp, TV set): stubovi se prepoznaju po položaju ploča u skici (p3); kljuc(d) = ključ ploče u skici, jeDrvo(materijal)
-export function komadDelova(delovi, p3, kljuc, jeDrvo, tablaZa = () => [280, 207]) {
+export function komadDelova(delovi, p3, kljuc, jeDrvo, tablaZa = () => [280, 207], zaGrupu = () => true) {   // zaGrupu(g): izbor po korpusu (kružni meni)
     const po = new Map(); for (const d of delovi || []) if (JE(d.naziv) && d.materijal && jeDrvo(d.materijal) && Math.abs(d.debljina - 1.8) < 0.15) { const k = kljuc(d); if (!po.has(k)) po.set(k, []); po.get(k).push(d); }
     if (!po.size) return { delovi, stubova: 0 };
-    const l = []; for (const x of p3 || []) { const r = po.get(x.k); if (!r) continue; const t = [...(x.p || []), ...Object.values(x.iv || {})].flat(); if (!t.length) continue;
+    const l = []; for (const x of p3 || []) { const r = po.get(x.k); if (!r || !zaGrupu(x.g)) continue; const t = [...(x.p || []), ...Object.values(x.iv || {})].flat(); if (!t.length) continue;
         const o = i => t.map(q => q[i]), box = [0, 1, 2].flatMap(i => [Math.min(...o(i)), Math.max(...o(i))]); if (Math.min(box[1] - box[0], box[3] - box[2]) > 3) continue;   // ukoso postavljen element: bez spajanja
         l.push({ x: r, box, isto: r[0].materijal }); }
     const ostalo = new Map(), kol = d => ostalo.has(d) ? ostalo.get(d) : d.kol, novi = new Map(); let stubova = 0;
