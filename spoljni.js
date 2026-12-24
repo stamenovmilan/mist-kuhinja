@@ -195,6 +195,7 @@ export const golaS = o => ["golaAlu", "golaDeko", "gero"].includes(sistemS(o));
 // gde je front (kao u kuhinji iz aplikacije): "dole" – hvata se za lajsnu ili kosinu; "gore" – viseća vrata, hvataju se odozdo; "push" – boks, aspirator, visoki i stub
 export function mestoFronta(d) {
     const n = norm(d.naziv), el = norm(d.koren || d.element);   // koren: ceo element (fioka je u svojoj podgrupi)
+    if (/garderob/.test(el) && /fiok.*vidljiv/.test(n)) return "dole";   // garderober: lajsna ili kosina ide samo na vidljive fioke, visoka vrata su na push
     if (/^vf |vertikalna fioka/.test(n + " " + el) || /visokar|\bstub\b|frizider|garderob|plakar|ormar/.test(el) || /boks|aspirator|bojler/.test(el)) return "push";
     if (/gornji|viseci/.test(el)) return "gore";
     return !/fiok/.test(n) && Math.max(Number(d.duzina) || 0, Number(d.sirina) || 0) > 100 ? "push" : "dole";
@@ -220,9 +221,10 @@ export function metriProfila(delovi, izostavljeni = []) {
     if (l || u) return { L: l, U: u };
     const po = new Map(); let zl = 0, zu = 0;
     for (const d of delovi || []) { const ime = d.koren || d.element || "", q = po.get(ime) || { st: 0, f: 0, w: 0 }, n = norm(d.naziv); po.set(ime, q);
-        if (/^(bocna )?stranica/.test(n) && !/fiok/.test(n)) q.st += d.kol; if (!jeFrontS(d) || mestoFronta(d) !== "dole" || /masin/.test(n) || /rern/.test(norm(d.element + " " + (d.koren || "")))) continue;
-        if (/fiok/.test(n)) { q.f += d.kol; q.w = Math.max(q.w, sirinaFronta(d) + 0.3); } else zl += (sirinaFronta(d) + 0.3) * d.kol; }
-    for (const q of po.values()) if (q.f) { const k = Math.max(1, Math.round(q.st / 2)), n = Math.round(q.f / k); zl += q.w * k; for (let i = 1; i < n; i++) if (i % 2 === 0 || i === n - 1) zu += q.w * k; }
+        if (/^(bocna )?stranica/.test(n) && !/fiok/.test(n)) q.st += d.kol; if (/garderob/.test(norm(ime)) && /^bocna$/.test(n)) (q.boc = q.boc || []).push(d); if (!jeFrontS(d) || mestoFronta(d) !== "dole" || /masin/.test(n) || /rern/.test(norm(d.element + " " + (d.koren || "")))) continue;
+        if (/fiok/.test(n)) { q.f += d.kol; q.h = Math.min(d.duzina, d.sirina); q.w = Math.max(q.w, sirinaFronta(d) + 0.3); } else zl += (sirinaFronta(d) + 0.3) * d.kol; }
+    for (const q of po.values()) if (q.f) { if (q.boc) q.st = q.boc.filter(d => { const v = Math.max(d.duzina, d.sirina), w = Math.min(d.duzina, d.sirina); return [v, w].some(m => [1, 2, 3, 4, 5].some(i => [0, 3.6].some(t => Math.abs(m + t - i * (q.h + 0.4)) < 0.15))); }).reduce((a, d) => a + d.kol, 0);   // garderober: samo korpus vidljivih fioka
+        const k = Math.max(1, Math.round(q.st / 2)), n = Math.round(q.f / k); zl += q.w * k; for (let i = 1; i < n; i++) if (i % 2 === 0 || i === n - 1) zu += q.w * k; }
     return { L: zl, U: zu };
 }
 // push klizač dobija samo onoliko fioka koliko ih ima vidljiv front na push (fioke iza vrata ostaju na običnim)
@@ -236,7 +238,7 @@ function okovOtvaranja(okov, izD, o = {}) {
     okov.delete("Ručica"); okov.delete("Šraf za ručicu");
     if (sis === "push") {                                                      // mašina za sudove ima ručicu koju je kupac izabrao
         const m = Math.min(fr, izD.masina || 0), f = zb(fioka);
-        if (!f || !izD.skriveneFioke) { stavi("Push sistem za vrata", fr - m); pushKlizaci(okov); } else { stavi("Push sistem za vrata", fr - m - f); pushZaFioke(okov, f); }
+        if (!izD.skriveneFioke) { stavi("Push sistem za vrata", fr - m); pushKlizaci(okov); } else { stavi("Push sistem za vrata", fr - m - f); pushZaFioke(okov, f); }
         if (!m) return; stavi(artikalRuciceMasine(o.rucicaMasine), m);
         if (o.rucicaMasine === "preko") { const s = okov.get("Šraf 3,5x16") || { artikal: "Šraf 3,5x16", kol: 0, jed: "kom" }; okov.set("Šraf 3,5x16", { ...s, kol: s.kol + OP.srucica * m }); }
         return;

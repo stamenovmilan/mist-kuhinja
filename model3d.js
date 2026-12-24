@@ -54,13 +54,9 @@ export function trakeDezena(d, cene = {}) {
     return [["PVC", 0.5, 22, Number(cene.pvc) || 100], ["ABS", 1, 22, Number(cene.abs122) || 220], ["ABS", 2, 22, Number(cene.abs) || 200], ["ABS", 2, 42, Number(cene.abs242) || 400]]   /* redosled (traženo 21.12.): PVC 0.5/22, ABS 1/22, ABS 2/22, ABS 2/42 – trake se biraju po debljini, ne po mestu */
         .map(([vrsta, debljina, sirina, rez]) => ({ ime: `${d.s} ${vrsta} ${debljina}/${sirina}`, vrsta, debljina, sirina, rolna: 50, cena: iz(vrsta, sirina, debljina, rez), sifra: d.s }));
 }
-export function modelKuhinje(plan, mat, ceneKanta = {}) {
-    const NOG = STANDARD.nogice, GDNO = NOG + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak;
-    const elementi = [], dzEl = {};
-    plan.zidovi.forEach(z => [...z.donjiRed, ...z.gornjiRed].forEach(e => { if (e.dezenLica) dzEl[e.dezenLica.s] = e.dezenLica; }));
-    if (Object.keys(dzEl).length) mat = { ...mat, dz: { ...(mat.dz || {}), ...dzEl } };
-    if (mat.lajsna) mat = { ...mat, dz: { ...(mat.dz || {}), [mat.lajsna.s]: mat.lajsna } };
-    const lajsnaMat = mat.lajsna ? "dz:" + mat.lajsna.s : "front", US = dubinaUseka(), gero = geroZid(plan.zidovi), golaAlu = aluBoja(plan.zidovi), aluMat = golaAlu === "crna" ? "aluCrna" : "alu";
+// lajsne i profili sistema otvaranja: isto za kuhinju i vidljive fioke garderobera
+export function lajsneSistema(lajsnaMat, aluMat) {
+    const D = 1.8, US = dubinaUseka();
     // alu gola profil (L ispod radne ploče, U između fioka): lim 2 mm, usek ga pokriva u celini; ne kroji se iz ploče, naplaćuje se u okovu po metru
     const golaProfil = (vrsta, x0, x1, yF, zv) => { const M = mereGole({ hvat: { alu: true } }), v = M[vrsta], r2 = q => Math.round(q * 100) / 100, t = 0.2, y = yF - M.dub, d = (n, ...b) => ({ naziv: `gola profil ${vrsta}${n}`, mat: aluMat, box: [x0, x1, ...b].map(r2), kant: {}, pravac: "h", bezKroja: true });
         return [d("", y, y + t, zv - v, zv), d(" – donja ivica", y + t, yF, zv - v, zv - v + t), d(" – gornja ivica", y + t, yF, zv - t, zv)]; };
@@ -71,6 +67,16 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
     // gerovana vrata: jedna lajsna 18 × 50 u ravni prednje ivice korpusa; traka na donjoj ivici, između fioka i na gornjoj
     const geroLajsna = (naziv, x0, x1, yF, zv, fioke) => [{ naziv, mat: lajsnaMat, box: [x0, x1, yF - D, yF, zv - HVAT.visina, zv].map(v => Math.round(v * 100) / 100), kant: { ...(fioke ? { d1: KANTOVI.abs } : {}), d2: KANTOVI.abs }, pravac: "h" }];
     const geruj = (d, gde) => { d.kosina = gde; d.kosinaMera = kosinaGera(); d.koso = OPIS_KOSINE[gde]; };
+    return { golaProfil, golaLajsna, geroLajsna, geruj };
+}
+export function modelKuhinje(plan, mat, ceneKanta = {}) {
+    const NOG = STANDARD.nogice, GDNO = NOG + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak;
+    const elementi = [], dzEl = {};
+    plan.zidovi.forEach(z => [...z.donjiRed, ...z.gornjiRed].forEach(e => { if (e.dezenLica) dzEl[e.dezenLica.s] = e.dezenLica; }));
+    if (Object.keys(dzEl).length) mat = { ...mat, dz: { ...(mat.dz || {}), ...dzEl } };
+    if (mat.lajsna) mat = { ...mat, dz: { ...(mat.dz || {}), [mat.lajsna.s]: mat.lajsna } };
+    const lajsnaMat = mat.lajsna ? "dz:" + mat.lajsna.s : "front", gero = geroZid(plan.zidovi), golaAlu = aluBoja(plan.zidovi), aluMat = golaAlu === "crna" ? "aluCrna" : "alu";
+    const { golaProfil, golaLajsna, geroLajsna, geruj } = lajsneSistema(lajsnaMat, aluMat);
     for (const z of plan.zidovi) {
         // svaki korpus sa svojim frontovima je jedan element (u SketchUp-u posebna grupa); korpusi stuba imaju zajedničku grupu „Stub“
         // pločice od poda: donji red (korpusi, mašina, maske, donje deko maske) stoji uz lice pločica – pomeren od zida za debljinu pločica

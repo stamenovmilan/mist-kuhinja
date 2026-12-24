@@ -18,7 +18,7 @@ export function modelIzSkice(p3, g3, kosina, kant = () => ({})) {
     for (const x of p3 || []) {
         const naziv = String(x.k).split("|").slice(0, -3).join("|").replace(/¦.*$/, ""), element = String((g3 || {})[x.g] || ""), t = (x.p || []).flat(); if (!t.length) continue;
         const d = { naziv, mat: x.mat || "", kant: kant(x) || {} }, zz = t.map(q => q[2]), z0 = Math.min(...zz), z1 = Math.max(...zz), osa = Math.max(...t.map(q => q[0])) - Math.min(...t.map(q => q[0])) >= Math.max(...t.map(q => q[1])) - Math.min(...t.map(q => q[1])) ? 0 : 1, hh = t.map(q => q[osa]), h0 = Math.min(...hh), h1 = Math.max(...hh);
-        if (/stranica/i.test(naziv) && !/fiok/i.test(naziv) && x.p[0].length > 4) {
+        if (/stranica|^bočna(?! deko)/i.test(naziv) && !/fiok/i.test(naziv) && x.p[0].length > 4) {
             const un = x.p[0].filter(q => q[osa] > h0 + 0.3 && q[osa] < h1 - 0.3).sort((a, b) => a[2] - b[2]); if (!un.length || un.length % 2) continue;
             const desno = h1 - un[0][osa] < un[0][osa] - h0, dub = q => (desno ? h1 - q[osa] : q[osa] - h0); if (un.some(q => Math.abs(dub(q) - dub(un[0])) > 0.05)) continue;
             d.box = [0, 1.8, 0, h1 - h0, z0, z1].map(r1); d.useci = []; for (let i = 0; i < un.length; i += 2) d.useci.push({ z0: r1(un[i][2]), z1: r1(un[i + 1][2]), dub: r1(dub(un[0])) });
