@@ -76,6 +76,8 @@ export async function pokreniMerac(o) {
         if (x.e) return `${M.nazEl(M.nadji(x.e))}: ${KRATKO[z] || x.d.ime}`;
         if (n[2] === "pl") return "Pločice: " + ({ P1: "donja ivica", P2: "gornja ivica", X1: "početak", X2: "kraj", de: "debljina" }[z.slice(0, 2)]) + (/^P.R$/.test(z) ? " desno" : "") + ", zid " + n[1];
         if (n[2] === "boc") return "Debljina pločica, " + (z === "L" ? "levi" : "desni") + " bočni zid";
+        const nova = n[0] === "zid" && z === "visina" && M.S().sobe.find(q => q.vis && q.kor === n[1]);   // nova prostorija: visina se meri jednom, na njenom prvom zidu
+        if (nova && !M.dz(n[1]).niz) return `Visina: ${nova.ime}, zid ${n[1]}`;
         if (n[0] === "zid") return { sirina: M.dz(n[1]) ? "Dužina zida " : "Širina zida ", s600: "Širina napred, zid ", visina: "Visina zida ", iznad: "Širina iznad pločica, zid ", razmak: "Razmak krakova, zid ", kuhinja: "Dokle ide kuhinja, zid ", debz: "Debljina zidića " }[z] + n[1];
         return x.gr.replace(/^Prolaz: /, "") + ": " + x.d.ime; };
     const objasnjenje = x => { const z = M.zasto(x); return x.p.endsWith(".sirina") && !M.dz(x.w) ? "Po ovoj meri se slažu donji elementi." : z ? z.charAt(0).toUpperCase() + z.slice(1) : ""; };
