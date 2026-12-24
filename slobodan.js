@@ -5,7 +5,7 @@ import { kutijaFioke, visinaStraniceFioke, visineFrontovaFioka, KONSTR } from ".
 import { G } from "./garderober.js";
 const r2 = v => Math.round(v * 100) / 100, svi4 = k => ({ d1: k, d2: k, s1: k, s2: k });
 export const SLOBODAN_PODRAZ = { police: 1, vrata: 0, fioke: 0, visi: false, zOd: 145 };
-const FUGA = 0.3, COKLA = 10, NAJ = 279, KLIZACI_CM = [55, 50, 45, 40, 35, 30, 25];
+const FUGA = 0.3, COKLA = 10, NAJ = 279, KLIZACI_CM = [50, 45, 40, 35, 30, 25];
 export const klizacZa = dub => KLIZACI_CM.find(m => m <= dub - 1) || 0;   // najduži klizač, iza ostaje bar 10 mm
 // kutija jedne fioke (4 stranice i dno) iza fronta: xa–xb svetli otvor korpusa, yP prednja ivica kutije, z donja ivica stranica; put(naziv, mat, box, strane kanta, oznaka)
 export function kutijaUOtvoru(put, br, xa, xb, yP, z, vis, kl) {

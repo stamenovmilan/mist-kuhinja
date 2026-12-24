@@ -6,7 +6,7 @@ import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
 import { merilaObloge, NAZIV_OZ } from "./obloga.js";
-import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, primeniLed, postaviNajRadnu, BEZ_CENE, golaArtikal, samoBarski, spisakNabavke, dihtKom } from "./okov.js";
+import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, primeniLed, postaviNajRadnu, BEZ_CENE, golaArtikal, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
 import { STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, vfMere, plociceIzaZida } from "./plan.js";
 
 import { HVAT, mereGole, kutijaGole, aluBoja, spustFronta, visinaVrata, razmaciFioka, gornjeLajsne, sirinaKomada, ispodDna } from "./hvat.js";
@@ -39,7 +39,7 @@ export function pushKlizaci(okov) {
         okov.delete(art); okov.set(`Push klizač ${m[1]} mm (po paru)`, { ...r, artikal: `Push klizač ${m[1]} mm (po paru)`, naziv: `Push klizač za fioku (bez ručke) ${m[1]} mm, par` }); fioka += r.kol; }
     const p = okov.get("Push sistem za vrata"); if (p && fioka) { p.kol = Math.max(0, p.kol - fioka); if (!p.kol) okov.delete("Push sistem za vrata"); }
 }
-export const KLIZACI = [550, 500, 450, 400, 350, 300, 250];   // mm
+export const KLIZACI = [500, 450, 400, 350, 300, 250];   // mm; klizač od 550 ne postoji u ponudi, najduži je 500 (24.12.)
 export const klizacFioke = e => { const slobodno = ((Number(e.dubina) || 56) - (Number(e.uvucenFront) || 0) - 1) * 10; return KLIZACI.find(k => k <= slobodno + 1e-6) || 250; };
 let KLIZAC_ZAZOR = 2.6;          // kutija fioke je uža od unutrašnjosti korpusa za klizače (2 × 13 mm)
 // Podešavanja izrade (zupčanik → Podešavanja izrade): način sklapanja i zazori; važe za sve projekte (kuhinja i garderober)
@@ -348,7 +348,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     const ledOpis = primeniLed(okov, o);                              // kabal, napajanje (W), boja i upravljanje
     // ručne izmene okova u projektu (🔩 Okov u koraku 6): ispravljena količina automatskog artikla (0 = bez njega) i dodatni artikli iz cenovnika
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
-    for (const x of o.dodatniOkov || []) {
+    for (const x of (o.dodatniOkov || []).map(q => q && q.artikal ? { ...q, artikal: postojeciKlizac(q.artikal) } : q)) {
         if (!x || !x.artikal || !(Number(x.kol) > 0)) continue;
         const r = okov.get(x.artikal) || { naziv: x.artikal, kol: 0, jed: x.jed || "kom" };
         r.kol += Number(x.kol); r.dodatno = true; okov.set(x.artikal, r);

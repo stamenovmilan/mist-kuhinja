@@ -3,7 +3,7 @@
 // delovi: [{ naziv, element, kol, duzina, sirina, debljina (cm), materijal, kant: { d1, d2, s1, s2 } }]
 import { OTPAD, zavrsiObracun, saDodatim, dodajDodatePloce, cenaTrake, pushKlizaci, BARSKI, sloziRadnu, opisSlozeneRadne } from "./obracun.js";
 import { deloviSlobodnih } from "./slobodan.js";
-import { OP, brojSarki, snaleCokle, okovMontaze, primeniLed, BEZ_CENE, samoBarski, spisakNabavke, dihtKom } from "./okov.js";
+import { OP, brojSarki, snaleCokle, okovMontaze, primeniLed, BEZ_CENE, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
 
 // ---------- Pravila prepoznavanja okova po nazivu dela (⚙ Podešavanja → Pravila okova) ----------
 export const PRAVILA_OSNOVNA = {
@@ -112,7 +112,7 @@ export function nogiceElementa({ element, ploce }, pravila = {}) {
     return ploce.map((p, i) => [i, nogicaIspod(b, p.naziv, element, p.duz, slepi)]).filter(q => q[1] > 0);
 }
 // ---------- Okov iz delova po pravilima (isto kao „analiza CSV-a“ u obračunu naplate) ----------
-const klizac = d => { const x = d * 10 + 36; for (const m of [550, 500, 450, 400, 350, 300, 250, 200]) if (x >= m) return m; return 200; };
+const klizac = d => { const x = d * 10 + 36; for (const m of [500, 450, 400, 350, 300, 250, 200]) if (x >= m) return m; return 200; };
 export function okovIzDelova(delovi, pravila = {}, sifre = []) {
     delovi = (delovi || []).filter(jePloca);
     const STARE = { side: "bocna", front: "front", drawer: "fioka bocna", bottom: "dno donji" };   // sačuvana stara osnovna reč → nova osnovna (sa MiSt nazivima)
@@ -183,7 +183,7 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
     for (const s of sifre || []) {
         if (!norm(s.code)) continue;
         const ukupno = delovi.filter(d => sadrzi(d.naziv, s.code)).reduce((a, d) => a + d.kol, 0);
-        for (const x of s.stavke || []) if (x.artikal) dodaj(x.artikal, C(ukupno * (Number(x.mult) || 0) - 1e-9));
+        for (const x of s.stavke || []) if (x.artikal) dodaj(postojeciKlizac(x.artikal), C(ukupno * (Number(x.mult) || 0) - 1e-9));
     }
     return out;
 }
@@ -241,7 +241,7 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     if (opc.popupSuko) postavi("Pop up šuko utičnica", 1);
     if (opc.kanta === true || opc.kanta === "auto" && (sud || (okov.get("Silikon sanitarni") || {}).kol > 0)) postavi("Kanta za đubre", 1);                                            // ugradna kanta za đubre (izbor korisnika)
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
-    for (const x of o.dodatniOkov || []) { if (!x || !x.artikal || !(Number(x.kol) > 0)) continue; const r = okov.get(x.artikal) || { artikal: x.artikal, kol: 0, jed: x.jed || "kom" }; r.kol += Number(x.kol); r.rucno = true; okov.set(x.artikal, r); }
+    for (const x of (o.dodatniOkov || []).map(q => q && q.artikal ? { ...q, artikal: postojeciKlizac(q.artikal) } : q)) { if (!x || !x.artikal || !(Number(x.kol) > 0)) continue; const r = okov.get(x.artikal) || { artikal: x.artikal, kol: 0, jed: x.jed || "kom" }; r.kol += Number(x.kol); r.rucno = true; okov.set(x.artikal, r); }
     samoBarski(okov);
     for (const [art, r] of okov) { const c = cene[art] ?? (/^Amortizer \d+N$/.test(art) ? cene["Amortizer"] : undefined); if (c == null) { nemaCene.push(art); continue; } if (c === 0 && BEZ_CENE.has(art)) nemaCene.push(art); if (r.kol > 0) st.push({ grupa: "Okov", naziv: ((o.naziviArtikala || {})[art] || art) + (r.dodatak || ""), artikal: art, kol: r.kol, jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!r.rucno }); }
     dodajDodatePloce(st, o);

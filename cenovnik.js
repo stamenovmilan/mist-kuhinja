@@ -20,6 +20,7 @@ function saPushKlizacima(cene) {
 export async function cenovnik() {
     const l = lokalni() || {}, osn = await podrazumevani(), svoje = { ...(l.cene || {}) };
     for (const k of BEZ_CENE) if (svoje[k] === 0 && osn[k] > 0) delete svoje[k];   // sačuvana nula iz vremena kad cena nije bila poznata ne sme da pregazi upisanu cenu
+    for (const k of Object.keys(svoje)) if (/^(Push k|K)lizač 550 mm/.test(k)) delete svoje[k];   // ne postoji u ponudi
     return { cene: saPushKlizacima({ ...osn, ...svoje }), nazivi: l.nazivi || {}, jedinice: l.jedinice || {}, samoOvde: l.samoOvde || [], izmenjeno: l.izmenjeno || null };
 }
 export async function ceneArtikala() { return (await cenovnik()).cene; }

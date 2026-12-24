@@ -1,5 +1,5 @@
 import { mestaSarki, brojSarki } from "./pregled3d.js";
-import { OP, snaleCokle, okovMontaze, primeniLed, BEZ_CENE, samoBarski, spisakNabavke } from "./okov.js";
+import { OP, snaleCokle, okovMontaze, primeniLed, BEZ_CENE, samoBarski, spisakNabavke, postojeciKlizac } from "./okov.js";
 // Garderober po meri: raspored korpusa, ploče (model za SketchUp / OpenCutList i krojnu listu), crtež spreda i obračun.
 // Jedinice: cm. Koordinate ploče su u okviru zida: x duž zida (od levog kraja), y od zida ka prostoriji, z od poda.
 // Pravila korisnika (specifikacija-garderober-boksevi.md): sve mere su predlozi i menjaju se u projektu.
@@ -226,7 +226,7 @@ function korpusPloce(W, Dub, zOd, h, opc = {}) {
             dodaj("plafon fiokara", "korpus", [fpa, fpb, y0, yf, zDno + Hf - D, zDno + Hf], kpf);
             dodaj("bočna fiokara", "korpus", [fa, fa + D, y0, yf, sa ? zDno : zDno + D, sa ? zDno + Hf : zDno + Hf - D], vidne("+y"));
             dodaj("bočna fiokara", "korpus", [fb - D, fb, y0, yf, sa ? zDno : zDno + D, sa ? zDno + Hf : zDno + Hf - D], vidne("+y"));
-            const wi = fb - fa - 2 * D, sirK = wi - 2.6, kl = [55, 50, 45, 40, 35, 30, 25].find(m => m <= Df - D - 1) || 25;   // najduži klizač, iza ostaje bar 10 mm
+            const wi = fb - fa - 2 * D, sirK = wi - 2.6, kl = [50, 45, 40, 35, 30, 25].find(m => m <= Df - D - 1) || 25;   // najduži klizač, iza ostaje bar 10 mm
             for (let i = 0; i < n; i++) {
                 const zf = zDno + D + G.fiokaZazor + i * (G.fiokaFront + G.fiokaRazmak), br = n - i;   // fioke se broje odozgo; front 2 mm iznad dna fiokara, 30 mm između frontova
                 dodaj("front fioke", "front", [fa + D + G.fiokaZazor, fb - D - G.fiokaZazor, yf - D, yf, zf, zf + G.fiokaFront], svi4(KANTOVI.abs), br);   // front u fiokaru, u ravni sa njegovom prednjom ivicom, 2 mm zazor sa strane
@@ -415,7 +415,7 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
     for (const x of okovMontaze(deloviZaMontazu(model))) plus(x.artikal, x.kol, x.jed);   // vinkle, maske i lajsne, montaž kit za oblogu
     const ledM = Math.max(0, Number((o.ledO || {}).metara) || 0); plus("LED traka (po m)", ledM, "m"); plus("LED profil (po m)", ledM, "m"); const ledOpis = primeniLed(okov, o);   // LED u garderoberu: dužina se upisuje u koraku Okov
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
-    for (const x of o.dodatniOkov || []) { if (!x || !x.artikal || !(Number(x.kol) > 0)) continue; const r = okov.get(x.artikal) || { kol: 0, jed: x.jed || "kom" }; r.kol += Number(x.kol); r.rucno = true; okov.set(x.artikal, r); }
+    for (const x of (o.dodatniOkov || []).map(q => q && q.artikal ? { ...q, artikal: postojeciKlizac(q.artikal) } : q)) { if (!x || !x.artikal || !(Number(x.kol) > 0)) continue; const r = okov.get(x.artikal) || { kol: 0, jed: x.jed || "kom" }; r.kol += Number(x.kol); r.rucno = true; okov.set(x.artikal, r); }
     samoBarski(okov);
     for (const [art, r] of okov) { const c = cene[art]; if (c == null) { nemaCene.push(art); continue; } if (c === 0 && BEZ_CENE.has(art)) nemaCene.push(art); if (r.kol > 0) st.push({ grupa: "Okov", naziv: ((o.naziviArtikala || {})[art] || art) + (r.dodatak || ""), artikal: art, kol: r2(r.kol), jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!r.rucno }); }
     dodajDodatePloce(st, o);

@@ -265,6 +265,8 @@ export function opisNabavke(x, nazivi = {}) {
     const naziv = String(nazivi[a] || a).replace(/ \((po m|po paru)\)$/, "").replace(/(\d)x(?=\d)/g, "$1×");
     return { grupa, naziv, opis: [opis, dod].filter(Boolean).join(" · "), gde: gde || "", proveri: proveri || "", jed: bez ? "m" : x.jed || "kom" };
 }
+// klizač od 550 mm ne postoji u ponudi: ručno dodat u starijem projektu poručuje se kao najduži koji postoji, 500 mm
+export const postojeciKlizac = a => String(a || "").replace(/^(Push k|K)lizač 550 mm/, "$1lizač 500 mm");
 // spisak svega što se poručuje (i artikli koji još nemaju cenu u cenovniku); aspirator je uređaj, ne okov
 export const spisakNabavke = okov => [...okov].filter(([a, r]) => r.kol > 0 && a !== ARTIKLI.aspirator[0]).map(([a, r]) => ({ artikal: a, kol: Math.round(r.kol * 100) / 100, jed: r.jed || "kom", dodatak: r.dodatak || (a === ARTIKLI.zica[0] && /(\d+ cm)$/.test(r.naziv || "") ? ` · za korpus širine ${RegExp.$1}` : "") }));
 // klapne na dole (TV set, bar) idu samo na barske amortizere: običan „Amortizer“ (ručno dodat ili iz pravila po šifri) se ne poručuje uz njih (izbor korisnika 24.12.)

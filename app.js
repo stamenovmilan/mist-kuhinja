@@ -21,7 +21,7 @@ import { ilu, iluURazmeri, visineIzMera } from "./ilustracije.js";
 import { modelKuhinje as modelKuhinjeT, krojnaLista as krojnaListaT, deloviZaMontazu } from "./model3d.js";
 import { tablePoMaterijalu, opisTable, postaviMinVisak, postaviSecenje, opisNeStaje, stajeNaTablu, kljucPodele, primeniPodelu, prepolovi } from "./tabla.js";
 import { trakeDezena, nazivDezena, osaGoda, merePloce, godPoKracoj } from "./model3d.js";
-import { postaviOpsta, OPSTA_PRAVILA, GRUPE_OPSTIH, OP, LED_BOJE, LED_UPRAVLJANJE, ledIzbor, opisNabavke, GRUPE_NABAVKE } from "./okov.js";
+import { postaviOpsta, OPSTA_PRAVILA, GRUPE_OPSTIH, OP, LED_BOJE, LED_UPRAVLJANJE, ledIzbor, opisNabavke, GRUPE_NABAVKE, postojeciKlizac } from "./okov.js";
 import { cncOblici } from "./cnc.js";
 import { malaSlika, oznaciLinije, pratiCrteze } from "./linije.js";
 import { OTVARANJA, otvaranje, jeGola, postaviOtvaranje, GOLA_BOJE, visinaLajsne, povisenje } from "./hvat.js";
@@ -36,7 +36,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => primiMeru(Number(mm));
 
-const VERZIJA = "2.17.0";
+const VERZIJA = "2.18.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -7351,7 +7351,7 @@ function karticaOkova(p, co, posle) {
         const izaberi = a => { izabran = a; trazi.value = ime(a); pokaziCenu(); };
         const predlozeno = () => { izabran = null; const l = nadji(); predlozi.replaceChildren(...l.slice(0, 8).map(a => h("button", { type: "button", class: "okov-predlog", onclick: () => izaberi(a) }, h("span", {}, ime(a)), h("small", {}, c.cene[a] > 0 ? din(c.cene[a]) : "bez cene"))), ...(l.length > 8 ? [h("small", { class: "sitno" }, `još ${l.length - 8} – kucaj dalje`)] : trazi.value.trim() && !l.length ? [h("small", { class: "sitno" }, "Nema takvog artikla u cenovniku.")] : [])); };
         trazi.oninput = () => { predlozeno(); predlozi.scrollIntoView({ block: "nearest" }); }; kol.oninput = () => { if (izabran) pokaziCenu(); };
-        const postavi = async (x, v) => { v = Math.max(0, Math.round(v * 100) / 100); const d = co.dodatniOkov.find(y => y.artikal === x.artikal); if (d) d.kol = v; else co.okovIzmene[x.artikal] = v; await posle(); crtaj(); };
+        const postavi = async (x, v) => { v = Math.max(0, Math.round(v * 100) / 100); const d = co.dodatniOkov.find(y => postojeciKlizac(y.artikal) === x.artikal); if (d) d.kol = v; else co.okovIzmene[x.artikal] = v; await posle(); crtaj(); };
         const dodaj = async () => { const t = trazi.value.trim().toLowerCase(), a = izabran || art.find(a => ime(a).toLowerCase() === t || a.toLowerCase() === t);
             if (!a) { const l = nadji(); if (l.length === 1) return izaberi(l[0]); poruka(t ? "Klikni na artikal u spisku ispod polja." : "Upiši naziv artikla."); return; }   // jedan pogodak: prvo se izabere, da se vidi cena
             const n = Number(kol.value) || 1, d = co.dodatniOkov.find(y => y.artikal === a); if (d) d.kol += n; else co.dodatniOkov.push({ artikal: a, kol: n }); poruka(`＋ ${ime(a)} · ${n}`); await posle(); crtaj(); };
