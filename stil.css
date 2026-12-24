@@ -1375,3 +1375,23 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .jedan-sek .izbor-rez { cursor: pointer; } .jedan-forma .polje-jedan input { min-height: 44px; border: 1px solid var(--ivica); border-radius: 10px; background: var(--polje); color: var(--tx); padding: 6px 12px; font: inherit; font-size: 1rem; width: 100%; }
 .jedan-korpusi.sada-ovde { padding: 8px; border-radius: 14px; }
 @media (max-width: 899px) { .jedan-pregled svg:not(.slicica-korpusa) { max-height: 26vh !important; } .jedan-sek-telo .red-jedan { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); } }
+
+/* ===== ✎ Editor elementa (kružni meni → Editor): 3D levo, mere i opcije desno ===== */
+.ed-raspored { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.ed-levo { position: sticky; top: -10px; z-index: 2; background: var(--bg); }
+.p3-ed .p3-okvir { height: 34vh; min-height: 210px; } .p3-ed > .p3-biraj, .p3-ed .p3-stubac { display: none !important; }
+.ed-desno { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ed-mere { display: grid; gap: 10px; } .ed-mere h2 { margin: 0; }
+.ed-polja { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; } .ed-polja .ed-polje { margin: 0; min-width: 0; } .ed-polje small, .ed-ime small, .ed-sek small { font-weight: 400; opacity: .8; }
+.ed-polja input { font-size: 1.15rem; font-weight: 700; min-height: 46px; width: 100%; }
+.ed-grupa { display: grid; gap: 5px; } .ed-mere > .ed-grupa { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .ed-ime { font-size: .85rem; font-weight: 600; } .ed-grupa .cipovi, .ed-sek .cipovi { margin: 0; flex-wrap: wrap; overflow: visible; }
+.ed-sek[open] { background: none; } .ed-sek > summary::-webkit-details-marker { display: none; } .ed-sek[open] > summary i { transform: rotate(90deg); }
+.ed-mere .urednik-korpusa { border: 0; padding: 0; margin: 0; background: none; display: grid; gap: 10px; } .ed-mere .urednik-korpusa > h2 { display: none; } .ed-mere .urednik-korpusa .sitno { margin: 0; } .ed-sek .cipovi > .sitno { flex: 1 1 100%; } .ed-sek .polje { min-width: 120px; } .ed-sek .jedan-sek-telo > div:not([class]) { display: grid; gap: 8px; }
+.ed-dezen { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; margin-right: 6px; vertical-align: middle; } .cip.ed-ukloni { border-color: #ff8f88; }
+.ed-el.radi .ed-desno { opacity: .65; pointer-events: none; }
+@media (min-width: 1000px) and (min-height: 520px) {
+    .list.ed-el { width: min(1400px, 96vw); inset: 3vh auto 3vh 50%; } .ed-el .list-telo { overflow: hidden !important; }
+    .ed-raspored { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(380px, 38%, 520px); gap: 16px; }
+    .ed-levo { position: static; min-height: 0; display: flex; } .p3-ed { flex: 1; min-height: 0; } .p3-ed .p3-sredina { flex: 1 1 0; } .p3-ed .p3-okvir { height: 100%; min-height: 0; }
+    .ed-desno { min-height: 0; overflow-y: auto; padding-right: 4px; } .ed-desno > * { flex: none; }
+}

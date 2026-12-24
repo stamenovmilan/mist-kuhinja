@@ -3,7 +3,7 @@
 // stavka: { t, z, i (ikona), boja, slika, akt, deca: [stavka] } | { …, unos: { naslov, mm, min, max, primeni(cm) } } | { …, uradi, kraj (zatvori pre radnje) }
 const NS = "http://www.w3.org/2000/svg";
 const E = (t, a = {}, ...d) => { const e = document.createElementNS(NS, t); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); e.append(...d.filter(x => x != null)); return e; };
-const IKONE = { mere: "M-11 5H11M-11 1V9M11 1V9M-6 -9V-1M0 -9V-1M6 -9V-1M-11 -5H11", front: "M-9 -10H9V10H-9ZM0 -10V10M-3 -1V3M3 -1V3", dezen: "M-10 9V-9H10V9ZM-5 -9C-2 -3 -7 3 -4 9M2 -9C5 -3 0 3 3 9",
+const IKONE = { editor: "M-10 10L-8 3L4 -9L9 -4L-3 8ZM1 -6L6 -1", mere: "M-11 5H11M-11 1V9M11 1V9M-6 -9V-1M0 -9V-1M6 -9V-1M-11 -5H11", front: "M-9 -10H9V10H-9ZM0 -10V10M-3 -1V3M3 -1V3", dezen: "M-10 9V-9H10V9ZM-5 -9C-2 -3 -7 3 -4 9M2 -9C5 -3 0 3 3 9",
     rucica: "M-10 -5H10M-7 -5V1M7 -5V1M-7 1H7", unutra: "M-9 -10H9V10H-9ZM-9 -3H9M-9 4H9", kant: "M-10 7H10V3H-10ZM-10 3L-4 -7H16L10 3", okov: "M-9 0A5 5 0 1 0 1 0A5 5 0 1 0 -9 0M1 0H11M11 -4V4", jos: "M-8 0H-7.9M0 0H.1M8 0H8.1" };
 const DRZI = 400, POLUPRECNIK = 186;
 let O = null, proslo = 0;   // otvoren meni; vreme zatvaranja (klik koji stiže posle puštanja prsta se ne računa)
