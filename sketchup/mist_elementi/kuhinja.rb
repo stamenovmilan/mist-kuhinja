@@ -272,7 +272,9 @@ Nova verzija je učitana (restart nije potreban).")
         t = velika.outer_loop.vertices.map(&:position)
         iv = t.each_with_index.map { |q, i| t[(i + 1) % t.size] - q }.select { |v| v.length > 0 }
         ose = [X_AXIS, Y_AXIS, Z_AXIS]
-        unless iv.empty? || (ose.any? { |o| n.parallel?(o) } && iv.any? { |v| ose.any? { |o| v.parallel?(o) } })
+        prave = velika.outer_loop.edges.reject(&:curve).map { |x| x.line[1] }   # kružni deo se meri po celom prečniku, a ne po dužima od kojih je luk nacrtan
+        samo_luk = prave.empty? && ose.any? { |o| n.parallel?(o) }
+        unless iv.empty? || samo_luk || (ose.any? { |o| n.parallel?(o) } && iv.any? { |v| ose.any? { |o| v.parallel?(o) } })
           a = iv.max_by(&:length).normalize
           c = n.normalize
           sve = defn.entities.grep(Sketchup::Face).flat_map { |x| x.outer_loop.vertices.map(&:position) }
@@ -484,6 +486,8 @@ Nova verzija je učitana (restart nije potreban).")
             end
             mat = ogl if ogl
             out << { "k" => [ime, *ose.map { |v, _| (cm.(v) * 10).round }].join("|"), "g" => (rod || 0), "mat" => (mat ? mat.display_name : ""), "mat2" => druga_strana(velike, mat_e, mat), "kant" => kant, "m" => ose.map { |v, _| cm.(v) }, "p" => velike.map { |f| poli.(f) }, "iv" => iv, "gx" => osa_x(ose) }
+            otv = velike[0].loops.reject(&:outer?).map { |lp| lp.vertices.map { |v| c3.(v.position.transform(t2)) } }   # otvori u ploči (nacrt za CNC)
+            out.last["r"] = otv unless otv.empty?
           else
             id = grupe.key?(e.entityID.to_s) ? (novi_id += 1) : e.entityID
             grupe[id.to_s] = ime

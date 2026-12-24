@@ -22,6 +22,7 @@ import { modelKuhinje as modelKuhinjeT, krojnaLista as krojnaListaT, deloviZaMon
 import { tablePoMaterijalu, opisTable, postaviMinVisak, postaviSecenje, opisNeStaje, stajeNaTablu, kljucPodele, primeniPodelu, prepolovi } from "./tabla.js";
 import { trakeDezena, nazivDezena, osaGoda, merePloce, godPoKracoj } from "./model3d.js";
 import { postaviOpsta, OPSTA_PRAVILA, GRUPE_OPSTIH, OP, LED_BOJE, LED_UPRAVLJANJE, ledIzbor, opisNabavke, GRUPE_NABAVKE } from "./okov.js";
+import { cncOblici } from "./cnc.js";
 import { malaSlika, oznaciLinije, pratiCrteze } from "./linije.js";
 import { OTVARANJA, otvaranje, jeGola, postaviOtvaranje, GOLA_BOJE, visinaLajsne, povisenje } from "./hvat.js";
 import { pregled3d, podaciModela, podaciSkice, mm1, stablo, linijeOtvaranja } from "./pregled3d.js";
@@ -1656,6 +1657,7 @@ function karticaZbirneStampe(k, stavke, rez, prevoz) {
         dok("📐", "Zbirna krojna lista (PDF)", "ploče po materijalu sa merama i kant trakama, sa nazivom projekta", () => stampaZbirneKrojne(k, stavke), false),
         dok("🪚", "Zbirna krojna lista za formatizer", "jedan fajl za sve projekte (format se menja u ⚙)", () => zbirnaZaMasinu(k, stavke), false),
         dok("🔩", "Zbirna štampa okova za poručivanje (PDF)", "sve stavke sa merama i opisom, količine po projektu, bez cena", () => stampaOkova(k, stavke)),
+        ...dugmadCnc(dok, k, stavke),
         dok("🛠", "Zbirna montaža", "nacrti sa merama, elementi redom i napomene, za svaki projekat", () => stampaZbirneMontaze(k, stavke)),
         h("h2", {}, "Komentar i podsetnik"), polje("💬 Komentar (ide u zbirnu ponudu za kupca)", "komentar"), polje("📌 Podsetnik (zbirni obračun i nabavka)", "podsetnik"));
 }
@@ -7404,6 +7406,7 @@ function karticaStampe(p, m, zadnji) {
         ...(p.vrsta !== "spoljni" && p.vrsta !== "garderober" && jeGola(p.planOpcije) ? [
             dok("📏", "Stranice sa usecima – nacrt za CNC", "svaka stranica sa merama useka za gola lajsnu", () => stampaUseka(p, false)),
             dok("💾", "Stranice sa usecima – DXF", "obrisi 1:1 u milimetrima, za CNC program", () => stampaUseka(p, true))] : []),
+        ...dugmadCnc(dok, p, [p]),
         dok("🛠", "Montaža", p.vrsta === "spoljni" || p.vrsta === "garderober" ? "nacrt sa merama, elementi redom, napomene za montažu" : "nacrt spreda sa merama, mere prostora, elementi, uređaji i niše, napomene", () => stampaMontaze(p, m, zadnji())),
         h("h2", {}, "Komentar i podsetnik"),
         h("label", { class: "polje" }, "💬 Komentar (ide u ponudu za kupca)", h("textarea", { rows: 3, style: "width:100%", oninput: e => { p.komentar = e.target.value; sacuvaj(); } }, p.komentar || "")),
@@ -7892,6 +7895,23 @@ async function nabavkaSaIzmenama(p, r) {
     return { ...r, stavke: st, materijal: r.materijal + razlika, table: tableIzKrojne(lista, [], p.krojnaTable), razlikaKroja: razlika };
 }
 // 📐 krojna lista (po materijalu; kant trake kao oznake K1, K2… sa legendom)
+// ⭕ ogledala, leđa ogledala i drugi kružni delovi: nacrt za ručni unos na CNC-u (PDF) i DXF sa pravim lukovima; isto za jedan projekat i zbirno za kupca (traženo 24.12.)
+const cncProjekata = stavke => stavke.flatMap(x => { try { return cncOblici(x, kljucSkice).map(q => ({ ...q, projekat: stavke.length > 1 ? x.naziv || ikonaStavke(x) : "" })); } catch (e) { console.error(e); return []; } }).map((q, i) => ({ ...q, oznaka: "C" + (i + 1) }));
+const dugmadCnc = (dok, vl, stavke) => cncProjekata(stavke).length ? [
+    dok("⭕", "Ogledala i kružni delovi – nacrt za CNC", "mere, poluprečnici, centri i tačke konture za ručni unos", () => stampaKruznih(vl, stavke, false)),
+    dok("💾", "Ogledala i kružni delovi – DXF", "konture 1:1 u milimetrima, sa pravim lukovima i krugovima, za CNC program", () => stampaKruznih(vl, stavke, true))] : [];
+async function stampaKruznih(vl, stavke, dxf) {
+    const { crtezOblika, redoviOblika, dxfOblika, obimK } = await import("./cnc.js"), l = cncProjekata(stavke); if (!l.length) throw new Error("nema ogledala ni kružnih delova");
+    if (dxf) { sacuvajBlob(new Blob([dxfOblika(l.map(q => ({ ...q, naziv: (q.projekat ? q.projekat + " - " : "") + q.naziv })))], { type: "application/dxf" }), imeFajla(vl, "dxf", "Ogledala i kruzni delovi")); return; }
+    const { pdfDokument, svgUSliku } = await import("./izvestaj.js");
+    const b = [metaKupca({ ...vl, ...(vl.vrsta === "kupac" ? { kupacNaziv: null } : {}) }, new Date().toLocaleDateString("sr-RS"), true), { tekst: "Mere u mm. Nula (0,0) je dole levo, X ide udesno, Y nagore. Crtež je pogled sa vidljive strane. Tačke idu redom suprotno od kazaljke na satu.", vel: 19 }];
+    for (const [i, q] of l.entries()) { if (i) b.push({ novaStrana: true });
+        b.push({ naslov: `${q.oznaka} · ${q.naziv} · ${mmT1(q.W)} × ${mmT1(q.H)} mm · ${q.kom} kom`, slika: await svgUSliku(crtezOblika(q), 1600), maxH: 760 },
+            { tekst: [q.projekat, q.element.join(", "), q.materijal, `debljina ${mmT1(q.deb)} mm`, `obim ${mmT1(Math.round(obimK(q.spolja)))} mm`].filter(Boolean).join(" · "), vel: 18 },
+            ...(q.manje ? [{ tekst: `Pažnja: u krojnoj listi za ovaj deo piše ${mmT1(q.lista[0])} × ${mmT1(q.lista[1])} mm. Za ceo oblik treba ploča najmanje ${mmT1(Math.max(q.W, q.H))} × ${mmT1(Math.min(q.W, q.H))} mm.`, vel: 19, okvir: true }] : []),
+            { tabela: { vel: 17, prelom: true, zaglavlje: ["Tačka", "X", "Y", "Od te tačke"], kolone: [[290, false], [110, true], [110, true], [570, false]], redovi: redoviOblika(q) } }); }
+    sacuvajBlob(await pdfDokument({ naslov: "Ogledala i kružni delovi", podnaslov: podnaslovPdf(vl), logo: await ucitajLogo(), blokovi: b }), imeFajla(vl, "pdf", "Ogledala i kruzni delovi"));
+}
 async function stampaUseka(p, dxf) {
     const { stranicePoObliku, crtezStranice, dxfStranica } = await import("./useci.js"), pk = await paketProjekta(p, { saSlikama: false });
     const l = pk.model ? stranicePoObliku(pk.model) : []; if (!l.length) throw new Error("nema stranica sa usecima");
