@@ -6919,6 +6919,12 @@ async function korakDezeniSpoljni(p, deo = "dezeni") {
     const dezenZaVan = (naslov, l) => { const kolVan = l.reduce((a, x) => a + (x.kol || 1), 0), li = otvoriList("🎨 " + naslov, h("p", { class: "opis" }, `Izabrani dezen dobija ${kolVan} kom, i te ploče ulaze u listu, krojnu listu i obračun.` + (window.sketchup ? " Dezen se stavlja i u otvoreni SketchUp model." : "")),
         biracDezena({ svi, tipovi: TIPOVI_PLOCE.map(([k]) => k), izabran: null, uProjektu: dezeniProjekta(p, svi), naIzbor: async d => { li.remove(); await uListu(l, d); } })); };
     const imaDezen = d => !!dezenPoImenu(d.materijal || "", svi);
+    // 🗑 ploča koja nije u listi: sklanja se sa spiska i iz upozorenja i ne vraća se posle „Osveži iz SketchUp-a“ (traženo 24.12.)
+    const obrisiVan = async l => { const n = l.reduce((a, d) => a + (d.kol || 1), 0), jedna = l.length === 1 ? `„${imeElementa(l[0].naziv) === "grupa bez naziva" ? "ploča bez naziva" : l[0].naziv}“ ${mereG(l[0])} mm (${n} kom)` : `svih ${n} kom bez dezena`;
+        if (!confirm(`Obrisati ${jedna} iz projekta? SketchUp model ostaje kakav je.`)) return;
+        p.obrisaniDelovi = [...(p.obrisaniDelovi || []), ...l.map(d => ({ ...snimakDela(d), ...(d.raz ? { raz: d.raz } : {}), kol: d.kol || 1, kant: { ...(d.kant || {}) }, van: true, datum: new Date().toISOString() }))];
+        await projekti.sacuvaj(p); poruka(`🗑 Obrisano: ${n} kom`); prikazi(); };
+    const obrisaneVan = (p.obrisaniDelovi || []).filter(d => d.van), vratiVan = async () => { p.obrisaniDelovi = p.obrisaniDelovi.filter(d => !d.van); await projekti.sacuvaj(p); prikazi(); };
     const redVan = d => {
         const blok = d.debljina > 6, gde = elementiDela(d), omot = h("div", { class: "deo-trake", onclick: e => { if (e.target.closest("button")) return;
             if (!SIROKO.matches && p.skice && p.skice.p3) { otvori3d(izvor3dSkice(p, svi), { pocetni: filterKorpusa ? filterKorpusa.g : null, ploca: q => q.src.k === kljucSkice(d) }); return; } istakniDeoNaSkici(d); } });
@@ -6926,7 +6932,8 @@ async function korakDezeniSpoljni(p, deo = "dezeni") {
         omot.append(h("div", { class: "deo-trake-red" }, skicaDela(d), h("div", { class: "deo-trake-tekst" },
             h("div", {}, h("span", {}, imeElementa(d.naziv) === "grupa bez naziva" ? "ploča bez naziva" : d.naziv), gde ? " · " + gde : "", h("span", { class: "sitno" }, `  ${d.kol || 1} × ${mereG(d)}mm`)),
             h("small", { class: "upozorenje" }, blok ? "⚠ nacrtano kao jedan blok (uređaj ili korpus bez posebnih ploča)" : imaDezen(d) ? "🎨 " + d.materijal + " – nije u listi" : d.materijal ? `⚠ „${d.materijal}“ nije dezen iz cenovnika` : "⚠ bez dezena")),
-            blok ? null : h("div", { class: "deo-dugmad" }, imaDezen(d) ? h("button", { class: "kroj-dugme", onclick: () => uListu([d]) }, "➕ U listu") : null, h("button", { class: "kroj-dugme", onclick: () => dezenZaVan(d.naziv, [d]) }, "🎨 Dezen"))));
+            blok ? null : h("div", { class: "deo-dugmad" }, imaDezen(d) ? h("button", { class: "kroj-dugme", onclick: () => uListu([d]) }, "➕ U listu") : null, h("button", { class: "kroj-dugme", onclick: () => dezenZaVan(d.naziv, [d]) }, "🎨 Dezen")),
+            h("button", { class: "kroj-dugme deo-obrisi ikona-dugme", "aria-label": "Obriši ploču", title: "Obriši iz projekta (SketchUp model se ne menja)", onclick: () => obrisiVan([d]) }, "🗑")));
         return omot;
     };
     const saDez = vanPloce.filter(imaDezen);
@@ -6936,10 +6943,11 @@ async function korakDezeniSpoljni(p, deo = "dezeni") {
     const karticaVan = () => [
         vanPloce.length ? h("section", { class: "karta van-liste" }, h("h2", {}, `⚠ U nacrtu su, a nisu u listi (${komVan(vanPloce)} kom)`),
             h("p", { class: "sitno" }, "Ove ploče se ne kroje i ne obračunavaju dok ne dobiju dezen iz cenovnika. Pređite mišem (ili dodirnite) red da je vidite na crtežu."),
-            h("div", { class: "red", style: "gap:.5rem;flex-wrap:wrap" }, saDez.length ? h("button", { onclick: () => uListu(saDez) }, `➕ Dodaj u listu sve sa dezenom (${komVan(saDez)} kom)`) : null, bezDez.length > 1 ? h("button", { onclick: () => dezenZaVan("Sve ploče bez dezena", bezDez) }, `🎨 Isti dezen za sve bez dezena (${komVan(bezDez)} kom)`) : null),
+            h("div", { class: "red", style: "gap:.5rem;flex-wrap:wrap" }, saDez.length ? h("button", { onclick: () => uListu(saDez) }, `➕ Dodaj u listu sve sa dezenom (${komVan(saDez)} kom)`) : null, bezDez.length > 1 ? h("button", { onclick: () => dezenZaVan("Sve ploče bez dezena", bezDez) }, `🎨 Isti dezen za sve bez dezena (${komVan(bezDez)} kom)`) : null, bezDez.length > 1 ? h("button", { onclick: () => obrisiVan(bezDez) }, `🗑 Obriši sve bez dezena (${komVan(bezDez)} kom)`) : null),
             ...poEl(vanPloce).map(redVan)) : null,
         vanBlok.length ? h("section", { class: "karta van-liste" }, h("h2", {}, `📦 Nisu ploče (${komVan(vanBlok)} kom)`),
-            h("p", { class: "sitno" }, "Uređaji i delovi nacrtani kao jedan pun blok. Ako je to korpus, u SketchUp-u svaku ploču napravite kao posebnu grupu, pa će ući u listu."), ...poEl(vanBlok).map(redVan)) : null];
+            h("p", { class: "sitno" }, "Uređaji i delovi nacrtani kao jedan pun blok. Ako je to korpus, u SketchUp-u svaku ploču napravite kao posebnu grupu, pa će ući u listu."), ...poEl(vanBlok).map(redVan)) : null,
+        obrisaneVan.length ? h("p", { class: "sitno" }, `🗑 Obrisano iz nacrta: ${komVan(obrisaneVan)} kom. `, h("button", { class: "kroj-dugme", onclick: vratiVan }, "↺ Vrati")) : null];
     const ogl = (p.delovi || []).filter(jeOgledalo), mm = d => `${mm1(d.duzina)}×${mm1(d.sirina)}×${mm1(d.debljina)}`;
     // ⚠ greške na pločama (crveno, na vrhu): bez kanta, debljina, druga strana, dezen van cenovnika, ploča van liste – klik je prikaže na skici, „U redu“ je sklanja
     // posle izmene traka u listi kartica grešaka se odmah osveži (ploča sa trakom nestaje sa spiska)
