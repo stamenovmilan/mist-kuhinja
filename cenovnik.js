@@ -2,6 +2,7 @@
 // Podrazumevani je u aplikaciji (podaci/cene-okova.json); izmene se čuvaju na uređaju i, ako je uređaj povezan,
 // na GitHub-u (cene.json u privatnom repozitorijumu projekata) – isti cenovnik na svim uređajima.
 import { podesavanja } from "./podesavanja.js";
+import { BEZ_CENE } from "./okov.js";
 const KLJUC = "mist-cenovnik";
 let osnovni = null;
 
@@ -17,8 +18,9 @@ function saPushKlizacima(cene) {
     return cene;
 }
 export async function cenovnik() {
-    const l = lokalni() || {};
-    return { cene: saPushKlizacima({ ...(await podrazumevani()), ...(l.cene || {}) }), nazivi: l.nazivi || {}, jedinice: l.jedinice || {}, samoOvde: l.samoOvde || [], izmenjeno: l.izmenjeno || null };
+    const l = lokalni() || {}, osn = await podrazumevani(), svoje = { ...(l.cene || {}) };
+    for (const k of BEZ_CENE) if (svoje[k] === 0 && osn[k] > 0) delete svoje[k];   // sačuvana nula iz vremena kad cena nije bila poznata ne sme da pregazi upisanu cenu
+    return { cene: saPushKlizacima({ ...osn, ...svoje }), nazivi: l.nazivi || {}, jedinice: l.jedinice || {}, samoOvde: l.samoOvde || [], izmenjeno: l.izmenjeno || null };
 }
 export async function ceneArtikala() { return (await cenovnik()).cene; }
 export async function sacuvajCenovnik(c, { naGithub = true } = {}) {
