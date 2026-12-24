@@ -313,7 +313,7 @@ function pregledKorpusa(delovi, kote = false, dubinaPrikaz = null, bezNogica = f
         svg.append(poli([[x0, y1, ld], [x1, y1, dd], [x1, y1, dg], [x0, y1, lg]], c),          // lice
             poli([[x0, y1, lg], [x1, y1, dg], [x1, y0, dg], [x0, y0, lg]], c),                   // gore
             poli([[x1, y1, dd], [x1, y0, dd], [x1, y0, dg], [x1, y1, dg]], c));                  // desno
-        svg.lastChild.setAttribute("fill-opacity", "0.8");
+        svg.lastChild.setAttribute("fill-opacity", "0.8"); [...svg.children].slice(-3).forEach(x => x.setAttribute("data-mat", d.mat));
     }
     if (kote) {                                                         // mere (mm) na crtežu: širina dole, visina levo, dubina desno, nogice (od poda do dna korpusa)
         const g = delovi.reduce((a, d) => [Math.min(a[0], d.box[0]), Math.max(a[1], d.box[1]), Math.min(a[2], d.box[2]), Math.max(a[3], d.box[3]), Math.min(a[4], d.box[4]), Math.max(a[5], d.box[5])], [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]); if (odPoda) g[4] = 0;
@@ -324,6 +324,7 @@ function pregledKorpusa(delovi, kote = false, dubinaPrikaz = null, bezNogica = f
             const tx = document.createElementNS(NS, "text"), cx = (x1 + x2) / 2 + dx, cy = (y1 + y2) / 2 + dy;
             [["x", cx], ["y", cy], ["font-size", fs], ["font-family", "Segoe UI,Arial,sans-serif"], ["font-weight", "700"], ["fill", "#d2322d"], ["text-anchor", anchor], ["paint-order", "stroke"], ["stroke", "#fff"], ["stroke-width", String(fs * 0.25)]].forEach(([k, v]) => tx.setAttribute(k, v));
             tx.textContent = tekst; svg.append(ln, tx);
+            const dt = fs * 0.62 * tekst.length; mx[0] = Math.min(mx[0], anchor === "end" ? cx - dt : cx - dt / 2); mx[2] = Math.max(mx[2], anchor === "start" ? cx + dt : cx + dt / 2);   // ceo natpis u okviru
             [[x1, y1], [x2, y2], [cx, cy]].forEach(([a1, b1]) => { mx = [Math.min(mx[0], a1 - fs * 2.2), Math.min(mx[1], b1 - fs), Math.max(mx[2], a1 + fs * 2.2), Math.max(mx[3], b1 + fs * 0.4)]; });
         };
         const defs = document.createElementNS(NS, "defs");
@@ -497,6 +498,8 @@ async function ekranKorpus() {
         const svi = r.elementi.flatMap(e => e.delovi);
         const korD = svi.filter(d => d.mat === "korpus" && !d.fioka), dPrikaz = null;
         pregled.replaceChildren(pregledKorpusa(svi, true, dPrikaz, s.grupa === "tv", naPodu(s)));
+        const crtez = pregled.querySelector("svg"), poMat = new Map(); crtez.querySelectorAll("[data-mat]").forEach(x => { const m = x.getAttribute("data-mat"); poMat.set(m, [...(poMat.get(m) || []), x]); });
+        Promise.all([...poMat].map(async ([m, l]) => { const sf = ((r.model.materijali || {})[m] || {}).sifra, dz = sf && (baza.dezeni.find(d => d.s === sf && tipPloce(d) !== "R") || null), b = dz && await bojaDezena(dz).catch(() => null); if (b) l.forEach(x => x.setAttribute("fill", b)); })).then(() => { if (crtez.isConnected) oznaciLinije(crtez); }).catch(er => console.error(er));   // svaka ploča u boji svog dezena
         listaJedan.replaceChildren(...[listaPlocaModela({ elementi: r.elementi, materijali: r.model.materijali, kantovi: r.model.kantovi }, { svi: baza.dezeni, izmene: s.kantIzmene || {}, naSkici: x => plocaModelaNaCrtezu(pregled, x, { materijali: r.model.materijali }),
             izmeni: async (kl, v) => { s.kantIzmene = s.kantIzmene || {}; if (v) s.kantIzmene[kl] = v; else delete s.kantIzmene[kl]; sacuvaj(); if (!v) osvezi(); } })].filter(Boolean));
         const bx = granice(svi), mm = v => Math.round(v * 10), e0 = s.grupa === "kuhinja" ? r.e : null, gore = plocaGore(s) ? "ploča iznad" : "lajsna";
