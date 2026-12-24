@@ -1,7 +1,7 @@
 // 3D prikaz za kupca: prava perspektiva, slike dezena, meke senke, zidovi, pod, prozori, uređaji, ručke i otvaranje vrata i fioka.
 // Samo za gledanje – ništa ne menja u projektu, krojnoj listi ni ceni.
 // Bez spoljnih biblioteka (radi i bez interneta). Ploče su iste kao u 3D pregledu (cm: x desno, y unazad, z gore).
-import { normala, trouglovi, stranePloce, stablo } from "./pregled3d.js";
+import { normala, trouglovi, stranePloce, stablo, linijeOtvaranja, frontoviGrupe, otvaranjeFronta, brojSarki, mestaSarki } from "./pregled3d.js";
 
 const sk = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const zb = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -169,24 +169,26 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
     const poPloci = new Map(), fiokaG = g => g && /fiok/i.test(g.naziv || "") && g.nivo > 0;
     const pokretFioke = new Map(); for (const g of lista) if (fiokaG(g)) { const p = { vrsta: "fioka", smer: g.f, duz: 40, t: 0, cilj: 0 }; pokreti.push(p); pokretFioke.set(g, p); for (const x of g.ploce) poPloci.set(x, p); }
     for (const g of vrhovi) {
-        const F = g.ploce.filter(x => x.vrsta === "front" && x.p && x.p[0] && !/fiksn|slepi|mask|lajsn|cokl|rasponk|pregrad|leđ/i.test(x.naziv) && Math.abs(normala(x.p[0])[2]) < 0.3).map(x => {
-            const n = normala(x.p[0]), zn = sk(n, g.f); if (Math.abs(zn) < 0.9) return null;
-            const t = x.p.flat(), op = v => { const q = t.map(p => sk(p, v)); return [Math.min(...q), Math.max(...q)]; }, [a0, a1] = op(g.u), [b0, b1] = op(g.f), [z0, z1] = op([0, 0, 1]);
-            return b1 - b0 > 4 ? null : { x, a0, a1, b0, b1, z0, z1 }; }).filter(Boolean);
+        const F = frontoviGrupe(g);
         const P = okvirG(g), gore = g.ok[4] > 110, spojene = new Map();
         for (const q of F) {
-            const kosV = o => o.x.src && o.x.src.kos, kv = kosV(q);                 // kosa vrata ispod kosine: par i kad visine nisu iste; jedna vrata imaju šarke na višoj strani
+            const kv = q.x.src && q.x.src.kos;                 // kosa vrata ispod kosine: par i kad visine nisu iste; jedna vrata imaju šarke na višoj strani
             const W = q.a1 - q.a0, H = kv ? Math.min(kv[1] - kv[0], kv[3] - kv[2]) : q.z1 - q.z0, n = `${q.x.naziv} ${g.naziv}`, fp = poPloci.get(q.x), vf = /\bVF\b|vertikalna fioka/i.test(q.x.naziv);
             let p = fp, r = null; const sr = (q.a0 + q.a1) / 2, dr = Math.min(32, W * 0.4) / 2;
             if (/klizn/i.test(q.x.naziv)) { const i = Number((q.x.naziv.match(/(\d+)/) || [])[1]) || 1; p = { vrsta: "klizno", smer: g.u.map(v => v * (i % 2 ? 1 : -1)), duz: W - 6, t: 0, cilj: 0 }; pokreti.push(p); poPloci.set(q.x, p); spojene.set(q, null); continue; }
             if (vf && !p) { p = { vrsta: "fioka", smer: g.f, duz: 42, t: 0, cilj: 0 }; pokreti.push(p); for (const x of g.ploce) if (/^VF/i.test(x.naziv) && !/maska|korpus|ploča|leđ|stranic/i.test(x.naziv)) poPloci.set(x, p); poPloci.set(q.x, p); }
             if (!p) {
-                const fioka = /fiok/i.test(q.x.naziv) || !gore && H < 45 && W > H * 1.15 && !/mašin/i.test(n), par = F.filter(o => o !== q && Math.abs(o.z0 - q.z0) < 1 && (Math.abs(o.z1 - q.z1) < 1 || kosV(o) && kosV(q)));
-                if (fioka) p = { vrsta: "fioka", smer: g.f, duz: 40, t: 0, cilj: 0 };
-                else if (/mašin|žic/i.test(n) && !gore) p = /žic/i.test(n) ? { vrsta: "fioka", smer: g.f, duz: 40, t: 0, cilj: 0 } : { vrsta: "obrt", o: P(0, q.b1, q.z0), osa: g.u, ugao: -1.45, t: 0, cilj: 0 };
-                else if (gore && !kv && (/boks/i.test(n) || W > H * 1.2)) p = { vrsta: "obrt", o: P(0, q.b1, q.z1), osa: g.u, ugao: 1.4, t: 0, cilj: 0, klapna: true };
-                else { const desno = par.some(o => o.a1 <= q.a0 + 1.5) && !par.some(o => Math.abs(o.a0 - q.a1) < 1.5) || par.length > 1 && (par.filter(o => o.a0 < q.a0).length % 2 === 1) || !par.length && /ugaon|slepi/i.test(g.naziv) && sr < (g.ok[0] + g.ok[1]) / 2 - 2 || !par.length && kv && kv[1] < kv[3];   // par krila: levo levo, desno desno
-                    p = { vrsta: "obrt", o: P(desno ? q.a1 : q.a0, q.b1, 0), osa: [0, 0, 1], ugao: desno ? 1.75 : -1.75, desno, t: 0, cilj: 0 }; }
+                const o = otvaranjeFronta(q, F, g), obrt = (O, osa, ugao, ost = {}) => ({ vrsta: "obrt", o: O, osa, ugao, t: 0, cilj: 0, ...ost });   // svi se okreću ka napred (ka posmatraču)
+                if (o === "fioka") p = { vrsta: "fioka", smer: g.f, duz: 40, t: 0, cilj: 0 };
+                else if (o === "masina") p = obrt(P(0, q.b1, q.z0), g.u, 1.45);
+                else if (o === "klapna") p = obrt(P(0, q.b1, q.z1), g.u, -1.4, { klapna: true });
+                else p = obrt(P(o === "desno" ? q.a1 : q.a0, q.b1, 0), [0, 0, 1], o === "desno" ? 1.75 : -1.75, { desno: o === "desno" });
+                if (p.vrsta === "obrt") {                                    // šarke: čašica u vratima (ide sa vratima), ruka i pločica na korpusu
+                    const usp = p.osa[2] > 0.5, H0 = usp ? q.z1 - q.z0 : W, Hs = usp && kv ? (p.desno ? kv[3] : kv[1]) - q.z0 : H0, zn = p.desno ? -1 : 1, bk = q.b0;
+                    for (const m of mestaSarki(Hs, usp ? brojSarki(Hs, g.naziv, !!podaci.garderober) : 2)) {
+                        const C = usp ? (r, d, h) => P((p.desno ? q.a1 : q.a0) + zn * r, bk - d, q.z0 + m + h) : (r, d, h) => P(q.a0 + m + h, bk - d, p.klapna ? q.z1 - r : q.z0 + r);
+                        const cas = telo(MAT.celik, { pokret: p }); cev(cas, [C(3.9, 0.35, 0), C(3.9, -0.05, 0)], 1.75);
+                        const ruka = telo(MAT.celik); kutija(ruka, C, 2, 2.9, 1.2, 7, -0.8, 0.8); kutija(ruka, C, 1.85, 2.3, 3.4, 5.2, -2.4, 2.4); } }
                 pokreti.push(p); poPloci.set(q.x, p);
             }
             if (!p.lica) p.lica = []; p.lica.push({ ...q, P });
@@ -272,7 +274,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
     for (const t of tela) if (t.ploca && / obloge$/.test(t.ploca.naziv || "")) { const tt = t.ploca.p.flat(), raz = w => Math.max(...tt.map(q => Math.abs(sk(zb(q, w.P(0, 0, 0), -1), w.n)))), l = zidovi.filter(w => raz(w) < 8 && tt.every(v => { const s = sk(zb(v, w.P(w.a0, 0, 0), -1), jed(zb(w.P(1, 0, 0), w.P(0, 0, 0), -1))); return s > -3 && s < w.a1 - w.a0 + 3; })).sort((a, b) => raz(a) - raz(b)); if (l[0]) t.zid = zO.get(l[0]); }
     for (const t of tela) if (t.zid) t.n = t.zid.n;
     const levo = zidovi.some(w => w.n[0] > 0.7), desno = zidovi.some(w => w.n[0] < -0.7);
-    return { tela, pokreti, zidovi, tacke, oznake, ok: [X0, X1, Y0, Y1, dno, Z1], yaw: levo && desno ? 0.12 : desno ? -0.55 : 0.55 };
+    return { otvaranja: linijeOtvaranja(vrhovi).map(l => l.T), tela, pokreti, zidovi, tacke, oznake, ok: [X0, X1, Y0, Y1, dno, Z1], yaw: levo && desno ? 0.12 : desno ? -0.55 : 0.55 };
 }
 
 // zidovi kako ih prikaz vidi (tlocrt za izbor boje): slovo, krajevi i pravac u sobu; ok = okvir nameštaja
@@ -506,6 +508,9 @@ export function prikazKupca(podaci, opcije = {}) {
         const c = document.createElement("canvas"); c.width = Math.round(x1 - x0); c.height = Math.round(y1 - y0); const g = c.getContext("2d"); g.drawImage(platno, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0);
         const ekran = t => { const q = ekran0(t); return q ? [q[0] - x0, q[1] - y0] : null; };
         const r = Math.round(Math.max(c.width, c.height) / 38); g.font = `700 ${Math.round(r * 1.15)}px Segoe UI, Arial, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+        g.lineCap = "round"; g.setLineDash([r * 0.7, r * 0.6]);       // smer otvaranja vrata: isprekidano od šarki do ručice (svetla podloga da se vidi i na tamnom dezenu)
+        for (const T of sc.otvaranja) { const q = T.map(ekran); if (q.some(v => !v)) continue; g.beginPath(); q.forEach((v, i) => i ? g.lineTo(...v) : g.moveTo(...v)); g.strokeStyle = "rgba(255,255,255,.6)"; g.lineWidth = Math.max(3, r / 5); g.stroke(); g.strokeStyle = "#17202e"; g.lineWidth = Math.max(1.5, r / 10); g.stroke(); }
+        g.setLineDash([]);
         for (const b of brojevi) { const q = ekran(b.tacka); if (!q) continue; g.fillStyle = "#fff"; g.strokeStyle = "#d2322d"; g.lineWidth = Math.max(2, r / 7); g.beginPath(); g.arc(q[0], q[1], r, 0, Math.PI * 2); g.fill(); g.stroke(); g.fillStyle = "#d2322d"; g.fillText(String(b.br), q[0], q[1] + 1); }
         return new Promise(ok => c.toBlob(ok, "image/jpeg", 0.93)); };
     const gotovaSlika = async ({ sOznakama = false, brojevi = null } = {}) => {

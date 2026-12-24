@@ -1,3 +1,4 @@
+import { mestaSarki, brojSarki } from "./pregled3d.js";
 // Garderober po meri: raspored korpusa, ploče (model za SketchUp / OpenCutList i krojnu listu), crtež spreda i obračun.
 // Jedinice: cm. Koordinate ploče su u okviru zida: x duž zida (od levog kraja), y od zida ka prostoriji, z od poda.
 // Pravila korisnika (specifikacija-garderober-boksevi.md): sve mere su predlozi i menjaju se u projektu.
@@ -402,12 +403,14 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
 }
 
 // ---------- Crtež spreda (po zidu): korpusi, police, fioke, šipke; vrata kao obris (ili popunjena) ----------
-export function crtajGarderober(plan, model, { saVratima = false, boje = {}, naKlik = null, izabran = null, mereElemenata = false } = {}) {   // naKlik(zid, i): izbor korpusa klikom u nacrtu spreda
+let brojUzorka = 0;
+export function crtajGarderober(plan, model, { saVratima = false, boje = {}, naKlik = null, izabran = null, mereElemenata = false, dezen = null } = {}) {   // naKlik(zid, i): izbor korpusa klikom u nacrtu spreda
     const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");
     const el = (tag, a, txt) => { const x = document.createElementNS(NS, tag); for (const k in a) x.setAttribute(k, a[k]); if (txt != null) x.textContent = txt; s.append(x); return x; };
     const razmak = 30, sir = plan.zidovi.reduce((a, z) => a + z.duzina, 0) + razmak * (plan.zidovi.length - 1), H = plan.H + G.visinaOduzmi;
     const dodH = mereElemenata ? 22 : 0;                                   // PDF montaže: ispod svakog korpusa oznaka i mere š × v (mm)
-    s.setAttribute("viewBox", `-10 -14 ${sir + 20} ${H + 50 + dodH}`); s.setAttribute("class", "crtez-garderobera");
+    s.setAttribute("viewBox", `-10 -14 ${sir + 20} ${H + 50 + dodH}`); s.setAttribute("class", "crtez-garderobera" + (dezen ? " ima-dezen" : ""));
+    if (dezen && dezen.img) { const df = document.createElementNS(NS, "defs"), p = document.createElementNS(NS, "pattern"), im = document.createElementNS(NS, "image"); for (const [k, v] of Object.entries({ id: "gf" + (++brojUzorka), patternUnits: "userSpaceOnUse", width: 80, height: 80 })) p.setAttribute(k, v); for (const [k, v] of Object.entries({ href: dezen.img, width: 80, height: 80, preserveAspectRatio: "xMidYMid slice" })) im.setAttribute(k, v); p.append(im); df.append(p); s.append(df); boje = { ...boje, front: `url(#${p.id})` }; }   // samo na ekranu, kad je dezen izabran
     const fr = boje.front || "#d9c4a0", ko = boje.korpus || "#f4f1ec";
     el("rect", { x: -10, y: -14, width: sir + 20, height: H + 50 + dodH, fill: "#fbfaf7" });   // papir (čitljivo i na tamnoj temi)
     let ox = 0;
@@ -417,22 +420,30 @@ export function crtajGarderober(plan, model, { saVratima = false, boje = {}, naK
         el("text", { x: ox + z.duzina / 2, y: -4, "text-anchor": "middle", "font-size": 7, fill: "#555" }, `${z.naziv} · ${Math.round(z.duzina * 10)} mm`);
         const deli = model.elementi.filter(e => e.zid === z.kljuc).flatMap(e => e.delovi.map(d => ({ d, x: e.x })));
         deli.sort((a, b) => a.d.box[3] - b.d.box[3]);
+        const naKraju = [];                                                 // linije otvaranja i šarke idu preko svih ploča
+        const krilo = (d, x, zid) => {                                      // vraća true kad je ručica desno (šarke levo)
+            const [x0, x1, , , z0, z1] = d.box, sred = deli.filter(o => o.x === x && /^vrata/.test(o.d.naziv) && o.d.box[4] === z0).length > 1, el0 = model.elementi.find(e => e.zid === zid && e.x === x);
+            const desno = sred ? (x0 + x1) / 2 < (el0 ? el0.sirina / 2 : 0) : !(d.kos && d.kos[1] < d.kos[3]), h = desno ? x0 : x1, k = desno ? x1 : x0, vh = d.kos ? (desno ? d.kos[1] : d.kos[3]) : z1, zn = desno ? 1 : -1, X = q => ox + x + q, sk = { "pointer-events": "none", fill: "none" };
+            naKraju.push(() => { el("polyline", { ...sk, class: "otvaranje", points: [[h, vh], [k, (z0 + z1) / 2], [h, z0]].map(([q, v]) => `${X(q)},${Y(v)}`).join(" "), stroke: "#3a3530", "stroke-width": 0.5, "stroke-dasharray": "3 2", opacity: .8 });
+                if (!saVratima) for (const m of mestaSarki(vh - z0, brojSarki(vh - z0, "", true))) { const a = h + zn * 1.8, c = h + zn * 5.5, v = Y(z0 + m), o = { ...sk, class: "sarka", stroke: "#3a3530", "stroke-width": 0.7 };
+                    el("circle", { ...o, cx: X(c), cy: v, r: 1.75 }); el("rect", { ...o, x: X(Math.min(a, c - zn * 1.75)), y: v - 1, width: Math.abs(c - zn * 1.75 - a), height: 2 }); el("line", { ...o, "stroke-width": 1.2, x1: X(a), x2: X(a), y1: v - 3, y2: v + 3 }); } });
+            return desno; };
         for (const { d, x } of deli) {
             const [x0, x1, , , z0, z1] = d.box, jeVrata = /^vrata|klizno|slepi front|^front fioke/.test(d.naziv);   // svi frontovi (i fioka): bez frontova se vidi samo obris
             if (d.mat === "hdf" && !/leđa/.test(d.naziv)) continue;
             if (d.kos) { const t = [[x0, d.kos[0]], [x1, d.kos[2]], [x1, d.kos[3]], [x0, d.kos[1]]].map(([q, v]) => `${ox + x + q},${Y(v)}`).join(" "), sam = jeVrata && !saVratima;   // kosa ploča (kosina)
                 el("polygon", { points: t, fill: sam ? "none" : d.mat === "front" ? fr : d.mat === "hdf" ? "#e8e2d8" : ko, stroke: sam ? "#7a5a32" : "#5a4a3a", "stroke-width": sam ? 0.5 : 0.3, ...(sam ? { "stroke-dasharray": "3 2" } : {}) });
-                if (sam || !jeVrata) continue; }
-            else if (jeVrata && !saVratima) { el("rect", { x: ox + x + x0, y: Y(z1), width: x1 - x0, height: z1 - z0, fill: "none", stroke: "#7a5a32", "stroke-width": 0.5, "stroke-dasharray": "3 2" }); continue; }
+                if (sam && /^vrata/.test(d.naziv)) krilo(d, x, z.kljuc); if (sam || !jeVrata) continue; }
+            else if (jeVrata && !saVratima) { el("rect", { x: ox + x + x0, y: Y(z1), width: x1 - x0, height: z1 - z0, fill: "none", stroke: "#7a5a32", "stroke-width": 0.5, "stroke-dasharray": "3 2" }); if (/^vrata/.test(d.naziv)) krilo(d, x, z.kljuc); continue; }
             const boja = d.mat === "front" ? fr : d.mat === "hdf" ? "#e8e2d8" : ko;
             if (!d.kos) el("rect", { x: ox + x + x0, y: Y(z1), width: x1 - x0, height: z1 - z0, fill: boja, stroke: "#5a4a3a", "stroke-width": 0.3 });
             if (jeVrata && /^vrata/.test(d.naziv)) {                       // ručica: uz ivicu koja se otvara (ka sredini korpusa)
-                const sred = deli.filter(o => o.x === x && /^vrata/.test(o.d.naziv) && o.d.box[4] === z0).length > 1, el0 = model.elementi.find(e => e.zid === z.kljuc && e.x === x);
-                const desno = sred ? (x0 + x1) / 2 < (el0 ? el0.sirina / 2 : 0) : !(d.kos && d.kos[1] < d.kos[3]), xr = ox + x + (desno ? x1 - 3 : x0 + 3);
+                const desno = krilo(d, x, z.kljuc), xr = ox + x + (desno ? x1 - 3 : x0 + 3);
                 const zc = z0 > 150 ? z0 + 12 : Math.min(z1 - 12, Math.max(z0 + 12, 110)), dz = Math.min(10, (z1 - z0) / 4);
                 el("line", { x1: xr, x2: xr, y1: Y(zc + dz), y2: Y(zc - dz), stroke: "#3a3530", "stroke-width": 1.2, "stroke-linecap": "round" });
             }
         }
+        naKraju.forEach(f => f());
         if (!saVratima) for (const e of model.elementi.filter(e => e.zid === z.kljuc && e.info)) for (const sp of e.info.sipke) {
             el("line", { x1: ox + e.x + 3, x2: ox + e.x + e.sirina - 3, y1: Y(sp.z), y2: Y(sp.z), stroke: "#666", "stroke-width": 1.4, "stroke-linecap": "round" });
         }
