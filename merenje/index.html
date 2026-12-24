@@ -209,7 +209,9 @@ function vel(){return okr?[window.innerHeight,window.innerWidth]:[window.innerWi
 var $=function(i){return document.getElementById(i)};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
 var fmt=function(v){v=Math.round(v*10)/10;var s=String(Math.abs(v)).split('.');s[0]=s[0].replace(/\B(?=(\d{3})+$)/g,'.');return (v<0?'-':'')+s.join(',')};
-var SU=typeof window.sketchup!=='undefined'?window.sketchup:null;
+/* #motor: računica bez ekrana, za merenje ugrađeno u aplikaciju (merac.js): ništa ne čuva sama, ne traži više mera i ne prelazi sama dalje */
+var MOT=location.hash==='#motor';
+var SU=!MOT&&typeof window.sketchup!=='undefined'?window.sketchup:null;
 /* standardni okviri: 80 mm, svaki sledeci sa razmakom 71 mm; modularni 3M i 4M */
 function osnovna(){return{v:13,laser:{podesen:'zadnja',naslonjen:'zadnja',duzina:0},jed:'mm',zazor:20,tol:10,brm:3,auto:true,odmah:true,zvuk:true,s600:true,dvaP:false,deb:12,uspravno:false,zad:{},kat:[
  {tip:'uticnica',ime:'Jednostruka',w:80,h:80},{tip:'uticnica',ime:'Modularna 3M',w:120,h:80},{tip:'uticnica',ime:'Modularna 4M',w:145,h:85},{tip:'uticnica',ime:'Dvostruka',w:151,h:80},{tip:'uticnica',ime:'Šira dvostruka',w:180,h:80},{tip:'uticnica',ime:'Trostruka',w:222,h:80},
@@ -356,17 +358,18 @@ function el(e){var po=e.par&&nadji(e.par);if(po){var pb=el(po),pr=rz(e.zid),xl=x
  return b}
 
 /* ---------- spisak kota ---------- */
+function brm(){return MOT?1:POD.brm}
 function koteZid(w){var z=S.zidovi[w],o=[],P='zid.'+w+'.',a=function(n,k,d){o.push({p:P+n,k:k,d:d})};
- var dd=dz(w);a('sirina',z.sirina,dd?D('Dužina zida','min',50,20000):D('Širina pozadi, uz sam zid','min',500,12000,{n:POD.brm}));
+ var dd=dz(w);a('sirina',z.sirina,dd?D('Dužina zida','min',50,20000):D('Širina pozadi, uz sam zid','min',500,12000,{n:brm()}));
  if(imaS6(w))a('s600',z.s600,D('Širina napred, 600 mm od zida ka prostoru','min',500,12000));
- a('visina',z.visina,dd&&dd.niz?D('Visina zidića od poda','min',100,3500):D('Visina od poda do plafona'+(POD.visSve||w===glavni()?'':', samo ovaj zid'),'min',1800,5000,POD.visSve||w===glavni()?(dd?{}:{n:POD.brm}):dd?{opc:1}:{opc:1,n:POD.brm}));if(dd&&dd.niz){z.debz=z.debz||kota(100);a('debz',z.debz,D('Debljina zidića','max',30,800,{opc:1}))}
+ a('visina',z.visina,dd&&dd.niz?D('Visina zidića od poda','min',100,3500):D('Visina od poda do plafona'+(POD.visSve||w===glavni()?'':', samo ovaj zid'),'min',1800,5000,POD.visSve||w===glavni()?(dd?{}:{n:brm()}):dd?{opc:1}:{opc:1,n:brm()}));if(dd&&dd.niz){z.debz=z.debz||kota(100);a('debz',z.debz,D('Debljina zidića','max',30,800,{opc:1}))}
  if(postT(w,'L')||postT(w,'R'))a('iznad',z.iznad,D('Širina iznad pločica, od zida do zida','min',500,12000,{opc:1,dod:1}));
  if(S.oblik==='P'&&w==='B')a('razmak',z.razmak,D('Razmak između zidova A i C, na slobodnom kraju','min',500,12000,{opc:1,dod:1}));
  if(!dd&&(!zatv(w,'L')||!zatv(w,'R')))a('kuhinja',z.kuhinja,D('Dokle ide kuhinja, od levog ugla','min',300,12000,{opc:1,dod:1}));
  return o}
 function debs(){var o=[];lz().forEach(function(w){var z=S.zidovi[w];if(z.pl.on)o.push(z.pl.deb);['L','R'].forEach(function(s){if(!sused(w,s)&&krajZ(w,s)==='zid'&&z.boc[s].on)o.push(z.boc[s].deb)})});return o}
 /* debljina se trazi jednom; ostali zidovi preuzimaju istu dok se ne izmere */
-function dDeb(ime,k){var ima=debs().some(function(q){return q!==k&&q.ok&&q.m.length});return D(ime,'max',3,80,ima?{blago:1,n:2}:{n:2})}
+function dDeb(ime,k){var ima=debs().some(function(q){return q!==k&&q.ok&&q.m.length});return D(ime,'max',3,80,ima?{blago:1,n:MOT?1:2}:{n:MOT?1:2})}
 function kotePl(w){var z=S.zidovi[w],p=z.pl,o=[],P='zid.'+w+'.pl.',a=function(n,d){o.push({p:P+n,k:p[n],d:d})};
  if(p.on){if(!p.odPoda){a('P1L',D(POD.dvaP?'P1 levo, početak pločica':'P1, početak pločica od poda','mid',1,4000));if(POD.dvaP)a('P1R',D('P1 desno, početak pločica','mid',1,4000))}
   if(!p.doPlafona){a('P2L',D(POD.dvaP?'P2 levo, kraj pločica':'P2, kraj pločica od poda','mid',50,5000));if(POD.dvaP)a('P2R',D('P2 desno, kraj pločica','mid',50,5000))}
@@ -402,7 +405,7 @@ function sve(){var r=[],l=lz(),g=function(a,gr,w,e){a.forEach(function(x){x.gr=g
  E.filter(function(e){return!ot(e)}).forEach(function(e){g(koteEl(e),e.oz+' '+nazEl(e),e.zid,e.id)});
  S.prolaz.forEach(function(p){g(kotePr(p),'Prolaz: '+(p.naziv||PRO[p.tip].ime))});
  return r}
-function mapa(){RED=sve();KM={};RED.forEach(function(x){KM[x.p]=x});if(!KM[akt])akt=RED[0].p}
+function mapa(){RED=sve();if(S.presk)RED.forEach(function(x){if(S.presk[x.p]&&!x.k.m.length)x.d.opc=1});KM={};RED.forEach(function(x){KM[x.p]=x});if(!KM[akt])akt=RED[0].p}
 
 /* ---------- vođenje korisnika ---------- */
 function zidna(x){return/^(zid\.[A-Z1-9]\.(sirina|s600|visina)|ug\.|sob\.)/.test(x.p)}
@@ -426,9 +429,9 @@ function uput(x){var n=x.p.split('.'),z=n[n.length-1],i=Math.min(x.k.m.length,2)
  if(n[0]==='zid'&&n[2]==='pl'){return{P1:'Izmeri od '+B('poda')+' do '+B('donje ivice')+' pločica',P2:'Izmeri od '+B('poda')+' do '+B('gornje ivice')+' pločica',X1:'Izmeri od '+B('levog zida')+' do mesta gde pločice počinju',X2:'Izmeri od '+B('levog zida')+' do mesta gde se pločice završavaju',de:'Šublerom ili metrom izmeri debljinu '+B('na ivici pločice, zajedno sa lepkom')+', na dva-tri mesta. Upisuje se '+B('najveća')}[z.slice(0,2)]+(POD.dvaP&&/P\d/.test(z)?(z[2]==='L'?', na levom kraju':', na desnom kraju'):'')+'.'}
  if(n[0]==='zid'&&n[2]==='boc')return'Šublerom ili metrom izmeri debljinu '+B('na ivici pločice, zajedno sa lepkom')+', na dva-tri mesta. Upisuje se '+B('najveća')+'.';
  if(n[0]==='zid'&&(z==='sirina'||z==='s600')&&(postT(n[1],'L')||postT(n[1],'R'))){var kj=function(s){var l=s==='L'?'levom':'desnom';return postT(n[1],s)?B('pločice na '+l+' zidu'):B((s==='L'?'levog':'desnog')+(zatv(n[1],s)?' zida':' kraja'))};
-  return(z==='s600'?'Odmakni se '+B('600 mm od zida ka prostoru')+'. Meri '+B('na pločicama')+': od ':B('Uz sam zid, meri na pločicama')+': od ')+kj('L')+' do '+kj('R')+(z==='sirina'&&POD.brm>1?', '+B(['pri donjoj ivici','na sredini','pri gornjoj ivici'][i])+' pločica':'')+'.'}
+  return(z==='s600'?'Odmakni se '+B('600 mm od zida ka prostoru')+'. Meri '+B('na pločicama')+': od ':B('Uz sam zid, meri na pločicama')+': od ')+kj('L')+' do '+kj('R')+(z==='sirina'&&brm()>1?', '+B(['pri donjoj ivici','na sredini','pri gornjoj ivici'][i])+' pločica':'')+'.'}
  if(n[0]==='zid'){var od='Izmeri od '+B(zatv(n[1],'L')?'levog zida':'levog kraja')+' do '+B(zatv(n[1],'R')?'desnog zida':'desnog kraja');
-  return{sirina:B('Uz sam zid')+', izmeri od '+B(zatv(n[1],'L')?'levog zida':'levog kraja')+' do '+B(zatv(n[1],'R')?'desnog zida':'desnog kraja')+', '+(POD.brm>1?B(['pri podu','na oko 90 cm od poda','na oko 200 cm od poda'][i]):'na najužem mestu')+'.',s600:'Odmakni se '+B('600 mm od zida ka prostoru')+', na visini radne ploče. '+od+'.',visina:'Izmeri od '+B('poda')+' do '+B('plafona')+(POD.brm>1?', '+B(['na levom kraju','na sredini','na desnom kraju'][i])+' zida':'')+'.',
+  return{sirina:B('Uz sam zid')+', izmeri od '+B(zatv(n[1],'L')?'levog zida':'levog kraja')+' do '+B(zatv(n[1],'R')?'desnog zida':'desnog kraja')+', '+(brm()>1?B(['pri podu','na oko 90 cm od poda','na oko 200 cm od poda'][i]):'na najužem mestu')+'.',s600:'Odmakni se '+B('600 mm od zida ka prostoru')+', na visini radne ploče. '+od+'.',visina:'Izmeri od '+B('poda')+' do '+B('plafona')+(brm()>1?', '+B(['na levom kraju','na sredini','na desnom kraju'][i])+' zida':'')+'.',
    iznad:'Drži laser uz zid, '+B('iznad gornje ivice pločica')+'. '+od+'.',razmak:'Izmeri razmak između zidova A i C na slobodnom kraju.',kuhinja:'Izmeri od levog ugla dokle kuhinja treba da ide.'}[z]}
  var t=T[e.tip],im={kosina:'kosine',uticnica:'utičnice',duo:'utičnice',trofazna:'utičnice',led:'mesta gde izlazi kabl',prekidac:'prekidača',voda:'priključaka (voda i odvod zajedno)',gas:'gasnog ventila',aspirator:'cevi aspiratora',stub:'stuba',zidic:'zidića',greda:'grede',radijator:'radijatora',cev:'cevi',otvorz:'otvora',nisa:'niše',tv:'utičnice',tabla:'razvodne table',ventilacija:'rešetke',bojler:'bojlera sa cevima',drugo:'predmeta',prozor:'prozora',vrata:'vrata'}[e.tip],ds=e.od==='desni',zi=postT(e.zid,ds?'R':'L')?(el(e).plo?'pločice na '+(ds?'desnom':'levom')+' zidu':'golog '+(ds?'desnog':'levog')+' zida (van pločica)'):ds?'desnog zida':'levog zida';
  if(t.vrsta==='kosina'&&z!=='dub')return{L:'Izmeri od '+B(zi)+' do '+B('levog kraja')+' kosine.',R:'Izmeri od '+B(zi)+' do '+B('desnog kraja')+' kosine.',H1:'Izmeri od '+B('poda')+' do kosine na njenom '+B('levom kraju')+'.',H2:'Izmeri od '+B('poda')+' do kosine na njenom '+B('desnom kraju')+'.'}[z];
@@ -629,9 +632,9 @@ function zapamti(){ist.push({s:JSON.stringify(S),akt:akt,zid:zid,el:izEl,miran:m
 function prom(f){zapamti();f();cuvaj();crtaj()}
 function cuvajP(){var j=JSON.stringify(POD);if(SU)SU.podesavanja(j);else try{localStorage.setItem('mist_podesavanja',j)}catch(e){}}
 function primiP(o){if(!o)return;try{if(typeof o==='string')o=JSON.parse(o);var d=osnovna();if(Array.isArray(o.kat)&&!o.v){d.kat.forEach(function(q){if(q.tip==='uticnica'&&!o.kat.some(function(k){return k.tip===q.tip&&+k.w===q.w&&+k.h===q.h}))o.kat.push(q)});o.kat.sort(function(a,b){return a.tip===b.tip?a.w*a.h-b.w*b.h:0})}for(var k in d)if(o[k]===undefined)o[k]=d[k];if(Array.isArray(o.kat)&&o.kat.length){['aspirator','tv','ventilacija'].forEach(function(q){if(!o.kat.some(function(k){return k.tip===q}))o.kat=o.kat.concat(d.kat.filter(function(k){return k.tip===q}))});POD=o}}catch(e){}}
-function cuvaj(){clearTimeout(tmr);tmr=setTimeout(function(){var j=JSON.stringify(S);if(SU){SU.sacuvaj(j)}else try{localStorage.setItem('mist_merenje',j);localStorage.setItem('mist_foto',JSON.stringify(foto))}catch(e){}},300)}
+function cuvaj(){if(MOT)return;clearTimeout(tmr);tmr=setTimeout(function(){var j=JSON.stringify(S);if(SU){SU.sacuvaj(j)}else try{localStorage.setItem('mist_merenje',j);localStorage.setItem('mist_foto',JSON.stringify(foto))}catch(e){}},300)}
 function ponisti(){clearTimeout(autoT);if(!ist.length)return javi('Nema šta da se poništi.');var q=ist.pop();S=JSON.parse(q.s);upit=null;izb=null;akt=q.akt;zid=q.zid;izEl=q.el;miran=q.miran;pot=q.pot;if(q.gled){gled=q.gled;zadAkt=akt}if(izEl&&!nadji(izEl))izEl=null;if(pot&&!nadji(pot))pot=null;$('polje').value='';cuvaj();crtaj();fok()}
-function javi(t){var p=$('por2');p.textContent=t;p.style.display='block';clearTimeout(javi.t);javi.t=setTimeout(function(){p.style.display='none'},4200)}
+function javi(t){if(MOT){javi.z=t;return}var p=$('por2');p.textContent=t;p.style.display='block';clearTimeout(javi.t);javi.t=setTimeout(function(){p.style.display='none'},4200)}
 function nadji(id){for(var i=0;i<S.elementi.length;i++)if(S.elementi[i].id===+id)return S.elementi[i];return null}
 
 /* ---------- čitanje unosa ---------- */
@@ -652,11 +655,11 @@ function dodaj(sirovo,src){var x=KM[akt];if(!x)return;if(pot){javi('Prvo potvrdi
  if(dod.length)sam(x.p,src)}
 /* sam potvrdjuje kad stigne dovoljno mera koje se slazu */
 var autoT=null;
-function sam(p,src){var x=KM[p],n=x.k.m.length,brzo=!!(x.e&&POD.odmah&&src==='laser'),su=sumnjive(x.k).length;ton(su?220:880,su?.35:.08);if(!POD.auto&&!brzo||su||n<x.d.n)return;
+function sam(p,src){if(MOT)return;var x=KM[p],n=x.k.m.length,brzo=!!(x.e&&POD.odmah&&src==='laser'),su=sumnjive(x.k).length;ton(su?220:880,su?.35:.08);if(!POD.auto&&!brzo||su||n<x.d.n)return;
  if(src!=='laser'){if(x.d.n===1)potvrdi();return}
  autoT=setTimeout(function(){if(akt===p&&KM[p]&&KM[p].k.m.length===n&&!KM[p].k.ok&&!$('polje').value&&!$('sloj').getAttribute('data-t'))potvrdi()},brzo?250:x.d.n===1?1500:4000)}
 var zv=null;
-function ton(f,t){if(!POD.zvuk)return;try{zv=zv||new(window.AudioContext||window.webkitAudioContext)();var o=zv.createOscillator(),g=zv.createGain();o.frequency.value=f;g.gain.value=.12;o.connect(g);g.connect(zv.destination);o.start();o.stop(zv.currentTime+t)}catch(e){}}
+function ton(f,t){if(MOT||!POD.zvuk)return;try{zv=zv||new(window.AudioContext||window.webkitAudioContext)();var o=zv.createOscillator(),g=zv.createGain();o.frequency.value=f;g.gain.value=.12;o.connect(g);g.connect(zv.destination);o.start();o.stop(zv.currentTime+t)}catch(e){}}
 function sumnjive(k){var a=k.m.map(function(m){return m.v});if(a.length<2||Math.max.apply(0,a)-Math.min.apply(0,a)<=POD.tol)return[];var s=poPravilu(a,'mid'),o=[];
  a.forEach(function(v,i){if(Math.abs(v-s)>(a.length===2?0:POD.tol))o.push(i)});if(!o.length){var mx=0;a.forEach(function(v,i){if(Math.abs(v-s)>Math.abs(a[mx]-s))mx=i});o=[mx]}return o}
 function potvrdi(svejedno){var x=KM[akt];if(!x||miran)return;if(!x.k.m.length){dalje();return}
@@ -674,7 +677,7 @@ function otvoriListu(v){lista=v||lista||{};brs=null;miran=true;pot=null;if(v&&v.
 function gotEl(e){return koteEl(e).every(function(x){return x.d.opc||x.d.blago||gotova(x)})}
 function stani(){var nz=/^zid\.(.)\.(?:sirina|visina)$/.exec(akt),nd=nz&&dz(nz[1]);if(!nz&&/^ug\./.test(akt)){var kz1=kosiZid(akt.slice(3));if(kz1)nd=kz1}if(nd&&!miran&&gotova(KM[akt])&&gled==='gore'){var kq=krug(nd.id),bl=kq&&(kq.zatvoren?Math.abs(kq.gap)>POD.tol:kq.gap<=300&&kq.gap>.5);if(bl)nast={sp:nd.id};else if(!nd.pit&&(!nd.kor||nd.nas)&&!zatvoren(nd.id))nast={w:nd.id,s:nd.nas||nd.kraj};nd.pit=1}if(!nd&&bioK===1&&korak()>1&&!S.dod.length)gled='3d';var pe=izEl&&nadji(izEl);pot=pe&&pe.pot===false&&gotEl(pe)?izEl:null;otk=null;if(lista&&!pot)lista.sel=pe?String(pe.id):lista.sel;clearTimeout(autoT);$('por2').style.display='none';miran=true;upit=null;$('polje').value='';crtaj()}
 function izaberi(p){clearTimeout(autoT);var x=KM[p];if(!x)return;S.zavrseno=false;miran=false;izb=null;pot=null;akt=p;upit=null;if(x.w)zid=x.w;izEl=x.e||null;crtaj();$('polje').value='';fok()}
-function fok(){if(!tel&&!miran)$('polje').focus()}
+function fok(){if(MOT)return;if(!tel&&!miran)$('polje').focus()}
 
 /* ---------- novi element ---------- */
 function katTip(t){return POD.kat.filter(function(k){return k.tip===t})}
@@ -933,10 +936,10 @@ function crtajIzb(){var d=$('izb');if(!izb){d.style.display='none';d.innerHTML='
  else h='<h3><span>Šta je na ovom mestu?</span>'+x+'</h3>'+g[0]+g[1]+(z.on?'':'<h4>Pločice</h4><div class="r"><button data-a="izp" data-v="1">'+ik('<path d="M1 6h16M1 12h16M6 6v6M12 6v6"/>')+'Pojas pločica</button><button data-a="izp" data-v="2">'+ik('<path d="M1 2h16v15H1zM1 9h16M9 2v15"/>')+'Pločice od poda</button></div>')+g[2]+g[3]+g[4];
  d.innerHTML=h;d.style.display='block';var w=d.offsetWidth,v=d.offsetHeight;d.style.left=Math.max(8,Math.min(vel()[0]-w-8,izb.px+18))+'px';d.style.top=Math.max(8,Math.min(vel()[1]-v-8,izb.py-v/2))+'px'}
 var dole=false,ceka=false;
-function crtaj(){if(dole){ceka=true;mapa();return}document.body.classList.toggle('kraj',!!S.zavrseno);if(lz().indexOf(zid)<0){zid=lz()[0];izEl=null}if(izEl){var e=nadji(izEl);if(!e||lz().indexOf(e.zid)<0)izEl=null}mapa();if(!miran&&korak()===1&&!zidna(KM[akt])&&!KM[akt].e&&akt.indexOf('pr.')<0)akt=faliZid()[0].p;if(korak()===1&&!nast)izb=null;pravaSlika();bioK=korak();document.body.classList.toggle('gore',gled==='gore');document.body.classList.toggle('spreda',gled==='zid');crtajTraku();crtajIzb();crtajUnos();crtajOsob();if(!miran)pot=null;crtajZidove();crtajListu();crtaj3();crtajPot();if($('sloj').getAttribute('data-t'))otvori($('sloj').getAttribute('data-t'))}
+function crtaj(){if(MOT){if(lz().indexOf(zid)<0)zid=lz()[0];mapa();return}if(dole){ceka=true;mapa();return}document.body.classList.toggle('kraj',!!S.zavrseno);if(lz().indexOf(zid)<0){zid=lz()[0];izEl=null}if(izEl){var e=nadji(izEl);if(!e||lz().indexOf(e.zid)<0)izEl=null}mapa();if(!miran&&korak()===1&&!zidna(KM[akt])&&!KM[akt].e&&akt.indexOf('pr.')<0)akt=faliZid()[0].p;if(korak()===1&&!nast)izb=null;pravaSlika();bioK=korak();document.body.classList.toggle('gore',gled==='gore');document.body.classList.toggle('spreda',gled==='zid');crtajTraku();crtajIzb();crtajUnos();crtajOsob();if(!miran)pot=null;crtajZidove();crtajListu();crtaj3();crtajPot();if($('sloj').getAttribute('data-t'))otvori($('sloj').getAttribute('data-t'))}
 
 /* ---------- prozori preko ekrana ---------- */
-function otvori(t){var h='',z='<div style="text-align:right;margin-top:14px"><button class="gl" data-a="zatvori">Zatvori</button></div>';
+function otvori(t){if(MOT)return;var h='',z='<div style="text-align:right;margin-top:14px"><button class="gl" data-a="zatvori">Zatvori</button></div>';
  if(t==='kontrola'){var f=fali(),p=provere();h='<h2>Kontrola pre odlaska</h2>'+(p.length?'<h4>Proveri</h4>'+p.map(function(x){return'<div class="up">'+esc(x.t)+'</div>'}).join(''):'')+'<h4>'+(f.length?'Fali ili je okvirno: '+f.length:'Sve obavezne mere su potvrđene.')+'</h4>'+
   f.map(function(x){return'<button class="k" data-k="'+x.p+'"><i class="'+stanje(x.k,x.d)+'"></i><span>'+esc(x.gr+': '+x.d.ime)+'</span></button>'}).join('')+
   '<h4>Elementi</h4><table><tr><th>Oznaka</th><th>Vrsta</th><th>Zid</th><th>Od levog ugla</th><th>Od poda</th><th>Veličina</th></tr>'+S.elementi.filter(function(e){return lz().indexOf(e.zid)>=0}).map(function(e){var b=el(e);return'<tr><td>'+e.oz+'</td><td>'+esc(nazEl(e))+(e.stanje==='novo'?', novo':'')+'</td><td>'+e.zid+'</td><td>'+fmt(b.cx)+'</td><td>'+fmt(b.cy)+'</td><td>'+fmt(b.x2-b.x1)+' × '+fmt(b.y2-b.y1)+'</td></tr>'}).join('')+'</table><div class="inf">Mere su do sredine elementa, od golog zida.</div>'}
@@ -1086,9 +1089,39 @@ var rt;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeou
 function nastavi(){if(S.zavrseno){miran=true;izEl=null;crtaj();return}mapa();var f=faliZid();if(!f.length)f=RED.filter(function(x){return!x.d.opc&&!x.d.blago&&!gotova(x)});if(f.length)izaberi(f[0].p);else{izEl=null;stani()}}
 function dopuni(m){m.spojevi=(Array.isArray(m.spojevi)?m.spojevi:[]).filter(function(q){return/^[A-Z1-9]$/.test(q.a)&&/^[A-Z1-9]$/.test(q.b)});var ui={};for(var u in m.uisp||{})if(isFinite(m.uisp[u]))ui[u]=+m.uisp[u];m.uisp=ui;for(var zz in m.zidovi)m.zidovi[zz].isp=+m.zidovi[zz].isp||0;m.dod=(Array.isArray(m.dod)?m.dod:[]).filter(function(d){return/^[A-Z1-9]$/.test(d.id)&&m.zidovi[d.id]&&/^(90|180|270|kosi)$/.test(d.ug||'90')&&(d.st==null||+d.st>5&&+d.st<355)});m.sobe=(Array.isArray(m.sobe)?m.sobe:[]).filter(function(q){q.id=+q.id;if(q.gr&&!(m.zidovi[q.gr.w]&&m.zidovi[q.gr.n]&&/^[abuz]$/.test(q.gr.k)&&(q.gr.k!=='u'||+q.gr.st>0&&+q.gr.st<90)))return false;return q.id&&q.deb&&/^[A-Z1-9]$/.test(q.kor)});return m}
 function pocni(){if(!S.pocet&&RED.some(function(x){return x.k.m.length}))S.pocet=true;if(S.pocet)nastavi();else otvori('pocetak')}
-function kreni(){ekran();$('tast').innerHTML=['7','8','9','←','4','5','6',',','1','2','3','razmak','0','OK'].map(function(k){return'<button data-t="'+k+'"'+(k==='OK'?' class="gl" style="flex-basis:46%"':'')+'>'+(k==='razmak'?'␣':k)+'</button>'}).join('');$('tast').onclick=function(ev){var b=ev.target.closest('[data-t]'),p=$('polje');if(!b)return;var k=b.getAttribute('data-t');if(k==='OK'){if(p.value.trim())posalji();else potvrdi()}else p.value=k==='←'?p.value.slice(0,-1):p.value+(k==='razmak'?' ':k)};if(!SU){try{var j=localStorage.getItem('mist_merenje'),f=localStorage.getItem('mist_foto');primiP(localStorage.getItem('mist_podesavanja'));if(f)foto=JSON.parse(f);if(j)S=dopuni(JSON.parse(j))}catch(e){}}pogled();crtaj();if(SU)SU.spreman();else pocni()}
+function kreni(){ekran();$('tast').innerHTML=['7','8','9','←','4','5','6',',','1','2','3','razmak','0','OK'].map(function(k){return'<button data-t="'+k+'"'+(k==='OK'?' class="gl" style="flex-basis:46%"':'')+'>'+(k==='razmak'?'␣':k)+'</button>'}).join('');$('tast').onclick=function(ev){var b=ev.target.closest('[data-t]'),p=$('polje');if(!b)return;var k=b.getAttribute('data-t');if(k==='OK'){if(p.value.trim())posalji();else potvrdi()}else p.value=k==='←'?p.value.slice(0,-1):p.value+(k==='razmak'?' ':k)};if(MOT){try{primiP(localStorage.getItem('mist_podesavanja'))}catch(e){}pogled();crtaj();return}if(!SU){try{var j=localStorage.getItem('mist_merenje'),f=localStorage.getItem('mist_foto');primiP(localStorage.getItem('mist_podesavanja'));if(f)foto=JSON.parse(f);if(j)S=dopuni(JSON.parse(j))}catch(e){}}pogled();crtaj();if(SU)SU.spreman();else pocni()}
+/* ---------- veza sa merenjem u aplikaciji ---------- */
+var MO={
+ ucitaj:function(j,f){S=j?dopuni(typeof j==='string'?JSON.parse(j):j):novPosao();foto=f||{};ist=[];pot=null;izb=null;izEl=null;miran=true;zid='A';akt='zid.A.sirina';crtaj()},
+ S:function(){return S},T:T,GRUPE:GRUPE,PRO:PRO,POD:function(){return POD},ZON:ZON,
+ red:function(){mapa();return RED},km:function(p){mapa();return KM[p]},
+ stanje:function(x){return stanje(x.k,x.d)},val:function(x){return val(x.k,x.d.p)},gotova:gotova,sumnjive:sumnjive,uput:uput,zasto:zasto,
+ zidna:zidna,faliZid:function(){mapa();return faliZid()},nadji:nadji,el:el,rz:rz,koteEl:koteEl,gotEl:gotEl,nazEl:nazEl,katTip:katTip,jedna:jedna,izStuba:izStuba,izlazi:izlazi,vezan:vezan,bocno:bocno,
+ kz:kz,lz:lz,dz:dz,sused:sused,krajZ:krajZ,postaviKraj:function(w,s,v){zid=w;postKraj(s,v)},glavni:glavni,zatv:zatv,bocna:bocna,postT:postT,ugTip:ugTip,baza:baza,kosiZid:kosiZid,
+ plan:plan,debZ:debZ,slobodni:slobodni,uglovi2:uglovi2,ugaoTip:ugaoTip,smerovi:smerovi,zauzet:zauzet,sobaZida:sobaZida,soba:soba,lanac:lanac,zatvoren:zatvoren,prostorije:function(){return prostorije(plan())},provere:function(){mapa();return provere()},
+ krugovi:function(){return faliZid().length?[]:prostorije(plan()).map(function(q){var k=krug(q.zid[0]);return k&&k.blizu&&(!k.zatvoren?k.gap>.5:Math.abs(q.razmak)>POD.tol)?k:null}).filter(Boolean)},
+ prom:function(f){prom(f)},ponisti:function(){if(!ist.length)return false;ponisti();return true},imaNazad:function(){return ist.length},
+ /* jos: dodatna mera iste kote (računa se najmanja, srednja ili najveća); silom: vrednost van uobičajenih granica */
+ upisi:function(p,t,src,o){o=o||{};mapa();var x=KM[p];if(!x)return{los:1};var c=citaj(String(t).replace(/\s/g,''),x.d);if(!c)return{los:1};
+  akt=p;miran=false;pot=null;izb=null;upit=null;izEl=x.e||null;if(x.w)zid=x.w;x.k.ok=!o.jos;
+  dodaj(c.v+'mm',src||'ručno');if(upit){var u=upit;if(!o.silom){upit=null;return{van:u.m.v,pr:u.pr}}radi.une();x=KM[p]}
+  mapa();x=KM[p];x.k.ok=true;x.k.drag=false;if(/deb$|boc/.test(p)){var v=val(x.k,'max');debs().forEach(function(q){if(!q.m.length)q.est=v})}
+  mapa();return{ok:1,v:val(x.k,x.d.p),su:sumnjive(x.k).length}},
+ zadrzi:function(p){mapa();var x=KM[p],v=val(x.k,x.d.p);return MO.upisi(p,v,'okvirno',{silom:1})},
+ preskoci:function(p){prom(function(){S.presk=S.presk||{};S.presk[p]=1})},
+ brisiMeru:function(p,i){prom(function(){var k=KM[p].k;k.m.splice(i,1);k.iz=null;if(!k.m.length)k.ok=false})},
+ postavi:function(tip,w,o,izs){o=o||{};var r=rz(w);postavi(tip,w,o.x==null?r.W0/2:o.x,o.y==null?T[tip].y:o.y,o.akat||0,izs);var e=nadji(izEl);if(o.naziv)e.naziv=o.naziv;if(o.w){e.w=o.w;e.h=o.h}mapa();return e},
+ obe:function(e){prebaci(e,function(){e.mod='obe'})},prebaci:prebaci,sredina:function(p,v){mapa();akt=p;miran=false;radi.naspola(v)},
+ potvrdiEl:function(id){prom(function(){nadji(id).pot=true})},
+ brisiEl:function(id){if(izlazi(id).length)return'Iz stuba '+nadji(id).oz+' polazi zidić. Prvo obrišite njega.';if(vezan(id))return'Kroz '+nadji(id).oz+' se ulazi u drugu prostoriju. Prvo obrišite nju.';prom(function(){S.elementi=S.elementi.filter(function(e){return e.id!==+id})});return''},
+ dodajZid:function(w,s,ug,op){dodajZid(w,s,ug,op);return zid},dodajGr:function(w,n,k,st,niz){izb={w:w,n:n,niz:niz};dodajGr(k,st);return zid},novaSoba:function(id){novaSoba(id);return zid},
+ obrisiZid:function(w){javi.z='';brs='z'+w;obrisiZid(w);return S.zidovi[w]?javi.z:''},spoji:function(k,l){izb={w:l};spoji(k)},zatvori:function(l){dodajZid(l,'R','zat');return zid},
+ foto:function(w,v){if(v===undefined)return foto[w];if(v)foto[w]=v;else delete foto[w]},slike:function(){return foto},
+ podesi:function(f){f(POD);cuvajP();lzS().forEach(function(k){if(!k.m.length)k.est=POD.deb});mapa()},vratiKat:function(){POD.kat=osnovna().kat;cuvajP()},
+ prostor:function(){mapa();return prostor()},zapis:function(kraj){if(kraj)S.zavrseno=true;mapa();objavi();var o=prostor();o.slike=foto;return JSON.stringify(o)}
+};
 setTimeout(kreni,0);
-return{ucitaj:function(j,f,p){primiP(p);if(f)foto=f;if(j)primi(j);else crtaj();ist=[];pocni()},uvezi:function(j){primi(j);if($('sloj').getAttribute('data-t'))zatvori();S.pocet=true;nastavi()},laser:function(v){if(!KM[akt])mapa();dodaj(String(v),'laser')},javi:javi,prostor:prostor,crtez:crtez,objavi:objavi,_:{pogl:function(g,w){if(w)zid=w;gled=g;crtaj()},gled:function(){return gled},S:function(){return S},rz:rz,el:el,uglo:uglo,provere:provere,izaberi:izaberi,KM:function(){return KM},akt:function(){return akt},postavi:postavi,korak:korak,redni:redni,miran:function(){return miran}}};
+return{ucitaj:function(j,f,p){primiP(p);if(f)foto=f;if(j)primi(j);else crtaj();ist=[];pocni()},uvezi:function(j){primi(j);if($('sloj').getAttribute('data-t'))zatvori();S.pocet=true;nastavi()},laser:function(v){if(!KM[akt])mapa();dodaj(String(v),'laser')},javi:javi,prostor:prostor,crtez:crtez,objavi:objavi,motor:MO,_:{pogl:function(g,w){if(w)zid=w;gled=g;crtaj()},gled:function(){return gled},S:function(){return S},rz:rz,el:el,uglo:uglo,provere:provere,izaberi:izaberi,KM:function(){return KM},akt:function(){return akt},postavi:postavi,korak:korak,redni:redni,miran:function(){return miran}}};
 })();
 </script>
 </body>

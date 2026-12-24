@@ -154,7 +154,6 @@ label.polje textarea { min-height: 70px; resize: vertical; }
 
 .napomena-ponude { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: var(--blaga-zuta); border: 1px solid var(--hrast2); font-size: .88rem; line-height: 1.4; }
 .koraci span.zakljucan { flex: 0 0 auto; padding: 8px 12px; border-radius: 999px; border: 1px dashed var(--ivica); color: var(--mu); opacity: .45; font-size: .88rem; }
-.dalje-uputstvo { align-self: center; text-align: right; max-width: 60%; }
 .mera-red { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--ivica); }
 .mera-red span { flex: 1; } .mera-red button { flex: 0 0 auto; padding: 4px 10px; }
 .slike-mere { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 6px 0 12px; }
@@ -351,11 +350,7 @@ button, .dugme { min-height: 40px; padding: 8px 12px; }
 .galerija-slika .slika-mera { width: 100%; max-height: 100%; }
 .galerija-slika img { width: 100%; height: auto; max-height: calc(100vh - 70px); object-fit: contain; }
 .galerija-dno { display: flex; gap: 10px; justify-content: center; align-items: center; padding: 10px; color: #fff; }
-/* 1.2: baner sledećeg koraka (klizi zdesna nalevo) */
 .dno-omot { flex: 0 0 auto; display: flex; flex-direction: column; }
-.baner-koraka { overflow: hidden; white-space: nowrap; background: #17202E; color: #F3E6CF; font-size: .72rem; line-height: 1.6; border-radius: 6px; margin-top: 3px; }
-.baner-koraka span { display: inline-block; padding-left: 100%; animation: baner-klizi 14s linear infinite; }
-@keyframes baner-klizi { from { transform: translateX(0); } to { transform: translateX(-100%); } }
 /* 1.2: glasovni unos */
 .glas.slusa { background: #8b1d1a; color: #fff; }
 /* 1.2: Bosch laser – polje u koje ide sledeće merenje */
@@ -1012,8 +1007,30 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .predlog-izmeni { flex: 0 0 auto; font-size: .75rem; color: var(--mu); } .predlog-red.losa { border-color: #d2322d; }
 .otvori-ledja { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin-top: 8px; } .otvori-ledja svg { display: block; width: 100%; max-width: 270px; margin: 0 auto; touch-action: auto; }
 .traka-promene { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0; } .traka-promene span { flex: 1 1 220px; }
-.list.merac { padding: 0; inset: 0; transform: none; width: 100%; max-width: none; height: 100%; border: 0; border-radius: 0; } .list.merac .list-vrh { flex-wrap: nowrap; gap: 6px; padding: 6px 8px; } .list.merac .list-vrh b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .list.merac .list-telo { flex: 1; min-height: 0; padding: 0; overflow: hidden !important; display: flex; } .merac-okvir { flex: 1; width: 100%; height: 100%; border: 0; background: #fff; }
-@media (max-width: 560px), (max-height: 500px) { .list.merac .list-vrh { padding: 3px 6px; } .list.merac .list-vrh button { min-height: 38px; padding: 4px 10px; font-size: .85rem; white-space: nowrap; } }
+/* 2.22.0: merenje korak po korak (merac.js) */
+.list.merac { padding: 0; inset: 0; transform: none; width: 100%; max-width: none; height: 100%; border: 0; border-radius: 0; }
+.merac .list-vrh { flex-wrap: nowrap; border: 0; padding-bottom: 6px; } .merac .list-vrh b { flex: 1; text-align: center; font-size: .95rem; color: var(--mu); font-weight: 600; } .merac .list-vrh small { color: var(--tx); font-weight: 700; white-space: nowrap; } .merac .list-vrh button { min-height: 40px; padding: 6px 13px; }
+.merac-tok { height: 7px; margin: 0 14px 4px; border-radius: 4px; background: var(--karta2); overflow: hidden; flex: none; } .merac-tok i { display: block; height: 100%; border-radius: 4px; background: var(--hrast); transition: width .25s; }
+.merac .list-telo { gap: 12px; padding-bottom: 0; } .merac .list-telo > * { width: 100%; max-width: 640px; margin-left: auto; margin-right: auto; flex: none; }
+.merac h2 { margin: 6px 0 0; font-size: 1.45rem; } .merac-glava { display: flex; align-items: center; gap: 10px; } .merac-glava h2 { flex: 1; } .merac-koji { width: 80px; height: 60px; flex: none; }
+.merac svg.zid-merenja { max-height: 31vh; } .merac-opis { margin: 0; font-size: 1.05rem; } .merac-opis b { color: var(--istak); }
+.merac-crtez { display: block; width: 100%; max-height: 44vh; font-family: var(--slova); } .merac-zasto { margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--blaga-zuta); font-size: .92rem; }
+.merac-crtez .zrak { animation: merac-zrak .7s linear infinite; } .merac-crtez .strelica { animation: merac-strelica 1.6s ease-in-out infinite; } .merac-crtez .strelica ~ .strelica { animation-delay: .5s; }
+@keyframes merac-zrak { to { stroke-dashoffset: -12; } } @keyframes merac-strelica { 50% { opacity: .62; } } @media (prefers-reduced-motion: reduce) { .merac-crtez * { animation: none !important; } }
+.merac-izbor { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .merac-izbor.tri { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.merac-kocka { flex-direction: column; gap: 3px; padding: 10px 6px; border-radius: 16px; min-height: 92px; white-space: normal; text-align: center; background: var(--karta); border: 2px solid var(--ivica); } .merac-kocka b { font-size: 1.02rem; line-height: 1.15; } .tri .merac-kocka b { font-size: .9rem; } .merac-kocka small { font-weight: 400; color: var(--mu); font-size: .8rem; line-height: 1.2; }
+.merac-kocka.aktivan { border-color: var(--hrast); background: var(--blaga-zuta); } .merac-kocka .sl { display: flex; justify-content: center; width: 100%; } .merac-kocka .ilu { height: 74px; width: auto; background: #fff; border-radius: 8px; }
+.merac-kocka.siroka { width: 100%; align-items: stretch; padding: 10px; } .merac-kocka.siroka .zid-merenja { max-height: 26vh; }
+.merac-mala { height: 62px; width: auto; max-width: 100%; color: var(--mu); } .merac-ik { height: 38px; width: 38px; fill: none; stroke: var(--istak); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.merac-dno { position: sticky; bottom: 0; margin-top: auto !important; padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); background: var(--bg); display: flex; flex-direction: column; gap: 8px; z-index: 2; } .merac-dno > .glavno { min-height: 52px; font-size: 1.1rem; } .merac-dno .rasiri { width: 100%; }
+.merac-unos { display: flex; gap: 10px; } .merac-unos label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; border: 2px solid var(--hrast); border-radius: 16px; background: var(--polje); padding: 0 14px; } .merac-unos input { flex: 1; min-width: 0; border: 0 !important; background: none !important; outline: 0 !important; box-shadow: none !important; font-size: 1.7rem; font-weight: 700; padding: 6px 0; min-height: 54px; } .merac-unos .glavno { min-height: 54px; font-size: 1.12rem; padding: 8px 18px; border-radius: 16px; white-space: nowrap; }
+.merac-mali { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; } .merac-mali:empty { display: none; } .merac .tiho { background: none; border-color: var(--ivica); min-height: 38px; font-size: .88rem; font-weight: 500; padding: 5px 12px; } .merac-laser { margin: 0; font-size: .86rem; color: var(--mu); text-align: center; width: 100%; }
+.merac-lista { display: flex; flex-direction: column; gap: 6px; } .merac-lista > button, .merac-lista > .dugme { justify-content: flex-start; text-align: left; white-space: normal; } .merac-stavka i { width: 11px; height: 11px; border-radius: 50%; background: var(--crveno); flex: none; } .merac-stavka.v i { background: var(--zeleno); } .merac-stavka.z i { background: var(--hrast); } .merac-stavka.o i { background: var(--mu); } .merac-stavka span { flex: 1; } .merac-stavka span::first-letter { text-transform: uppercase; }
+.merac-mere { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .merac-mere span { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--ivica); border-radius: 12px; padding-left: 10px; font-weight: 700; } .merac-mere span.sumnja { border-color: var(--crveno); color: var(--crveno); } .merac-mere button { border: 0; background: none; min-height: 34px; padding: 2px 10px; } .merac-mere small { color: var(--mu); }
+.merac-pitanje { border: 2px solid var(--hrast); border-radius: 14px; padding: 10px 12px; } .merac-pitanje p { margin: 4px 0 8px; } .merac-cipovi { display: flex; flex-wrap: wrap; gap: 6px; } .merac-jos { border: 1px solid var(--ivica); border-radius: 14px; padding: 4px 12px; } .merac-jos summary { min-height: 42px; display: flex; align-items: center; cursor: pointer; font-weight: 600; } .merac-jos[open] { padding-bottom: 12px; }
+.merac-red { display: flex; align-items: center; gap: 10px; min-height: 44px; } .merac-red > span { flex: 1; } .merac-red select, .merac-red input:not([type=checkbox]) { flex: 0 1 46%; min-width: 0; } .merac-red input[type=checkbox] { width: 22px; height: 22px; flex: none; } .merac-kat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 10px; } .merac-kat > :nth-child(-n+2) { grid-column: span 2; } .merac-kat > :nth-child(6) { grid-column: span 3; } .merac-kat input, .merac-kat select { min-width: 0; padding-left: 6px; padding-right: 6px; }
+.merac-zid .zid-merenja { max-height: 34vh; } .merac-foto { max-height: 30vh; object-fit: contain; border-radius: 12px; }
+@media (min-width: 900px) and (min-height: 600px) { .merac-crtez { max-height: 48vh; } .merac-kocka { min-height: 120px; } }
 .zid-izbor { display: block; width: 100%; height: auto; padding: 8px; margin-top: 8px; text-align: center; white-space: normal; } .zid-izbor .crtez { margin-top: 6px; pointer-events: none; } .zid-izbor svg { max-height: 26vh; width: 100%; }
 
 /* ----- Traka svetlog hrasta u zaglavlju: klizi zdesna ka sredini ----- */
@@ -1186,7 +1203,7 @@ body.tamno .komad-crtez text:not([paint-order]) { paint-order: stroke; stroke: #
 body.tamno .komad-crtez text[fill="#3a2c1c"], body.tamno .komad-crtez text[fill="#6b5a45"] { fill: #FFFFFF; } body.tamno .komad-crtez text[fill="#a39c90"] { fill: #B9CCF2; }
 body.tamno .komad-crtez text[fill="#123a8c"] { fill: #9CC8FF; } body.tamno .komad-crtez text[fill="#b3261e"] { fill: #FF9A90; }
 body.tamno .skica-red-3d figcaption { background: rgba(10,28,72,.88); color: #FFFFFF; }
-body.tamno :is(.donja-traka, .baner-koraka, .poruka) { background: #1B3A7D; color: #FFFFFF; } body.tamno .donja-traka > * { color: #D5E2FF; } body.tamno .donja-traka .aktivna { background: #2C56A8; color: #FFC629; } body.tamno .donja-traka .plus { color: #17202E; }
+body.tamno :is(.donja-traka, .poruka) { background: #1B3A7D; color: #FFFFFF; } body.tamno .donja-traka > * { color: #D5E2FF; } body.tamno .donja-traka .aktivna { background: #2C56A8; color: #FFC629; } body.tamno .donja-traka .plus { color: #17202E; }
 body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 /* 🎨 boja zidova (24.12.): paleta, dekorativna slika, tlocrt za izbor zida */
 .k3-boja { position: absolute; top: 34px; left: 50%; transform: translateX(-50%); box-shadow: 0 2px 10px rgba(0,0,0,.28); }
@@ -1295,3 +1312,14 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .majstor .cipovi .cip > .ilu { width: 44px; height: 30px; }
 .jedinica > .naziv-mere { position: static; color: inherit; }
 @media (min-width: 700px) { .kant-vrste { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+/* 2.22.0: traka „SADA“ i istaknut deo ekrana na kome se radi */
+.sada-traka { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 12px; margin: 4px 0 6px; border: 0; border-radius: 14px; background: var(--hrast); color: #17202E; font-size: .98rem; font-weight: 600; line-height: 1.2; text-align: left; justify-content: flex-start; white-space: normal; }
+.sada-traka b { flex: none; background: #17202E; color: #FFC629; border-radius: 8px; padding: 4px 8px; font-size: .8rem; letter-spacing: .04em; } .sada-traka span { flex: 1; min-width: 0; }
+.sada-dole { flex: none; white-space: nowrap; text-decoration: underline; } .sada-dole[hidden] { display: none; }
+.sada-traka.gotovo { background: var(--karta2); color: #fff; } .sada-traka.gotovo strong { color: var(--istak); }
+.sada-ovde { outline: 3px solid var(--hrast) !important; outline-offset: -3px; border-radius: 14px; animation: sada-puls 1.8s ease-in-out infinite; }
+.sada-ovde.polje, .sada-ovde.izbor-rez { outline-offset: 2px !important; } .mera-forma.sada-ovde { padding: 9px; } button.sada-ovde { outline-color: #fff !important; }
+@keyframes sada-puls { 50% { outline-color: rgba(255,198,41,.4); } } @media (prefers-reduced-motion: reduce) { .sada-ovde { animation: none; } }
+.merac-sada { border: 2px solid var(--hrast); background: var(--blaga-zuta); border-radius: 14px; padding: 9px 12px; display: flex; gap: 10px; align-items: flex-start; } .merac-sada > b { flex: none; background: var(--hrast); color: #17202E; border-radius: 8px; padding: 4px 8px; font-size: .8rem; letter-spacing: .04em; } .merac-sada > .merac-opis { flex: 1; }
+.merac-posle { margin: 0; text-align: center; font-size: .88rem; color: var(--mu); } .merac-posle b { color: var(--tx); }
+@media print { .sada-traka { display: none; } .sada-ovde { outline: 0 !important; } }

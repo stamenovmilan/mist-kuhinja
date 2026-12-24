@@ -1,0 +1,157 @@
+// Crteži uz merenje (merac.js): soba spreda ili odozgo, crvena linija = šta se meri, žute strelice = odakle i dokle.
+// Svaki crtež se pravi po stvarnim merama i elementima zida. M = računica iz merenje/index.html.
+const ZID = "#28498f", STRANA = "#1a3470", LIN = "#AFC6FF", ZUTA = "#FFC629", CRV = "#ff5b52", POD = "#8d7450", TAMNO = "#17202E", PLOC = "#9fc6d9";
+const el = (t, a, u = "") => `<${t} ${Object.entries(a).filter(([, v]) => v != null).map(([k, v]) => `${k}="${typeof v === "number" ? Math.round(v * 10) / 10 : v}"`).join(" ")}>${u}</${t}>`;
+const pr = (x, y, w, h, f, o = {}) => el("rect", { x, y, width: Math.max(w, 0), height: Math.max(h, 0), fill: f, ...o });
+const ln = (x1, y1, x2, y2, b = LIN, w = 2, o = {}) => el("line", { x1, y1, x2, y2, stroke: b, "stroke-width": w, "stroke-linecap": "round", ...o });
+const pg = (t, f, o = {}) => el("polygon", { points: t.map(q => q.map(v => Math.round(v * 10) / 10).join(",")).join(" "), fill: f, ...o });
+const tx = (x, y, s, o = {}) => el("text", { x, y, "font-size": 12, "font-weight": 700, fill: "#fff", "text-anchor": "middle", ...o }, s);
+const u = (v, a, b) => Math.max(a, Math.min(b, v));
+const slika = (s, opis) => `<svg viewBox="0 0 350 250" class="merac-crtez" role="img" aria-label="${opis.replace(/[<>"&]/g, "")}">${pr(0, 0, 350, 250, "#0B1C45", { rx: 14 })}${s}</svg>`;
+
+// natpis + strelica koja pokazuje tačno mesto
+function strelica(px, py, tekst, x, y) {
+    const w = tekst.length * 6.7 + 20; px = u(px, w / 2 + 3, 347 - w / 2); py = u(py, 14, 238);
+    const dole = y > py, sx = u(x, px - w / 2 + 12, px + w / 2 - 12), sy = py + (dole ? 11 : -11), dx = x - sx, kx = Math.abs(dx) > 14 ? x : x + (x > 175 ? -16 : 16), ky = sy + (y - sy) * 0.35;
+    const a = Math.atan2(y - ky, x - kx), vx = x - Math.cos(a) * 5, vy = y - Math.sin(a) * 5, bx = vx - Math.cos(a) * 9, by = vy - Math.sin(a) * 9;
+    return `<g class="strelica"><path d="M${sx} ${sy}Q${kx} ${ky} ${bx} ${by}" fill="none" stroke="${ZUTA}" stroke-width="4.5" stroke-linecap="round"/><path transform="translate(${vx} ${vy}) rotate(${a * 180 / Math.PI})" d="M0 0L-13 -7L-13 7Z" fill="${ZUTA}"/>${pr(px - w / 2, py - 12, w, 23, ZUTA, { rx: 11.5 })}${tx(px, py + 4, tekst, { fill: TAMNO })}</g>`;
+}
+const zrak = (x1, y1, x2, y2) => ln(x1, y1, x2, y2, CRV, 3, { class: "zrak", "stroke-dasharray": "7 5" });
+const mera = (x1, y1, x2, y2) => { const d = Math.hypot(x2 - x1, y2 - y1) || 1, a = (y2 - y1) / d * 8, b = -(x2 - x1) / d * 8; return ln(x1, y1, x2, y2, CRV, 3) + ln(x1 - a, y1 - b, x1 + a, y1 + b, CRV, 3) + ln(x2 - a, y2 - b, x2 + a, y2 + b, CRV, 3); };
+const laser = (x, y, ug) => `<g transform="translate(${x} ${y}) rotate(${ug})">${pr(0, -9, 34, 18, "#1d6fa8", { rx: 4, stroke: "#fff", "stroke-width": 1.4 })}${pr(5, -5.5, 14, 11, "#d9f0d0", { rx: 1.5 })}<circle cx="27" cy="0" r="3" fill="${CRV}"/></g>`;
+
+// ---------- pogled spreda ----------
+const L0 = 58, D0 = 292, G0 = 32, P0 = 178;
+function soba(M, w) {
+    const r = M.rz(w), W = Math.max(r.W0, 1), H = Math.max(r.H, 1), X = v => L0 + (D0 - L0) * u(v / W, 0, 1), Y = v => P0 - (P0 - G0) * u(v / H, 0, 1), lev = M.zatv(w, "L"), des = M.zatv(w, "R");
+    let s = pg([[L0, P0], [D0, P0], [350, 250], [0, 250]], POD) + pr(L0, G0, D0 - L0, P0 - G0, ZID);
+    if (lev) s += pg([[0, 0], [L0, G0], [L0, P0], [0, 250]], STRANA) + ln(0, 0, L0, G0) + ln(L0, P0, 0, 250); else s += pg([[0, 250], [0, P0], [L0, P0]], POD);
+    if (des) s += pg([[350, 0], [D0, G0], [D0, P0], [350, 250]], STRANA) + ln(350, 0, D0, G0) + ln(D0, P0, 350, 250); else s += pg([[350, 250], [350, P0], [D0, P0]], POD);
+    if (r.t) s += pg([[X(r.X1), Y(r.P1L)], [X(r.X2), Y(r.P1R)], [X(r.X2), Y(r.P2R)], [X(r.X1), Y(r.P2L)]], PLOC, { opacity: .75 });
+    s += pr(L0, G0, D0 - L0, P0 - G0, "none", { stroke: LIN, "stroke-width": 1.8 });
+    return { s, X, Y, W, H, r, lev, des };
+}
+export function znakElementa(tip, x, y, w, h, cilj) {
+    const o = { stroke: cilj ? ZUTA : LIN, "stroke-width": cilj ? 3 : 1.4 }, cx = x + w / 2, cy = y + h / 2, m = Math.min(w, h);
+    if (/^(uticnica|duo|trofazna|tv|prekidac)$/.test(tip)) return pr(x, y, w, h, "#fff", { ...o, rx: 3 }) + `<circle cx="${cx}" cy="${cy}" r="${m * .3}" fill="${tip === "trofazna" ? "#c0392b" : "#cfd6e2"}"/>`;
+    if (tip === "prozor") return pr(x, y, w, h, "#bfe0f0", o) + ln(cx, y, cx, y + h, "#fff", 2) + ln(x, cy, x + w, cy, "#fff", 2);
+    if (tip === "vrata") return pr(x, y, w, h, "#b98a4a", o) + `<circle cx="${x + w * .85}" cy="${cy}" r="2.4" fill="#fff"/>`;
+    if (tip === "otvorz" || tip === "nisa") return pr(x, y, w, h, "#0B1C45", o);
+    if (tip === "voda") return pr(x, y, w, h, "#1d8a99", { ...o, "fill-opacity": .35 }) + `<circle cx="${x + w * .25}" cy="${cy - h * .15}" r="${m * .13}" fill="#e05a4a"/><circle cx="${x + w * .75}" cy="${cy - h * .15}" r="${m * .13}" fill="#4f9be0"/><circle cx="${cx}" cy="${cy + h * .22}" r="${m * .17}" fill="#cfd6e2"/>`;
+    if (tip === "aspirator") return `<circle cx="${cx}" cy="${cy}" r="${m / 2}" fill="#6b7280" stroke="${o.stroke}" stroke-width="${o["stroke-width"]}"/>`;
+    return pr(x, y, w, h, { led: "#f5c542", gas: "#d08a00", bojler: "#dfe8ef", radijator: "#dfe8ef", zidic: "#c7d3ea" }[tip] || "#a59d92", o);
+}
+// druga ivica još nije izmerena: crta se verovatna veličina, da se vidi šta se meri
+function okvir(M, e, a) {
+    const b = { ...M.el(e) }, k = e.k, prazna = q => k[q] && !k[q].m.length, sir = { prozor: 1200, vrata: 900, otvorz: 900, stub: 350, radijator: 900, bojler: 450, nisa: 700 }[e.tip] || 350, vis = { prozor: 1200, radijator: 600, bojler: 800, nisa: 900 }[e.tip] || 300;
+    if (prazna("R") && k.L && k.L.m.length && b.x2 - b.x1 < sir) { b.x2 = Math.min(a.W, b.x1 + sir); }
+    if (prazna("G") && k.D && k.D.m.length && b.y2 - b.y1 < vis) { b.y2 = Math.min(a.H, b.y1 + vis); }
+    b.cx = (b.x1 + b.x2) / 2; b.cy = (b.y1 + b.y2) / 2; return b;
+}
+function elementi(M, S, a, cilj) {
+    return M.S().elementi.filter(e => e.zid === S).map(e => {
+        const da = e.id === cilj, b = da ? okvir(M, e, a) : M.el(e);
+        if (M.T[e.tip].vrsta === "kosina") { const h = q => a.r.H && u((M.val({ k: e.k[q], d: { p: "min" } }) - M.S().pod), 0, a.H); return pg([[a.X(b.x1), a.Y(h("H1"))], [a.X(b.x2), a.Y(h("H2"))], [a.X(b.x2), a.Y(a.H)], [a.X(b.x1), a.Y(a.H)]], STRANA, { stroke: da ? ZUTA : LIN, "stroke-width": da ? 3 : 1.4 }); }
+        let x = a.X(b.x1), w = a.X(b.x2) - x, y = a.Y(b.y2), h = a.Y(b.y1) - y; const naj = da ? 22 : 11;
+        if (w < naj) { x -= (naj - w) / 2; w = naj; } if (h < naj) { y -= (naj - h) / 2; h = naj; }
+        return znakElementa(e.tip, u(x, L0, D0 - w), u(y, G0, P0 - h), w, h, da);
+    }).join("");
+}
+// mera levo-desno na visini y (px)
+function vodoravno(x1, x2, y, t1, t2, uz, desno) {
+    let s = "";
+    if (uz && Math.abs(x2 - x1) > 70) s = zrak(x1, y, x2, y) + laser(desno ? x1 : x1 + 1, y, desno ? 180 : 0); else s = mera(x1, y, x2, y);
+    const gore = y > 105, a = gore ? -78 : 78, b = gore ? -46 : 46, sm = desno ? -1 : 1;
+    return s + strelica(x1 + 62 * sm, y + a, t1, x1 + (uz ? 14 : 0) * sm, y + (gore ? -11 : 11)) + strelica(Math.abs(x2 - x1) < 70 ? x2 + 70 * sm : x2 - 44 * sm, y + b, t2, x2, y + (gore ? -11 : 11));
+}
+// mera odozdo nagore na mestu x (px)
+function uspravno(x, y1, y2, t1, t2, uz) {
+    const kratko = y1 - y2 < 70, s = uz && !kratko ? zrak(x, y1, x, y2) + laser(x, y1, -90) : mera(x, y1, x, y2), st = x > 150 ? -1 : 1, st2 = Math.abs(x - 175) < 60 ? -st : st;
+    return s + strelica(x + 88 * st, kratko ? y1 + 38 : y1 - 34, t1, x + 9 * st, y1 - (uz ? 8 : 1)) + strelica(x + 86 * st2, kratko ? y2 - 36 : y2 + 40, t2, x + 8 * st2, y2 + (kratko ? -1 : 3));
+}
+
+// ---------- pogled odozgo ----------
+const odozgo = s => s + tx(175, 243, "pogled odozgo", { fill: "#B9CCF2", "font-weight": 500 });
+const debeo = d => `<path d="${d}" fill="none" stroke="${LIN}" stroke-width="10" stroke-linejoin="miter"/>`;
+function dubina(tip, uZid, t1, t2, ime) {                              // koliko nešto izlazi iz zida ili ulazi u njega
+    let s = pr(20, 40, 310, 34, ZID, { stroke: LIN, "stroke-width": 1.8 }) + pr(20, 74, 310, 150, POD, { opacity: .55 });
+    if (uZid) { s += pr(125, uZid === "nisa" ? 48 : 40, 100, uZid === "nisa" ? 26 : 34, "#0B1C45", { stroke: ZUTA, "stroke-width": 2.5 }); if (uZid === "prozor") s += pr(125, 44, 100, 7, "#bfe0f0"); const g = uZid === "nisa" ? 48 : uZid === "prozor" ? 51 : 40; s += mera(175, 74, 175, g) + strelica(255, 125, t1, 180, 78) + strelica(80, 18, t2, 169, g); }
+    else s += pr(110, 74, 100, 66, tip === "zidic" || tip === "stub" ? "#a59d92" : "#cfd6e2", { stroke: ZUTA, "stroke-width": 2.5 }) + tx(160, 111, ime, { fill: TAMNO, "font-size": 11 }) + mera(232, 74, 232, 140) + strelica(276, 24, t1, 238, 74) + strelica(262, 186, t2, 236, 143);
+    return odozgo(s);
+}
+const debljina = (t, a, b) => pr(135, 30, 80, 180, ZID, { stroke: LIN, "stroke-width": 1.8 }) + (b ? pr(215, 30, 26, 180, PLOC, { stroke: ZUTA, "stroke-width": 2 }) + ln(110, 120, 211, 120, CRV, 0) + mera(215, 120, 241, 120) + strelica(108, 62, a, 214, 112) + strelica(286, 176, b, 243, 127) : mera(135, 120, 215, 120) + strelica(70, 62, a, 134, 112) + strelica(284, 176, t, 217, 127));
+
+// ---------- koji crtež ide uz koju meru ----------
+export function crtezMere(M, x) {
+    const n = x.p.split("."), z = n[n.length - 1], S = M.S(), e = x.e ? M.nadji(x.e) : null, w = x.w, od = d => d === "desni" ? "R" : "L";
+    const kraj = (s, i) => M.zatv(w, s) ? `${i}. ${s === "L" ? "levi" : "desni"} zid` : `${i}. ${s === "L" ? "levi" : "desni"} kraj`;
+    if (n[0] === "pr") {
+        const pt = (S.prolaz.find(q => q.id === +n[1]) || {}).tip, dub = z === "d" || (pt === "hodnik");
+        if (dub) return slika(odozgo(debeo("M60 30V220 M290 30V220") + pr(65, 30, 220, 190, POD, { opacity: .5 }) + (z === "d" ? mera(175, 34, 175, 216) + strelica(265, 60, "1. odavde", 181, 36) + strelica(90, 190, "2. dovde", 169, 214) : mera(66, 125, 284, 125) + strelica(120, 62, "1. odavde", 70, 116) + strelica(240, 190, "2. dovde", 281, 134))), x.d.ime);
+        const s = pg([[0, 250], [70, 205], [280, 205], [350, 250]], POD) + pr(40, 18, 270, 187, ZID) + pr(115, 45, 120, 160, "#0B1C45", { stroke: ZUTA, "stroke-width": 3 });
+        return slika(s + (/^v/.test(z) ? mera(175, 205, 175, 46) + strelica(265, 228, "1. od poda", 181, 203) + strelica(80, 34, "2. do vrha", 170, 48) : mera(117, 130, 233, 130) + strelica(72, 70, "1. odavde", 117, 121) + strelica(280, 185, "2. dovde", 234, 139)), x.d.ime);
+    }
+    if (n[0] === "ug") {
+        const kosi = M.ugTip(n[1][0], n[1][1]) === "kosi" && M.baza(n[1]), a = kosi ? M.baza(n[1]) : 600, b = kosi || 800;
+        return slika(odozgo(debeo("M70 215V35H320") + mera(76, 150, 210, 41) + `<circle cx="75" cy="150" r="6" fill="${ZUTA}"/><circle cx="210" cy="40" r="6" fill="${ZUTA}"/>` + tx(40, 100, n[1][0], { "font-size": 20 }) + tx(140, 24, n[1][1], { "font-size": 20 }) + strelica(150, 200, `1. ${a} mm od ugla`, 80, 156) + strelica(270, 90, `2. ${b} mm od ugla`, 215, 47) + tx(168, 116, "merite ovo", { fill: "#ffb3ae" })), "Kontrola ugla");
+    }
+    if (n[0] === "sob" || z === "debz") return slika(odozgo(debljina("2. druga strana", "1. jedna strana")), x.d.ime);
+    if (z === "deb" || n[2] === "boc") return slika(tx(175, 20, "zid i pločica, presek", { fill: "#B9CCF2", "font-weight": 500 }) + debljina("", "1. od zida", "2. do lica pločice"), x.d.ime);
+    if (z === "s600") return slika(odozgo(debeo("M40 215V35H310V215") + pr(45, 40, 260, 95, "#d2a964", { opacity: .75 }) + tx(175, 80, "radna ploča", { fill: TAMNO }) + ln(284, 42, 284, 143, LIN, 1.6) + tx(262, 118, "600", { fill: TAMNO }) + zrak(80, 146, 304, 146) + laser(46, 146, 0) + strelica(110, 205, kraj("L", 1), 60, 157) + strelica(232, 188, kraj("R", 2), 302, 153)), x.d.ime);
+    if (z === "razmak") return slika(odozgo(debeo("M50 215V35H300V215") + mera(56, 200, 294, 200) + tx(30, 120, "A", { "font-size": 20 }) + tx(322, 120, "C", { "font-size": 20 }) + strelica(120, 130, "1. od zida A", 60, 192) + strelica(230, 100, "2. do zida C", 291, 191)), x.d.ime);
+    const a = soba(M, w), osn = a.s + elementi(M, w, a, x.e);
+    if (n[0] === "zid" && n[2] !== "pl") {
+        const l = kraj("L", 1).replace("1. levi zid", "1. prislonite ovde"), d = kraj("R", 2).replace("2. desni zid", "2. uperite ovde");
+        if (z === "sirina") return slika(osn + vodoravno(L0, D0, a.r.t && M.postT(w, "L") + M.postT(w, "R") ? (a.Y(a.r.P1L) + a.Y(a.r.P2L)) / 2 : P0 - 14, l, d, true), x.d.ime);
+        if (z === "iznad") return slika(osn + vodoravno(L0, D0, u(a.Y(a.r.P2L) - 14, G0 + 8, P0), l, d, true), x.d.ime);
+        if (z === "kuhinja") return slika(osn + pr(L0, P0 - 45, (D0 - L0) * .7, 45, "#d2a964", { opacity: .8 }) + vodoravno(L0, L0 + (D0 - L0) * .7, P0 - 52, "1. levi ugao", "2. kraj kuhinje", false), x.d.ime);
+        if (z === "visina") { const niz = M.dz(w) && M.dz(w).niz; return slika(osn + uspravno(175, P0, G0, "1. stavite na pod", niz ? "2. do vrha zidića" : "2. uperite gore", true), x.d.ime); }
+    }
+    if (n[2] === "pl") {
+        const P = z.slice(0, 2), gore = z.endsWith("R"), px = gore ? D0 - 30 : L0 + 88;
+        if (P === "P1" || P === "P2") return slika(osn + uspravno(px, P0, a.Y(P === "P1" ? a.r.P1L : a.r.P2L), "1. od poda", P === "P1" ? "2. donja ivica pločica" : "2. gornja ivica pločica", false), x.d.ime);
+        const y = (a.Y(a.r.P1L) + a.Y(a.r.P2L)) / 2; return slika(osn + vodoravno(L0, a.X(P === "X1" ? Math.max(a.r.X1, a.W * .12) : Math.min(a.r.X2, a.W * .9)), y, "1. levi zid", P === "X1" ? "2. početak pločica" : "2. kraj pločica", false), x.d.ime);
+    }
+    if (!e) return slika(osn, x.d.ime);
+    const b = okvir(M, e, a), t = M.T[e.tip], ds = e.od === "desni", x0 = ds ? D0 : L0, zid = ds ? "1. od desnog zida" : "1. od levog zida", cy = u(a.Y(b.cy), G0 + 12, P0 - 10), cx = u(a.X(b.cx), L0 + 10, D0 - 10);
+    if (/^(duz|od1|od2)$/.test(z)) { const lv = e.smer === "levo", q = v => lv ? 350 - v : v, R = (x1, y1, x2, y2, f, o) => pr(Math.min(q(x1), q(x2)), y1, x2 - x1, y2 - y1, f, o);
+        return slika(odozgo(debeo("M20 35H330") + R(60, 40, 115, 130, "#a59d92", { stroke: LIN }) + tx(q(87), 90, "stub", { fill: TAMNO }) + R(115, 75, 250, 100, "#c7d3ea", { stroke: ZUTA, "stroke-width": 2.5 }) + (z === "duz" ? mera(q(115), 115, q(250), 115) + strelica(q(90), 190, "1. od stuba", q(116), 123) + strelica(q(260), 170, "2. kraj zidića", q(249), 124) : mera(q(220), 40, q(220), z === "od1" ? 75 : 100) + strelica(q(290), 62, "1. od zida", q(224), 43) + strelica(q(200), 180, z === "od1" ? "2. bliža strana" : "2. dalja strana", q(220), z === "od1" ? 78 : 103))), x.d.ime); }
+    if (z === "viri" || z === "dub") return slika(dubina(e.tip, t.vrsta === "otvor" ? (t.nisa ? "nisa" : e.tip === "prozor" ? "prozor" : "otvor") : null, "1. od zida", t.vrsta === "otvor" ? (t.nisa ? "2. do dna niše" : t.prazan ? "2. druga strana zida" : "2. do rama") : e.tip === "zidic" ? "2. kraj zidića" : "2. prednja strana", M.nazEl(e).split(" ")[0]), x.d.ime);
+    if (z === "pre") return slika(osn + strelica(cx < 175 ? 270 : 80, 210, "prečnik cevi", cx, cy + 8), x.d.ime);
+    if (z === "L" || z === "R" || z === "X") { const xc = a.X(z === "L" ? b.x1 : z === "R" ? b.x2 : b.cx), y = t.vrsta === "kosina" ? G0 + 60 : u(cy, G0 + 14, P0 - 8); return slika(osn + vodoravno(x0, xc, y, zid, z === "L" ? "2. do leve ivice" : z === "R" ? "2. do desne ivice" : "2. do sredine", false, ds), x.d.ime); }
+    if (z === "H1" || z === "H2") return slika(osn + uspravno(u(a.X(z === "H1" ? b.x1 : b.x2), L0 + 8, D0 - 8), P0, a.Y(M.val(x)), "1. od poda", "2. do kosine", false), x.d.ime);
+    return slika(osn + uspravno(z === "D" ? cx : u(a.X(b.x1) - 6, L0 + 6, D0 - 6), P0, a.Y(z === "D" ? b.y1 : z === "G" ? b.y2 : b.cy), "1. od poda", z === "D" ? "2. do donje ivice" : z === "G" ? "2. do gornje ivice" : "2. do sredine", false), x.d.ime);
+}
+
+// ---------- plan stana odozgo ----------
+// dodir na zid: naZid(w); krugovi sa „＋“: kraj zida { w, s } ili ugao { w, n }
+export function crtezPlana(M, { plus = [], izabran = null } = {}) {
+    const pl = M.plan(), l = M.lz().filter(w => pl[w]), t = l.flatMap(w => { const p = pl[w]; return [[p.O[0], p.O[1]], [p.O[0] + p.u[0] * p.r.W0, p.O[1] + p.u[1] * p.r.W0]]; });
+    const x0 = Math.min(...t.map(q => q[0])), x1 = Math.max(...t.map(q => q[0])), y0 = Math.min(...t.map(q => q[1])), y1 = Math.max(...t.map(q => q[1])), s = Math.min(230 / Math.max(x1 - x0, 500), 160 / Math.max(y1 - y0, 500)), X = q => 175 + (q[0] - (x0 + x1) / 2) * s, Y = q => 122 - (q[1] - (y0 + y1) / 2) * s;
+    let h = M.prostorije().filter(q => !q.bezPoda).map(q => pg(q.tacke.map(p => [X(p), Y(p)]), POD, { opacity: .5 })).join("");
+    for (const w of l) { const p = pl[w], a = [p.O[0], p.O[1]], b = [a[0] + p.u[0] * p.r.W0, a[1] + p.u[1] * p.r.W0], m = [(a[0] + b[0]) / 2 - p.n[0] * 16 / s, (a[1] + b[1]) / 2 - p.n[1] * 16 / s];
+        h += `<g data-zid="${w}" style="cursor:pointer">` + ln(X(a), Y(a), X(b), Y(b), "transparent", 26) + ln(X(a), Y(a), X(b), Y(b), w === izabran ? ZUTA : LIN, 8) + tx(u(X(m), 12, 338), u(Y(m) + 5, 14, 244), w, { "font-size": 15, fill: ZUTA }) + "</g>"; }
+    plus.forEach((q, i) => { const p = pl[q.n || q.w]; if (!p) return; const c = q.n ? [p.O[0], p.O[1]] : q.s === "L" ? [p.O[0], p.O[1]] : [p.O[0] + p.u[0] * p.r.W0, p.O[1] + p.u[1] * p.r.W0], d = q.n ? [-14, -14] : [p.u[0] * (q.s === "L" ? -18 : 18), -p.u[1] * (q.s === "L" ? -18 : 18)];
+        h += `<g data-plus="${i}" style="cursor:pointer"><circle cx="${X(c) + d[0]}" cy="${Y(c) + d[1]}" r="13" fill="${ZUTA}"/>${tx(X(c) + d[0], Y(c) + d[1] + 6, "+", { "font-size": 19, fill: TAMNO })}</g>`; });
+    return slika(odozgo(h), "Plan prostora odozgo");
+}
+// mali plan pored naslova: koji zid se sada meri
+export function maliPlan(M, w) {
+    const pl = M.plan(), l = M.lz().filter(q => pl[q]); if (l.length < 2 || !pl[w]) return "";
+    const K = l.map(q => { const p = pl[q]; return [q, p.O[0], p.O[1], p.O[0] + p.u[0] * p.r.W0, p.O[1] + p.u[1] * p.r.W0]; }), xs = K.flatMap(k => [k[1], k[3]]), ys = K.flatMap(k => [k[2], k[4]]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), s = Math.min(56 / Math.max(x1 - x0, 1), 40 / Math.max(y1 - y0, 1)), X = v => 40 + (v - (x0 + x1) / 2) * s, Y = v => 30 - (v - (y0 + y1) / 2) * s;
+    const p = pl[w], k = K.find(q => q[0] === w), mx = X((k[1] + k[3]) / 2) + p.n[0] * 12, my = Y((k[2] + k[4]) / 2) - p.n[1] * 12;
+    return `<svg viewBox="0 0 80 60" class="merac-koji" role="img" aria-label="Zid ${w} na planu">${K.sort((a, b) => (a[0] === w) - (b[0] === w)).map(q => ln(X(q[1]), Y(q[2]), X(q[3]), Y(q[4]), q[0] === w ? ZUTA : LIN, q[0] === w ? 7 : 4)).join("")}${tx(mx, my + 5, w, { "font-size": 15, fill: ZUTA })}</svg>`;
+}
+// male slike za izbor
+const mala = s => `<svg viewBox="0 0 100 70" class="merac-mala" aria-hidden="true">${s}</svg>`, zidP = d => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="4"/>`, kuh = d => `<path d="${d}" fill="none" stroke="${ZUTA}" stroke-width="11"/>`, novi = d => `<path d="${d}" fill="none" stroke="${ZUTA}" stroke-width="5" stroke-linecap="round"/>`;
+const okvirZ = s => pr(15, 6, 70, 56, ZID, { stroke: "currentColor", "stroke-width": 2 }) + s;
+export const SLICICE = {
+    ravna: mala(zidP("M8 12H92") + kuh("M16 21H84")), "G-levo": mala(zidP("M12 66V10H92") + kuh("M20 60V19H86")), "G-desno": mala(zidP("M8 10H88V66") + kuh("M14 19H79V60")), P: mala(zidP("M12 66V10H88V66") + kuh("M20 60V19H80V60")),
+    drugacije: mala(zidP("M10 60V34H36V10H90V44") + novi("M62 52v16M54 60h16")),
+    nema: mala(okvirZ("")), pojas: mala(okvirZ(pr(16, 26, 68, 15, PLOC))), "od poda": mala(okvirZ(pr(16, 24, 68, 37, PLOC))), "do plafona": mala(okvirZ(pr(16, 7, 68, 54, PLOC))),
+    zid: mala(zidP("M20 10H94") + zidP("M20 10V64")), slobodan: mala(zidP("M20 10H94") + novi("M20 24V60M12 50L20 60L28 50")),
+    "90": mala(zidP("M8 14H72") + novi("M72 14V62")), "270": mala(zidP("M8 56H60") + novi("M60 56V8")), "180": mala(zidP("M8 35H50") + novi("M50 35H92")), kosi: mala(zidP("M8 14H52") + novi("M52 14L88 60")), zat: mala(zidP("M12 60V10H88V60") + novi("M12 60H88")),
+    a: mala(zidP("M8 40H50V8") + novi("M50 40H92")), b: mala(zidP("M8 30H50V62") + novi("M50 30V4")), z: mala(zidP("M8 14H92") + novi("M50 14V62")), u: mala(zidP("M8 40H50V8") + novi("M50 40L84 66")),
+    napred: mala(zidP("M8 8H92") + pr(38, 10, 24, 22, "#a59d92") + novi("M50 34V64")), levo: mala(zidP("M8 8H92") + pr(38, 10, 24, 22, "#a59d92") + novi("M36 21H10")), desno: mala(zidP("M8 8H92") + pr(38, 10, 24, 22, "#a59d92") + novi("M64 21H90")), izzida: mala(zidP("M8 8H92") + novi("M50 12V62")),
+    vrata: mala(pr(34, 8, 32, 56, "#b98a4a", { stroke: "currentColor", "stroke-width": 2 })), lift: mala(pr(26, 8, 48, 56, ZID, { stroke: "currentColor", "stroke-width": 2 }) + ln(50, 8, 50, 64, "currentColor", 2)), stepenice: mala(zidP("M12 62H30V48H48V34H66V20H86")), podest: mala(pr(20, 22, 60, 30, POD, { stroke: "currentColor", "stroke-width": 2 })), hodnik: mala(zidP("M12 14H88V64 M12 40H60V64"))
+};
