@@ -120,7 +120,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 ploce(e, L); continue;
             }
             if (e.masina && e.samostojeca) continue;                          // samostojeća mašina: nema delova (samo mesto ispod radne ploče)
-            if (e.masina) { dodaj("front mašine za sudove", frontMat, FUGA / 2, W - FUGA / 2, DZ + LES, DZ + LES + D, NOG + FUGA / 2, NOG + STANDARD.donjiVisina - FUGA / 2, svi4(KANTOVI.abs)); ploce(e, L); continue; }
+            if (e.masina) { dodaj("front mašine za sudove", frontMat, FUGA / 2, W - FUGA / 2, DZ + LES, DZ + LES + D, NOG + FUGA / 2, NOG + (e.jedan && e.visina || STANDARD.donjiVisina) - FUGA / 2, svi4(KANTOVI.abs)); ploce(e, L); continue; }
             // visoki između deko maski: front u ravni sa maskom; frižider (visokar i korpus iznad samostojećeg) – maske naležu na pločice
             const odmak = e.uStubu ? (e.odmak || 0) : e.tip === "PLAKAR" ? odmakDoMaske(Dub) + (e.vrataPoVisini ? TF : 0) : e.iznadFrizidera && Dub <= 58.5 ? odmakDoMaske(Dub) + TF
                 : e.rerna && e.tip === "DONJI" && Dub < DZ ? DZ - Dub : e.stub && e.tip === "DONJI" ? Math.max(0, DZ - Dub) : e.odZida || 0;   // plitak korpus ispred stuba: front u ravni; boks: 50 mm od zida; boks iznad aspiratora: prostor za crevo iza   // donji za rernu (510 mm): odmaknut od zida, front u ravni
@@ -189,7 +189,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         // radna ploča, cokla i deko lajsna po zidu
         const donji = z.donjiRed.filter(e => (e.tip === "DONJI" && !e.prazno) || e.maska || (e.stub && !e.prekidRadne) || (e.deko && !e.visoki));
         const L = [], dod = (naziv, m, b, kant) => L.push({ naziv, mat: m, box: b.map(v => Math.round(v * 100) / 100), kant });
-        if (donji.length) {
+        if (donji.length || (plan.opcije || {}).samoVisoki) {   // samoVisoki: jedan visoki korpus za SketchUp (cokla i bez donjih)
             const zr = NOG + STANDARD.donjiVisina, delRadne = [];
             for (const e of z.donjiRed) {                                       // radna ploča u komadima: prekida je šporet, stub, visoki i frižider
                 const pod = donji.includes(e) && !e.kolona, p = delRadne[delRadne.length - 1];

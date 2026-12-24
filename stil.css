@@ -481,6 +481,8 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .pitanje-naslov { margin: .7em 0 .2em; font-size: 1em; }
 @media (max-width: 600px) { .cip > svg.ilu { height: 1.8em; } .ilu-mesto svg.ilu { height: clamp(32px, 6vh, 46px); } }
 .red-jedan > * { min-width: 0; } .naslov-ilu { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .polje-jedan select { max-width: 100%; }
+.preporuceni { display: flex; flex-direction: column; gap: 3px; } .cip-dezen { display: inline-flex; align-items: center; gap: 6px; } .cip-dezen img { width: 26px; height: 26px; object-fit: cover; border-radius: 5px; }
+.red-jedan .polje-jedan { justify-content: flex-end; } .red-jedan .naslov-ilu { white-space: normal; line-height: 1.25; }
 @media (max-width: 600px) { .ilu-mesto svg.ilu { height: 34px; } label.sa-ilu { column-gap: 6px; } }
 .jedinica > .ilu-mesto { position: static; color: inherit; }
 .jedinica.sa-ilu > .ilu-mesto svg.ilu { height: 44px; }
