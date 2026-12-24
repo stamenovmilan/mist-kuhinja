@@ -35,7 +35,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => primiMeru(Number(mm));
 
-const VERZIJA = "2.12.0";
+const VERZIJA = "2.13.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3159,7 +3159,10 @@ async function bojaDezena(dz) {
 }
 async function obojPloce(el, dezenZa) {
     const poDz = new Map(); for (const x of el.v3.sve.ploce) { const dz = dezenZa(x); if (dz) poDz.set(dz, [...(poDz.get(dz) || []), x]); }
-    await Promise.all([...poDz].map(async ([dz, l]) => { const b = await bojaDezena(dz) || "#cfc4b2"; l.forEach(x => { x.boja = b; }); })); el.v3.osvezi();
+    await Promise.all([...poDz].map(async ([dz, l]) => { const b = await bojaDezena(dz) || "#cfc4b2"; l.forEach(x => { x.boja = b; }); }));
+    // linije goda: isti pravac kao u krojnoj listi; jednobojni dezeni nemaju linije
+    for (const x of el.v3.sve.ploce) { x.god = null; const dz = dezenZa(x), q = x.src || {}; if (!imaPravacD(dz) || /staklo|ledja|ogledalo/.test(x.vrsta)) continue; x.god = (q.box ? osaGoda(q, merePloce(q)) !== osePloce(q).duz && q.mat !== "radna" : godS(q)) ? "s" : "d"; }
+    el.v3.linijeGoda();
 }
 const VRSTA_MAT = m => /^(front|frontGornji)$|^dz:/.test(m) ? "front" : /^deko|^oz:/.test(m) ? "maska" : m === "hdf" ? "ledja" : /radna/.test(m) ? "radna" : /staklo/.test(m) ? "staklo" : /^alu/.test(m) ? m : "korpus";
 // { podaci, dezenZa, boja } za model aplikacije (kuhinja, garderober, jedan korpus)

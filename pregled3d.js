@@ -250,7 +250,21 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
                 const kr = Array.from({ length: 12 }, (_, i) => { const u = i / 6 * Math.PI; return C(3.9 + 1.75 * Math.cos(u), 0, 1.75 * Math.sin(u)); });
                 kr.forEach((A, i) => l.push([A, kr[(i + 1) % 12]])); for (const h of [-0.7, 0.7]) l.push([C(3.9, 0, h), C(2.1, 1, h)], [C(2.1, 1, h), C(2.1, 7, h)]); l.push([C(2.1, 7, -0.7), C(2.1, 7, 0.7)], [C(2.1, 4.5, -2.4), C(2.1, 4.5, 2.4)]); }
             LIN.sarke.push(duzi(q.x, l, false)); } }
-    const Va = new Float32Array(V), La = new Float32Array(L), moje = {}, sveTacke = tackePloca(ploce);
+    // linije goda na pločama čiji dezen ima pravac (x.god = "d" po dužini, "s" po širini; postavlja obojPloce kad se zna dezen)
+    let god = [];
+    function linijeGoda() {
+        L.length = duzinaL; god = [];
+        for (const x of ploce) { if (!x.god || !x.p || !x.p.length) continue; const iv = x.iv || {}, sr = f => [0, 1, 2].map(i => f.reduce((a, q) => a + q[i], 0) / f.length), [A, B] = x.god === "s" ? [iv.d1, iv.d2] : [iv.s1, iv.s2]; if (!A || !B) continue;
+            const g = jed(raz(sr(A), sr(B))), c = sr(x.p.flat()), l = [];
+            for (const f of x.p.slice(0, 2)) { if (f.length < 3) continue; let n = normala(f); if (pl(n, raz(sr(f), c)) < 0) n = n.map(v => -v);
+                const h = jed([n[1] * g[2] - n[2] * g[1], n[2] * g[0] - n[0] * g[2], n[0] * g[1] - n[1] * g[0]]), T = f.map(q => [pl(q, g), pl(q, h)]), h0 = Math.min(...T.map(t => t[1])), h1 = Math.max(...T.map(t => t[1])), br = Math.max(1, Math.min(40, Math.round((h1 - h0) / 5))), dn = pl(f[0], n) + 0.06;
+                for (let i = 0; i < br; i++) { const v = h0 + (h1 - h0) * (i + 0.5 + 0.28 * Math.sin(i * 2.4 + 1)) / br, u = [];   // blago nejednak razmak; linija se seče po obrisu ploče (usek, kosina)
+                    T.forEach((a, k) => { const b = T[(k + 1) % T.length]; if ((a[1] > v) !== (b[1] > v)) u.push(a[0] + (b[0] - a[0]) * (v - a[1]) / (b[1] - a[1])); }); u.sort((a, b) => a - b);
+                    for (let k = 0; k + 1 < u.length; k += 2) if (u[k + 1] - u[k] > 1) l.push([u[k] + 0.2, u[k + 1] - 0.2].map(w => [0, 1, 2].map(j => g[j] * w + h[j] * v + n[j] * dn))); } }
+            if (l.length) god.push(duzi(x, l, false)); }
+        La = new Float32Array(L); moje = {}; osvezi();
+    }
+    const duzinaL = L.length, Va = new Float32Array(V); let La = new Float32Array(L), moje = {}; const sveTacke = tackePloca(ploce);
     const platno = elem("canvas", { class: "p3-platno", tabindex: "0", "aria-label": "3D pregled elementa" }), okvir = elem("div", { class: "p3-okvir" }, platno);
     let K = null;
     // razmera cele skice je stalna: ne zavisi od izabranog elementa, kota ni ugla (staje i spreda i iz početnog ugla)
@@ -298,6 +312,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         else if (ost.length && S.okolina === "providno") { gl.disable(gl.DEPTH_TEST); gl.depthMask(false); strane(po(ost), () => rgb("#b9b2a4", 0.035)); ivice(ost, tm ? rgb("#AEB9CB", 0.26) : rgb("#8f887b", 0.22), 1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); }
         const providni = S.g.ploce.filter(x => x !== ist && (ist && ug.has(ist) || !S.frontovi && x.vrsta === "front" || x.vrsta === "staklo")), puni = S.g.ploce.filter(x => x !== ist && !providni.includes(x));
         strane(po(puni), bj(1)); ivicePo(S.g === sve && S.frontovi ? puni.filter(x => !/^(polica|ledja)$/.test(x.vrsta) && (x.vrsta === "front" || !/fiok|polic|dno|podnic/i.test(x.naziv))) : puni, 1, 1.2);   // cela kuhinja: bez ivica unutrašnjih ploča
+        if (god.length) { const P = new Set(puni), l = god.filter(o => P.has(o.x)); ivice(l.filter(o => svetlaLin(o.x)), rgb("#FFFFFF", 0.3), 1); ivice(l.filter(o => !svetlaLin(o.x)), rgb("#3a220c", 0.45), 1); }
         const isti = ist ? (S.isti || []).filter(x => S.okolina !== "sakrij" || ug.has(x)) : [];
         if (isti.length) { strane(po(isti), () => rgb("#87c8ff", 0.5)); ivice(isti, rgb("#1f63b0", 0.7), 1.4); }
         if (ist) {
@@ -465,7 +480,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         elem("div", { class: "p3-sredina" }, stubac, okvir), info);
     if (pocetni != null) { const g = lista.find(q => q.id === String(pocetni)); if (g) { S.g = g; if (!prati && !POGLEDI.has(pamti)) uklopi = true; } }
     stanje();
-    omot.v3 = { lista, sve, stanje: S, izaberi, osvezi, crtaj, okvir, platno,
+    omot.v3 = { lista, sve, linijeGoda, stanje: S, izaberi, osvezi, crtaj, okvir, platno,
         // istakni ploču (skok: prikaži element kome pripada); vraća njenu sredinu u px platna – za strelicu prozorčića
         istakni(x, { skok = true, isti = null } = {}) {
             if (x && skok && (S.g === sve ? vrhovi.length > 1 : !S.g.ploce.includes(x))) { const g = vrhPloce(x); if (g) izaberi(g.id, { tiho: true }); }
