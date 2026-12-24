@@ -385,7 +385,7 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
         const kor = Math.max(1, e.delovi.filter(d => /^podnica/.test(d.naziv)).length);   // korpusa u elementu: donji + gornji + fiokar
         plus("Šraf 4x50", kor * OP.s450 + e.delovi.filter(d => /vertikala/.test(d.naziv)).length * OP.s450vertikala); plus("Šraf 4x30", kor * OP.s430);
         plus("Pinovi za police", e.delovi.filter(d => /^polica$/.test(d.naziv)).length * OP.pinovi);
-        for (const s of e.info?.sipke || []) { plus("Garderoberna šipka (po m)", Math.ceil(s.duzina) / 100, "m"); plus("Nosač garderoberne šipke", OP.sipkaNosac); }
+        for (const s of e.info?.sipke || []) { plus("Garderoberna šipka (po m)", Math.ceil(s.duzina) / 100, "m"); plus("Nosač garderoberne šipke", OP.sipkaNosac); plus("Šraf 4x18", OP.sipkaNosac * OP.s418sipka); }
         for (const f of e.info?.fioke || []) { plus(`Klizač ${f.klizac} mm (po paru)`, 1, "par"); plus("Šraf 4x30", OP.s430fioka); plus("Šraf 4x50", OP.s450fioka); plus("Šraf 3,5x16", OP.s164klizac); }
     }
     for (const d of model.elementi.flatMap(e => e.delovi).filter(d => d.naziv === "cokla")) plus("Šnale za coklu", snaleCokle(merePloce(d).reduce((a, b) => Math.max(a, b), 0)));   // po svakom komadu cokle
