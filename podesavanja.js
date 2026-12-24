@@ -8,7 +8,7 @@ export const PODRAZUMEVANO = {
     prevozDinKm: 60, spratCena: 0,   // prevoz po km (×2), cena po spratu bez lifta
     kantPVC: 100, kantABS: 200, kantABS242: 400, kantABS122: 220,   // din po metru (ABS 1/22 dodat 21.12., podrazumevano 220 od 21.12.)
     radnaVisina: 85, razmak: 60, gornjiVisina: "plafon", policeGornji: "auto",   // ergonomija za nove projekte (cm)
-    kursEur: null, kursDatum: null, kursRucno: false,   // prodajni kurs evra (NBS) ili ručno upisan
+    kursEur: null, kursDatum: null, kursRucno: false, kursVreme: 0,   // prodajni kurs evra (NBS) ili ručno upisan
     kontaktPDF: "+381693546820",     // kontakt broj u ponudi i internom obračunu
     napomenaPDF: "Cena obuhvata izradu nameštaja po meri od oplemenjene iverice, kompletan potreban okov, profesionalno kantovanje, kao i samu izradu.\nDodatni troškovi i uslovi:\n\n* Prevoz, unos i montaža: Prevoz se obračunava dodatno, u skladu sa lokacijom i obimom posla (po dogovoru).\n* Avans i početak rada: Pre početka izrade projekta uplaćuje se avans u iznosu od 100 € (u dinarskoj protivvrednosti po srednjem kursu NBS na dan uplate, ili prema dogovoru). Uplaćeni avans se u celosti odbija od konačne cene izrade.\n* Rok izrade: Rok izrade je 30 radnih dana i računa se od konačne potvrde tehničkog nacrta/projekta i uplate avansa za materijal.",
     testera: 4, krajcovanje: 10, mdfDuz: 2800, mdfSir: 1220, radnaDuz: 4100,   // sečenje ploča (mm): širina reza, krajcovanje ukrug, MDF tabla (traženo 23.12.)

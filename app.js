@@ -1038,20 +1038,32 @@ function otvoriPodesavanja() {
         h("h2", {}, "💶 Kurs evra (NBS, prodajni)"),
         kursTxt,
         h("div", { class: "red" },
-            h("button", { onclick: async () => { s.kursRucno = false; sacuvaj(); kursTxt.textContent = "Preuzimam kurs…"; const k = await osveziKurs(true); Object.assign(s, podesavanja()); kursTxt.textContent = k ? `Prodajni kurs evra (NBS): ${String(k).replace(".", ",")} – ${s.kursDatum}` : "Kurs nije preuzet (nema interneta)."; } }, "↻ Preuzmi sa NBS"),
+            h("button", { onclick: async e => { const rucni = e.target.parentNode.querySelector("input"); if (rucni.value.trim() && !confirm(`Obrisati ručni kurs ${rucni.value.trim()} i računati po kursu NBS?`)) return; rucni.value = ""; s.kursRucno = false; s.kursVreme = Date.now(); sacuvaj(); kursTxt.textContent = "Preuzimam kurs…"; const k = await osveziKurs(true); Object.assign(s, podesavanja()); kursTxt.textContent = k ? `Prodajni kurs evra (NBS): ${String(k).replace(".", ",")} – ${s.kursDatum}` : "Kurs nije preuzet (nema interneta)."; uskladiKurs(); } }, "↻ Vrati kurs NBS"),
             h("label", { class: "polje", style: "flex:1;margin:0" }, h("input", { type: "text", inputmode: "decimal", placeholder: "ručno, npr. 117,2", value: s.kursRucno ? String(s.kursEur).replace(".", ",") : "",
+                oninput: e => { const v = procitajKurs(e.target.value); if (v) { s.kursEur = v; s.kursRucno = true; s.kursDatum = new Date().toISOString().slice(0, 10); s.kursVreme = Date.now(); sacuvaj(); } },   // pamti se već dok se kuca
                 onchange: async e => { const t = e.target.value.trim(), v = procitajKurs(t);
                     if (t && !v) { kursTxt.textContent = `⚠ „${t}“ nije ispravan kurs. Upišite npr. 117,2. Važi i dalje: ${String(s.kursEur || "–").replace(".", ",")}`; return; }
-                    if (v) { s.kursEur = v; s.kursRucno = true; s.kursDatum = new Date().toISOString().slice(0, 10); sacuvaj(); kursTxt.textContent = `✓ Ručno upisan kurs: ${String(v).replace(".", ",")} – važi u svim obračunima`; return; }
-                    s.kursRucno = false; sacuvaj(); kursTxt.textContent = "Ručni kurs obrisan, preuzimam kurs NBS…"; const k = await osveziKurs(true); Object.assign(s, podesavanja()); kursTxt.textContent = `Prodajni kurs evra (NBS): ${String(k || "–").replace(".", ",")}`; } }))),
+                    if (v) { s.kursEur = v; s.kursRucno = true; s.kursDatum = new Date().toISOString().slice(0, 10); s.kursVreme = Date.now(); sacuvaj(); uskladiKurs(); kursTxt.textContent = `✓ Ručno upisan kurs: ${String(v).replace(".", ",")} – važi u svim obračunima`; return; }
+                    if (!s.kursRucno) return; s.kursRucno = false; s.kursVreme = Date.now(); sacuvaj(); uskladiKurs(); kursTxt.textContent = "Ručni kurs obrisan, preuzimam kurs NBS…"; const k = await osveziKurs(true); Object.assign(s, podesavanja()); kursTxt.textContent = `Prodajni kurs evra (NBS): ${String(k || "–").replace(".", ",")}`; } }))),
         h("h2", {}, "📐 Mere za nove projekte"),
         h("div", { class: "dve" },
             izbor("Radna visina", "radnaVisina", [[85, "850mm"], [86, "860mm"], [88, "880mm"], [90, "900mm"], [92, "920mm"], [95, "950mm"]]),
             izbor("Razmak radna – gornji", "razmak", [[50, "500mm"], [55, "550mm"], [60, "600mm"], [65, "650mm"]]),
             izbor("Visina gornjih", "gornjiVisina", [["plafon", "do plafona (−20 slobodno −18 lajsna)"], [72, "720mm"], [90, "900mm"]]),
             izbor("Police u gornjim", "policeGornji", [["auto", "automatski"], [1, "1"], [2, "2"], [3, "3"]])),
-        h("p", { class: "opis" }, "Podešavanja se čuvaju samo u ovom telefonu. Mere važe za nove projekte; u projektu se menjaju u ⚙ Raspored."));
+        h("p", { class: "opis" }, "Podešavanja se čuvaju samo u ovom uređaju, osim kursa evra: on je isti na svim povezanim uređajima. Mere važe za nove projekte; u projektu se menjaju u ⚙ Raspored."));
     prozor.zatvori = () => { if (JSON.stringify(podesavanja()) !== pre) prikazi(); };   // promenjen kurs ili cena: otvoren ekran (npr. kupac) odmah računa novo
+}
+// kurs evra isti na svim uređajima povezanim sa GitHub-om (telefon, računar, SketchUp prozor): važi poslednji upisan
+let kursUToku = false;
+async function uskladiKurs() {
+    if (kursUToku || !podesavanja().githubToken) return; kursUToku = true;
+    try {
+        const g = await import("./github.js"), d = await g.citajKurs(), s = podesavanja(), moj = Number(s.kursVreme) || (s.kursRucno ? Date.parse(s.kursDatum) || 1 : 0), dv = d ? Number(d.vreme) || 0 : 0;
+        if (moj > dv) await g.upisiKurs({ kurs: s.kursRucno ? s.kursEur : null, rucno: !!s.kursRucno, vreme: moj }, d && d.sha);
+        else if (dv > moj) { const bio = s.kursEur; s.kursVreme = dv; s.kursRucno = !!d.rucno && procitajKurs(d.kurs) > 0; if (s.kursRucno) { s.kursEur = procitajKurs(d.kurs); s.kursDatum = new Date(dv).toISOString().slice(0, 10); } sacuvajPodesavanja(s); if (!s.kursRucno) await osveziKurs(true);
+            const sad = podesavanja().kursEur; if (sad !== bio) { poruka(`💶 Kurs evra sa drugog uređaja: ${String(sad).replace(".", ",")}`); if (!document.querySelector(".list")) prikazi(); } }
+    } catch (e) { console.warn("kurs", e); } finally { kursUToku = false; }
 }
 // 🔧 Podešavanja izrade: način sklapanja i zazori (mm); važe za sve projekte
 function otvoriPodesavanjaIzrade() {
@@ -1288,7 +1300,7 @@ async function osveziCenu(id) {
     const p = await projekti.uzmi(id), r = p && await obracunStavke(p).catch(() => null); if (!r) return;
     for (const e of document.querySelectorAll(`[data-cena="${id}"]`)) if (e === cenaGore) upisiCenuGore(r); else e.textContent = din(r.ukupno);
     for (const e of document.querySelectorAll(`[data-cena-kupac="${id}"]`)) e.textContent = tekstZaKupca(r);
-    for (const e of document.querySelectorAll(`[data-cena-eur="${id}"]`)) e.textContent = r.kurs ? `≈ ${eur(r.ukupno / r.kurs)}` : "";
+    for (const e of document.querySelectorAll(`[data-cena-eur="${id}"]`)) e.textContent = r.kurs ? `≈ ${eur(r.ukupno / r.kurs)} · ${nazivKursa()} ${String(r.kurs).replace(".", ",")}` : "";
 }
 // cena otvorene stavke gore desno (pored oblačića): uvek sveža, menja se posle svake izmene
 const cenaGore = h("span", { id: "cena-gore", class: "cena-gore", hidden: true, title: "Orijentaciona cena ove stavke (osvežava se posle svake izmene)" });
@@ -1538,6 +1550,7 @@ async function ekranKupac(id) {
                     h("button", { class: "kroj-dugme", onclick: async e => { const b = e.currentTarget; b.disabled = true; poruka("🧾 Pravim zbirnu ponudu…"); try { await stampaZbirne(k, stavke, rezultati, prevoz); } catch (er) { poruka("PDF nije uspeo: " + er.message); } b.disabled = false; } }, "🧾 Zbirna ponuda (PDF)"))),
             h("div", { class: "obr-red" }, h("span", {}, nosilac ? `Prevoz (u stavci „${nosilac.naziv || ikonaStavke(nosilac)}“)` : "Prevoz (jednom za ceo projekat)", uzivo.km = h("small", {}, co.km ? `${String(co.km).replace(".", ",")} km` : "")), uzivo.prevoz = h("b", {}, din(prevozSve))),
             h("div", { class: "obr-ukupno" }, h("div", {}, h("span", {}, "UKUPNO Din"), uzivo.ukDin = h("b", {}, din(zbir + prevoz).replace(" RSD", ""))), h("div", {}, h("span", {}, "UKUPNO Eur"), uzivo.ukEur = h("b", {}, kurs ? eur((zbir + prevoz) / kurs) : "–"))),
+            kurs ? h("p", { class: "sitno" }, `${podesavanja().kursRucno ? "Ručno upisan kurs" : "Kurs NBS (prodajni)"} ${String(kurs).replace(".", ",")}`) : null,
             (() => { const zk = rezultati.reduce((a, r) => a + (r ? (r.fin && r.fin.kupac ? r.fin.kupac.ukupno : r.ukupno) : 0), 0) + (nosilac ? 0 : prevozKupca(k, true)); return Math.abs(zk - zbir - prevoz) >= 1 ? h("div", { class: "obr-ukupno obr-kupac", title: "Sa ručno upisanim iznosima – ide samo u štampu za kupca" }, h("div", {}, h("span", {}, "👤 ZA KUPCA Din"), h("b", {}, din(zk).replace(" RSD", ""))), h("div", {}, h("span", {}, "👤 ZA KUPCA Eur"), h("b", {}, kurs ? eur(zk / kurs) : "–"))) : null; })(),
             svegaAvans > 0 ? h("div", { class: "obr-red" }, h("span", {}, "Dat avans ukupno"), h("b", {}, "− " + din(svegaAvans))) : null,
             svegaAvans > 0 ? h("div", { class: "obr-ukupno obr-ostalo" + (Math.round(ost) <= 0 ? " placeno" : "") }, ...[[ost < -0.5 ? "PREPLAĆENO Din" : "OSTALO Din", din(Math.abs(ost)).replace(" RSD", "")], [ost < -0.5 ? "PREPLAĆENO Eur" : "OSTALO Eur", kurs ? eur(Math.abs(ost) / kurs) : "–"]].map(([t, v]) => h("div", {}, h("span", {}, t), h("b", {}, v)))) : null,
@@ -7007,7 +7020,7 @@ async function ekranSpoljni(p, korak) {
         const alat = (ik, t, fn) => h("button", { onclick: fn }, h("span", {}, ik), h("span", {}, t));
         p.poslednjiObracun = { ukupno: Math.round(r.ukupno), raspon: r.raspon, datum: new Date().toISOString() }; sacuvaj();
         telo = h("div", {},
-            h("div", { class: "ukupno" }, h("span", { class: "sitno" }, "Orijentaciona cena"), h("b", { "data-cena": p.id }, din(r.ukupno)), h("span", { class: "sitno", "data-cena-eur": p.id }, r.kurs ? `≈ ${eur(r.ukupno / r.kurs)}` : ""), h("span", { class: "sitno za-kupca", "data-cena-kupac": p.id }, tekstZaKupca(r))),
+            h("div", { class: "ukupno" }, h("span", { class: "sitno" }, "Orijentaciona cena"), h("b", { "data-cena": p.id }, din(r.ukupno)), h("span", { class: "sitno", "data-cena-eur": p.id }, r.kurs ? `≈ ${eur(r.ukupno / r.kurs)} · ${nazivKursa()} ${String(r.kurs).replace(".", ",")}` : ""), h("span", { class: "sitno za-kupca", "data-cena-kupac": p.id }, tekstZaKupca(r))),
             r.nemaCene.length ? h("p", { class: "opis upozorenje" }, "Bez cene: " + r.nemaCene.join(", ") + " (dezen nije prepoznat po šifri ili artikla nema u cenovniku).") : null,
             dugmeSacuvaj(p),
             h("div", { class: "alati" },
@@ -7180,7 +7193,7 @@ async function ekranGarderober(p, korak) {
             const alat = (ik, t, fn) => h("button", { onclick: fn }, h("span", {}, ik), h("span", {}, t));
             p.poslednjiObracun = { ukupno: Math.round(r.ukupno), raspon: r.raspon, datum: new Date().toISOString() }; sacuvaj();
             telo = h("div", {},
-                h("div", { class: "ukupno" }, h("span", { class: "sitno" }, "Orijentaciona cena (bez prevoza – prevoz je kod kupca)"), h("b", { "data-cena": p.id }, din(r.ukupno)), h("span", { class: "sitno", "data-cena-eur": p.id }, r.kurs ? `≈ ${eur(r.ukupno / r.kurs)}` : ""), h("span", { class: "sitno za-kupca", "data-cena-kupac": p.id }, tekstZaKupca(r))),
+                h("div", { class: "ukupno" }, h("span", { class: "sitno" }, "Orijentaciona cena (bez prevoza – prevoz je kod kupca)"), h("b", { "data-cena": p.id }, din(r.ukupno)), h("span", { class: "sitno", "data-cena-eur": p.id }, r.kurs ? `≈ ${eur(r.ukupno / r.kurs)} · ${nazivKursa()} ${String(r.kurs).replace(".", ",")}` : ""), h("span", { class: "sitno za-kupca", "data-cena-kupac": p.id }, tekstZaKupca(r))),
                 d.m.privremeno ? h("p", { class: "opis upozorenje" }, "Dezen frontova nije izabran – cena je sa W908 (korak 4).") : null,
                 r.nemaCene.length ? h("p", { class: "opis upozorenje" }, "Bez cene u cenovniku: " + r.nemaCene.join(", ")) : null,
                 h("section", { class: "karta" }, h("div", { class: "cipovi" }, dugmeVrata(prikazi)), crtez(!PREGLED.bezVrata)),
@@ -8378,6 +8391,7 @@ async function autoSinhronizacija({ tiho = true, javi = () => { } } = {}) {
     if (!s.githubToken || !s.githubRepo || sinhUToku || navigator.onLine === false) return null;
     sinhUToku = true;
     let preuzeto = 0, poslato = 0;
+    await uskladiKurs();
     try {
         const g = await import("./github.js");
         // obrisani: spisak sa GitHub-a + obrisani ovde (i bez interneta) – brišu se svuda i ne vraćaju se

@@ -51,6 +51,10 @@ export async function dodajObrisane(novi) {
         catch (e) { if (pokusaj === 2) throw e; }
     }
 }
+// kurs evra isti na svim uređajima (projekti/kurs.json: { kurs, rucno, vreme }) – važi poslednji upisan
+const KURS = `/contents/${FASCIKLA}/kurs.json`;
+export async function citajKurs() { const f = await zahtev(KURS, { prazno404: true }); return f ? { ...izB64(f.content), sha: f.sha } : null; }
+export const upisiKurs = (k, sha) => zahtev(KURS, { method: "PUT", body: JSON.stringify({ message: "MiSt: kurs evra", content: b64(JSON.stringify(k)), ...(sha ? { sha } : {}) }) });
 export async function posaljiNaGithub(paket) {
     const id = paket.projekat.id, put = `/contents/${FASCIKLA}/${encodeURIComponent(id)}.mist`;
     const staro = await zahtev(put, { prazno404: true });
