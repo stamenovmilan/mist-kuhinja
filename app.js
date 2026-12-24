@@ -31,7 +31,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => primiMeru(Number(mm));
 
-const VERZIJA = "2.5.0";
+const VERZIJA = "2.5.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -169,13 +169,14 @@ const VRSTE = { J: "Jednobojni", D: "Drvo", K: "Kamen, beton, metal", T: "Teksti
 async function dezeni() {
     if (!DEZENI) DEZENI = (await (await fetch("podaci/dezeni.json")).json());
     if (!GOD_USP.size) for (const d of DEZENI.dezeni || []) if (d.img && /^https?:/.test(d.img) && (d.slika || d.ig)) GOD_USP.set(d.img, d.ig === "m" || d.im || !d.slika ? "podaci/dezeni-mini/" + String(d.img).split("?")[0].split("/").pop() : d.slika);
+    for (const d of DEZENI.dezeni || []) if (d.j === "tabla" && d.tabla && d.tabla[0] > 0) Object.assign(d, { poTabli: d.c, c: Math.round(d.c / (d.tabla[0] * d.tabla[1] / 1e6)), j: "m²" });   // cena cele table (0720 Fenix) → cena po m², kao svi ostali dezeni (traženo 24.12.)
     postaviMdf();
     return DEZENI;
 }
 // MDF table: podrazumevano 2800 × 1220 (⚙ Podešavanja → Sečenje ploča, traženo 23.12.); važi za obračun, raspored i .TAB. Dezen koji se kupuje na celu tablu (cena po tabli) ostaje kako je u katalogu.
 function postaviMdf() {
     const s = podesavanja(), a = Number(s.mdfDuz) > 0 ? Number(s.mdfDuz) : 2800, b = Number(s.mdfSir) > 0 ? Number(s.mdfSir) : 1220, t = [Math.max(a, b), Math.min(a, b)];
-    for (const d of (DEZENI && DEZENI.dezeni) || []) if (d.m === "F" && d.j !== "tabla" && tipPloce(d) === "M") d.tabla = t;
+    for (const d of (DEZENI && DEZENI.dezeni) || []) if (d.m === "F" && !d.poTabli && tipPloce(d) === "M") d.tabla = t;
 }
 const zaFront = d => d.m === "F";
 const zaRadnu = d => d.m === "R" || d.m === "C";
@@ -5902,9 +5903,11 @@ function elementiSpoljnog(p) {
     for (const d of (p.delovi || []).filter(jePloca)) { const k = d.element || "(bez grupe)", x = g.get(k) || { kom: 0, sir: 0, vis: 0 }; x.kom += d.kol || 1; x.sir = Math.max(x.sir, d.sirina || 0); x.vis = Math.max(x.vis, d.duzina || 0); g.set(k, x); }
     return [...g].map(([el, x]) => [el, String(x.kom), `${Math.round(x.vis * 10)} × ${Math.round(x.sir * 10)}`]);
 }
+// stari projekti: cena cele table sačuvana kao cena po m² pri uvlačenju se zanemaruje (računa se cena po m² iz kataloga)
+const ceneRucneP = (p, svi) => { const r = p.ceneRucne || {}, lose = svi.filter(d => d.poTabli && Number(r[d.n]) === d.poTabli); return lose.length ? Object.fromEntries(Object.entries(r).filter(([k]) => !lose.some(d => d.n === k))) : r; };
 async function obracunSpoljnog(p, zaKupca = false) {
     const s = podesavanja(), baza = await dezeni();
-    return obracunSpoljni(p.delovi || [], baza.dezeni, await ceneOkova(), { ...opcijeCene(p), ...obracunIzPodesavanja(), zaKupca, ceneRucne: p.ceneRucne || {}, opcijeS: opcijeSpoljnog(p), uredjajiSifre: uredjajiSaSifrom(p), pravilaOkova: s.pravilaOkova || {}, pravilaSifre: s.pravilaSifre || [] });
+    return obracunSpoljni(p.delovi || [], baza.dezeni, await ceneOkova(), { ...opcijeCene(p), ...obracunIzPodesavanja(), zaKupca, ceneRucne: ceneRucneP(p, baza.dezeni), opcijeS: opcijeSpoljnog(p), uredjajiSifre: uredjajiSaSifrom(p), pravilaOkova: s.pravilaOkova || {}, pravilaSifre: s.pravilaSifre || [] });
 }
 // SketchUp: ceo .skp model uz projekat prepoznat iz SketchUp-a (GitHub: skp/<id>.skp) – drugi računar ga uvozi isti
 function posaljiSkp(p) {
