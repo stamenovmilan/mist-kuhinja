@@ -167,7 +167,8 @@ label.polje textarea { min-height: 70px; resize: vertical; }
 
 /* ===== Telefon: cela aplikacija staje na ekran (bez skrolovanja stranice) ===== */
 html, body { height: 100%; }
-body { display: flex; flex-direction: column; height: 100dvh; min-height: 0; overflow: hidden; }
+body { display: flex; flex-direction: column; height: var(--visina, 100dvh); min-height: 0; overflow: hidden; }
+@media (display-mode: standalone) { body { height: min(var(--visina, 100dvh), 100svh); } }   /* instalirana aplikacija: Android ume da prijavi veću visinu od vidljive, pa donja traka ode ispod ekrana */
 .traka { flex: 0 0 auto; position: static; padding: calc(5px + env(safe-area-inset-top)) 12px 5px; }
 .brend img { width: 28px; height: 28px; border-radius: 7px; }
 .brend { font-size: .92rem; gap: 8px; }
@@ -565,7 +566,7 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 /* ===== Skrol svuda (korisnik 14.12.2026): ništa se ne seče – kad sadržaj ne staje u prozor, ekran se skroluje gore-dole ===== */
 .ekran-telo, .ekran-telo[data-korak] { overflow-y: auto !important; overflow-x: hidden !important; }
 .list-telo { overflow-y: auto !important; }
-.list { max-height: 100dvh; }
+.list { max-height: var(--visina, 100dvh); }
 @media (min-width: 1000px) and (min-height: 520px) {
     /* desna kolona raste koliko treba (umesto da se seče); nacrt levo ostaje na mestu dok se desno skroluje */
     .ekran-telo[data-korak]:not([data-korak="dezeni"]) { grid-template-rows: repeat(8, max-content) auto; }
@@ -1257,11 +1258,25 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .majstor-grupa h3 { margin: 12px 0 4px; font-size: .95rem; }
 .majstor-vazi { margin: 2px 0 6px; }
 .kant-omot { margin: 8px 0; display: flex; justify-content: center; }
-.kant-crtez { width: 100%; max-width: 460px; height: auto; background: #fff; border-radius: 14px; touch-action: manipulation; }
-.ki-ploca { fill: #f3ede2; stroke: #cfc6b6; stroke-width: 1; }
-.ki-ime { font: 600 10.5px/1 system-ui, sans-serif; fill: #3d4657; pointer-events: none; }
+.kant-crtez { width: 100%; max-width: 400px; max-height: 62vh; background: var(--polje); border: 1px solid var(--ivica); border-radius: 14px; touch-action: manipulation; }
+.kp { cursor: pointer; }
+.kp polygon { stroke: var(--mu); stroke-width: 1; stroke-linejoin: round; fill: var(--karta2); }
+.kp .kp-gore { fill: color-mix(in srgb, var(--karta2) 86%, var(--tx)); }
+.kp .kp-lice { fill: color-mix(in srgb, var(--karta2) 93%, var(--tx)); }
+.kp .kp-bok { fill: color-mix(in srgb, var(--karta2) 80%, var(--bg)); }
+.kp .kp-ivica { fill: color-mix(in srgb, var(--karta2) 70%, var(--mu)); }
+.kp .kp-kant { fill: var(--zlato); stroke: var(--zlato); }
+.kp:hover polygon { stroke: var(--istak); stroke-width: 2; }
+.ki-ploca { fill: var(--karta2); }
+.ki-naziv { font: 700 14px/1 var(--slova); fill: var(--mu); pointer-events: none; }
+.ki-ime { font: 600 14px/1 var(--slova); fill: var(--tx); }
 .ki { cursor: pointer; outline: none; }
-.ki-meta { stroke: transparent; stroke-width: 20; stroke-linecap: butt; }
-.ki-traka { stroke: #8e98a8; stroke-width: 1.6; stroke-dasharray: 5 4; pointer-events: none; }
-.ki.ima .ki-traka { stroke: #e2631b; stroke-width: 5.5; stroke-dasharray: none; stroke-linecap: round; }
-.ki:hover .ki-meta, .ki:focus-visible .ki-meta { stroke: rgba(35,72,199,.18); }
+.ki-meta { stroke: transparent; stroke-width: 34; }
+.ki-traka { stroke: var(--mu); stroke-width: 2; stroke-dasharray: 6 5; pointer-events: none; }
+.ki.ima .ki-traka { stroke: var(--zlato); stroke-width: 7; stroke-dasharray: none; stroke-linecap: round; }
+.ki:focus-visible .ki-meta { stroke: var(--blaga-zuta); }
+.kant-naslov { align-items: center; margin-top: 8px; }
+.unos-mere { display: inline-flex; margin: 0; }
+.unos-mere input { width: 148px; min-height: 36px; padding: 6px 40px 6px 12px; margin: 0; border-radius: 12px; font-size: .88rem; }
+.unos-mere span { bottom: auto; top: 50%; transform: translateY(-50%); font-size: .82rem; }
+.unos-mere.aktivan input { border-color: var(--hrast); box-shadow: 0 0 0 1px var(--hrast); font-weight: 700; }

@@ -58,30 +58,52 @@ export function primeniKant(elementi, pvc, abs) {
     }
 }
 
-// ---------- crtež: razmaknut korpus, svaka ivica je dugme ----------
-export const KANT_CRTEZI = [["donji", "Donji i visoki"], ["viseci", "Viseći"], ["garderober", "Garderober"]];
-const P = (x, y, z) => [x - y * 0.5, y * 0.6 - z], W = 150, DB = 100, H = 130;
-function ploca(k, naziv, c, ivice, natpis) {   // c: četiri tačke [x, y]; ivice: [[ivica, i, j]]
-    return { k, naziv, c, ivice, natpis: natpis || c.reduce((a, q) => [a[0] + q[0] / 4, a[1] + q[1] / 4], [0, 0]) };
+// ---------- crtež: sastavljen korpus; dodir na ploču otvara tu ploču, a na njoj je svaka ivica dugme ----------
+export const KANT_CRTEZI = [["donji", "Donji i visoki"], ["sudopera", "Sudopera"], ["viseci", "Viseći"], ["garderober", "Garderober"]];
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;"), zaok = v => Math.round(v * 10) / 10;
+export const nazivPloce = k => (KANT_DELOVI.find(q => q[0] === k) || ["", ""])[1];
+const KRATKO = { bocna: "Bočna strana", bocnaV: "Bočna strana", podnica: "Podnica", plafon: "Plafon", dno: "Dno", vrh: "Vrh", rasponkaP: "Prednja rasponka", rasponkaZ: "Zadnja rasponka", rasponkaV: "Uspravna rasponka", polica: "Polica", pregrada: "Pregrada", fioka: "Fioka" };
+const W = 240, DUB = 150, DEB = 11;            // y: 0 = pozadi, DUB = napred
+const T = (x, y, z) => [zaok(x + (DUB - y) * 0.55), zaok(-z - (DUB - y) * 0.4)];
+// ploče sastavljenog korpusa redom od zadnje ka prednjoj: [ključ, x0, x1, y0, y1, z0, z1]
+function plocePoRedu(sta, saStrane) {
+    const D = DEB, H = sta === "garderober" ? 330 : sta === "viseci" ? 250 : 270, p = [], v = sta === "viseci", b = v ? "bocnaV" : "bocna", g = sta === "garderober";
+    const izmedju = v || saStrane, z0 = izmedju ? 0 : D, z1 = g && !saStrane ? H - D : H, sred = 130;
+    p.push([b, 0, D, 0, DUB, z0, z1], izmedju ? ["dno", D, W - D, 0, DUB, 0, D] : ["podnica", 0, W, 0, DUB, 0, D]);
+    if (sta === "sudopera") p.push(["rasponkaV", D, W - D, 0, D, D, D + 44], ["rasponkaV", D, W - D, 0, D, H - 44, H]);
+    const kutija = (x0, x1, zd, zg) => p.push(["fioka", x0, x1, 14, 14 + 8, zd, zg], ["fioka", x0, x0 + 8, 22, DUB - 14, zd, zg], ["fioka", x1 - 8, x1, 22, DUB - 14, zd, zg], ["fioka", x0, x1, DUB - 14, DUB - 6, zd, zg]);
+    if (g) { p.push(["polica", D, sred, 0, DUB - 4, 165, 165 + D]); p.push(["pregrada", sred, sred + D, 0, DUB, D, H - D]); kutija(sred + D + 5, W - D - 5, D + 12, D + 72); p.push(["polica", sred + D, W - D, 0, DUB - 4, 165, 165 + D]); }
+    else { if (sta === "donji") kutija(D + 6, W - D - 6, D + 12, D + 74); if (sta !== "sudopera") p.push(["polica", D, W - D, 0, DUB - 4, v ? 120 : 140, (v ? 120 : 140) + D]); }
+    if (v) p.push(["vrh", D, W - D, 0, DUB, H - D, H]);
+    else if (g) { if (saStrane) p.push(["vrh", D, W - D, 0, DUB, H - D, H]); }
+    else if (sta === "sudopera") p.push(["rasponkaV", D, W - D, DUB - D, DUB, H - 44, H]);
+    else p.push(["rasponkaZ", D, W - D, 0, 46, H - D, H], ["rasponkaP", D, W - D, DUB - 46, DUB, H - D, H]);
+    p.push([b, W - D, W, 0, DUB, z0, z1]);
+    if (g && !saStrane) p.push(["plafon", 0, W, 0, DUB, H - D, H]);
+    return { p, H };
 }
-const bok = (k, x, t = "bočna") => ploca(k, t, [P(x, 0, 0), P(x, DB, 0), P(x, DB, H), P(x, 0, H)], [["dole", 0, 1], ["napred", 1, 2], ["gore", 2, 3], ["pozadi", 3, 0]]);
-const lez = (k, x0, x1, y0, y1, z, t, strane = true) => ploca(k, t, [P(x0, y0, z), P(x1, y0, z), P(x1, y1, z), P(x0, y1, z)], [["pozadi", 0, 1], ...(strane ? [["desno", 1, 2], ["levo", 3, 0]] : []), ["napred", 2, 3]]);
-const ravna = (k, x, y, w, h, t, iv) => ploca(k, t, [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], iv);
+export const plocaNaCrtezu = (sta, saStrane, k) => plocePoRedu(sta, saStrane).p.some(q => q[0] === k);
+export const plocePogleda = (sta, saStrane) => [...new Set(plocePoRedu(sta, saStrane).p.map(q => q[0]))].map(k => [k, KRATKO[k]]);
 export function crtezKanta(sta, pravilo, saStrane = false) {
-    const l = [], dno = (z) => saStrane || sta === "viseci" ? lez("dno", 0, W, 0, DB, z, "dno", false) : lez("podnica", -18, W + 18, 0, DB, z, "podnica");
-    if (sta === "viseci") l.push(lez("vrh", 0, W, 0, DB, H + 85, "vrh", false));
-    else if (sta === "garderober") l.push(saStrane ? lez("vrh", 0, W, 0, DB, H + 85, "plafon", false) : lez("plafon", -18, W + 18, 0, DB, H + 85, "plafon"));
-    else l.push(lez("rasponkaZ", 0, W, -20, 28, H + 85, "zadnja rasponka", false), lez("rasponkaP", 0, W, 66, 114, H + 85, "prednja rasponka", false));
-    const b = sta === "viseci" ? "bocnaV" : "bocna";
-    l.push(bok(b, -72), lez("polica", 0, W, 0, DB, H / 2 + 6, "polica"), bok(b, W + 72), dno(-90));
-    const y = 192;
-    l.push(ravna("fioka", -122, y, 150, 44, "stranica fioke", [["gore", 0, 1], ["krajevi", 1, 2], ["dole", 2, 3], ["krajevi", 3, 0]]));
-    if (sta === "donji") l.push(ravna("rasponkaV", 62, y, 158, 44, "uspravna rasponka", [["druga", 0, 1], ["vidna", 2, 3]]));
-    else l.push(ravna("pregrada", 62, y, 158, 44, "pregrada / vertikala", [["pozadi", 0, 1], ["napred", 2, 3]]));
-    const t = q => q.map(v => Math.round(v * 10) / 10).join(","), esc = s => s.replace(/"/g, "&quot;");
-    const ivica = (p, [iv, i, j]) => { const kl = p.k + "." + iv, on = imaKant(pravilo, kl), [a, q] = [p.c[i], p.c[j]], kr = `x1="${a[0]}" y1="${a[1]}" x2="${q[0]}" y2="${q[1]}"`;
-        return `<g class="ki${on ? " ima" : ""}" data-kant="${kl}" role="button" tabindex="0" aria-pressed="${on}" aria-label="${esc(`${p.naziv}, ${iv}`)}"><title>${esc(`${p.naziv}: ${iv} – ${on ? "kantuje se" : "bez kanta"}`)}</title><line class="ki-meta" ${kr}/><line class="ki-traka" ${kr}/></g>`; };
-    return `<svg class="kant-crtez" viewBox="-136 -232 372 476" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Kantovanje korpusa">` +
-        l.map(p => `<polygon class="ki-ploca" points="${p.c.map(t).join(" ")}"/><text class="ki-ime" x="${p.natpis[0]}" y="${p.natpis[1] + 4}" text-anchor="middle">${p.naziv}</text>`).join("") + l.flatMap(p => p.ivice.map(i => ivica(p, i))).join("") +
-        `<text class="ki-ime ki-napred" x="57" y="168" text-anchor="middle">▲ prednja strana</text></svg>`;
+    const { p, H } = plocePoRedu(sta, saStrane), ima = (k, iv) => { const kl = `${k}.${iv}`; return kl in STANDARD_KANTA && imaKant(pravilo, kl); };
+    const strana = (klasa, kant, ...t) => `<polygon class="${klasa}${kant ? " kp-kant" : ""}" points="${t.map(q => T(...q).join(",")).join(" ")}"/>`;
+    const telo = p.map(([k, x0, x1, y0, y1, z0, z1]) => {
+        const stoji = x1 - x0 <= DEB, uspravna = !stoji && y1 - y0 <= DEB, gore = uspravna || stoji;       // koja je strana ivica (debljina), a koja lice ploče
+        const kGore = k === "fioka" ? ima(k, "gore") : k === "rasponkaV" ? ima(k, "vidna") : gore && ima(k, "gore");
+        const kNapred = !uspravna && k !== "fioka" && ima(k, "napred"), kDesno = !stoji && !uspravna && ima(k, "desno");
+        return `<g class="kp" data-ploca="${k}"><title>${esc(nazivPloce(k))}</title>` + strana(gore ? "kp-ivica" : "kp-gore", kGore, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]) +
+            strana(stoji ? "kp-bok" : "kp-ivica", kDesno, [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]) + strana(uspravna ? "kp-lice" : "kp-ivica", kNapred, [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]) + "</g>";
+    }).join("");
+    const [dx, dy] = [DUB * 0.55, DUB * 0.4], m = 8;
+    return `<svg class="kant-crtez" viewBox="${-m} ${zaok(-H - dy - m)} ${zaok(W + dx + 2 * m)} ${zaok(H + dy + 2 * m)}" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Sastavljen korpus: dodirnite ploču">${telo}</svg>`;
+}
+// jedna ploča: raspored ivica na crtežu [gornja, desna, donja, leva]
+const IVICE_PLOCE = { bocna: ["gore", "napred", "dole", "pozadi"], bocnaV: ["gore", "napred", "dole", "pozadi"], pregrada: [null, "napred", null, "pozadi"], fioka: ["gore", "krajevi", "dole", "krajevi"], rasponkaV: ["druga", null, "vidna", null] };
+export function crtezPloce(k, pravilo) {
+    const iv = IVICE_PLOCE[k] || ["pozadi", "desno", "napred", "levo"], v = /^(bocna|pregrada)/.test(k), w = v ? 130 : 200, h = v ? 190 : /^(raspon|fioka)/.test(k) ? 80 : 130, x0 = 180 - w / 2, y0 = 34, x1 = x0 + w, y1 = y0 + h;
+    const c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], nat = [[180, y0 - 14, "middle"], [x1 + 14, y0 + h / 2 + 4, "start"], [180, y1 + 24, "middle"], [x0 - 14, y0 + h / 2 + 4, "end"]];
+    const ime = i => (((KANT_DELOVI.find(q => q[0] === k) || [])[2] || []).find(q => q[0] === i) || ["", i])[1];
+    const ivica = (i, n) => { const kl = `${k}.${i}`; if (!i || !(kl in STANDARD_KANTA)) return ""; const on = imaKant(pravilo, kl), a = c[n], q = c[(n + 1) % 4], kr = `x1="${a[0]}" y1="${a[1]}" x2="${q[0]}" y2="${q[1]}"`;
+        return `<g class="ki${on ? " ima" : ""}" data-kant="${kl}" role="button" tabindex="0" aria-pressed="${on}" aria-label="${esc(`${KRATKO[k]}, ${ime(i)}: ${on ? "kantuje se" : "bez kanta"}`)}"><line class="ki-meta" ${kr}/><line class="ki-traka" ${kr}/><text class="ki-ime" x="${nat[n][0]}" y="${nat[n][1]}" text-anchor="${nat[n][2]}">${esc(ime(i))}</text></g>`; };
+    return `<svg class="kant-crtez" viewBox="0 0 360 ${y1 + 36}" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="${esc(KRATKO[k])}: ivice"><rect class="ki-ploca" x="${x0}" y="${y0}" width="${w}" height="${h}"/><text class="ki-naziv" x="180" y="${y0 + h / 2 + 4}" text-anchor="middle">${esc(KRATKO[k])}</text>${iv.map(ivica).join("")}</svg>`;
 }
