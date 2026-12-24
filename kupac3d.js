@@ -144,7 +144,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
         if (/korpus za ugradn/i.test(n)) {                                  // niše stuba: rerna pa mikrotalasna, odozdo nagore
             let z = z0 + 1.8; if (/rern/i.test(n)) { rerna(P, a0 + 1.8, a1 - 1.8, bf, z, z + 59.5); z += 61.3; }
             if (/mikro/i.test(n) && z1 - 1.8 - z > 20) mikrotalasna(P, a0 + 1.8, a1 - 1.8, bf, z, z1 - 1.8);
-        } else if (/rern/i.test(n) && !/^stub|visokar/i.test(n) && z1 - z0 > 62 && z1 < 115 && !g.ploce.some(x => x.vrsta === "front" && Math.max(...x.p.flat().map(q => q[2])) > z1 - 40)) rerna(P, a0, a1, bf, z1 - 59.5, z1);
+        } else if (/rern/i.test(n) && !/^stub|visokar/i.test(n) && z1 - z0 > 62 && z1 < 115 && !g.ploce.some(x => x.vrsta === "front" && Math.max(...x.p.flat().map(q => q[2])) > z1 - 40)) rerna(P, a0, a1, bf, z1 - 59.5 - (e && e.nadRernom || 0), z1 - (e && e.nadRernom || 0));
         if (e ? e.ploca : !plan && !imaPlocu && W > 35 && (/ploč/i.test(n) && !/radn/i.test(n) || /rern/i.test(n) && !/stub|visokar|korpus za/i.test(n))) {
             const r = naRadnu(g, 30), w = jeMala ? 30 : 58; if (r) { imaPlocu = true; ploca(P, e && e.plocaStrana ? e.plocaStrana === "levo" ? a0 + e.plocaOdIvice + w / 2 : a1 - e.plocaOdIvice - w / 2 : s, Math.max(b0 + 5, Math.min(b0 + 7, b1 - 54)), r.z, jeMala, ind); }
         }

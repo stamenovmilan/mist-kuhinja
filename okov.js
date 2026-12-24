@@ -1,6 +1,7 @@
 // Okov po elementu – PRENETO IZ SketchUp dodatka (sketchup-dodatak/mist_elementi/dialog.html: ARTIKLI, okovOsnovni, okovElementa).
 // Od 2.7.0 pravila se vode OVDE (izbor korisnika 24.12.): ista za kuhinju, garderober, TV set i projekte iz SketchUp-a.
 // Opšta pravila (⚙ Pravila okova → Opšta pravila); visine u mm. Šarke po visini vrata; šnale: osnova za prvi metar cokle + po jedna za svaki sledeći (započeti) metar.
+import { nacinOkova } from "./hvat.js";
 export const GRUPE_OPSTIH = [
     ["Šarke", [["sarke2", 1000, "2 šarke: vrata do (mm)"], ["sarke3", 1600, "3 šarke: vrata do (mm)"], ["sarke4", 2200, "4 šarke: vrata do (mm), više = 5"], ["s164sarka", 4, "Šrafova 3,5×16 po šarki"]]],
     ["Cokla i nogice", [["snaleOsnova", 2, "Šnala po cokli (do 1 m)"], ["snalePoMetru", 1, "Šnala za svaki sledeći metar"], ["nogice", 4, "Nogica po korpusu"], ["nogiceSrednje", 2, "Dodatnih nogica: garderober i slepi ugao širi od 600 mm"], ["s418nogica", 4, "Šrafova 4×18 po nogici"]]],
@@ -71,6 +72,7 @@ function okovElementa(e) {
 
 // Spisak okova po pravilima (ukupno za količinu kol): [{ artikal, naziv, kol, jedinica }]
 function okovOsnovni(e) {
+    const nacin = nacinOkova(e, rucice);                            // ručica | push | nista (gola: hvata se za lajsnu)
     const k = Math.max(1, Math.round(Number(e.kol) || 1));
     const fr = Math.round(Number(e.frontCount) || 0), fi = fiokeZaObracun(e), po = Math.round(Number(e.shelfCount) || 0);
     const fioke = fi + (rernaSaFiokom(e) ? 1 : 0);
@@ -82,14 +84,14 @@ function okovOsnovni(e) {
     };
     // Mašina za sudove: samo front (bez elementa) – ručica sa 2 šrafa, ako kuhinja ima ručice.
     if (e.masina) {
-        if (rucice) { dodaj("rucice", fr * k); dodaj("srucica", fr * OP.srucica * k); }
+        if (nacin === "rucica") { dodaj("rucice", fr * k); dodaj("srucica", fr * OP.srucica * k); }
         return L;
     }
     // Vertikalna fioka: 2 klizača na dnu + bočni na 100, 500, 900 … mm od dna fioke (Hf = H − 62 mm); front ide sa fiokom (1 ručica)
     if (e.vertFioka) {
         const Hf = (Number(e.visina) || 0) - 6.2, bocni = Hf > 15 ? Math.floor((Hf - 15) / 40) + 1 : 0;
         dodaj("vfKlizac", (2 + bocni) * k);
-        if (rucice) { dodaj("rucice", k); dodaj("srucica", OP.srucica * k); } else dodaj("push", k);
+        if (nacin === "rucica") { dodaj("rucice", k); dodaj("srucica", OP.srucica * k); } else if (nacin === "push") dodaj("push", k);
         if (e.odPoda) { dodaj("nogice", OP.nogice * k); dodaj("s418", OP.nogice * OP.s418nogica * k); }      // od poda: sopstvene nogice
         dodaj("s450", (OP.s450 + OP.s450fioka) * k); dodaj("s430", (OP.s430 + OP.s430fioka) * k); dodaj("s164", (2 + bocni) * OP.s164klizac * k);
         return L;
@@ -109,8 +111,8 @@ function okovOsnovni(e) {
     }
     Object.keys(kliz).sort((a, b) => a - b).forEach(d => L.push({ artikal: "Klizač " + d + " mm (po paru)", naziv: "GTV klizač za fioku sa usporivačem " + d + " mm, par", kol: kliz[d], jedinica: "par" }));
     dodaj("pinovi", po * OP.pinovi * k);
-    if (rucice) { dodaj("rucice", (fr + fioke) * k); dodaj("srucica", (fr + fioke) * OP.srucica * k); }
-    else dodaj("push", (fr + fioke) * k);
+    if (nacin === "rucica") { dodaj("rucice", (fr + fioke) * k); dodaj("srucica", (fr + fioke) * OP.srucica * k); }
+    else if (nacin === "push") dodaj("push", (fr + fioke) * k);
     if (e.tip === "DONJI" || e.tip === "KUHINJA") { const ng = OP.nogice + (Number(e.slepiUgao) && Number(e.sirina) > 60 ? OP.nogiceSrednje : 0); dodaj("nogice", ng * k); dodaj("s418", ng * OP.s418nogica * k); } // slepi korpus širi od 60 cm: + 2 srednje nogice // 4 nogice, po 4 šrafa 4×18
     if (e.tip === "PLAKAR" && !e.uStubu && !e.deko) { dodaj("nogice", OP.nogice * k); dodaj("s418", OP.nogice * OP.s418nogica * k); }   // visokar i ugradni frižider stoje na nogicama
     if ((e.tip === "GORNJI" && !e.uStubu) || e.aspirator) { for (const q of ["nosaci", "tipl1080", "s680"]) dodaj(q, OP.nosaci * k); }

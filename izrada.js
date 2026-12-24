@@ -4,6 +4,7 @@ import { postaviPravilaObracuna } from "./obracun.js";
 import { postaviPravilaModela } from "./model3d.js";
 import { G } from "./garderober.js";
 import { postaviPravilaPlana } from "./plan.js";
+import { postaviHvat } from "./hvat.js";
 
 export const NACINI_IZRADE = [
     { kljuc: "korpus", naziv: "Korpus (donji, visoki, garderober)", izbor: [["naPodnici", "Bočne stoje na podnici (podnica cele širine)"], ["saStrane", "Bočne sa strane podnice (bočne cele visine)"]] },
@@ -34,6 +35,9 @@ export const ZAZORI_IZRADE = [
     ["utorDub", "Utor za dno fioke: dubina", 8, "Utor (dno fioke u utoru)"],
     ["utorOd", "Utor: od donje ivice stranice", 10, "Utor (dno fioke u utoru)"],
     ["utorZazor", "Lesonit manji od dna utora", 1, "Utor (dno fioke u utoru)"],
+    ["golaZazor", "Kanal za prste iznad fronta", 30, "Gola sistem sa deko lajsnama"],
+    ["golaVisina", "Visina useka i zadnje lajsne", 50, "Gola sistem sa deko lajsnama"],
+    ["visecaIspod", "Viseća vrata ispod dna korpusa", 10, "Gola sistem sa deko lajsnama"],
     ["zazorVrata", "Zazor vrata u krug", 2, "Garderober"],
     ["sarka", "Zazor šarke (vrata ispred korpusa)", 2, "Garderober"],
     ["preklop", "Preklop kliznih krila", 25, "Garderober"],
@@ -55,6 +59,7 @@ export function primeniIzradu(izrada = {}) {
     postaviPravilaObracuna({ ...z, korpus: p.korpus, fioka: p.fioka, dnoFioke: p.dnoFioke });
     postaviPravilaModela(z);
     postaviPravilaPlana(z);
+    postaviHvat(z);
     for (const k of GARD) G[k] = Number.isFinite(z[k]) ? z[k] : G0[k];
     return p;
 }

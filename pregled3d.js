@@ -62,7 +62,11 @@ export function podaciModela(model, vrstaPloce) {
                 const c = b[os * 2 + (plus ? 1 : 0)], [a, q] = [0, 1, 2].filter(w => w !== os);
                 return [[0, 0], [1, 0], [1, 1], [0, 1]].map(([s, t]) => { const r = [0, 0, 0]; r[os] = c; r[a] = b[a * 2 + s]; r[q] = b[q * 2 + t]; if (d.kos) r[2] = d.kos[(r[0] === b[1] ? 2 : 0) + ((os === 2 ? plus : q === 2 && t) ? 1 : 0)]; return T(...r); });   // kosa ploča (kosina): uglovi po obrisu
             };
-            ploce.push({ g: d.fioka ? g + ":" + d.fioka : g, p: [strana(deb, true), strana(deb, false)], iv: { d1: strana(sir, true), d2: strana(sir, false), s1: strana(duz, true), s2: strana(duz, false) }, naziv: d.naziv, kant: d.kant || {},
+            // usek za gola lajsnu: obris stranice sa zarezima na prednjoj ivici; traka prednje ivice stoji na najdužem ravnom delu
+            const obris = plus => { const U = [...d.useci].sort((a, c) => a.z0 - c.z0), x = b[plus ? 1 : 0], t = [[b[2], b[4]], [b[3], b[4]]]; for (const u of U) { t.push([b[3], u.z0], [b[3] - u.dub, u.z0], [b[3] - u.dub, u.z1]); if (u.z1 < b[5] - 0.01) t.push([b[3], u.z1]); } if (U[U.length - 1].z1 < b[5] - 0.01) t.push([b[3], b[5]]); t.push([b[2], b[5]]); return t.map(([y, zz]) => T(x, y, zz)); };
+            const saUsekom = d.useci && d.useci.length && deb === 0 && !d.kos, prednja = () => { let z0 = b[4], naj = [b[4], b[4]]; for (const u of [...d.useci].sort((a, c) => a.z0 - c.z0)) { if (u.z0 - z0 > naj[1] - naj[0]) naj = [z0, u.z0]; z0 = u.z1; } if (b[5] - z0 > naj[1] - naj[0]) naj = [z0, b[5]]; return [[0, 0], [1, 0], [1, 1], [0, 1]].map(([s, t]) => T(b[s], b[3], naj[t])); };
+            const ivica = (os, plus) => (saUsekom && os === 1 && plus ? prednja() : strana(os, plus));
+            ploce.push({ g: d.fioka ? g + ":" + d.fioka : g, p: saUsekom ? [obris(true), obris(false)] : [strana(deb, true), strana(deb, false)], iv: { d1: ivica(sir, true), d2: ivica(sir, false), s1: ivica(duz, true), s2: ivica(duz, false) }, naziv: d.naziv, kant: d.kant || {},
                 mere: [dim[duz], dim[sir], dim[deb]], vrsta: vrstaPloce(d), src: d });
         }
     });

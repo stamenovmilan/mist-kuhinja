@@ -1514,6 +1514,17 @@ Nova verzija je učitana (restart nije potreban).")
       inst
     end
 
+    # tačke obrisa stranice [y od prednje ivice, z od donje]; usek = [z dole, z gore, dubina]
+    def profil_useka(dim, useci)
+      t = [[0.0, 0.0]]
+      useci.each do |a, b, dub|
+        t.push([0.0, a], [dub, a], [dub, [b, dim[2]].min])
+        t.push([0.0, b]) if b < dim[2] - 0.01
+      end
+      t.push([0.0, dim[2]]) if useci.last[1] < dim[2] - 0.01
+      t.push([dim[1], dim[2]], [dim[1], 0.0])
+    end
+
     def ploca(ents, d, ex, z, mats, definicije = {})
       return kosa_ploca(ents, d, ex, z, mats, definicije) if d["kos"].is_a?(Array) && d["kos"].length == 4
       x0, x1, y0, y1, z0, z1 = d["box"].map(&:to_f)
@@ -1522,13 +1533,22 @@ Nova verzija je učitana (restart nije potreban).")
       dim = [x1 - x0, y1 - y0, z1 - z0].map { |v| v.round(2) }
       naziv = d["naziv"].to_s.strip
       naziv = "ploča" if naziv.empty?
-      kljuc = [naziv, dim, d["mat"], (d["kant"] || {}).values_at("d1", "d2", "s1", "s2"), "v3"].to_s
+      kljuc = [naziv, dim, d["mat"], (d["kant"] || {}).values_at("d1", "d2", "s1", "s2"), "v3"]
+      useci = (d["useci"].is_a?(Array) ? d["useci"] : []).map { |u| [u["z0"].to_f - z0, u["z1"].to_f - z0, u["dub"].to_f].map { |v| v.round(2) } }.sort
+      kljuc << useci unless useci.empty?
+      kljuc = kljuc.to_s
       defn = definicije[kljuc] ||= begin
         model = Sketchup.active_model
         df = model.definitions.add(naziv)
-        lice = df.entities.add_face([0, 0, 0], [dim[0].cm, 0, 0], [dim[0].cm, dim[1].cm, 0], [0, dim[1].cm, 0])
-        lice.reverse! if lice.normal.z > 0
-        lice.pushpull(-dim[2].cm)
+        if useci.empty?
+          lice = df.entities.add_face([0, 0, 0], [dim[0].cm, 0, 0], [dim[0].cm, dim[1].cm, 0], [0, dim[1].cm, 0])
+          lice.reverse! if lice.normal.z > 0
+          lice.pushpull(-dim[2].cm)
+        else                                                   # stranica sa usecima za gola lajsnu: obris spreda (lokalna y = 0) sa zarezima, izvučen za debljinu
+          lice = df.entities.add_face(*profil_useka(dim, useci).map { |y, v| [0, y.cm, v.cm] })
+          lice.reverse! if lice.normal.x > 0
+          lice.pushpull(-dim[0].cm)
+        end
         # dezen ploče ide na komponentu (instancu), ne na površine – tako ga OpenCutList i Paint Bucket menjaju; površine kanta nose kant
         kant(df, d, dim, [1, 0], [0, -1], mats)                # kant u osama komponente (lokalna y ide od prednje ivice ka zidu)
         df.set_attribute("mist", "mat", d["mat"].to_s)
@@ -1556,6 +1576,11 @@ Nova verzija je učitana (restart nije potreban).")
       sir = (ostale - [duz]).first || ostale.first
       g.entities.grep(Sketchup::Face).each do |f|
         n = f.normal
+        if d["useci"].is_a?(Array) && !d["useci"].empty?       # unutrašnjost useka se ne kantuje: samo spoljne ivice ploče
+          i = [0, 1, 2].max_by { |q| (n % ose[q]).abs }
+          c = [f.vertices.first.position.x, f.vertices.first.position.y, f.vertices.first.position.z][i]
+          next unless c.abs < 0.01.cm || (c - dim[i].cm).abs < 0.01.cm
+        end
         if kosa                                                # kosa ivica pripada osi kojoj je najbliža
           i = [0, 1, 2].max_by { |q| (n % ose[q]).abs }
           next if i == deb

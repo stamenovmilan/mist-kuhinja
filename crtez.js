@@ -8,8 +8,11 @@ const imaOblogu = (plan, opts) => !!(opts && opts.obloga && plan.opcije && plan.
 import { mestaSarki, brojSarki } from "./pregled3d.js";
 import { visineFrontovaFioka, vrataFrizidera } from "./obracun.js";
 import { visineIzMera } from "./ilustracije.js";
+import { kanali, ispodDna, razmaciFioka, spustFronta } from "./hvat.js";
+const FUGA_C = 0.3, kanaliE = e => kanali(e, e.drawerCount && !e.frontCount && !e.rerna ? visineFrontovaFioka(e) : null, FUGA_C), nisaE = e => 59.5 + (e.nadRernom || 0);   // gola: kanal iznad fronta; niša rerne ispod lajsne
+const KANAL = k => (k.lajsna ? "rgba(20,18,16,.42)" : "#8f9397");
 // granice frontova fioka (cm od vrha korpusa, sredina fuge 3 mm) i vrhovi frontova
-const graniceFioka = e => { const hs = visineFrontovaFioka(e); let y = 0.15; const g = [], vrh = []; hs.forEach((h, i) => { vrh.push(y); y += h; if (i < hs.length - 1) { g.push(y + 0.15); y += 0.3; } }); return { hs, g, vrh }; };
+const graniceFioka = e => { const hs = visineFrontovaFioka(e), rz = razmaciFioka(e, hs.length, FUGA_C); let y = rz[0] || 0.15; const g = [], vrh = []; hs.forEach((h, i) => { vrh.push(y); y += h; if (i < hs.length - 1) { g.push(y + 0.15); y += rz[i + 1]; } }); return { hs, g, vrh }; };
 
 const NS = "http://www.w3.org/2000/svg";
 const B = {
@@ -227,6 +230,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             if (!e.maska && fw > 20) natpis(fx + fw / 2, fy + fh * .62, front);
             s.el("rect", { x, y: y(STANDARD.nogice), width: w, height: STANDARD.nogice * S, fill: fD, stroke: B.linija, "stroke-width": .5 });   // cokla u dezenu donjeg fronta
             if (e.tip !== "PLAKAR") s.el("rect", { x: x - 1, y: y(RADNA_VRH), width: w + 2, height: STANDARD.radnaDebljina * S, fill: fR, stroke: B.linija, "stroke-width": .8 });
+            for (const k of kanaliE(e)) s.el("rect", { class: "kanal", x, y: y(vH - k.od), width: w, height: (k.do - k.od) * S, fill: KANAL(k), stroke: B.linija, "stroke-width": .8, "pointer-events": "none" });
             if (e.maska) continue;
             if (!e.rerna && !e.vrataPoVisini && !e.kolona) visinePolica(e).forEach(cm => { const yy = fy + fh - cm * S; s.el("line", { x1: fx + 3, x2: fx + fw - 3, y1: yy, y2: yy, stroke: B.linija, "stroke-width": bezV ? 2 : 1, "stroke-dasharray": bezV ? "none" : "5 4", opacity: bezV ? 1 : .75, "pointer-events": "none" }); });   // police (isprekidano; bez vrata pune)
             if (e.kolona) {                                             // Stub: tri korpusa – dole fiokar, u sredini niše (rerna, mikrotalasna), gore dvoja vrata
@@ -253,9 +257,9 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
                 g.forEach(cm => s.el("line", { x1: fx, x2: fx + fw, y1: fy + cm * S, y2: fy + cm * S, stroke: B.linija, "stroke-width": 1.2 }));
                 vrh.forEach(cm => rucica(fx + fw / 2, fy + (cm + 4) * S, Math.min(60, fw * .45), 0, true));
             } else if (e.rerna && e.tip === "DONJI") {                  // niša rerne 595 mm odozgo, ispod front fioke
-                const fH = e.visina - 59.5;
+                const fH = e.visina - nisaE(e), dn = (e.nadRernom || 0) * S;
                 s.el("line", { x1: fx, x2: fx + fw, y1: y(STANDARD.nogice + fH), y2: y(STANDARD.nogice + fH), stroke: B.linija, "stroke-width": 1.2 });
-                s.el("rect", { x: fx + 3, y: fy + 3, width: fw - 6, height: fh - fH * S - 6, fill: "none", stroke: B.tanka, "stroke-dasharray": "4 4" });
+                s.el("rect", { x: fx + 3, y: fy + dn + 3, width: fw - 6, height: fh - dn - fH * S - 6, fill: "none", stroke: B.tanka, "stroke-dasharray": "4 4" });
                 s.el("text", { x: fx + fw / 2, y: fy + (fh - fH * S) / 2 + 4, "text-anchor": "middle", "font-size": 10, fill: B.tanka, "pointer-events": "none" }, "rerna");
                 rucica(fx + fw / 2, y(STANDARD.nogice + fH - 5), Math.min(60, fw * .45), 0, true);
             } else if (e.vrataPoVisini) {                       // ugradni frižider: vrata po visini (zamrzivač dole, frižider gore)
@@ -295,7 +299,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             const top = (e.zOd ?? GORNJI_DNO) + e.visina;
             s.el("rect", { x: X(e.x), y: y(top + 1.8), width: e.sirina * S, height: 1.8 * S, fill: fKG, stroke: B.linija, "stroke-width": .8 });   // deko lajsna (položena, u ravni fronta)
             const x = X(e.x), w = e.sirina * S, slepo = (e.slepoCm || 0) * S, ugaoDesno = !!slepo && (e.slepoDesno ?? e.zid === "A");
-            const fy = y((e.zOd ?? GORNJI_DNO) + e.visina), fh = e.visina * S;
+            const fy = y((e.zOd ?? GORNJI_DNO) + e.visina), fh0 = e.visina * S, fh = fh0 + ispodDna(e) * S;   // gola: vrata 10 mm ispod korpusa
             const sf = slepo ? slepo + 2 * S : 0;                       // gornji slepi: fiksni front 20 mm širi od slepog dela (u dezenu gornjih)
             if (sf) s.el("rect", { x: ugaoDesno ? x + w - sf : x, y: fy, width: sf, height: fh, fill: bezV ? B.unutra : e.boksDonji ? fE(e, front, fD) : fE(e, gornji || front, fG), stroke: B.linija, "stroke-width": 1.4 });
             const fx = ugaoDesno ? x : x + sf, fw = w - sf;
@@ -312,7 +316,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             if (e.otvoren) { } else if (e.boks) rucica(fx + fw / 2, fy + fh - 8, Math.min(60, fw * .45), 0, true);           // boks: klapna nagore, ručica vodoravno dole
             else for (let i = 0; i < n; i++) { const xr = n === 1 ? (ugaoDesno ? fx + 8 : fx + fw - 8) : (i === 0 ? fx + fw / n - 8 : fx + fw * i / n + 8); rucica(xr, fy + fh - Math.min(22, fh / 2), 0, Math.min(26, fh * .5), false); }
             if (e.led) s.el("rect", { x: x + 4, y: y(GORNJI_DNO), width: Math.max(0, w - 8), height: 3, fill: B.led });
-            visinePolica(e).forEach(cm => { const yy = fy + fh - cm * S; s.el("line", { x1: fx + 3, x2: fx + fw - 3, y1: yy, y2: yy, stroke: B.linija, "stroke-width": bezV || e.otvoren ? 2 : 1, "stroke-dasharray": bezV || e.otvoren || e.staklo ? "none" : "5 4", opacity: bezV || e.otvoren ? 1 : .75, "pointer-events": "none" }); });   // police (isprekidano; bez vrata, u otvorenoj polici i iza stakla pune)
+            visinePolica(e).forEach(cm => { const yy = fy + fh0 - cm * S; s.el("line", { x1: fx + 3, x2: fx + fw - 3, y1: yy, y2: yy, stroke: B.linija, "stroke-width": bezV || e.otvoren ? 2 : 1, "stroke-dasharray": bezV || e.otvoren || e.staklo ? "none" : "5 4", opacity: bezV || e.otvoren ? 1 : .75, "pointer-events": "none" }); });   // police (isprekidano; bez vrata, u otvorenoj polici i iza stakla pune)
             if (e.aspirator && e.maskaAsp) s.el("rect", { x: fx + 1, y: y(e.zOd), width: fw - 2, height: e.maskaAsp * S, fill: B.celik, stroke: B.linija, "stroke-width": 1 });   // maska aspiratora
         }
         // prazno mesto umesto visećeg: isprekidan okvir, dodir otvara izbor (vrati viseći)
@@ -707,19 +711,20 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         if (b.e.otvoren) return;                                                    // otvorena polica: bez vrata i ručica
         const e = b.e, sir = b.frontX || b.frontXm ? (b.y1 - b.y0) : (b.x1 - b.x0), dz = b.z1 - b.z0, rel = cm => cm / sir;
         if (e.maskaPloca) return;
-        const fH = e.visina - 59.5;                                                 // front fioke ispod rerne (niša 595 mm odozgo)
+        const fH = e.visina - nisaE(e), nR = e.nadRernom || 0;                                                 // front fioke ispod rerne (niša 595 mm odozgo)
+        if (!b.gore) for (const k of kanaliE(e)) panel(b, 0, 1, b.z1 - k.do, b.z1 - k.od, KANAL(k), { "stroke-width": .8 });   // gola: kanal za prste i lajsna
         if (render && e.rerna && e.tip === "DONJI") {                               // rerna ispod ploče
-            panel(b, rel(1), 1 - rel(1), b.z0 + fH + 1, b.z1 - 1, B.staklo);
-            panel(b, rel(1), 1 - rel(1), b.z1 - 9, b.z1 - 1, B.celik);
-            panel(b, rel(6), 1 - rel(6), b.z0 + fH + 6, b.z1 - 14, "#30363a", { stroke: "none" });
-            ruc(b, rel(10), b.z1 - 12, 1 - rel(10), b.z1 - 12);
+            panel(b, rel(1), 1 - rel(1), b.z0 + fH + 1, b.z1 - nR - 1, B.staklo);
+            panel(b, rel(1), 1 - rel(1), b.z1 - nR - 9, b.z1 - nR - 1, B.celik);
+            panel(b, rel(6), 1 - rel(6), b.z0 + fH + 6, b.z1 - nR - 14, "#30363a", { stroke: "none" });
+            ruc(b, rel(10), b.z1 - nR - 12, 1 - rel(10), b.z1 - nR - 12);
             linija(naFrontu(b, 0, b.z0 + fH), naFrontu(b, 1, b.z0 + fH));
             ruc(b, .3, b.z0 + fH - 5, .7, b.z0 + fH - 5);
             return;
         }
         if (e.rerna && e.tip === "DONJI") {                                         // skica: fioka ispod niše za rernu
             linija(naFrontu(b, 0, b.z0 + fH), naFrontu(b, 1, b.z0 + fH));
-            panel(b, rel(2), 1 - rel(2), b.z0 + fH + 2, b.z1 - 2, "none", { "stroke-dasharray": "4 4", stroke: B.tanka });
+            panel(b, rel(2), 1 - rel(2), b.z0 + fH + 2, b.z1 - nR - 2, "none", { "stroke-dasharray": "4 4", stroke: B.tanka });
             ruc(b, .3, b.z0 + fH - 5, .7, b.z0 + fH - 5);
             return;
         }

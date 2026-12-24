@@ -3,6 +3,7 @@
 
 import { spoji, najblize } from "./merenje.js";
 import { klizacFioke } from "./obracun.js";
+import { oznaciHvat, povisenje } from "./hvat.js";
 export const STANDARD = {
     donjiVisina: 76.2, donjiDubina: 56, nogice: 10, radnaDebljina: 3.8,
     gornjiVisina: 72, gornjiDubina: 30, razmak: 60,         // gornji: dubina korpusa 300 mm + front          // razmak radna ploča → gornji elementi
@@ -39,7 +40,8 @@ export const dodatneNiseStuba = () => ["kompaktna", "kafa", "grejna"].filter(k =
 export function postaviMere(o = {}) {
     NISE = o.nise || {};
     STANDARD.zavrsnaMaska = ["cela", "donji"].includes(o.zavrsnaMaska) ? o.zavrsnaMaska : "obe";   // završna maska na kraju kuhinje (izbor korisnika 21.12.): obe (donja + viseća) / cela (od poda do vrha) / donji (samo donja)
-    const radna = ogranici(o.radnaVisina, 80, 100, ERGONOMIJA.radnaVisina);     // standard 850 mm; prema pločicama 800–1000 mm
+    STANDARD.povisenje = povisenje(o);                                          // gola: lajsna prelazi preko mašine i rerne → korpusi viši za visinu lajsne
+    const radna = ogranici(o.radnaVisina, 80, 100, ERGONOMIJA.radnaVisina) + STANDARD.povisenje;     // standard 850 mm; prema pločicama 800–1000 mm
     STANDARD.donjiVisina = Math.round((radna - STANDARD.nogice - STANDARD.radnaDebljina) * 10) / 10;   // korpus = radna visina − sokla − ploča
     STANDARD.razmak = ogranici(o.razmak, 30, 100, ERGONOMIJA.razmak);         // standard 600 mm = visina pločica (izmerene pločice: tačno, 300–1000 mm)
     STANDARD.radnaSirina = ogranici(o.radnaSirina, 58, 120, 60);              // radna ploča 600 mm, osim ako nije upisano drugačije
@@ -825,6 +827,7 @@ function zavrsi(zidovi, o, rucno) {
         zakosiGornje(z, o, imaBoks(z));
     }
     dodajVertFioku(zidovi, o);                                         // vertikalna fioka na radnoj ploči (uz visokar ili samostalno)
+    oznaciHvat(zidovi, o);                                               // „Ručice“: način otvaranja po elementu
     const porukeZona = [...primeniZone(zidovi, o), ...zidovi.flatMap(z => z.porukeKosine || [])];
     const sve = zidovi.flatMap(z => z.donjiRed), gornjiSvi = zidovi.flatMap(z => z.gornjiRed);
     return {
