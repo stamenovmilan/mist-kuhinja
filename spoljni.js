@@ -208,7 +208,7 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     const sud = opc.sudopera === "ne" ? 0 : opc.sudopera === "da" ? 1 : ((okov.get("Silikon sanitarni") || {}).kol > 0 ? 1 : 0);   // automatski: kad je sudopera prepoznata u modelu
     postavi("Sudopera", sud);
     if (opc.popupSuko) postavi("Pop up šuko utičnica", 1);
-    if (opc.kanta) postavi("Kanta za đubre", 1);                                            // ugradna kanta za đubre (izbor korisnika)
+    if (opc.kanta === true || opc.kanta === "auto" && (sud || (okov.get("Silikon sanitarni") || {}).kol > 0)) postavi("Kanta za đubre", 1);                                            // ugradna kanta za đubre (izbor korisnika)
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
     for (const x of o.dodatniOkov || []) { if (!x || !x.artikal || !(Number(x.kol) > 0)) continue; const r = okov.get(x.artikal) || { artikal: x.artikal, kol: 0, jed: x.jed || "kom" }; r.kol += Number(x.kol); r.rucno = true; okov.set(x.artikal, r); }
     for (const [art, r] of okov) { const c = cene[art] ?? (/^Amortizer \d+N$/.test(art) ? cene["Amortizer"] : undefined); if (c == null) { nemaCene.push(art); continue; } if (c === 0 && BEZ_CENE.has(art)) nemaCene.push(art); if (r.kol > 0) st.push({ grupa: "Okov", naziv: ((o.naziviArtikala || {})[art] || art) + (r.dodatak || ""), artikal: art, kol: r.kol, jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!r.rucno }); }

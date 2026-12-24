@@ -120,7 +120,7 @@ function okovOsnovni(e) {
         L[L.length - 1].naziv += " " + Math.round(Number(e.sirina) || 0) + " cm"; // širina žičanog elementa
     }
     if (e.hasSink) { dodaj("sudopera", k); dodaj("silikon", k); }
-    if (e.kanta) dodaj("kanta", k); // ugradna kanta je izbor, ne ide automatski uz sudoperu
+    if (e.kanta) dodaj("kanta", k); // standard uz sudoperu (24.12.), može da se isključi u ⚙ Raspored
     // Gasni amortizeri: uvek u paru – 2 po klapni; front do 60 cm = 60 N, širi = 80 N.
     if (e.amortizer) {
         const klapni = Math.max(1, fr);
