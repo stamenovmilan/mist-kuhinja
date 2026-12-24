@@ -1196,3 +1196,6 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .kroj-dodata-dugmad { gap: 8px; flex-wrap: wrap; }
 .unos-ploce { display: flex; flex-direction: column; gap: 10px; }
 .unos-dugmad { gap: 8px; flex-wrap: wrap; justify-content: space-between; }
+
+.obloga-element { align-items: center; gap: 8px; margin: 8px 0; }
+.obloga-element > svg, .obloga-element > .ilu, .obloga-element > .ilu svg { flex: 0 0 64px; width: 64px; height: 44px; }
