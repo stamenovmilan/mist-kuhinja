@@ -927,6 +927,7 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .stavka-ponuda .avans-deo { margin-top: 2px; }
 .stavka-ostalo { justify-content: space-between; align-items: center; margin-top: 6px; gap: 8px; }
 .stavka-zbirna { border-color: var(--hrast); }
+.zbirna-stampa { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; } .zbirna-stampa h2 { margin: 6px 0 0; }
 .kroj-ok-red { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }   /* ✎ trake: Otkaži / U redu */
 .kroj-ok-red .kroj-ok { min-width: 120px; } .kroj-ok-red .kroj-ok:disabled { opacity: .45; }
 .cena-gore { flex: 0 0 auto; margin-left: auto; padding: 3px 10px; border-radius: 999px; border: 0; background: #17202E; color: #FFC629; font-weight: 700; font-size: .85rem; white-space: nowrap; font-variant-numeric: tabular-nums; }   /* cena gore desno, pored oblačića */

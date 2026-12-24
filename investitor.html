@@ -18,6 +18,8 @@ body { display: flex; flex-direction: column; height: 100dvh; }
 .inv-vrh img { height: 36px; border-radius: 10px; } .inv-vrh b { max-width: calc(58% - 62px); font-family: var(--naslov); font-size: 1.1rem; line-height: 1.15; overflow-wrap: anywhere; } .inv-vrh small { display: block; color: var(--mu); font: 400 .74rem var(--slova); }
 .inv-metar { flex: 0 0 auto; height: 14px; border-radius: 0; background: #FFC629; }
 #mesto { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; max-width: none; padding: 0; }
+.inv-izbor { flex: 0 0 auto; display: flex; gap: 8px; padding: 8px 12px; overflow-x: auto; background: var(--bg); }
+.inv-izbor button { flex: 0 0 auto; min-height: 44px; padding: 8px 16px; border-radius: 22px; font-weight: 600; white-space: nowrap; } .inv-izbor button[aria-pressed="true"] { background: #FFC629; color: #101B33; border-color: #FFC629; }
 #mesto.inv-ceka, #mesto.inv-greska { align-items: center; justify-content: center; padding: 24px; text-align: center; }
 </style>
 </head>

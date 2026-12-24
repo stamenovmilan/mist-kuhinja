@@ -66,7 +66,7 @@ export async function raspakuj(kod) {
 
 // stranica koju otvara investitor (investitor.html#k=…)
 async function otvori() {
-    const mesto = document.querySelector("#mesto"), kratak = (location.hash.match(/[#&]m=([a-z0-9]+)/) || [])[1]; let kod = (location.hash.match(/[#&]k=([\w-]+)/) || [])[1];
+    const mesto = document.querySelector("#mesto"), kratak = (location.hash.match(/[#&]m=([a-z0-9]+)/) || [])[1]; let kod = (location.hash.match(/[#&]k=([\w.-]+)/) || [])[1];
     const greska = t => { mesto.className = "inv-greska"; mesto.textContent = t; };
     if (kratak) {                                                           // kratak link: model stoji na maloj stranici projekta (linkovi.js) dok se projekat ne završi
         try { const r = await fetch(`/mist-3d/${kratak}/m.txt?v=${(location.hash.match(/[#&]v=([a-z0-9]+)/) || [])[1] || ""}`, { cache: "no-cache" }); if (r.status === 404) { greska("Ovaj link više nije aktivan. Zamolite majstora da vam pošalje nov."); return; } if (!r.ok) throw new Error(r.status); kod = (await r.text()).trim(); }
@@ -75,11 +75,16 @@ async function otvori() {
     if (!kod) { greska("Link nije ceo. Zamolite majstora da ga pošalje ponovo."); return; }
     if (typeof DecompressionStream === "undefined") { greska("Pregledač je zastareo. Otvorite link u novijem Chrome-u ili Safariju."); return; }
     try {
-        const { naslov, dan, podaci, opcije } = await raspakuj(kod);
+        const modeli = []; for (const k of kod.split(".")) modeli.push(await raspakuj(k)); const { naslov, dan } = modeli[0];   // zbirni link: modeli odvojeni tačkom
         if (!kratak && dan != null && Date.now() >= (dan + DANA_LINKA + 1) * DAN) { greska(`Link je istekao ${rokLinka(dan).toLocaleDateString("sr-RS")} Zamolite majstora da vam pošalje nov.`); return; }
-        const el = prikazKupca(podaci, opcije);
-        document.title = `${naslov} – 3D prikaz`; document.querySelector("#naslov").textContent = naslov; mesto.className = ""; mesto.replaceChildren(el);
-        const u = document.createElement("p"); u.className = "k3-uputstvo"; u.textContent = matchMedia("(pointer: coarse)").matches ? "Prevucite prstom: okretanje · dodirnite vrata: otvaranje · dva prsta: zum" : "Prevucite mišem: okretanje · klik na vrata: otvaranje · točkić: zum · desni taster: pomeranje"; el.append(u);
+        const uput = matchMedia("(pointer: coarse)").matches ? "Prevucite prstom: okretanje · dodirnite vrata: otvaranje · dva prsta: zum" : "Prevucite mišem: okretanje · klik na vrata: otvaranje · točkić: zum · desni taster: pomeranje";
+        const pokazi = m => { const el = prikazKupca(m.podaci, m.opcije), u = document.createElement("p"); u.className = "k3-uputstvo"; u.textContent = uput; el.append(u);   // sklonjen prikaz se sam gasi (kupac3d.js), pa se svaki put pravi nov
+            document.title = `${m.naslov} – 3D prikaz`; document.querySelector("#naslov").textContent = m.naslov; mesto.className = ""; mesto.replaceChildren(el); };
+        if (modeli.length > 1) {                                             // dugme za svaki projekat (kuhinja, garderober…)
+            const red = document.createElement("nav"); red.className = "inv-izbor"; red.setAttribute("aria-label", "Izbor nameštaja");
+            const dug = modeli.map((m, i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = m.naslov; b.onclick = () => { dug.forEach(q => q.setAttribute("aria-pressed", q === b)); pokazi(m); }; b.setAttribute("aria-pressed", i === 0); red.append(b); return b; }); mesto.before(red);
+        }
+        pokazi(modeli[0]);
     } catch (e) { console.error(e); greska("Link nije ispravan ili je oštećen pri slanju. Zamolite majstora da ga pošalje ponovo."); }
 }
 if (document.querySelector("#mesto[data-investitor]")) { addEventListener("hashchange", () => location.reload()); otvori(); }
