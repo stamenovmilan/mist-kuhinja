@@ -2,6 +2,7 @@
 // Delovi → ploče (m² po materijalu, sa otpadom), kant (m po kant traci), okov po pravilima prepoznavanja (kao obračun naplate).
 // delovi: [{ naziv, element, kol, duzina, sirina, debljina (cm), materijal, kant: { d1, d2, s1, s2 } }]
 import { OTPAD, zavrsiObracun, saDodatim, dodajDodatePloce, cenaTrake, pushKlizaci, BARSKI, sloziRadnu, opisSlozeneRadne } from "./obracun.js";
+import { deloviSlobodnih } from "./slobodan.js";
 import { OP, brojSarki, snaleCokle, okovMontaze, primeniLed, BEZ_CENE } from "./okov.js";
 
 // ---------- Pravila prepoznavanja okova po nazivu dela (⚙ Podešavanja → Pravila okova) ----------
@@ -111,19 +112,19 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
     for (const d of delovi) {
         const n = norm(d.naziv), el = norm(d.element), kol = d.kol, zica = /\bzic/.test(el), bezSarki = zica || /fiok|slepi|masin|^vf /.test(n);   // front fioke, slepi (fiksni), mašine, vertikalne fioke, žičani element: bez šarki
         const naDole = /front|vrata|klapn/.test(n) && !/fiok/.test(n) && /obara|obaraj|na ?dole|barsk|\bbar\b|\btv (vrata|front|klapn)|(vrata|front|klapna) tv\b/.test(n + " " + el.replace(/\btv\b|\bbar\b/g, ""));   // vrata koja se obaraju na dole: 2 barska amortizera
-        if (ima("front", n) && !/^slepi|rasponk|mask|lajsn|cokl/.test(n)) { if (/fiok/.test(n)) frontFioke = true; if (!(uFiokaru && /fiok/.test(n))) r.front += kol;   // fioke u fiokaru garderobera su iza vrata: bez ručica (hvat u razmaku)
+        if (ima("front", n) && !/^slepi|rasponk|mask|lajsn|cokl/.test(n)) { if (/fiok/.test(n)) frontFioke = true; if (!(uFiokaru && /fiok/.test(n) && !/vidljiv/.test(n) && !/po meri/.test(el))) r.front += kol;   // fioke u fiokaru garderobera su iza vrata: bez ručica (hvat u razmaku)
 
             if (!bezSarki) { const ns = naDole || /^klapna/.test(n) ? 2 : brojSarki(duz(d)); r[slepiEl.has(d.element || "") ? "slepe" : "sarke"] += ns * kol; } }   // vrata pored slepog fronta: šarke za slepi ugao
         if (!P.sink.iskljuceno && !sadrzi(n, P.sink.keyword) && sadrzi(d.element, P.sink.keyword)) sudopere.add(d.element);
         const dnoV = ima("wallBottom", n) || !P.wallBottom.iskljuceno && n === "dno" && viseci(d.element);
         if (dnoV) { const f = +P.wallBottom.factor || 0; r.s680 += f * kol; r.tipl += f * kol; r.nos += f * kol;
-            if (!/boks|iznad|bojler/.test(el) && !sadrzi(d.element, P.aspirator.keyword)) { const sl = (naziviEl.get(d.element || "") || []).find(x => /^slepi/.test(norm(x.naziv)));   // LED: tačna širina elementa, bez aspiratora i bez slepog dela
+            if (!/boks|iznad|bojler|po meri/.test(el) && !sadrzi(d.element, P.aspirator.keyword)) { const sl = (naziviEl.get(d.element || "") || []).find(x => /^slepi/.test(norm(x.naziv)));   // LED: tačna širina elementa, bez aspiratora i bez slepog dela
                 r.led += Math.max(0, duz(d) + 3.6 - (sl ? Math.min(sl.duzina, sl.sirina) - 2 : 0)) * kol; } }
         if (!P.aspirator.iskljuceno && (sadrzi(d.element, P.aspirator.keyword) || ima("aspirator", n))) asp = true;
         if (!P.drawer.iskljuceno && bocnicaFioke(n)) { const par = kol / (+P.drawer.divisor || 1); r.fioka += par; const m = klizac(d.duzina); kl[m] = (kl[m] || 0) + par; }
         if (ima("shelf", n) && !/^vf /.test(n) && !/ispod sipke/.test(n)) r.polica += kol;   // police vertikalne fioke i polica ispod šipke su fiksne (bez pinova)
         if (ima("sink", n) && !sadrzi(d.element, P.sink.keyword)) r.sil += kol;   // MiSt: sudopera po grupi (gore)
-        if (ima("bottom", n) && !/gornja podnica|fiokara/.test(n) && !/^garderober/.test(el) && (!/stub/.test(el) || /donji/.test(el))) r.nog += ((+P.bottom.legs || 0) + (slepiEl.has(d.element || "") && duz(d) > 60 ? OP.nogiceSrednje : 0)) * kol;   // slepi donji širi od 60 cm: + 2 srednje
+        if (ima("bottom", n) && !/gornja podnica|fiokara/.test(n) && !/^garderober/.test(el) && (!/stub/.test(el) || /donji/.test(el))) r.nog += ((+P.bottom.legs || 0) + (slepiEl.has(d.element || "") && duz(d) > 60 || /po meri/.test(el) && duz(d) > 90 ? OP.nogiceSrednje : 0)) * kol;   // slepi donji širi od 60 cm: + 2 srednje
         if (naDole) r.barski = (r.barski || 0) + OP.barski * kol;
         else if (/^klapna/.test(n)) { const a = d.duzina > OP.granicaAmort / 10 ? "am80" : "am60"; r[a] = (r[a] || 0) + OP.amortizer * kol; }   // klapna (boks): 2 gasna amortizera, širi od 60 cm = 80 N
         if (zica && ima("front", n)) r.zica += kol;
@@ -159,6 +160,12 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
     return out;
 }
 
+// ⬜ okov elemenata po meri u kuhinji i garderoberu: ista pravila kao za projekat iz SketchUp-a; push umesto ručica po izboru projekta
+export function okovSlobodnih(elementi, { push = false } = {}) {
+    if (!elementi.length) return []; const okov = new Map(okovIzDelova(deloviSlobodnih(elementi)).map(x => [x.artikal, x]));
+    if (push) { const fr = (okov.get("Ručica") || {}).kol || 0; okov.delete("Ručica"); okov.delete("Šraf za ručicu"); if (fr) okov.set("Push sistem za vrata", { artikal: "Push sistem za vrata", kol: fr, jed: "kom" }); pushKlizaci(okov); }
+    return [...okov.values()];
+}
 // ---------- Obračun projekta iz delova (isti oblik rezultata kao obracunaj, za ponudu i PDF-ove) ----------
 export function obracunSpoljni(delovi, baza, cene, o = {}) {
     const ogledala = (delovi || []).filter(jeOgledalo);

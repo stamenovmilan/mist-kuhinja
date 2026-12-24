@@ -1,3 +1,5 @@
+import { merilaSlobodnih } from "./slobodan.js";
+import { okovSlobodnih } from "./spoljni.js";
 import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 // Obračun kuhinje iz plana: ploče (m²), kant (m), okov, radna ploča, LED, izrada i montaža, prevoz.
 // Pravila korisnika: korpus W908 18 mm + PVC kant samo na vidnim ivicama (100 din/m); frontovi izabrani dezen + ABS (200 din/m);
@@ -254,6 +256,9 @@ export function obracunaj(plan, mat, cene, o = {}) {
         oblogaM2 += (b - a) * STANDARD.razmak / 10000; dekoKant += ((b - a) + 2 * n * STANDARD.razmak) / 100;
     }
     const oz = {}; if (mat.oblogeZida && o.oblogaKuhinje) try { Object.assign(oz, merilaObloge(o.oblogaKuhinje(plan, mat))); } catch (e) { console.error(e); }   // 🧱 obloge zida (24.12.)
+    let slob = []; if (mat.slobodni && o.slobodniKuhinje) try { slob = o.slobodniKuhinje(plan, mat); } catch (e) { console.error(e); }   // ⬜ elementi po meri
+    { const q = merilaSlobodnih(slob), v = (k, s) => (q[k] || {})[s] || 0; korpusM2 += v("korpus", "m2"); ledjaM2 += v("hdf", "m2"); frontDonjiM2 += v("front", "m2"); if (q.frontGornji) frontGornjiM2 += q.frontGornji.m2; dekoM2 += v("cokla", "m2");
+        korpusKant += v("korpus", "pvc"); frontKant += v("front", "abs") + v("frontGornji", "abs"); dekoKant += v("cokla", "pvc") + v("cokla", "abs"); }
     // ploče izbačene iz liste (🗑) i ploče u drugom dezenu (🎨 samo taj deo): m² po materijalu modela (kuhinja, 21.12.)
     const pd = o.plocaDelta || {}, nn = v => Math.max(0, v);
     for (const [k, v] of Object.entries(pd)) { if (k === "dodatno" || !v) continue;
@@ -312,7 +317,8 @@ export function obracunaj(plan, mat, cene, o = {}) {
     }
     {   // montaža i učvršćivanje (vinkle, montaž kit, maske, radna ploča, T lajsna) iz svih delova modela; kabal za LED
         const l = []; if (o.deloviKuhinje) try { l.push(...okovMontaze(o.deloviKuhinje(plan, mat))); } catch (e) { console.error(e); }
-        for (const x of l) if (x.kol > 0) { const r = okov.get(x.artikal) || { naziv: x.naziv, kol: 0, jed: x.jed }; r.kol += x.kol; okov.set(x.artikal, r); }
+        l.push(...okovSlobodnih(slob, { push: o.rucice === false }).filter(x => x.artikal !== "Šnale za coklu"));   // šnale su već izbrojane gore, iz krojne liste
+        for (const x of l) if (x.kol > 0) { const r = okov.get(x.artikal) || { naziv: x.naziv || x.artikal, kol: 0, jed: x.jed }; r.kol += x.kol; okov.set(x.artikal, r); }
     }
     const ledOpis = primeniLed(okov, o);                              // kabal, napajanje (W), boja i upravljanje
     // ručne izmene okova u projektu (🔩 Okov u koraku 6): ispravljena količina automatskog artikla (0 = bez njega) i dodatni artikli iz cenovnika

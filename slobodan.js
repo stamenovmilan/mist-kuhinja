@@ -1,0 +1,73 @@
+// ⬜ Element po meri (24.12.): upišu se širina, visina i dubina, broj polica, vrata i fioka, a ploče i frontovi nastaju po postojećim pravilima. Isto za sve vrste projekata.
+// p.slobodni = [{ id, sirina, visina, dubina, police, vrata, fioke, visi, zid, x, zOd }] (cm). Visina i dubina su ukupne (sa coklom / leđima i frontom). Koordinate: x duž zida, y od zida, z od poda.
+import { KANTOVI, kantStrane, merePloce } from "./model3d.js";
+import { kutijaFioke, visinaStraniceFioke, visineFrontovaFioka, KONSTR } from "./obracun.js";
+import { G } from "./garderober.js";
+const r2 = v => Math.round(v * 100) / 100, svi4 = k => ({ d1: k, d2: k, s1: k, s2: k });
+export const SLOBODAN_PODRAZ = { police: 1, vrata: 0, fioke: 0, visi: false, zOd: 145 };
+const FUGA = 0.3, COKLA = 10, NAJ = 279, KLIZACI_CM = [55, 50, 45, 40, 35, 30, 25];
+export const klizacZa = dub => KLIZACI_CM.find(m => m <= dub - 1) || 0;   // najduži klizač, iza ostaje bar 10 mm
+// kutija jedne fioke (4 stranice i dno) iza fronta: xa–xb svetli otvor korpusa, yP prednja ivica kutije, z donja ivica stranica; put(naziv, mat, box, strane kanta, oznaka)
+export function kutijaUOtvoru(put, br, xa, xb, yP, z, vis, kl) {
+    const D = G.D, sir = xb - xa - 2.6, xc = (xa + xb) / 2, yc = yP - kl / 2, xk = xa + 1.3, kf = kutijaFioke(br, sir, kl, vis), aPZ = kf.delovi[0][1], aB = kf.delovi[1][1], [nDna, aD, bD] = kf.dno, k = ["+z"];
+    for (const y of [yP - D, yP - kl]) put(`fioka ${br} – prednja/zadnja`, "korpus", [xc - aPZ / 2, xc + aPZ / 2, y, y + D, z, z + vis], k, br);
+    for (const x of [xk, xk + sir - D]) put(`fioka ${br} – bočna`, "korpus", [x, x + D, yc - aB / 2, yc + aB / 2, z, z + vis], k, br);
+    const zd = KONSTR.dnoFioke === "utor" ? z + KONSTR.utorOd : z - G.LES;
+    put(nDna, "hdf", [xc - aD / 2, xc + aD / 2, yc - bD / 2, yc + bD / 2, zd, zd + G.LES], null, br);
+}
+export const nazivSlobodnog = s => `${s.visi ? "Viseći element" : "Element"} po meri ${Math.round(s.sirina * 10)}×${Math.round(s.visina * 10)}`;
+export function slobodanElement(s, rb = 0, { gornji = false } = {}) {
+    s = { ...SLOBODAN_PODRAZ, ...s };
+    const D = G.D, L = [], poruke = [], W = Number(s.sirina), nv = Math.min(6, Math.round(Number(s.vrata) || 0)), nf = Math.min(10, Math.round(Number(s.fioke) || 0)), np = Math.min(12, Math.round(Number(s.police) || 0)), ima = nv + nf > 0;
+    const z0 = s.visi ? Number(s.zOd) || 0 : COKLA, H = s.visi ? Number(s.visina) : Number(s.visina) - COKLA, Dub = Number(s.dubina) - G.LES - (ima ? D : 0), y0 = G.LES, yF = y0 + Dub, vrh = z0 + H, sa = KONSTR.korpus === "saStrane" || s.visi, front = s.visi && gornji ? "frontGornji" : "front";
+    const put = (naziv, mat, b, strane, fioka) => { const box = b.map(r2); L.push({ naziv, mat, box, kant: Array.isArray(strane) ? kantStrane(box, naziv, strane, KANTOVI.pvc) : { ...(strane || {}) }, ...(fioka ? { fioka: String(fioka) } : {}) }); };
+    const el = { naziv: nazivSlobodnog(s) + (rb ? ` (${rb})` : ""), zid: s.zid, x: Number(s.x) || 0, sirina: W, delovi: L, slobodan: { id: s.id, poruke, greska: false } }, ne = m => { poruke.push(m); el.slobodan.greska = true; };   // greska: tako ne može da se napravi
+    if (!(W >= 15 && H >= 15 && Dub >= 10)) { ne("Element je premali: najmanje 150 mm širine, " + (s.visi ? "150" : "250") + " mm visine i oko 120 mm dubine."); return el; }
+    if (H > NAJ || W > NAJ) ne("Element je veći od table (2800 mm). Podeli ga na dva elementa.");
+    // korpus
+    const pa = sa ? D : 0, pb = sa ? W - D : W, kv = sa ? ["+y"] : ["+y", "-x", "+x"];
+    put(s.visi ? "dno" : "podnica", "korpus", [pa, pb, y0, yF, z0, z0 + D], kv); put(s.visi ? "vrh" : "plafon", "korpus", [pa, pb, y0, yF, vrh - D, vrh], kv);
+    for (const x of [0, W - D]) put("bočna", "korpus", [x, x + D, y0, yF, sa ? z0 : z0 + D, sa ? vrh : vrh - D], s.visi ? ["+y", "-z", "+z"] : ["+y"]);
+    const lm = KONSTR.lesonitManji; put("leđa", "hdf", [lm, W - lm, 0, G.LES, z0 + lm, vrh - lm], null);
+    if (!s.visi) put("cokla", "front", [0, W, yF - G.coklaUvucena - D, yF - G.coklaUvucena, 0, COKLA], { d1: KANTOVI.abs, d2: KANTOVI.abs });
+    // srednje vertikale: tri i više vrata (šarke moraju imati na šta), ili element širi od 1000 mm
+    const gr = [0]; if (nv > 2) for (let i = 2; i < nv; i += 2) gr.push(i * W / nv); else if (W > 100) gr.push(W / 2); gr.push(W);
+    const kol = gr.slice(0, -1).map((a, i) => ({ a, b: gr[i + 1], xa: i ? a + D / 2 : D, xb: i < gr.length - 2 ? gr[i + 1] - D / 2 : W - D }));
+    // fioke su dole; same fioke do 900 mm visine dele ceo element kao fiokar u kuhinji, inače su frontovi 180 mm kao u garderoberu
+    const poKol = nf >= kol.length ? kol.map((_, i) => Math.floor(nf / kol.length) + (i < nf % kol.length ? 1 : 0)) : null, stub = poKol || [nf], red = Math.max(...stub), sve = nf > 0 && !nv && H <= 90, kl = klizacZa(Dub);
+    let hs = nf ? sve ? H : red * (G.fiokaFront + FUGA) : 0;
+    if (nf && !kl) ne("Za fioke treba najmanje 285 mm dubine.");
+    if (nf && !sve && H - hs < 20) ne(`${nf} fioka ne staje: iznad fioka mora ostati bar 200 mm.`);
+    const moze = nf && kl && (sve || H - hs >= 20); if (!moze) hs = 0;
+    const deliFioke = nf && !poKol && kol.length > 1;                          // manje fioka nego delova: fioke preko cele širine
+    if (deliFioke) poruke.push("Fioke idu preko cele širine elementa. Za uže fioke izaberi bar " + kol.length + ".");
+    if (deliFioke && W > 120) ne("Fioka je šira od 1200 mm.");
+    let br = 0; const zi = z0 + (moze && !sve ? hs + D / 2 : D);                   // odavde počinje deo sa policama
+    if (moze) {
+        if (!sve) put("pregrada iznad fioka", "korpus", [D, W - D, y0, yF, z0 + hs - D / 2, z0 + hs + D / 2], ["+y"]);
+        stub.forEach((n, i) => { const c = poKol ? kol[i] : { a: 0, b: W, xa: D, xb: W - D }; let v = sve ? visineFrontovaFioka({ drawerCount: n, visina: H, jednakeFioke: n > 4 }) : Array(n).fill(hs / n - FUGA), zg = z0 + hs;
+            if (v[v.length - 1] < 12) v = visineFrontovaFioka({ drawerCount: n, visina: H, jednakeFioke: true }); if (Math.min(...v) < 9) ne("Fioke su preniske: smanji broj fioka ili povećaj visinu.");
+            v.forEach((hf, j) => { br++; const dno = zg - FUGA / 2 - hf, zk = j === n - 1 ? z0 + D + 1 + G.LES : dno + 2 - FUGA / 2;
+                put("front fioke", front, [c.a + FUGA / 2, c.b - FUGA / 2, yF, yF + D, dno, dno + hf], svi4(KANTOVI.abs), br); kutijaUOtvoru(put, br, c.xa, c.xb, yF, zk, visinaStraniceFioke(hf), kl); zg = dno - FUGA / 2; }); });
+    }
+    if (kol.length > 1 && !(sve && deliFioke)) { const od = !moze || poKol ? z0 + D : zi, delovi = moze && poKol && !sve ? [[z0 + D, z0 + hs - D / 2], [zi, vrh - D]] : [[od, vrh - D]]; for (const c of kol.slice(1)) for (const [a, b] of delovi) if (b - a > 1) put("srednja vertikala", "korpus", [c.a - D / 2, c.a + D / 2, y0, yF, a, b], ["+y"]); }
+    if (!sve) for (const c of kol) { const Hi = vrh - D - zi, sv = (Hi - np * D) / (np + 1); if (np && sv < 8) { if (c === kol[0]) ne(`${np} polica ne staje u visinu elementa.`); continue; } for (let i = 0; i < np; i++) { const z = zi + (i + 1) * sv + i * D; put("polica", "korpus", [c.xa + 0.05, c.xb - 0.05, y0, yF - G.policaUvucena, z, z + D], ["+y"]); } }
+    else if (np && nf) poruke.push("Element je do vrha sa fiokama, pa police nemaju mesta.");
+    if (nv) { const w = W / nv, zv = z0 + hs; if (w > 60.05) poruke.push(`Vrata su široka ${Math.round((w - FUGA) * 10)} mm. Bolje je najviše 600 mm, dodaj još jedna vrata.`); if (w < 15) ne("Vrata su preuska: smanji broj vrata."); for (let i = 0; i < nv; i++) put("vrata", front, [i * w + FUGA / 2, (i + 1) * w - FUGA / 2, yF, yF + D, zv + FUGA / 2, vrh - FUGA / 2], svi4(KANTOVI.abs)); }
+    return el;
+}
+export const napraviSlobodne = (lista, zidovi, opc) => (lista || []).map((s, i) => slobodanElement({ ...s, zid: zidovi.some(z => z.kljuc === s.zid) ? s.zid : (zidovi[0] || {}).kljuc }, i + 1, opc));
+// prvo slobodno mesto na zidu za element (zauzeto: iz zauzetoNaZidu); kad nema mesta, ide iza poslednjeg i dobija se staje: false
+export function mestoNaZidu(s, zauzeto = [], duzina = 0) {
+    const a = s.visi ? Number(s.zOd) || 0 : 0, b = s.visi ? a + Number(s.visina) : Number(s.visina), l = zauzeto.filter(q => q.z0 < b - 0.1 && q.z1 > a + 0.1).sort((p, q) => p.x0 - q.x0); let x = 0;
+    for (const q of l) { if (q.x0 - x >= s.sirina - 0.05) break; x = Math.max(x, q.x1); }
+    return { x: r2(x), staje: x + Number(s.sirina) <= duzina + 0.1 };
+}
+// m² i metri kanta po materijalu (za kuhinju, gde se ploče računaju iz rasporeda)
+export function merilaSlobodnih(elementi) {
+    const o = {}; for (const e of elementi) for (const d of e.delovi) { const q = [...merePloce(d)].sort((a, b) => b - a), k = d.naziv === "cokla" ? "cokla" : d.mat, r = o[k] = o[k] || { m2: 0, pvc: 0, abs: 0 }; r.m2 += q[0] * q[1] / 10000;
+        for (const [s, v] of Object.entries(d.kant || {})) if (v) r[/ABS/i.test(v) ? "abs" : "pvc"] += (s[0] === "d" ? q[0] : q[1]) / 100; }
+    return o;
+}
+// delovi u obliku projekta iz SketchUp-a: okov se broji istim pravilima (okovIzDelova)
+export const deloviSlobodnih = elementi => elementi.flatMap(e => e.delovi.map(d => { const q = [...merePloce(d)].sort((a, b) => b - a); return { naziv: d.naziv, element: e.naziv, kol: 1, duzina: q[0], sirina: q[1], debljina: q[2], materijal: d.mat, kant: {} }; }));

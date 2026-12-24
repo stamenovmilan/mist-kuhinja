@@ -42,7 +42,7 @@ export function zauzetoNaZidu(elementi, zidovi, { razmakRadne = 0 } = {}) {
     for (const el of elementi) { if (jeOblogaEl(el)) continue; const z = poZ.get(el.zid) || zidovi[0]; if (!z) continue; const ex = Number(el.x) || 0;
         const l = (el.delovi || []).filter(d => d.box).map(d => ({ b: d.box, radna: d.mat === "radna" })); if (!l.length) continue;
         const u = b => { const t = [[b[0], b[2]], [b[1], b[3]]].map(([x, y]) => [z.pocetak[0] + z.pravac[0] * (ex + x) + z.normala[0] * y, z.pocetak[1] + z.pravac[1] * (ex + x) + z.normala[1] * y]); return [Math.min(t[0][0], t[1][0]), Math.max(t[0][0], t[1][0]), Math.min(t[0][1], t[1][1]), Math.max(t[0][1], t[1][1]), b[4], b[5]]; };
-        if (el.kljuc) kutije.push({ k: u([0, 1, 2, 3, 4, 5].map(i => (i % 2 ? Math.max : Math.min)(...l.map(q => q.b[i])))) });
+        if (el.kljuc || el.slobodan) kutije.push({ k: u([0, 1, 2, 3, 4, 5].map(i => (i % 2 ? Math.max : Math.min)(...l.map(q => q.b[i])))) });
         else kutije.push(...l.map(q => ({ k: u(q.b), radna: q.radna }))); }
     const naZid = (z, k) => { const t = [[k[0], k[2]], [k[1], k[3]]].map(([x, y]) => { const a = x - z.pocetak[0], b = y - z.pocetak[1]; return [a * z.pravac[0] + b * z.pravac[1], a * z.normala[0] + b * z.normala[1]]; }); return { x0: Math.min(t[0][0], t[1][0]), x1: Math.max(t[0][0], t[1][0]), y0: Math.min(t[0][1], t[1][1]), y1: Math.max(t[0][1], t[1][1]), z0: k[4], z1: k[5] }; };
     return Object.fromEntries(zidovi.map(z => [z.kljuc, kutije.flatMap(q => { const r = naZid(z, q.k); if (r.y0 > 15 || r.y1 < 0.5) return []; return [r, ...(q.radna && razmakRadne > 0 ? [{ ...r, z0: r.z1, z1: r.z1 + razmakRadne }] : [])]; })]));   // iznad radne ploče: pločice ili kuhinjska obloga (ostaje kako jeste)
