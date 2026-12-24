@@ -897,6 +897,10 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .okov-zbir b { color: var(--zlato); }
 .okov-dodaj { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
 .okov-dodaj-red { display: flex; gap: 6px; }
+.okov-predlozi { scroll-margin-bottom: 110px; display: flex; flex-direction: column; gap: 4px; }
+.okov-predlog, body.tamno .okov-predlog { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; padding: 8px 14px; border-radius: 8px; background: #1B1B1D; color: #fff; border: 1px solid #45484F; font-weight: 600; text-align: left; }
+.okov-predlog small { flex: 0 0 auto; color: #FFC629; font-weight: 700; }
+.okov-izabran { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 14px; border: 1.5px solid #FFC629; border-radius: 8px; }
 .okov-trazi { flex: 1; min-width: 0; min-height: 40px; } .okov-kol { width: 5em; text-align: center; }
 @container (max-width: 460px) {
   .okov-red { grid-template-columns: 1fr auto; row-gap: 4px; }
@@ -1149,6 +1153,11 @@ body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejne
 body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu).ima-dezen rect[rx="1.5"][fill="#3a3530"] { stroke: #17202E; stroke-width: .6; }
 body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu).ima-dezen .otvaranje { stroke: #0B1C45; }
 body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) .sarka { display: inline; stroke: #FFC629; } body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu).ima-dezen .sarka { stroke: #B36B00; } body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu).crtez-garderobera .sarka { stroke: #FFC629; }
+/* boja linija prema dezenu ispod njih (klase dodaje linije.js) */
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) .na-tamnom { stroke: #FFFFFF !important; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) .na-svetlom { stroke: #101B33 !important; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) .sarka.na-tamnom { stroke: #FFC629 !important; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) .sarka.na-svetlom { stroke: #8A4B00 !important; }
 /* mali crteži pitanja i ploče: bele linije na plavom umesto bele pločice */
 body.tamno svg.ilu, body.tamno .korpus-plocica svg.slicica-korpusa { filter: grayscale(1) invert(1) brightness(1.25); mix-blend-mode: screen; }
 body.tamno :is(.aktivan, .izabran, .glavno) > svg.ilu, body.tamno :is(.aktivan, .izabran, .glavno) svg.slicica-korpusa { filter: grayscale(1); mix-blend-mode: multiply; }

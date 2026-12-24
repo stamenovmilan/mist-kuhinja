@@ -22,6 +22,7 @@ import { modelKuhinje as modelKuhinjeT, krojnaLista as krojnaListaT, deloviZaMon
 import { tablePoMaterijalu, opisTable, postaviMinVisak, postaviSecenje, opisNeStaje, stajeNaTablu, kljucPodele, primeniPodelu, prepolovi } from "./tabla.js";
 import { trakeDezena, nazivDezena, osaGoda, merePloce } from "./model3d.js";
 import { postaviOpsta, OPSTA_PRAVILA, GRUPE_OPSTIH, OP, LED_BOJE, LED_UPRAVLJANJE, ledIzbor } from "./okov.js";
+import { malaSlika, oznaciLinije, pratiCrteze } from "./linije.js";
 import { pregled3d, podaciModela, podaciSkice, mm1, stablo, linijeOtvaranja } from "./pregled3d.js";
 // padajući izbor / polje sa sličicom koja prati izabranu vrednost (sličica desno od pitanja, ne gura tekst)
 const iluMesto = (kljuc, v, opts) => { const el = h("span", { class: "ilu-mesto" }, ilu(kljuc, v, opts)); el.osvezi = nv => el.replaceChildren(...bez(ilu(kljuc, nv, opts))); return el.firstChild ? el : null; };
@@ -33,7 +34,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => primiMeru(Number(mm));
 
-const VERZIJA = "2.9.2";
+const VERZIJA = "2.9.3";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -3070,8 +3071,7 @@ function oblacicPloceModela(x, el, model) {
 // lista ploča po dezenu sa kantom; izmeni(kljuc, {kant, kantovi}) čuva izmenu (null = vrati kako je u modelu); istakni(kljucKorpusa | null) obeležava korpus na glavnom nacrtu
 // ---------- 3D pregled elemenata (pregled3d.js): izabrani element ceo, ostali providni ----------
 const bojeDezena = new Map();
-// mala slika dezena iz aplikacije (slike koje su već u aplikaciji ostaju kakve su)
-const malaSlika = u => /dezeni-uzorci/.test(u) ? u : "podaci/dezeni-mini/" + String(u).split("?")[0].split("/").pop();
+pratiCrteze();                                                          // linije na crtežima: tamne na svetlom, svetle na tamnom dezenu
 // prosečna boja dezena (iz male slike); null dok se slika ne učita
 async function bojaDezena(dz) {
     const izv = dz && (dz.img || dz.slika), url = izv && malaSlika(izv); if (!url) return null;
@@ -5693,7 +5693,7 @@ function karticaSkice3d(p) {
         const svg = crtajSkicu3d(p, vrsta); if (!svg) return null;
         dezeni().then(async b => { const iz = izvor3dSkice(p, b.dezeni), po = new Map();   // ploča bez dezena je plava, sa dezenom u boji dezena
             for (const x of iz.podaci.ploce) { if (po.has(x.src.k) || !x.deo || cekaDezen(p, x)) continue; const dz = iz.dezenZa(x); if (dz) po.set(x.src.k, await bojaDezena(dz) || "#cfc4b2"); }
-            for (const l of svg.mistLica) if (po.has(l.x.k)) l.el.setAttribute("fill", po.get(l.x.k)); if (po.size) svg.classList.add("ima-dezen"); });
+            for (const l of svg.mistLica) if (po.has(l.x.k)) l.el.setAttribute("fill", po.get(l.x.k)); if (po.size) { svg.classList.add("ima-dezen"); oznaciLinije(svg); } });
         const kont = h("figure", { class: "skica-fig skica-kontejner skica-3d-fig" }, svg, h("figcaption", { class: "sitno" }, POGLEDI_3D[vrsta].naziv));
         skice3dNaEkranu.push({ svg, kont, vrsta });
         let ceka = false;
@@ -7395,11 +7395,18 @@ function karticaOkova(p, co, posle) {
         co.okovIzmene = co.okovIzmene || {}; co.dodatniOkov = co.dodatniOkov || [];
         const okov = zadnji.stavke.filter(x => x.grupa === "Okov");
         // pregledna lista: naziv, cena × količina = iznos; količina dugmićima − / + ili upisom; novi artikal se traži kucanjem
-        const art = Object.keys(c.cene).sort((a, b) => a.localeCompare(b, "sr")), ime = a => c.nazivi[a] || a, dl = h("datalist", { id: "okov-artikli" }, ...art.map(a => h("option", { value: ime(a) })));
-        const trazi = h("input", { type: "text", list: "okov-artikli", placeholder: "🔍 kucaj naziv artikla (šarka, kanta, LED…)", class: "okov-trazi" }), kol = h("input", { type: "number", inputmode: "decimal", value: 1, min: 0, class: "okov-kol" });
+        const art = Object.keys(c.cene).sort((a, b) => a.localeCompare(b, "sr")), ime = a => c.nazivi[a] || a;
+        const trazi = h("input", { type: "text", autocomplete: "off", placeholder: "🔍 kucaj naziv artikla (šarka, kanta, LED…)", class: "okov-trazi" }), kol = h("input", { type: "number", inputmode: "decimal", value: 1, min: 0, class: "okov-kol", "aria-label": "Količina" });
+        // predlozi ispod polja (svoji, ne iz pregledača: tamo klik ne radi svuda): klik upisuje pun naziv i bira artikal, pa se vidi cena pre „Dodaj“ (traženo 24.12.)
+        const predlozi = h("div", { class: "okov-predlozi" }), svedi = s => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "dj"), zbij = s => svedi(s).replace(/[^a-z0-9]/g, ""); let izabran = null;
+        const nadji = () => { const t = trazi.value.trim(), rec = svedi(t).split(/\s+/).map(zbij).filter(Boolean); if (!rec.length) return []; const u = art.filter(a => { const n = zbij(ime(a)) + "|" + zbij(a); return rec.every(r => n.includes(r)); }), z = zbij(t); return u.sort((a, b) => zbij(ime(b)).startsWith(z) - zbij(ime(a)).startsWith(z)); };
+        const pokaziCenu = () => { const v = c.cene[izabran], n = Number(kol.value) || 1; predlozi.replaceChildren(h("div", { class: "okov-izabran" }, h("b", {}, "✓ " + ime(izabran)), h("span", { class: v > 0 ? "" : "upozorenje" }, v > 0 ? `${din(v)}` + (n !== 1 ? ` × ${n} = ${din(v * n)}` : "") : "⚠ cena nije upisana u cenovniku"))); };
+        const izaberi = a => { izabran = a; trazi.value = ime(a); pokaziCenu(); };
+        const predlozeno = () => { izabran = null; const l = nadji(); predlozi.replaceChildren(...l.slice(0, 8).map(a => h("button", { type: "button", class: "okov-predlog", onclick: () => izaberi(a) }, h("span", {}, ime(a)), h("small", {}, c.cene[a] > 0 ? din(c.cene[a]) : "bez cene"))), ...(l.length > 8 ? [h("small", { class: "sitno" }, `još ${l.length - 8} – kucaj dalje`)] : trazi.value.trim() && !l.length ? [h("small", { class: "sitno" }, "Nema takvog artikla u cenovniku.")] : [])); };
+        trazi.oninput = () => { predlozeno(); predlozi.scrollIntoView({ block: "nearest" }); }; kol.oninput = () => { if (izabran) pokaziCenu(); };
         const postavi = async (x, v) => { v = Math.max(0, Math.round(v * 100) / 100); const d = co.dodatniOkov.find(y => y.artikal === x.artikal); if (d) d.kol = v; else co.okovIzmene[x.artikal] = v; await posle(); crtaj(); };
-        const dodaj = async () => { const t = trazi.value.trim().toLowerCase(), a = art.find(a => ime(a).toLowerCase() === t || a.toLowerCase() === t) || (t && art.filter(a => ime(a).toLowerCase().includes(t)).length === 1 ? art.find(a => ime(a).toLowerCase().includes(t)) : null);
-            if (!a) { poruka(t ? "Nema tačno takvog artikla – izaberi ga sa spiska koji se otvara dok kucaš." : "Upiši naziv artikla."); return; }
+        const dodaj = async () => { const t = trazi.value.trim().toLowerCase(), a = izabran || art.find(a => ime(a).toLowerCase() === t || a.toLowerCase() === t);
+            if (!a) { const l = nadji(); if (l.length === 1) return izaberi(l[0]); poruka(t ? "Klikni na artikal u spisku ispod polja." : "Upiši naziv artikla."); return; }   // jedan pogodak: prvo se izabere, da se vidi cena
             const n = Number(kol.value) || 1, d = co.dodatniOkov.find(y => y.artikal === a); if (d) d.kol += n; else co.dodatniOkov.push({ artikal: a, kol: n }); poruka(`＋ ${ime(a)} · ${n}`); await posle(); crtaj(); };
         trazi.onkeydown = e => { if (e.key === "Enter") dodaj(); };
         const zbir = okov.reduce((a, x) => a + (x.iznos || 0), 0);
@@ -7413,7 +7420,7 @@ function karticaOkova(p, co, posle) {
                 h("div", { class: "okov-iznos" }, din(x.iznos))))),
             h("div", { class: "okov-zbir" }, h("span", {}, `${okov.length} artikala`), h("b", {}, "Ukupno okov: " + din(zbir))),
             karticaLed(p, co, zadnji, async () => { await posle(); await crtaj(); }),
-            h("div", { class: "okov-dodaj" }, h("b", {}, "＋ Dodaj artikal"), h("div", { class: "okov-dodaj-red" }, trazi, kol, h("button", { class: "glavno", onclick: dodaj }, "Dodaj")), dl),
+            h("div", { class: "okov-dodaj" }, h("b", {}, "＋ Dodaj artikal"), h("div", { class: "okov-dodaj-red" }, trazi, kol, h("button", { class: "glavno", onclick: dodaj }, "Dodaj")), predlozi),
             h("button", { onclick: () => otvoriPravilaOkova(async () => { await posle(); crtaj(); }) }, "⚙ Pravila okova (za sve projekte)"),
             Object.keys(co.okovIzmene).length || co.dodatniOkov.length ? h("button", { onclick: () => { co.okovIzmene = {}; co.dodatniOkov = []; delete co.barskiPo; posle(); crtaj(); } }, "↺ Vrati automatski okov") : null,
             zadnji.nemaCene.length ? h("p", { class: "opis upozorenje" }, "Bez cene u cenovniku: " + zadnji.nemaCene.join(", ")) : null].filter(x => x != null));

@@ -1,3 +1,4 @@
+import { oznaciLinije } from "./linije.js";
 // PDF izveštaj za kupca i za montažu kuhinje: pravi se u telefonu (bez interneta i bez biblioteka).
 // Strane se crtaju na platnu (canvas: ćirilica i latinica č ć š ž đ rade), pa se kao JPEG slike spoje u PDF (A4).
 const A4 = { w: 1240, h: 1754 };          // 150 dpi
@@ -41,6 +42,7 @@ export async function svgUSliku(svgEl, sirina = 1080) {
     s.setAttribute("viewBox", vb.join(" "));
     s.setAttribute("xmlns", "http://www.w3.org/2000/svg"); s.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
     s.setAttribute("width", sirina); s.setAttribute("height", Math.round(sirina * vb[3] / vb[2]));
+    await oznaciLinije(s, { stampa: true }).catch(e => console.error(e));   // na tamnom dezenu bele linije; papir ostaje beo
     const kes = new Map();
     for (const im of s.querySelectorAll("image")) {
         const href = im.getAttribute("href") || im.getAttribute("xlink:href");

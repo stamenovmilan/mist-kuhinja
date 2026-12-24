@@ -2,6 +2,7 @@
 // Podaci su ploče u prostoru (cm): iz skice aplikacije po SketchUp modelu (tačke ploča iz modela) ili iz modela aplikacije (kuhinja, garderober).
 // Srednji (ili levi) taster miša i jedan prst: okretanje · točkić i dva prsta: zum · desni taster ili Shift: pomeranje · dupli klik: početak.
 // x desno, y unazad (od posmatrača), z gore.
+import { tamnaBoja } from "./linije.js";
 import { brojSarki } from "./okov.js";
 
 // mere u mm, sa jednom decimalom samo kad nije ceo broj (348,5)
@@ -205,6 +206,7 @@ function glx() {
 }
 const BOJE = { front: "#2F62BE", polica: "#24509F", ledja: "#1D4389", radna: "#3A6CC4", maska: "#2B59AE", korpus: "#24509F", ogledalo: "#bfd8e4", staklo: "#bfe0ea" };
 const bojaPloce = x => x.boja || BOJE[x.vrsta] || BOJE.korpus;
+const svetlaLin = x => !x.boja || tamnaBoja(x.boja);                       // svetle linije: tamni dezen ili plava ploča bez dezena
 const rgb = (h, a = 1) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).concat(a);
 const elem = (t, a = {}, ...d) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a)) if (v != null) { if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); } e.append(...d.filter(x => x != null)); return e; };
 const POCETAK = { yaw: 0.5, pitch: 0.36, zum: 1, px: 0, py: 0 };
@@ -286,7 +288,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
             gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
             gl.uniformMatrix4fv(lin.u("m"), false, M); gl.uniform2f(lin.u("v"), W / 2, H / 2); gl.uniform1f(lin.u("w"), w * dpr / 2); gl.uniform4fv(lin.u("c"), bj);
             for (const x of pls) gl.drawArrays(gl.TRIANGLES, x._l[0], x._l[1]); };
-        const ug = new Set(S.g.ploce), ost = S.g === sve ? [] : ploce.filter(x => !ug.has(x)), po = l => l.map(x => [x._v, x]), bj = al => x => rgb(bojaPloce(x), al), ist = S.istaknuta, ivicePo = (l, al, w) => { ivice(l.filter(x => !x.boja), rgb("#EAF1FF", al), w); ivice(l.filter(x => x.boja), rgb("#1B2A4A", al), w); };   // bez dezena: plava ploča i bele ivice; sa dezenom: boja dezena i tamne ivice
+        const ug = new Set(S.g.ploce), ost = S.g === sve ? [] : ploce.filter(x => !ug.has(x)), po = l => l.map(x => [x._v, x]), bj = al => x => rgb(bojaPloce(x), al), ist = S.istaknuta, ivicePo = (l, al, w) => { ivice(l.filter(svetlaLin), rgb("#FFFFFF", al), w); ivice(l.filter(x => !svetlaLin(x)), rgb("#101B33", al), w); };   // ivice: tamne na svetlom dezenu, svetle na tamnom i na plavoj ploči bez dezena
         if (ost.length && S.okolina === "sve") { strane(po(ost), x => [...rgb(bojaPloce(x)).slice(0, 3).map(v => v * 0.32 + 0.1), 1]); ivice(ost, rgb("#7FA3E6"), 1); }
         else if (ost.length && S.okolina === "providno") { gl.disable(gl.DEPTH_TEST); gl.depthMask(false); strane(po(ost), () => rgb("#b9b2a4", 0.035)); ivice(ost, tm ? rgb("#AEB9CB", 0.26) : rgb("#8f887b", 0.22), 1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); }
         const providni = S.g.ploce.filter(x => x !== ist && (ist && ug.has(ist) || !S.frontovi && x.vrsta === "front" || x.vrsta === "staklo")), puni = S.g.ploce.filter(x => x !== ist && !providni.includes(x));
@@ -298,7 +300,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
             for (const [s, t] of Object.entries(ist.kant || {})) if (t && ist._k[s]) strane([[ist._k[s], ist]], () => rgb(bojaKanta(t, ist)), -0.001);
         }
         const vid = l => l.filter(o => ug.has(o.x));
-        if (S.frontovi && !ist) ivice(vid(LIN.otvaranje), rgb("#A9C6FF", 0.95), 1);
+        if (S.frontovi && !ist) for (const sv of [true, false]) ivice(vid(LIN.otvaranje).filter(o => svetlaLin(o.x) === sv), rgb(sv ? "#FFFFFF" : "#101B33", 0.95), 1.2);
         if (!S.frontovi || ist) { gl.disable(gl.DEPTH_TEST); ivice(vid(LIN.sarke).filter(o => !ist || o.x === ist), rgb("#FFC629"), 1.3); gl.enable(gl.DEPTH_TEST); if (!ist) ivice(vid(LIN.otvaranje), rgb("#A9C6FF", 0.6), 1); }
         if (providni.length) { gl.depthMask(false); strane(po(providni), bj(ist ? 0.13 : 0.16)); ivice(providni, rgb("#C9DBFF", ist ? 0.42 : 0.6), 1); gl.depthMask(true); }
         const x = platno.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.drawImage(c, 0, 0, W, H, 0, 0, W, H); x.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -309,7 +311,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, k.W, k.H);
         const red = (l, alfa, linija) => {
             const s = l.flatMap(p => p._s.map(f => ({ f, p, z: f.reduce((a, q) => a + pl(q, k.d), 0) / f.length }))).sort((a, b) => b.z - a.z);
-            for (const { f, p } of s) { x.beginPath(); f.forEach((q, i) => { const [a, b] = k.P(q); if (i) x.lineTo(a, b); else x.moveTo(a, b); }); x.closePath(); x.globalAlpha = alfa(p); x.fillStyle = p === ist || ist && (S.isti || []).includes(p) ? "#87c8ff" : bojaPloce(p); x.fill(); x.globalAlpha = linija; x.strokeStyle = p.boja ? "#1B2A4A" : "#EAF1FF"; x.lineWidth = 0.9; x.stroke(); }
+            for (const { f, p } of s) { x.beginPath(); f.forEach((q, i) => { const [a, b] = k.P(q); if (i) x.lineTo(a, b); else x.moveTo(a, b); }); x.closePath(); x.globalAlpha = alfa(p); x.fillStyle = p === ist || ist && (S.isti || []).includes(p) ? "#87c8ff" : bojaPloce(p); x.fill(); x.globalAlpha = linija; x.strokeStyle = svetlaLin(p) ? "#FFFFFF" : "#101B33"; x.lineWidth = 0.9; x.stroke(); }
             x.globalAlpha = 1; };
         if (S.g !== sve && S.okolina !== "sakrij") red(ploce.filter(p => !ug.has(p)), () => S.okolina === "sve" ? 0.6 : 0.04, S.okolina === "sve" ? 0.5 : 0.2);
         red(S.g.ploce.filter(p => p !== ist), p => ist || !S.frontovi && p.vrsta === "front" ? 0.15 : 1, ist ? 0.45 : 1);
