@@ -6,7 +6,7 @@ import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
 import { merilaObloge, NAZIV_OZ } from "./obloga.js";
-import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, primeniLed, postaviNajRadnu, BEZ_CENE, golaArtikal } from "./okov.js";
+import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, primeniLed, postaviNajRadnu, BEZ_CENE, golaArtikal, samoBarski, spisakNabavke, dihtKom } from "./okov.js";
 import { STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, vfMere, plociceIzaZida } from "./plan.js";
 
 import { HVAT, mereGole, kutijaGole, aluBoja, spustFronta, visinaVrata, razmaciFioka, gornjeLajsne, sirinaKomada, ispodDna } from "./hvat.js";
@@ -341,6 +341,10 @@ export function obracunaj(plan, mat, cene, o = {}) {
         for (const x of l) if (x.kol > 0) { const r = okov.get(x.artikal) || { naziv: x.naziv || x.artikal, kol: 0, jed: x.jed }; r.kol += x.kol; okov.set(x.artikal, r); }
     }
     if (golaAlu) for (const [v, cm] of [["L", golaL], ["U", golaU]]) if (cm > 0) { const art = golaArtikal(v, golaAlu); okov.set(art, { naziv: art.replace(" (po m)", ""), kol: Math.ceil(cm - 1e-6) / 100, jed: "m" }); }
+    if ((plan.opcije || {}).popupSuko) okov.set("Pop up šuko utičnica", { naziv: "Pop-up šuko utičnica u radnoj ploči", kol: 1, jed: "kom" });
+    let dihtN = 0; if (o.deloviKuhinje) try { dihtN = dihtKom(o.deloviKuhinje(plan, mat)); } catch (e) { console.error(e); }
+    if (!dihtN && donjaDuz > 0) dihtN = Math.ceil((donjaDuz + 120) / 400);   // bez nacrta: dužina + dve strane od 60 cm
+    if (dihtN > 0) okov.set("Ugaona lajsna za radnu ploču 4m", { naziv: "Al diht lajsna za radnu ploču 4 m", kol: dihtN, jed: "kom" });
     const ledOpis = primeniLed(okov, o);                              // kabal, napajanje (W), boja i upravljanje
     // ručne izmene okova u projektu (🔩 Okov u koraku 6): ispravljena količina automatskog artikla (0 = bez njega) i dodatni artikli iz cenovnika
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
@@ -349,6 +353,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
         const r = okov.get(x.artikal) || { naziv: x.artikal, kol: 0, jed: x.jed || "kom" };
         r.kol += Number(x.kol); r.dodatno = true; okov.set(x.artikal, r);
     }
+    samoBarski(okov);
     const nemaCene = [];
     if (stakloM2 > 0) { const eur = Number(o.stakloEur) || 0;                 // cena po m² iz Podešavanja; dok nije upisana, stavka je u spisku „bez cene“
         if (eur > 0) dodaj("Ostali materijali", "Staklo i ogledala", stakloM2, "m²", eur * (Number(o.kurs) || 117.2), { opis: "Staklena vrata visećih: alu ram + staklo" });
@@ -359,8 +364,6 @@ export function obracunaj(plan, mat, cene, o = {}) {
         if (c == null) { nemaCene.push(art); continue; } if (c === 0 && BEZ_CENE.has(art)) nemaCene.push(art);
         if (r.kol > 0) st.push({ grupa: "Okov", naziv: ((o.naziviArtikala || {})[art] || r.naziv) + (r.dodatak || ""), artikal: art, kol: Math.round(r.kol * 100) / 100, jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!(r.rucno || r.dodatno) });
     }
-    if ((plan.opcije || {}).popupSuko) dodaj("Okov", "Pop-up šuko utičnica u radnoj ploči", 1, "kom", cene["Pop up šuko utičnica"] || 0);
-    if (donjaDuz > 0) dodaj("Okov", "Al diht lajsna za radnu ploču 4 m", Math.ceil(donjaDuz / 400), "kom", cene["Ugaona lajsna za radnu ploču 4m"] || 0);
 
     dodajDodatePloce(st, o);
     if (o.tableZa && o.krojnaKuhinje && !o.table) try { o = { ...o, table: o.tableZa(saDodatim(o.krojnaKuhinje(plan, mat), o, o.imeDezena), [...Object.values(mat), ...Object.values(mat.dz || {})].filter(x => x && x.s), {}, { podela: o.podela, uracunaj: !!o.uracunajVelike }) }; } catch (e) { console.error(e); }
@@ -404,7 +407,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
             + (g.some(x => x.bezAspiratora) ? " Ploča za kuvanje je ispod prozora – nema mesta za gornji aspirator (predlog: aspirator u ploči ili zidni pored prozora)." : "")); });
     plan.elementi.filter(e => e.aspirator && e.tip === "GORNJI").forEach(e => napomeneIzrade.push(`Gornji za aspirator ${Math.round(e.sirina * 10)}mm: otvor Ø130mm za crevo aspiratora F120 kroz policu i gornju horizontalu (iznad motora aspiratora).`));
     return { table: o.table || [],
-        ledOpis, stavke: st, nemaCene, uredjaji, napomeneIzrade,
+        ledOpis, stavke: st, nabavkaOkova: spisakNabavke(okov), nemaCene, uredjaji, napomeneIzrade,
         cokla: coklaM, lajsna: { m: Math.round(lajsnaM) / 100, komada: lajsnaKom }, povrsine: { korpusM2, frontDonjiM2, frontGornjiM2, ledjaM2, korpusKant, frontKant, dekoKant, radnaM, ledM: plan.elementi.reduce((a, e) => a + (e.led ? e.ledM * e.kol : 0), 0) },
         materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, ukupnoEur: kurs ? ukupno / kurs : null, uvecanje: uv * 100, fin,
         raspon: [Math.round(ukupno * 0.95 / 1000) * 1000, Math.round(ukupno * 1.15 / 1000) * 1000]

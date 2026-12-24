@@ -111,7 +111,7 @@ export async function pdfDokument({ naslov, podnaslov = "", logo = null, blokovi
             if (uk < A4.h - 2 * M - 200) mesto(uk);
         }
         if (b.naslov && b.slika) { const k = Math.min(sir / b.slika.width, (b.maxH || 600) / b.slika.height); mesto(90 + b.slika.height * k + 10); }   // naslov ostaje uz svoju sliku
-        if (b.naslov) { mesto(90); s.y += 14; fontN(30); s.g.fillStyle = BOJA.tinta; s.g.fillText(b.naslov, M, s.y + 30); s.y += 42; s.g.fillStyle = BOJA.linija; s.g.fillRect(M, s.y, sir, 2); s.y += 12; }
+        if (b.naslov) { mesto(b.uzTabelu ? 230 : 90); s.y += 14; fontN(30); s.g.fillStyle = BOJA.tinta; s.g.fillText(b.naslov, M, s.y + 30); s.y += 42; s.g.fillStyle = BOJA.linija; s.g.fillRect(M, s.y, sir, 2); s.y += 12; }
         if (b.meta) for (const [k, v] of b.meta) { if (v == null || v === "") continue; mesto(32); font(22, 700); s.g.fillStyle = "#333"; s.g.fillText(k + ":", M, s.y + 22); const w = s.g.measureText(k + ": ").width; font(22); s.g.fillText(String(v), M + w, s.y + 22); s.y += 32; }
         if (b.tekst) {
             if (b.okvir) {                                                 // tekst u okviru (napomena, komentar, podsetnik)
@@ -146,6 +146,12 @@ export async function pdfDokument({ naslov, podnaslov = "", logo = null, blokovi
             glava();
             for (const r of redovi) {
                 const cel = Array.isArray(r) ? r : r.celije, jak = !Array.isArray(r) && r.podebljano;
+                if (b.tabela.prelom && !jak) {                              // tekst se prelama u ćeliji (ništa se ne seče); prvi red prve kolone sa tekstom je podebljan
+                    const lv = vel + 5, red = cel.map((v, i) => String(v ?? "").split("\n").flatMap((t, j) => { const deb = i === b.tabela.prelom && !j ? 700 : 400; font(vel, deb); const l = []; let q = ""; for (const w of t.split(" ")) { const n = q ? q + " " + w : w; if (q && s.g.measureText(n).width > kolone[i][0] - 14) { l.push([q, deb]); q = w; } else q = n; } l.push([q, deb]); return l; }));
+                    const hR = Math.max(...red.map(l => l.length)) * lv + 9; if (s.y + hR > A4.h - M - 40) { nova(); glava(); }
+                    red.forEach((l, i) => l.forEach(([t, deb], j) => { font(vel, deb); s.g.fillStyle = "#222"; const x = M + kolone.slice(0, i).reduce((a, k) => a + k[0], 0), w = kolone[i][0]; s.g.fillText(t, kolone[i][1] ? x + w - 6 - s.g.measureText(t).width : x + 6, s.y + vel + 2 + j * lv); }));
+                    s.y += hR; s.g.fillStyle = "#DDE2EA"; s.g.fillRect(M, s.y - 1, sir, 1); continue;
+                }
                 if (s.y + vis > A4.h - M - 40) { nova(); glava(); }
                 if (pon && jak && /^UKUPNO Din/.test(cel[0])) {           // ukupna cena: krupno na žutoj traci
                     mesto(60); s.y += 4; s.g.strokeStyle = BOJA.tinta; s.g.lineWidth = 2.5; s.g.strokeRect(M + 1, s.y, sir - 2, 50); s.y += 8; cel.forEach((v, i) => celija(v, i, 700, BOJA.tinta, 28)); s.y += 46; continue;

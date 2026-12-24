@@ -161,12 +161,20 @@ export function okovMontaze(delovi) {
     return [["kit", OP.kitM2 > 0 ? Math.ceil(r.kit / OP.kitM2 - 0.001) : 0], ["vinkla", v], ["s680", r.s680], ["tipl1080", r.s680], ["s418", r.s418], ["s430", r.s430], ["tLajsna", (Math.max(0, zidoviRadne.size - 1) + nastavaka) * OP.tLajsna]]
         .filter(([, k]) => k > 0).map(([k, kol]) => ({ artikal: ARTIKLI[k][0], naziv: ARTIKLI[k][1], kol, jed: ARTIKLI[k][2] }));
 }
+// Diht lajsna za radnu ploču (izbor korisnika 24.12.): zadnja ivica + obe bočne strane svakog komada; samo za radnu ploču kuhinje (ne šank, sto, garderober ni TV set); u uglu se dva komada radne ploče sastavljaju, pa ta jedna strana nema lajsnu. Vraća cm.
+export const DIHT_SIPKA = 400;
+export function dihtDuzina(delovi) {
+    const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), l = (delovi || []).filter(d => { const n = norm(d.naziv); return /radna/.test(n) && !/lajsn/.test(n) && !/\b(sank|ostrvo|bar|pult|tv|garderober|sto)\b|pisaci/.test(n + " " + norm(d.element)); }), zidovi = new Set(); let uk = 0, W0 = 0;
+    for (const d of l) { const L = Math.max(d.duzina, d.sirina), W = Math.min(d.duzina, d.sirina), z = norm(d.element).match(/(levi|desni|ceoni) zid/); uk += (L + 2 * W) * (Number(d.kol) || 1); W0 = Math.max(W0, W); if (z) zidovi.add(z[1]); }
+    return Math.max(0, uk - Math.max(0, zidovi.size - 1) * W0);
+}
+export const dihtKom = delovi => Math.ceil(dihtDuzina(delovi) / DIHT_SIPKA - 0.001);
 // 💡 LED rasveta (izbor korisnika 24.12.): ista pravila za sve vrste projekata. Izbor je u p.ceneOpcije.ledO = { boja, bojaTekst, upravljanje, kol, metara (garderober) }.
 export const LED_BOJE = [["", "nije izabrana"], ["3000", "topla bela 3000K"], ["4000", "neutralna bela 4000K"], ["6000", "hladna bela 6000K"], ["rgb", "RGB (menja boje)"], ["druga", "druga (upiši)"]];
 export const LED_UPRAVLJANJE = [["prekidac", "običan prekidač"], ["daljinski", "daljinski"], ["pokret", "senzor pokreta"], ["vrata", "senzor na otvaranje vrata"]];
 const LED_ARTIKAL = { daljinski: "Daljinska kontrola LED", pokret: "Senzor pokreta za LED", vrata: "Senzor na vrata za LED" }, SNAGE = [20, 30, 40, 60, 75, 100, 150, 200, 250, 300], LED_T = "LED traka (po m)", LED_RGB = "LED traka RGB (po m)";
 export const golaArtikal = (vrsta, boja) => `Gola profil ${vrsta} ${boja === "crna" ? "crni" : "aluminijum"} (po m)`;
-export const BEZ_CENE = new Set([golaArtikal("L"), golaArtikal("U"), golaArtikal("L", "crna"), golaArtikal("U", "crna"), "Montaž kit", LED_RGB, "RGB kontroler sa daljinskim", LED_ARTIKAL.pokret, LED_ARTIKAL.vrata]);   // u cenovniku su sa 0 dok se cena ne upiše
+export const BEZ_CENE = new Set([golaArtikal("L"), golaArtikal("U"), golaArtikal("L", "crna"), golaArtikal("U", "crna"), "Montaž kit", "Klizač vertikalne fioke", LED_RGB, "RGB kontroler sa daljinskim", LED_ARTIKAL.pokret, LED_ARTIKAL.vrata]);   // u cenovniku su sa 0 dok se cena ne upiše
 export const ledIzbor = o => { const l = o.ledO || {}; return { ...l, boja: l.boja || "", upravljanje: l.upravljanje || (o.ledDaljinski ? "daljinski" : "prekidac"), kol: Math.max(1, Math.round(Number(l.kol) || 1)) }; };
 // okov: Map artikal → { kol, jed, naziv? }. Dodaje kabal, napajanje i upravljanje uz LED traku; vraća { kupac, izrada } (tekst) ili null kad LED-a nema
 export function primeniLed(okov, o = {}) {
@@ -182,6 +190,85 @@ export function primeniLed(okov, o = {}) {
     const up = LED_UPRAVLJANJE.find(q => q[0] === l.upravljanje)[1] + (/pokret|vrata/.test(l.upravljanje) && l.kol > 1 ? ` (${l.kol} kom)` : ""), kupac = [`${String(Math.round(m * 100) / 100).replace(".", ",")} m`, boja, up].filter(Boolean).join(", ");
     return { kupac, izrada: `LED rasveta: ${kupac}${boja ? "" : " (boja trake nije izabrana)"}; napajanje 12 V najmanje ${sn} W${kom > 1 ? ` × ${kom}` : ""}.` };
 }
+
+// ---------- 📦 Nabavka okova: pun opis svake stavke za poručivanje (traženo 24.12.) ----------
+// [grupa, opis, čemu služi, šta treba proveriti jer mera ili model nisu upisani]. Isti opis za kuhinju, garderober, TV set i projekte iz SketchUp-a.
+export const GRUPE_NABAVKE = ["Šarke, ručice i otvaranje vrata", "Klizači za fioke", "Nogice, cokla i police", "Vešanje i učvršćivanje na zid", "Šrafovi", "LED rasveta", "Kuhinjska oprema i radna ploča", "Garderober i klizna vrata", "Ostalo"];
+const SAR = GRUPE_NABAVKE[0], KLZ = GRUPE_NABAVKE[1], NOG = GRUPE_NABAVKE[2], ZID = GRUPE_NABAVKE[3], SRF = GRUPE_NABAVKE[4], LEDG = GRUPE_NABAVKE[5], KUH = GRUPE_NABAVKE[6], GARD = GRUPE_NABAVKE[7];
+const NABAVKA = {
+    "Klap šarka ravna": [SAR, "GTV, ravna (front preko stranice), SA USPORIVAČEM (soft close)", "vrata i klapne", "podloška (pločica) uz šarku"],
+    "Klap šarka polu koleno": [SAR, "polu koleno (dva fronta na istoj stranici)", "vrata", "sa usporivačem ili bez"],
+    "Klap šarka koleno": [SAR, "puno koleno (front upušten u korpus)", "upuštena vrata", "sa usporivačem ili bez"],
+    "Klap šarka slepi ugao": [SAR, "GTV, za slepi ugao, SA USPORIVAČEM (soft close)", "vrata pored slepog fronta", "podloška (pločica) uz šarku"],
+    "Klap šarka žaba": [SAR, "žaba", "vrata", "tip i ugao otvaranja"],
+    "Ručica": [SAR, "nameštajska ručica", "po jedna na svaki front", "model, boja i razmak rupa (mm)"],
+    "Šraf za ručicu": [SRF, "spojni šraf za ručicu", "2 po ručici, front 18 mm", "dužina prema modelu ručice"],
+    "Push sistem za vrata": [SAR, "push-to-open sa magnetom, otvaranje na pritisak", "vrata bez ručica, po jedan na svako krilo"],
+    "Amortizer 60N": [SAR, "gasni amortizer 60 N, za podizanje", "klapne na gore širine do 600 mm, 2 po klapni"],
+    "Amortizer 80N": [SAR, "gasni amortizer 80 N, za podizanje", "klapne na gore šire od 600 mm, 2 po klapni"],
+    "Amortizer": [SAR, "gasni amortizer", "klapne", "snaga u N (60 ili 80)"],
+    "Amortizer barski": [SAR, "barski amortizer, za klapnu koja se obara na dole", "2 po klapni", "nosivost i strana (levi / desni)"],
+    "Usporivači": [GARD, "usporivač za klizna vrata", "po jedan na krilo", "nosivost prema težini krila"],
+    "Pinovi za police": [NOG, "Fah nosač police F5, prečnik 5 mm, metal/plastika", "4 po polici"],
+    "Nogica PVC 100mm": [NOG, "PVC podesiva nogica, visina 100 mm", "donji i visoki korpusi"],
+    "Nogica štelujuća 10mm": [NOG, "štelujuća nogica 10 mm", "korpus na podu"],
+    "Dekorativne nogice": [NOG, "dekorativna nogica", "vidne nogice", "visina, boja i model"],
+    "Šnale za coklu": [NOG, "PVC štipaljka za coklu, za nogicu 100 mm", "kačenje cokle na nogice"],
+    "PVC cokla H100, 4 m": [NOG, "PVC cokla, visina 100 mm, dužina 4 m", "cokla", "boja"],
+    "PVC ugaoni konektor": [NOG, "PVC ugaoni konektor za coklu", "ugao cokle", "boja i visina kao cokla"],
+    "Nosač viseći": [ZID, "metalni zidni nosač za viseći korpus", "2 po visećem korpusu", "levi / desni i nosivost"],
+    "DuoPower tipla 10×80": [ZID, "Fischer DuoPower tipla, prečnik 10 mm, dužina 80 mm", "ide sa šrafom 6×80"],
+    "Vinkla": [ZID, "metalna vinkla (ugaonik)", "visoki korpus uz zid", "mere krakova (mm)"],
+    "Montaž kit": [ZID, "montažni lepak, kartuša", "obloga zida"],
+    "Šraf 6x80": [SRF, "6 × 80 mm, pocinkovan", "u DuoPower tiplu 10×80"],
+    "Šraf 3,5x16": [SRF, "za ivericu 3,5 × 16 mm, pocinkovan", "šarke i klizači"],
+    "Šraf 4x18": [SRF, "za ivericu 4 × 18 mm, pocinkovan", "nogice, vinkle i nosači šipke"],
+    "Šraf 4x30": [SRF, "za ivericu 4 × 30 mm, pocinkovan", "spajanje korpusa, maske, frontovi fioka, radna ploča"],
+    "Šraf 4x50": [SRF, "za ivericu 4 × 50 mm, pocinkovan", "sklapanje korpusa"],
+    "Dvonavojna matica": [SRF, "dvonavojna matica", "spajanje", "navoj i dužina"],
+    "LED traka (po m)": [LEDG, () => `12 V DC, ${OP.ledWm} W po metru, jednobojna`, "u LED profil", "IP zaštita"],
+    "LED traka RGB (po m)": [LEDG, () => `RGB, 12 V DC, računato ${OP.ledWm} W po metru`, "u LED profil", "IP zaštita"],
+    "LED profil (po m)": [LEDG, "aluminijumski, za LED traku 12 V", "ispod visećih, u žleb ili po ivici", "ugradni ili nadgradni, širina, boja, difuzor (poklopac)"],
+    "LED napajanje 12V": [LEDG, "LED napajanje 230 V / 12 V DC", "za LED traku"],
+    "RGB kontroler sa daljinskim": [LEDG, "RGB kontroler 12 V DC sa daljinskim", "za RGB traku"],
+    "Daljinska kontrola LED": [LEDG, "LED dimer DC 12–24 V sa daljinskim", "paljenje i jačina svetla"],
+    "Senzor pokreta za LED": [LEDG, "senzor pokreta za LED, 12 V DC", "paljenje na pokret"],
+    "Senzor na vrata za LED": [LEDG, "senzor na otvaranje vrata za LED, 12 V DC", "paljenje na otvaranje"],
+    "Kabal za LED 2x0.35 (po m)": [LEDG, "kabal 2 × 0,35 mm²", "od napajanja do LED trake"],
+    "Kabal 220V 3x1.5 (po m)": [LEDG, "kabal 3 × 1,5 mm², 230 V", "napajanje"],
+    "Crevo za aspirator": [KUH, "fleksibilno, prečnik 120 mm (F120), dužina 1,5 m", "odvod aspiratora"],
+    "Crevo za aspirator F100": [KUH, "fleksibilno, prečnik 100 mm (F100)", "odvod aspiratora", "dužina"],
+    "Reducir za crevo aspiratora": [KUH, "reducir za crevo F120", "spoj creva sa otvorom u zidu", "prečnik otvora u zidu (mm)"],
+    "Sudopera": [KUH, "kuhinjska sudopera", "ugradnja u radnu ploču", "model, spoljne mere, broj korita, sifon"],
+    "Silikon sanitarni": [KUH, "sanitarni, protiv buđi, patrona 280–300 ml", "sudopera i radna ploča", "boja (providan ili beli)"],
+    "Kanta za đubre": [KUH, "Green-line Slide, 12 l, ugradna na izvlačenje", "u korpusu sudopere"],
+    "Žičana korpa za korpus": [KUH, "žičana izvlačna korpa", "donji korpus"],
+    "Ugaona lajsna za radnu ploču 4m": [KUH, "aluminijumska diht lajsna, dužina 4 m", "zadnja ivica i obe bočne strane radne ploče", "boja, ugaoni i završni čepovi"],
+    "T lajsna za radnu ploču": [KUH, "T lajsna za spoj radne ploče", "ugao ili nastavak radne ploče", "debljina ploče i boja"],
+    "Pop up šuko utičnica": [KUH, "pop-up šuko utičnica, na izvlačenje iz radne ploče", "radna ploča", "prečnik otvora i boja"],
+    "Garderoberna šipka (po m)": [GARD, "garderoberna šipka", "seče se po meri korpusa", "profil (okrugla ili ovalna) i boja"],
+    "Nosač garderoberne šipke": [GARD, "bočni nosač garderoberne šipke", "2 po šipki", "da odgovara profilu šipke"],
+    "Gornja šina 1m": [GARD, "gornja šina za klizna vrata, računato po 1 m", "klizna vrata", "boja; tražiti u celim dužinama"],
+    "Donja šina 1m": [GARD, "donja šina za klizna vrata, računato po 1 m", "klizna vrata", "boja; tražiti u celim dužinama"],
+    "Vertikalna lajsna za vrata 2,7m": [GARD, "vertikalna lajsna (rukohvat) za klizno krilo, dužina 2,7 m", "2 po krilu", "boja"]
+};
+export function opisNabavke(x, nazivi = {}) {
+    const a = x.artikal || x.naziv || "", dod = String(x.dodatak || "").replace(/^ · /, ""), m = /^(Push k|K)lizač (\d+) mm/.exec(a), g = /^Gola profil (L|U) (.+) \(po m\)$/.exec(a), e = /^Dodatak za escajg K(\d+)/.exec(a);
+    let [grupa, opis, gde, proveri] = NABAVKA[a] || (m ? [KLZ, m[1] === "K" ? `GTV klizač za fioku, dužina ${m[2]} mm, SA USPORIVAČEM (soft close), par = levi + desni` : `push klizač za fioku, dužina ${m[2]} mm, otvaranje na pritisak, bez ručke, par = levi + desni`, "fioka"]
+        : a === "Klizač vertikalne fioke" ? [KLZ, "klizač za vertikalnu izvlačnu fioku", "2 na dnu i bočni na 100, 500, 900 … mm", "dužina prema dubini korpusa i nosivost"]
+        : g ? [SAR, `gola profil ${g[1]}, ${g[2]}, visina ${g[1] === "L" ? 57 : 74} mm, dubina 26 mm`, g[1] === "L" ? "ispod radne ploče" : "između dve fioke", "dužina šipke, završni čepovi i nosači"]
+        : e ? [KUH, `uložak za escajg za fioku korpusa ${e[1]} mm`, "fioka", "boja"] : ["Ostalo", "", "", "mere i model"]);
+    if (typeof opis === "function") opis = opis(); const bez = /\(po m\)$/.test(a);
+    if (/^LED traka \(/.test(a) && !dod) proveri = "boja svetla nije izabrana (3000 / 4000 / 6000 K), " + proveri;
+    if (a === "Žičana korpa za korpus" && !dod) proveri = "širina korpusa";
+    if (a === "LED napajanje 12V" && !dod) proveri = "snaga u W";
+    const naziv = String(nazivi[a] || a).replace(/ \((po m|po paru)\)$/, "").replace(/(\d)x(?=\d)/g, "$1×");
+    return { grupa, naziv, opis: [opis, dod].filter(Boolean).join(" · "), gde: gde || "", proveri: proveri || "", jed: bez ? "m" : x.jed || "kom" };
+}
+// spisak svega što se poručuje (i artikli koji još nemaju cenu u cenovniku); aspirator je uređaj, ne okov
+export const spisakNabavke = okov => [...okov].filter(([a, r]) => r.kol > 0 && a !== ARTIKLI.aspirator[0]).map(([a, r]) => ({ artikal: a, kol: Math.round(r.kol * 100) / 100, jed: r.jed || "kom", dodatak: r.dodatak || (a === ARTIKLI.zica[0] && /(\d+ cm)$/.test(r.naziv || "") ? ` · za korpus širine ${RegExp.$1}` : "") }));
+// klapne na dole (TV set, bar) idu samo na barske amortizere: običan „Amortizer“ (ručno dodat ili iz pravila po šifri) se ne poručuje uz njih (izbor korisnika 24.12.)
+export function samoBarski(okov) { const ima = a => ((okov.get(a) || {}).kol || 0) > 0; if (ima("Amortizer barski") && !ima("Amortizer 60N") && !ima("Amortizer 80N")) okov.delete("Amortizer"); }
 
 export function postaviRucice(v) { rucice = !!v; }
 export { ARTIKLI, okovOsnovni, okovElementa, rernaSaFiokom, fiokeZaObracun };
