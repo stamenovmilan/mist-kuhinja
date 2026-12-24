@@ -1,6 +1,6 @@
 // Radi i bez interneta: cela aplikacija je sačuvana na uređaju (jedna verzija u celini), slike dezena u posebnom kešu koji ostaje i posle nove verzije.
 // Nova verzija se preuzima u pozadini; tek kad je ceo skup fajlova stigao, zamenjuje staru.
-const VERZIJA = "2.11.0", KES = "mist-kuhinja-" + VERZIJA, SLIKE = "mist-slike-2";   // -2: male slike dezena okrenute (god levo-desno, 22.12.) – stari keš se briše
+const VERZIJA = "2.12.0", KES = "mist-kuhinja-" + VERZIJA, SLIKE = "mist-slike-2";   // -2: male slike dezena okrenute (god levo-desno, 22.12.) – stari keš se briše
 const OSNOVA = ["./", "index.html", "stil.css", "app.js", "tvset.js", "obloga.js", "slobodan.js", "linije.js", "baza.js", "okov.js", "hvat.js", "useci.js", "plan.js", "crtez.js", "obracun.js", "tabla.js", "ai.js", "ai-direktno.js", "ai-upiti.js", "podesavanja.js", "ai-besplatno.js", "izvestaj.js", "model3d.js", "github.js", "laser.js", "merenje.js", "merenje/index.html", "merenje-prikaz.js", "cenovnik.js", "spoljni.js", "garderober.js", "ilustracije.js", "izrada.js", "pregled3d.js", "kupac3d.js", "investitor.js", "investitor.html", "podaci/cene-okova.json", "manifest.webmanifest", "podaci/dezeni.json", "ikone/logo.png", "ikone/hrast.jpg", "slova/bricolage.woff2", "slova/bricolage-ext.woff2", "slova/onest.woff2", "slova/onest-ext.woff2", "ikone/ikona-192.png", "ikone/ikona-512.png"];
 const ADRESE = new Set(OSNOVA.map(u => new URL(u, self.registration.scope).pathname));
 
