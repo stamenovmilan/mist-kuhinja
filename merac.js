@@ -263,6 +263,10 @@ export async function pokreniMerac(o) {
         stani(); ekranMere.laser = null; const sk = crtaj.id === sad ? telo.scrollTop : 0, d = ekran(sad); crtaj.id = sad;
         telo.replaceChildren(...d.flat().filter(x => x != null)); telo.scrollTop = sk; for (const c of [...telo.children]) if (c.classList.contains("merac-dno")) telo.append(c);
         const pi = sledeceIme(); if (pi) { let dn = telo.querySelector(":scope > .merac-dno"); if (!dn) { dn = dno(); telo.append(dn); } dn.append(h("p", { class: "merac-posle" }, "Posle ovoga: ", h("b", {}, pi))); }
+        // računar: crtež levo, uputstvo i unos desno; na telefonu isti redosled kao i do sada (merac-desno je tada providan)
+        const slika = /^(m|el|e|z|plan|nz|gr|soba|sp)(:|$)/.test(sad) && [...telo.children].find(c => c.matches(".merac-slika, .merac-zidslika, .zid-merenja") || c.querySelector(":scope > .zid-merenja"));
+        telo.classList.toggle("dve-kolone", !!slika);
+        if (slika) { const d = h("div", { class: "merac-desno" }), svi = [...telo.children], n = svi.indexOf(slika); svi.forEach((c, j) => { if (c === slika) return; if (j < n) c.classList.add("pre-slike"); d.append(c); }); slika.classList.add("merac-levo"); telo.append(d); }
         const l = redosled(), i = l.indexOf(sad), ukupno = l.length; if (i >= 0) crtaj.i = i; const gl = zapisZ ? 1 : Math.min(1, ((crtaj.i || 0) + 1) / ukupno);
         const mx = i < 0 && sad.startsWith("m:") ? M.km(sad.slice(2)) : null, ke = mx && mx.e ? M.koteEl(M.nadji(mx.e)).filter(q => !q.d.opc) : [], ki = ke.findIndex(q => q.p === mx.p);
         o.vrh(zapisZ ? "još malo" : i >= 0 ? `${i + 1} od ${ukupno}` : ki >= 0 ? `mera ${ki + 1}/${ke.length}` : "", gl, trag.length > 0);
