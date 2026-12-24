@@ -1,6 +1,7 @@
 // 🔗 Link za investitora: 3D prikaz bez prijave. Podaci o nameštaju su u samom linku (posle #) – ne čuvaju se na serveru.
 // U linku su samo oblik, dezeni i prostorija: bez cena, imena kupca, telefona, adrese i okova.
 import { stablo } from "./pregled3d.js";
+import { godS } from "./spoljni.js";
 import { prikazKupca } from "./kupac3d.js";
 
 // link važi 30 dana od pravljenja (traženo 23.12.); linkovi poslati pre toga nemaju datum i ne ističu
@@ -39,7 +40,7 @@ export async function spakuj(iz, o = {}, naslov = "Kuhinja") {
         const mn = [0, 1, 2].map(i => Math.min(...A.concat(B || []).map(q => q[i]))), mx = [0, 1, 2].map(i => Math.max(...A.concat(B || []).map(q => q[i]))), kutija = B && A.length === 4 && B.length === 4 && A.concat(B).every(q => q.every((v, i) => Math.abs(v - mn[i]) < 0.02 || Math.abs(v - mx[i]) < 0.02));
         if (kutija) { const osa = [0, 1, 2].find(i => A.every(q => Math.abs(q[i] - A[0][i]) < 0.02)); oblik = osa == null ? null : [osa, Math.abs(A[0][osa] - mx[osa]) < 0.02 ? 1 : 0, ...mn.map(mm), ...mx.map((v, i) => mm(v) - mm(mn[i]))]; }
         if (!oblik) oblik = [3, t.flat(), B ? B[0].map((v, i) => mm(v) - mm(A[0][i])) : 0];
-        const gx = x.gx || (x.src && x.src.gx), god = o.godPloce && o.godPloce(x);
+        const gx = x.gx || (godS(x.src) ? "s" : ""), god = o.godPloce && o.godPloce(x);
         return [gI.has(x.g) ? gI.get(x.g) : -1, rec(cistNaziv(x.naziv)), rec(x.vrsta || ""), dezI(iz.dezenZa(x)), god ? god.map(r3) : gx === "s" ? 1 : 0, oblik[0] === 3 ? x.mere.map(mm) : 0, ...oblik]; });
     // kutije po kolonama (razlika od prethodne ploče): kraći link; ostali oblici ceo red
     const kut = reda.filter(q => q[6] !== 3).sort((a, b) => a[0] - b[0]), KOL = [0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13], RAZ = new Set([0, 8, 9, 10]);

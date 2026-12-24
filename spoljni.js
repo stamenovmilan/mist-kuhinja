@@ -67,7 +67,21 @@ const kantSpojenog = d => { const k = {}; for (const [i, v] of Object.entries(d.
 export const donjaPloca = d => jeSpojen(d) && d.donja && d.donja !== d.materijal ? d.donja : "";
 export const NAPOMENA_SPOJENO = "SPOJITI po 2 kom (2×18 = 36 mm), kant posle spajanja";
 // god po crvenoj osi komada iz SketchUp-a (gx, kao OpenCutList): kad leži po kraćoj strani, dužina i širina (i trake) se zamene – dužina je uvek u pravcu goda
-export const poGodu = d => { if (d.gx !== "s") return d; const k = d.kant || {}, n = {}; for (const [a, b] of [["d1", "s1"], ["d2", "s2"], ["s1", "d1"], ["s2", "d2"]]) if (k[b]) n[a] = k[b]; return { ...d, duzina: d.sirina, sirina: d.duzina, kant: n, godPoSirini: true }; };
+// gxR = pravac koji je korisnik okrenuo u aplikaciji (↻), gxV = široki front koji stoji uspravno (klapna, front fioke, boks): god ide uspravno, po kraćoj meri (traženo 24.12.), gx = crvena osa iz SketchUp-a
+export const godS = d => !!d && (d.gxR || d.gxV || d.gx) === "s";
+const SIROK_FRONT = n => { const t = String(n || "").replace(/\([^)]*\)/g, ""); return /front|klapn|vrata/i.test(t) && !/bočn|bocn|zadnj|dno|leđ|ledj|mask|lajsn|cokl|korpus/i.test(t); };
+export function postaviGod(p) {
+    if (!p || p.zakljucano || !Array.isArray(p.delovi) || !p.delovi.length) return p;
+    const kl = d => [d.naziv + (d.raz ? "¦" + d.raz : ""), Math.round(d.duzina * 10), Math.round(d.sirina * 10), Math.round(d.debljina * 10)].join("|"), p3 = (p.skice && p.skice.p3) || [], po = new Map(p.delovi.map(d => [kl(d), d])), uspravno = new Map();
+    for (const x of p3) { const t = String(x.k).split("|"); if (!SIROK_FRONT(t.slice(0, -3).join("|"))) continue;
+        const z = [...(x.p || []), ...Object.values(x.iv || {})].flat().map(q => q[2]); if (!z.length) continue;
+        const [a, b] = x.m ? x.m.map(Number) : t.slice(-3).map(v => v / 10), v = Math.max(...z) - Math.min(...z);
+        if (Math.abs(v - b) < 0.3 && a - b > 0.3) uspravno.set(x.k, "s"); else if (!uspravno.has(x.k)) uspravno.set(x.k, ""); }
+    for (const d of p.delovi) { const u = uspravno.get(kl(d)), s = u === undefined ? !p3.length && SIROK_FRONT(d.naziv) && /klapn|fiok/i.test(d.naziv) && d.duzina - d.sirina > 0.3 : u === "s"; if (s) d.gxV = "s"; else delete d.gxV; }
+    for (const x of p3) { const d = po.get(x.k); for (const q of ["gxV", "gxR"]) if (d && d[q]) x[q] = d[q]; else delete x[q]; }
+    return p;
+}
+export const poGodu = d => { if (!godS(d)) return d; const k = d.kant || {}, n = {}; for (const [a, b] of [["d1", "s1"], ["d2", "s2"], ["s1", "d1"], ["s2", "d2"]]) if (k[b]) n[a] = k[b]; return { ...d, duzina: d.sirina, sirina: d.duzina, kant: n, godPoSirini: !d.gxV && !d.gxR }; };
 // zaMasinu: kant se ne šalje mašini za komade od 18 mm (kantuje se spojeni deo)
 export function krojnaSpoljnog(delovi, { zaMasinu = false } = {}) {
     delovi = (delovi || []).filter(jePloca).map(poGodu);

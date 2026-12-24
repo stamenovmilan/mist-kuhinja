@@ -11,7 +11,7 @@ import { primeniIzradu, NACINI_IZRADE, ZAZORI_IZRADE, IZRADA_PODRAZUMEVANO } fro
 import * as Mer from "./merenje.js";
 import { crtajZidMerenja } from "./merenje-prikaz.js";
 import { poveziLaser, laserPodrzan, laserPovezan, naMeru, primiMeru, poznatLaser } from "./laser.js";
-import { deloviIzCsv, okovIzDelova, obracunSpoljni, OPIS_PRAVILA, PRAVILA_OSNOVNA, jeSpojen, donjaPloca, jePloca, jeOgledalo, krojnaSpoljnog, spojeniPregled, kant242 } from "./spoljni.js";
+import { deloviIzCsv, okovIzDelova, obracunSpoljni, OPIS_PRAVILA, PRAVILA_OSNOVNA, jeSpojen, donjaPloca, jePloca, jeOgledalo, krojnaSpoljnog, spojeniPregled, kant242, godS, poGodu, postaviGod } from "./spoljni.js";
 import { cenovnik, ceneArtikala, sacuvajCenovnik, vratiPodrazumevani, sinhronizujCenovnik, naziviArtikala, posaljiArtikalNaGithub } from "./cenovnik.js";
 import { tvElement } from "./tvset.js";
 import { slobodanElement, napraviSlobodne, mestoNaZidu, nazivSlobodnog, SLOBODAN_PODRAZ } from "./slobodan.js";
@@ -20,7 +20,7 @@ import { G, VRSTE_KORPUSA, OPCIJE_GARDEROBERA, planGarderobera, modelGarderobera
 import { ilu, iluURazmeri, visineIzMera } from "./ilustracije.js";
 import { modelKuhinje as modelKuhinjeT, krojnaLista as krojnaListaT, deloviZaMontazu } from "./model3d.js";
 import { tablePoMaterijalu, opisTable, postaviMinVisak, postaviSecenje, opisNeStaje, stajeNaTablu, kljucPodele, primeniPodelu, prepolovi } from "./tabla.js";
-import { trakeDezena, nazivDezena, osaGoda, merePloce } from "./model3d.js";
+import { trakeDezena, nazivDezena, osaGoda, merePloce, godPoKracoj } from "./model3d.js";
 import { postaviOpsta, OPSTA_PRAVILA, GRUPE_OPSTIH, OP, LED_BOJE, LED_UPRAVLJANJE, ledIzbor } from "./okov.js";
 import { malaSlika, oznaciLinije, pratiCrteze } from "./linije.js";
 import { OTVARANJA, otvaranje, jeGola, postaviOtvaranje, GOLA_BOJE, visinaLajsne, povisenje } from "./hvat.js";
@@ -3183,7 +3183,7 @@ function izvor3dSkice(p, svi) {
 }
 // crtež jedne ploče za 3D prozor (SketchUp projekat, kuhinja i garderober)
 function komadPloce(iz, x, element) {
-    const d = x.deo || x.src, dz = iz.dezenZa(x), m = x.mere; let god = imaPravacD(dz) ? ((x.src || {}).gx === "s" ? "s" : "d") : null;
+    const d = x.deo || x.src, dz = iz.dezenZa(x), m = x.mere; let god = imaPravacD(dz) ? (godS(x.src) ? "s" : "d") : null;
     if (god && x.src && x.src.box) { const b = x.src.box, o = osePloce(x.src); god = osaGoda(x.src, merePloce(x.src)) === o.duz ? "d" : "s"; }
     return crtezKomada({ naziv: x.naziv, element, dezen: dz ? `${dz.s} – ${nazivDezena(dz)}` : iz.opis(x), dz, duzina: m[0], sirina: m[1], debljina: m[2], kant: x.kant || {}, sifra: dz ? dz.s : "", god, kol: x.deo ? d.kol || 1 : 1 });
 }
@@ -3373,21 +3373,18 @@ function listaPlocaModela(model, { svi, izmene = {}, izmeni, naSkici = null, kup
     const opisi = { ...(model.kantovi || {}) };
     for (const mt of Object.values(model.materijali || {})) { const dz = mt && svi.find(x => x.s === mt.sifra); if (dz) Object.assign(opisi, dezenZaSketchup(dz).kantovi, { ...opisi }); }
     const sveTrake = Object.keys(opisi).sort((a, b) => a.localeCompare(b));
-    const NZ = { d1: "D1", d2: "D2", s1: "Š1", s2: "Š2" }, IV = ["d1", "d2", "s1", "s2"];
-    const skica = d => { const o = osePloce(d), W = 84, H = Math.max(22, Math.min(52, Math.round(84 * o.sirina / Math.max(1, o.duzina)))), k = d.kant || {}, iv = { d1: [3, 3, W - 3, 3], d2: [3, H - 3, W - 3, H - 3], s1: [3, 3, 3, H - 3], s2: [W - 3, 3, W - 3, H - 3] };
-        const e = h("span", { class: "kroj-skica" });
-        e.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><rect x="3" y="3" width="${W - 6}" height="${H - 6}" fill="#C9D0DA"/>` + IV.map(s => { const [a, b, c, dd] = iv[s]; return `<line x1="${a}" y1="${b}" x2="${c}" y2="${dd}" stroke="${k[s] ? "#e24b4a" : "#777"}" stroke-width="${k[s] ? 4 : 1.2}" ${k[s] ? "" : `stroke-dasharray="3 3"`}/>`; }).join("") + "</svg>";
-        return e; };
+    const IV = ["d1", "d2", "s1", "s2"], deoM = d => { const o = osePloce(d); return { naziv: d.naziv, duzina: o.duzina, sirina: o.sirina, debljina: o.debljina, kant: d.kant || {}, ...(godPoKracoj(d, (model.materijali || {})[d.mat] || {}, o.duz) ? { gx: "s" } : {}) }; };
+    const skica = d => skicaPloce(deoM(d), imaPravacD((model.materijali || {})[d.mat]), () => "#e24b4a");
     const red = x => {
-        const d = x.d, o = osePloce(d), k = d.kant || {}, izm = !!izmene[x.kljuc];
+        const d = x.d, k = d.kant || {}, izm = !!izmene[x.kljuc], NZ = NAZ_IVICA(deoM(d));
         const omot = h("div", { class: "deo-trake", onmouseenter: () => { if (naSkici) naSkici(x); }, onmouseleave: () => { if (naSkici) naSkici(null); },
             onclick: e => { if (!e.target.closest("button,select") && naSkici) naSkici(x); } });
         const opis = h("div", { class: "deo-trake-tekst" },
-            h("div", {}, h("span", {}, `${d.naziv} · ${x.el.naziv}`), h("span", { class: "sitno" }, `  ${mm1(o.duzina)}×${mm1(o.sirina)}×${mm1(o.debljina)}mm`)),
+            h("div", {}, h("span", {}, `${d.naziv} · ${x.el.naziv}`), h("span", { class: "sitno" }, `  ${mereG(deoM(d))}mm`)),
             h("div", { class: "deo-dezen" }, "🎨 " + nazivMat(d)),
             h("div", { class: "deo-trake-iv" }, ...IV.map(s => h("span", { class: k[s] ? "traka-crvena-l" : "sitno" }, `${NZ[s]}: ${k[s] || "–"}`)), izm ? h("span", { class: "sitno" }, "✎ promenjeno") : null));
         const uredi = h("button", { class: "kroj-dugme", onclick: () => {
-            const iv = h("div", { class: "kroj-ivice" }, ...IV.map(s => h("label", { class: "kroj-ivica" }, h("span", { class: "sitno" }, NZ[s] + (s[0] === "d" ? " (dužina)" : " (širina)")),
+            const iv = h("div", { class: "kroj-ivice" }, ...IV.map(s => h("label", { class: "kroj-ivica" }, h("span", { class: "sitno" }, NZ[s] + (NZ[s][0] === "D" ? " (dužina)" : " (širina)")),
                 h("select", { onchange: async e => {
                     const nk = { ...(d.kant || {}) }; if (e.target.value) nk[s] = e.target.value; else delete nk[s];
                     const kv = {}; for (const t of Object.values(nk)) if (opisi[t]) kv[t] = opisi[t];
@@ -5091,7 +5088,7 @@ function oblacicDela(d, el) {
     let n = document.getElementById("deo-oblacic");
     if (!d) { if (n) n.style.display = "none"; return; }
     if (!n) { n = h("div", { id: "deo-oblacic", class: "deo-oblacic" }); document.body.append(n); }
-    const k = d.kant || {}, kl = kljucSkice(d), NZ = { d1: "D1", d2: "D2", s1: "Š1", s2: "Š2" };
+    const k = d.kant || {}, kl = kljucSkice(d);
     let slika = null;
     for (const s of skiceNaEkranu.filter(s => s.img.isConnected && s.orig)) {
         const pol = s.p.skice && s.p.skice.polozaj && s.p.skice.polozaj[s.i], x = pol && pol.find(y => y.k === kl);
@@ -5115,7 +5112,7 @@ function oblacicDela(d, el) {
         slika ? h("div", { class: "sitno" }, "U korpusu (zeleno = ova ploča, crveno = kant):") : h("div", { class: "sitno" }, window.sketchup && window.sketchup.osvezi_skicu ? "Korpus: čitam položaje ploča iz SketchUp-a…" : "Korpus: otvorite projekat u aplikaciji u SketchUp-u (ekstenzija) da se pročitaju položaji ploča."),
         slika,
         h("div", { class: "sitno" }, "Ploča:"),
-        crtezPloce({ ...d, god: imaPravacD(dezenPoImenu(d.materijal || "", dezeniZaOblacic || [])) ? (d.gx === "s" ? "s" : "d") : null })].filter(Boolean));
+        crtezPloce({ ...d, god: imaPravacD(dezenPoImenu(d.materijal || "", dezeniZaOblacic || [])) ? (godS(d) ? "s" : "d") : null })].filter(Boolean));
     n.style.display = "block";
     const r = el.getBoundingClientRect(), w = n.offsetWidth, hh = n.offsetHeight;
     n.style.left = (r.left - w - 10 >= 4 ? r.left - w - 10 : Math.max(4, Math.min(r.left, innerWidth - w - 4))) + "px";
@@ -5142,7 +5139,7 @@ function crtezPloce(d) {
     const M = 30, W = 240, H = Math.max(56, Math.min(150, Math.round(W * d.sirina / Math.max(1, d.duzina)))), VW = W + 2 * M, VH = H + 2 * M;
     const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"), boja = t => t ? "#e24b4a" : "#9a958c";
     const iv = { d1: [M, M, M + W, M], d2: [M, M + H, M + W, M + H], s1: [M, M, M, M + H], s2: [M + W, M, M + W, M + H] };
-    const nat = s => `${({ d1: "D1", d2: "D2", s1: "Š1", s2: "Š2" })[s]}: ${k[s] || "bez kanta"}`;
+    const nat = s => `${NAZ_IVICA({ gx: d.god })[s]}: ${k[s] || "bez kanta"}`;
     const el = h("div", { class: "deo-oblacic-ploca" });
     el.innerHTML = `<svg viewBox="0 0 ${VW} ${VH}" width="100%" style="max-width:${VW}px">`
         + (url ? `<defs><pattern id="dz-obl" patternUnits="userSpaceOnUse" width="${W}" height="${H}" x="${M}" y="${M}">${d.god === "s" ? `<image href="${esc(url)}" x="${W / 2 - H / 2}" y="${H / 2 - W / 2}" width="${H}" height="${W}" preserveAspectRatio="xMidYMid slice" transform="rotate(90 ${W / 2} ${H / 2})"/>` : `<image href="${esc(url)}" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/>`}</pattern></defs>` : "")
@@ -5153,13 +5150,13 @@ function crtezPloce(d) {
         + `<text x="${M + W / 2}" y="${M + H + 20}" text-anchor="middle" font-size="12" font-weight="${k.d2 ? 700 : 400}" fill="${k.d2 ? "#ff8a89" : "#b4b2a9"}">${esc(nat("d2"))}</text>`
         + `<text transform="translate(${M - 12} ${M + H / 2}) rotate(-90)" text-anchor="middle" font-size="11" font-weight="${k.s1 ? 700 : 400}" fill="${k.s1 ? "#ff8a89" : "#b4b2a9"}">${esc(nat("s1"))}</text>`
         + `<text transform="translate(${M + W + 20} ${M + H / 2}) rotate(-90)" text-anchor="middle" font-size="11" font-weight="${k.s2 ? 700 : 400}" fill="${k.s2 ? "#ff8a89" : "#b4b2a9"}">${esc(nat("s2"))}</text>`
-        + `<rect x="${M + W / 2 - 62}" y="${M + H / 2 - 11}" width="124" height="20" rx="4" fill="rgba(20,16,12,.78)"/><text x="${M + W / 2}" y="${M + H / 2 + 4}" text-anchor="middle" font-size="12" fill="#fff">${mm1(d.duzina)} × ${mm1(d.sirina)} mm</text>`
+        + `<rect x="${M + W / 2 - 62}" y="${M + H / 2 - 11}" width="124" height="20" rx="4" fill="rgba(20,16,12,.78)"/><text x="${M + W / 2}" y="${M + H / 2 + 4}" text-anchor="middle" font-size="12" fill="#fff">${d.god === "s" ? `${mm1(d.sirina)} × ${mm1(d.duzina)}` : `${mm1(d.duzina)} × ${mm1(d.sirina)}`} mm</text>`
         + `</svg>`;
     return el;
 }
 // samo jedna ploča, krupno: kantovane ivice debelo u boji trake, naziv trake upisan uz svaku ivicu (D1 gore, D2 dole, Š1 levo, Š2 desno – kao u listi)
 function crtezKomada({ naziv, element = "", dezen = "", dz = null, duzina, sirina, debljina, kant = {}, sifra = "", god = null, kol = 1 }) {
-    const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"), VW = 660, VH = 320, MX = 132, Y0 = 82, Y1 = 280, NZ = { d1: "D1", d2: "D2", s1: "Š1", s2: "Š2" };
+    const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"), VW = 660, VH = 320, MX = 132, Y0 = 82, Y1 = 280, NZ = NAZ_IVICA({ gx: god });
     const sk = Math.min((VW - 2 * MX) / Math.max(1, duzina), (Y1 - Y0) / Math.max(1, sirina)), W = Math.max(90, duzina * sk), H = Math.max(40, sirina * sk), x = (VW - W) / 2, y = (Y0 + Y1 - H) / 2, url = dz && (dz.slika || GOD_USP.get(dz.img) || dz.img), id = "kom" + Math.random().toString(36).slice(2, 8);
     const iv = { d1: [x, y, x + W, y], d2: [x, y + H, x + W, y + H], s1: [x, y, x, y + H], s2: [x + W, y, x + W, y + H] }, boja = s => kant[s] ? bojaKanta(kant[s], sifra) : "#a39c90", kratko = (t, n) => { t = String(t); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
     // Š1 i Š2 stoje pored ploče u 2–3 kratka reda, da se čitaju bez okretanja glave
@@ -5173,7 +5170,7 @@ function crtezKomada({ naziv, element = "", dezen = "", dz = null, duzina, sirin
         + `<rect x="${x}" y="${y}" width="${W}" height="${H}" fill="#e9dfcb" stroke="#4a3d30" stroke-width="1"/>` + (url ? (god === "s" ? `<g clip-path="url(#${id})"><image href="${esc(url)}" x="${x + W / 2 - H / 2}" y="${y + H / 2 - W / 2}" width="${H}" height="${W}" preserveAspectRatio="xMidYMid slice" transform="rotate(90 ${x + W / 2} ${y + H / 2})" opacity=".8"/></g>` : `<image href="${esc(url)}" x="${x}" y="${y}" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})" opacity=".8"/>`) : "") + (god ? linijeGoda(x + 8, y + 7, W - 16, H - 14, god === "d") : "")
         + ["d1", "d2", "s1", "s2"].map(s => { const [a, b, c, d] = iv[s]; return `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${boja(s)}" stroke-width="${kant[s] ? 10 : 2}" ${kant[s] ? `stroke-linecap="square"` : `stroke-dasharray="6 5"`}/>`; }).join("")
         + go("d1", y - 13) + go("d2", y + H + 25) + sa("s1", x - 13, "end") + sa("s2", x + W + 13, "start")
-        + `<text x="${VW / 2}" y="${y + H / 2 + 6}" text-anchor="middle" font-size="18" font-weight="800" fill="#1f1812" paint-order="stroke" stroke="#fffdf8" stroke-width="5" stroke-linejoin="round">${mm1(duzina)} × ${mm1(sirina)} × ${mm1(debljina)} mm</text></svg>`;
+        + `<text x="${VW / 2}" y="${y + H / 2 + 6}" text-anchor="middle" font-size="18" font-weight="800" fill="#1f1812" paint-order="stroke" stroke="#fffdf8" stroke-width="5" stroke-linejoin="round">${god === "s" ? `${mm1(sirina)} × ${mm1(duzina)}` : `${mm1(duzina)} × ${mm1(sirina)}`} × ${mm1(debljina)} mm</text></svg>`;
     return el;
 }
 // ---------- 🔄 Osveži iz SketchUp-a: mere, dezeni, trake i broj ploča se čitaju ponovo iz modela (model se ne menja) ----------
@@ -5384,6 +5381,7 @@ async function osveziIzModela(p, nova) {
     // donja ploča spoja u drugom dezenu je izbor iz aplikacije (u modelu je spoj jedna ploča od 36 mm): ostaje i posle osvežavanja
     for (const s of pre.delovi.filter(donjaPloca)) { const k = osnovniKljuc(kljucSkice(s)), n = r.delovi.find(x => jeSpojen(x) && !x.donja && osnovniKljuc(kljucSkice(x)) === k && dzId(x.materijal) === dzId(s.materijal));
         if (n) n.donja = (r.delovi.find(x => dzId(x.materijal) === dzId(s.donja)) || { materijal: s.donja }).materijal; }
+    for (const s of pre.delovi) if (s.gxR) for (const n of r.delovi) if (osnovniKljuc(kljucSkice(n)) === osnovniKljuc(kljucSkice(s))) n.gxR = s.gxR;   // god okrenut u aplikaciji ostaje
     p.delovi = r.delovi; p.izostavljeni = r.izostavljeni; dodeliRazlike(p); autoSkica.add(p.id); await primeni();
     if (!razlike.length) { poruka("✓ Osveženo iz SketchUp-a – lista je ista kao u modelu."); return; }
     if (!pre.delovi.length && p.izAplikacije) { poruka(`✓ Preuzeto iz SketchUp modela: ${broj(r.delovi)} ploča.`); return; }   // prvo preuzimanje kuhinje iz aplikacije: bez spiska „nove ploče“
@@ -5427,12 +5425,12 @@ function natpisNaSkici(r, e) {
     let n = document.getElementById("skica-natpis");
     if (!r) { if (n) n.style.display = "none"; return; }
     if (!n) { n = h("div", { id: "skica-natpis", class: "skica-natpis" }); document.body.append(n); }
-    const d = r.d, k = d.kant || {}, NZ = { d1: "D1", d2: "D2", s1: "Š1", s2: "Š2" };
+    const d = r.d, k = d.kant || {}, NZ = NAZ_IVICA(d);
     if (r.korpus != null) {
-        n.replaceChildren(h("b", {}, "📦 " + (d.element || "Korpus") + " – sve ploče"), ...r.redovi.map(x => { const kk = x.d.kant || {}; return h("div", { class: "skica-natpis-deo" }, h("div", {}, `${x.d.naziv} · ${mm1(x.d.duzina)}×${mm1(x.d.sirina)} · 🎨 ${sifraIz(x.d.materijal)}`),
+        n.replaceChildren(h("b", {}, "📦 " + (d.element || "Korpus") + " – sve ploče"), ...r.redovi.map(x => { const kk = x.d.kant || {}, NZ = NAZ_IVICA(x.d), vd = poGodu(x.d); return h("div", { class: "skica-natpis-deo" }, h("div", {}, `${x.d.naziv} · ${mm1(vd.duzina)}×${mm1(vd.sirina)} · 🎨 ${sifraIz(x.d.materijal)}`),
             h("div", { class: "skica-natpis-tr" }, ...["d1", "d2", "s1", "s2"].filter(s => kk[s]).map(s => h("span", { class: "traka-crvena" }, `${NZ[s]}: ${kk[s]}`)), ["d1", "d2", "s1", "s2"].some(s => kk[s]) ? null : h("span", {}, "bez trake"))); }));
     } else n.replaceChildren(h("b", {}, d.naziv + (d.element ? " · " + d.element : "")), h("div", {}, "🎨 " + (d.materijal || "(bez materijala)")),
-        h("div", {}, `${mm1(d.duzina)}×${mm1(d.sirina)}×${mm1(d.debljina)} mm`),
+        h("div", {}, `${mereG(d)} mm`),
         h("div", { class: "skica-natpis-tr" }, ...["d1", "d2", "s1", "s2"].map(s => h("span", { class: k[s] ? "traka-crvena" : "" }, `${NZ[s]}: ${k[s] || "–"}`))), h("div", { class: "sitno" }, "Shift = ceo korpus"));
     n.style.display = "block";
     const x = Math.min(e.clientX + 16, innerWidth - n.offsetWidth - 8), y = Math.min(e.clientY + 16, innerHeight - n.offsetHeight - 8);
@@ -5445,6 +5443,19 @@ function oznaciRed(r) {
     for (const el of novi) el.classList.add("izabran");
     izabranRed = novi; ploca3dPod = r && r.x || null; istakniDeoNaSkici(r ? r.d : null);
     if (prvi && prvi.isConnected && !bio) prvi.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+const mereG = (d, z = "×") => { const v = poGodu(d); return [v.duzina, v.sirina, v.debljina].map(mm1).join(z); };   // mere kao u krojnoj listi: prva je dužina, u pravcu goda
+const NAZ_IVICA = d => godS(d) ? { d1: "Š1", d2: "Š2", s1: "D1", s2: "D2" } : { d1: "D1", d2: "D2", s1: "Š1", s2: "Š2" };   // oznake ivica prate dužinu (god)
+// sličica ploče u listi (raspored, dezeni, jedan korpus): d = deo, god = dezen ima pravac (jednobojni nema linije), boja(traka)
+function skicaPloce(d, god, boja) {
+    // ploča leži dužom stranom vodoravno, u pravoj srazmeri; linije goda idu po dužini iz krojne liste (kod širokog fronta uspravno)
+    const v = poGodu(d), k = v.kant || {}, lezi = v.duzina >= v.sirina, a = Math.max(v.duzina, v.sirina), b = Math.min(v.duzina, v.sirina), W = 84, H = Math.max(22, Math.min(52, Math.round(84 * b / Math.max(0.1, a)))), G = [3, 3, W - 3, 3], D = [3, H - 3, W - 3, H - 3], L = [3, 3, 3, H - 3], R = [W - 3, 3, W - 3, H - 3];
+    const iv = lezi ? { d1: G, d2: D, s1: L, s2: R } : { d1: L, d2: R, s1: G, s2: D }, n = lezi ? Math.max(3, Math.round((H - 6) / 8)) : 9;
+    const linije = !god ? "" : Array.from({ length: n }, (_, i) => { const t = (i + 1) / (n + 1), t2 = i % 2 ? 1.2 : -1.2; if (lezi) { const y = 3 + (H - 6) * t; return `<path d="M5 ${y} Q${W / 3} ${y + t2} ${W / 2} ${y} T${W - 5} ${y}"/>`; } const x = 3 + (W - 6) * t; return `<path d="M${x} 5 Q${x + t2} ${H / 3} ${x} ${H / 2} T${x} ${H - 5}"/>`; }).join("");
+    const el = h("span", { class: "kroj-skica", ...(god ? { title: "Linije: pravac goda (dužina)", "data-god": lezi ? "vodoravno" : "uspravno" } : {}) });
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><rect x="3" y="3" width="${W - 6}" height="${H - 6}" fill="${god ? "#E6CFA6" : "#C9D0DA"}"/>${god ? `<g fill="none" stroke="#7a4e1e" stroke-width="1.3">${linije}</g>` : ""}`
+        + ["d1", "d2", "s1", "s2"].map(s => { const [x1, y1, x2, y2] = iv[s], t = k[s], c = t ? boja(t) : null; return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c || "#777"}" stroke-width="${c ? 4 : 1.2}" ${c ? "" : 'stroke-dasharray="3 3"'}/>`; }).join("") + "</svg>";
+    return el;
 }
 const kljucSkice = d => [d.naziv + (d.raz ? "¦" + d.raz : ""), Math.round(d.duzina * 10), Math.round(d.sirina * 10), Math.round(d.debljina * 10)].join("|");
 // ---------- isticanje ploče na skici / nacrtu (prelaz mišem preko ploče u listi): korpus svetlo zeleno, ploča svetlo plavo, kant u dezenu tamno plavo, kant druge boje svetlo crveno;
@@ -5532,8 +5543,8 @@ function plocaModelaNaCrtezu(kont, x, model, { projZa, saKorpusom = true } = {})
     const kl = svg.querySelectorAll("[data-kl]"); kl.forEach(e => { e.style.display = x.el.kljuc && e.getAttribute("data-kl") === x.el.kljuc ? "" : "none"; });
     const a = istakniPlocuUSvg(svg, proj, saKorpusom && !kl.length ? x.el.delovi : null, d, mt.sifra || "", osaG);
     infoNaSkici(kont, tackaUOkviru(svg, kont, a), sadrzajPloce({ naziv: d.naziv, element: x.el.naziv, dezen: mt.sifra ? `${mt.sifra} - ${mt.naziv || ""}` : d.mat,
-        mere: `${mm1(o.duzina)} × ${mm1(o.sirina)} × ${mm1(o.debljina)} mm`, kant: d.kant || {}, sifra: mt.sifra || "",
-        god: osaG == null ? null : osaG === o.duz ? "po dužini" : "po širini" }).concat(proj ? [] : [h("div", { class: "sitno" }, "Ploča nije nađena na crtežu.")]));
+        mere: osaG === o.sir ? `${mm1(o.sirina)} × ${mm1(o.duzina)} × ${mm1(o.debljina)} mm` : `${mm1(o.duzina)} × ${mm1(o.sirina)} × ${mm1(o.debljina)} mm`, kant: osaG === o.sir ? poGodu({ gx: "s", kant: d.kant || {} }).kant : d.kant || {}, sifra: mt.sifra || "",
+        god: osaG == null ? null : "po dužini" }).concat(proj ? [] : [h("div", { class: "sitno" }, "Ploča nije nađena na crtežu.")]));
 }
 // nacrt kuhinje: korpus (kutija u nacrtu) ↔ ploče modela – lokalne mere korpusa se preslikavaju na zid (nazad, levo, desno)
 function projNacrta(svg, el) {
@@ -5546,8 +5557,8 @@ function projNacrta(svg, el) {
 function istakniDeoNaSkici(d) {
     skiceNaEkranu = skiceNaEkranu.filter(s => s.img.isConnected);
     const sf = d ? sifraIz(d.materijal) : "", dz = d ? dezenPoImenu(d.materijal || "", dezeniZaOblacic || []) : null;
-    const sadrzaj = d ? sadrzajPloce({ naziv: imeElementa(d.naziv) === "grupa bez naziva" ? "ploča bez naziva" : d.naziv, element: elementiDela(d), dezen: d.materijal, kant: d.kant || {}, sifra: sf, god: imaPravacD(dz) ? (d.gx === "s" ? "po širini" : "po dužini") : null,
-        mere: `${d.kol || 1} × ${mm1(d.duzina)} × ${mm1(d.sirina)} × ${mm1(d.debljina)} mm` }) : null;
+    const sadrzaj = d ? sadrzajPloce({ naziv: imeElementa(d.naziv) === "grupa bez naziva" ? "ploča bez naziva" : d.naziv, element: elementiDela(d), dezen: d.materijal, kant: poGodu(d).kant || {}, sifra: sf, god: imaPravacD(dz) ? "po dužini" : null,
+        mere: `${d.kol || 1} × ${mereG(d, " × ")} mm` }) : null;
     skice3dNaEkranu = skice3dNaEkranu.filter(s => s.svg.isConnected);
     if (skice3dNaEkranu.length) {                                            // skica aplikacije (iz mera): isticanje i prozorčić na njoj
         for (const s of skiceNaEkranu) s.cv.style.display = "none";
@@ -5578,7 +5589,7 @@ function istakniDeoNaSkici(d) {
         for (const y of plo) for (const poly of y.p || []) { put(poly); g.fillStyle = BOJA_IST.ploca; g.fill(); g.strokeStyle = BOJA_IST.plocaL; g.lineWidth = lw * 1.6; g.stroke();
             if (imaPravacD(dz) && poly.length === 4) {                     // god po dužini ploče: linije paralelne dužoj ivici lica
                 const q = poly.map(([px, py]) => [px * W - W / 2, py * H - H / 2]), du = (m, n) => Math.hypot(q[m][0] - q[n][0], q[m][1] - q[n][1]);
-                const [A, B, C, D] = (du(0, 1) >= du(1, 2)) !== ((y.src || y).gx === "s") ? [0, 1, 3, 2] : [1, 2, 0, 3], lerp = (m, n, t) => [q[m][0] + (q[n][0] - q[m][0]) * t, q[m][1] + (q[n][1] - q[m][1]) * t];
+                const [A, B, C, D] = (du(0, 1) >= du(1, 2)) !== godS(y.src || y) ? [0, 1, 3, 2] : [1, 2, 0, 3], lerp = (m, n, t) => [q[m][0] + (q[n][0] - q[m][0]) * t, q[m][1] + (q[n][1] - q[m][1]) * t];
                 g.strokeStyle = "rgba(20,55,120,.85)"; g.lineWidth = lw * 2.2;
                 for (let i = 1; i <= 6; i++) { const t = i / 7, p1 = lerp(A, C, t), p2 = lerp(B, D, t); g.beginPath(); g.moveTo(...p1); g.lineTo(...p2); g.stroke(); }
             } }
@@ -5753,7 +5764,7 @@ function istakni3d(svg, d, sf, saGodom) {
     for (const f of kor.flatMap(licaPloce).sort((a, b) => dub(b) - dub(a))) poli(f, BOJA_IST.korpus, BOJA_IST.korpusL, 0.8);
     for (const x of plo) for (const f of x.p || []) poli(f, BOJA_IST.ploca, BOJA_IST.plocaL, 1.8);
     if (saGodom) for (const x of plo) for (const f of x.p || []) if (f.length === 4) {               // god po dužini ploče
-        const q = f.map(P.proj), du = (a, b) => Math.hypot(q[a][0] - q[b][0], q[a][1] - q[b][1]), [A, B, C, D] = (du(0, 1) >= du(1, 2)) !== ((x.src || x).gx === "s") ? [0, 1, 3, 2] : [1, 2, 0, 3];
+        const q = f.map(P.proj), du = (a, b) => Math.hypot(q[a][0] - q[b][0], q[a][1] - q[b][1]), [A, B, C, D] = (du(0, 1) >= du(1, 2)) !== godS(x.src || x) ? [0, 1, 3, 2] : [1, 2, 0, 3];
         const lp = (a, b, t) => [q[a][0] + (q[b][0] - q[a][0]) * t, q[a][1] + (q[b][1] - q[a][1]) * t];
         for (let i = 1; i <= 6; i++) { const t = i / 7, [p1, p2] = [lp(A, C, t), lp(B, D, t)], e = document.createElementNS(NS, "line");
             for (const [a, v] of Object.entries({ x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: "rgba(20,55,120,.85)", "stroke-width": 1.6, "vector-effect": "non-scaling-stroke" })) e.setAttribute(a, v); g.append(e); }
@@ -5804,7 +5815,7 @@ function karticaSkice3d(p) {
             mini.v3.stanje.okolina = "sakrij"; mestoKorpusa.replaceChildren(mini, natpisK); dezeni().then(b => obojPloce(mini, x => cekaDezen(p, x) ? null : iz.dezenZa(x))); }
         const q = x && mini.v3.nadji(w => w.src === x.src); if (q) { mini.v3.izaberi(null, { tiho: true }); mini.v3.istakni(q); }
         mestoKorpusa.style.visibility = q ? "" : "hidden"; natpisK.textContent = q ? "Korpus: " + mini.v3.stanje.g.naziv : "";
-        mestoKomada.replaceChildren(crtezKomada({ naziv: imeElementa(d.naziv) === "grupa bez naziva" ? "ploča bez naziva" : d.naziv, element: q && mini.v3.stanje.g !== mini.v3.sve ? mini.v3.stanje.g.naziv : elementiDela(d), dezen: d.materijal, dz, duzina: d.duzina, sirina: d.sirina, debljina: d.debljina, kant: d.kant || {}, sifra: sifraIz(d.materijal), god: imaPravacD(dz) ? (d.gx === "s" ? "s" : "d") : null, kol: d.kol || 1 }),
+        mestoKomada.replaceChildren(crtezKomada({ naziv: imeElementa(d.naziv) === "grupa bez naziva" ? "ploča bez naziva" : d.naziv, element: q && mini.v3.stanje.g !== mini.v3.sve ? mini.v3.stanje.g.naziv : elementiDela(d), dezen: d.materijal, dz, duzina: d.duzina, sirina: d.sirina, debljina: d.debljina, kant: d.kant || {}, sifra: sifraIz(d.materijal), god: imaPravacD(dz) ? (godS(d) ? "s" : "d") : null, kol: d.kol || 1 }),
             h("button", { class: "kroj-dugme komad-nazad", title: "Vrati skice Spreda i Bočno", onclick: vratiSkice }, "✕"));
     };
     // 3D: pregled elemenata – izabrani element ceo, ostali providni; izbor elementa u listi ostavlja samo njegove ploče
@@ -5839,7 +5850,7 @@ async function karticaSkice(p) {
                 img.addEventListener("mouseleave", () => { if (redoviDelova.size) oznaciRed(null); });
                 return h("figure", { class: "skica-fig" }, img, cv, h("figcaption", { class: "sitno" }, x.naziv + (pogledSkice(p, x.i) ? " · 🔍" : "")));
             })),
-            p.skice.mere ? h("p", { class: "opis" }, tekstMera(p.skice.mere)) : null);
+            p.skice.mere ? h("p", { class: "opis" }, tekstMera(p.skice.mere)) : "");
     };
     await crtaj();
     return kar;
@@ -6250,7 +6261,8 @@ function zameniDonjuPlocu(p, svi, d, predlog, posle) {
 // ploče modela kuhinje postaju „delovi“ i skica (p3) privremenog projekta; izmene (trake, dezen dela, 🗑) se vraćaju u kuhinju kao p.kantIzmene / p.dezeni
 let levoKuhinje = "ploce", bezSketchupIzmena = false;
 const sacuvajProjekat0 = projekti.sacuvaj.bind(projekti);
-projekti.sacuvaj = x => { if (x && x.__kuhinja) return x.__kuhinja.sacuvaj(); if (x && x.nosiPrevoz && x.kupacId) prevozUKupca(x); return sacuvajProjekat0(x); };   // projekat koji nosi prevoz: km i kupcu
+{ const uzmi0 = projekti.uzmi, sve0 = projekti.sve; projekti.uzmi = async id => postaviGod(await uzmi0(id)); projekti.sve = async () => (await sve0()).map(postaviGod); }   // široki frontovi: god uspravno i u ranije uvezenim projektima
+projekti.sacuvaj = x => { if (x && x.__kuhinja) return x.__kuhinja.sacuvaj(); if (x && x.nosiPrevoz && x.kupacId) prevozUKupca(x); postaviGod(x); return sacuvajProjekat0(x); };   // projekat koji nosi prevoz: km i kupcu
 // ===== 📺 TV set kao poseban projekat kupca (21.12.): elementi (boks, polica, maska, lamele) → ploče kao projekat iz SketchUp-a =====
 // Iznutra je projekat „spoljni“ sa p.tvset: koraci 4–7 su isti kao kod uvučenog projekta. Kad se promene elementi, ploče se ponovo naprave,
 // a izmene traka / dezena po ploči (isti ključ) i obrisane ploče ostaju. Početni raspored: kao model korisnika; maska po veličini TV-a (inči).
@@ -6292,7 +6304,7 @@ function zadrziIzmene(p, r, svi) {
     const stari = new Map((p.delovi || []).map(d => [kljucSkice(d), d])), dom = {}, trake = {};
     for (const d of p.delovi || []) if (d.tvUloga) { const c = dom[d.tvUloga] = dom[d.tvUloga] || {}; c[d.materijal] = (c[d.materijal] || 0) + (d.kol || 1); if (d.oz) for (const v of Object.values(d.kant || {})) if (v) { const q = trake[d.tvUloga] = trake[d.tvUloga] || {}; q[v] = (q[v] || 0) + (d.kol || 1); } }   // dezen uloge posle „Promeni ›“ u Dezenima
     for (const d of r.delovi) {
-        const s = stari.get(kljucSkice(d)); if (s) { d.materijal = s.materijal; d.kant = { ...(s.kant || {}) }; continue; }   // ista ploča: zadrži dezen i trake
+        const s = stari.get(kljucSkice(d)); if (s) { d.materijal = s.materijal; d.kant = { ...(s.kant || {}) }; if (s.gxR) d.gxR = s.gxR; continue; }   // ista ploča: zadrži dezen, trake i okrenut god
         const c = dom[d.tvUloga], top = c && Object.entries(c).sort((a, b) => b[1] - a[1])[0], tr = trake[d.tvUloga] && Object.entries(trake[d.tvUloga]).sort((a, b) => b[1] - a[1])[0];
         if (tr) for (const s2 of Object.keys(d.kant)) if (d.kant[s2]) d.kant[s2] = tr[0];                    // obloga: izabrana traka ostaje i kad se promene mere
         if (!top || top[0] === d.materijal) continue;
@@ -6556,10 +6568,10 @@ async function kuhinjaKaoSpoljni(p) {
         const o = osePloce(d), mt = (model.materijali || {})[d.mat] || {}, mat = mt.sifra ? `${mt.sifra} - ${mt.naziv || ""}` : String(d.mat), kant = { ...(d.kant || {}) };
         const gk = JSON.stringify([d.naziv, [o.duzina, o.sirina, o.debljina].map(v => Math.round(v * 10)), mat, d.mat, Object.entries(kant).sort()]);
         let deo = poGrupi.get(gk);
-        if (!deo) { const g = grupa.get(x.g), el = g && g.el; deo = { naziv: d.naziv, element: el ? el.naziv : "", kol: 0, duzina: o.duzina, sirina: o.sirina, debljina: o.debljina, materijal: mat, kant, _pl: [], _mat: d.mat, ...(d.bezKroja ? { bezKroja: true } : {}) };   // bezKroja: gola profil i prednja lajsna 18 × 18 (deo komada od 72 mm) – crtaju se, ali nisu ploča za krojenje
+        if (!deo) { const g = grupa.get(x.g), el = g && g.el; deo = { naziv: d.naziv, element: el ? el.naziv : "", kol: 0, duzina: o.duzina, sirina: o.sirina, debljina: o.debljina, materijal: mat, kant, ...(godPoKracoj(d, mt, o.duz) ? { gx: "s" } : {}), _pl: [], _mat: d.mat, ...(d.bezKroja ? { bezKroja: true } : {}) };   // bezKroja: gola profil i prednja lajsna 18 × 18 (deo komada od 72 mm) – crtaju se, ali nisu ploča za krojenje
             const k0 = kljucSkice(deo), n = zauzet.get(k0) || 0; if (n) deo.raz = n; zauzet.set(k0, n + 1); poGrupi.set(gk, deo); delovi.push(deo); }
         deo.kol++; deo._pl.push(kl.get(d));
-        p3.push({ g: x.g, k: kljucSkice(deo), p: x.p, iv: x.iv, m: x.mere, mat });
+        p3.push({ g: x.g, k: kljucSkice(deo), p: x.p, iv: x.iv, m: x.mere, mat, ...(deo.gx ? { gx: deo.gx } : {}) });
     }
     const v = { id: p.id, naziv: p.naziv, vrsta: "kuhinja", kupacId: p.kupacId, delovi, dezeni: p.dezeni = p.dezeni || {}, greskeOk: p.greskeOk || [],
         skice: { p3, g3: Object.fromEntries(iz.grupe.map(g => [g.id, g.naziv])), gr: Object.fromEntries(iz.grupe.filter(g => g.rod).map(g => [g.id, g.rod])), pv: 4, polozaj: true } };
@@ -6771,27 +6783,21 @@ async function korakDezeniSpoljni(p, deo = "dezeni") {
     // izbor trake nudi samo trake koje već postoje u projektu; projekat bez ijedne trake – trake dezena iz projekta
     const koriscene = [...new Set(delovi.flatMap(d => Object.values(d.kant || {}).filter(Boolean)))];
     const sveTrake = (koriscene.length ? koriscene : [...new Set([...new Set(delovi.map(d => d.materijal))].map(m => dezenPoImenu(m, svi)).filter(Boolean).flatMap(d => trakeDezena(d).map(t => t.ime)))]).sort((a, b) => a.localeCompare(b));
-    const NAZ_IV = { d1: "D1", d2: "D2", s1: "Š1", s2: "Š2" }, IV = ["d1", "d2", "s1", "s2"];
+    const IV = ["d1", "d2", "s1", "s2"];
     const nr = t => String(t || "").toUpperCase().replace(/\s+/g, "");
     const drugaBoja = (t, mat) => !!t && !!sifraIz(mat) && !kantUDezenu(t, sifraIz(mat));   // „PVC 5981 BS“ na W908 je druga boja
-    const skicaDela = d => {
-        const W = 84, H = Math.max(22, Math.min(52, Math.round(84 * d.sirina / d.duzina))), k = d.kant || {}, iv = { d1: [3, 3, W - 3, 3], d2: [3, H - 3, W - 3, H - 3], s1: [3, 3, 3, H - 3], s2: [W - 3, 3, W - 3, H - 3] };
-        const el = h("span", { class: "kroj-skica" });
-        el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><rect x="3" y="3" width="${W - 6}" height="${H - 6}" fill="#C9D0DA"/>`
-            + IV.map(s => { const [x1, y1, x2, y2] = iv[s], t = k[s], c = !t ? null : drugaBoja(t, d.materijal) ? "#8a6fd6" : "#d9a441"; return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c || "#777"}" stroke-width="${c ? 4 : 1.2}" ${c ? "" : 'stroke-dasharray="3 3"'}/>`; }).join("") + "</svg>";
-        return el;
-    };
+    const skicaDela = d => skicaPloce(d, imaPravacD(dezenPoImenu(d.materijal || "", svi)), t => drugaBoja(t, d.materijal) ? "#8a6fd6" : "#d9a441");
     const redDela = i => {
         const d = delovi[i], k = d.kant || {}, omot = h("div", { class: "deo-trake", onclick: e => { if (e.target.closest("button,select")) return; if (!SIROKO.matches && p.skice && p.skice.p3) { otvori3d(izvor3dSkice(p, svi), { pocetni: filterKorpusa ? filterKorpusa.g : null, ploca: q => q.src.k === kljucSkice(d) }); return; } istakniDeoNaSkici(d); } });
         redoviDelova.set(kljucSkice(d), { el: omot, d });
         const opis = h("div", { class: "deo-trake-tekst" },
-            h("div", {}, h("span", {}, d.naziv + (elementiDela(d) ? " · " + elementiDela(d) : "")), h("span", { class: "sitno" }, `  ${d.kol} × ${mm1(d.duzina)}×${mm1(d.sirina)}×${mm1(d.debljina)}mm`)),
+            h("div", {}, h("span", {}, d.naziv + (elementiDela(d) ? " · " + elementiDela(d) : "")), h("span", { class: "sitno" }, `  ${d.kol} × ${mereG(d)}mm`)),
             h("small", { class: "deo-dezen", style: "display:block" }, "🎨 " + (d.materijal || "bez dezena")),   // dezen ploče u svakom redu
             (() => { const dz0 = dezenPoImenu(d.materijal || "", svi), dm = Math.round(d.debljina * 10); return dz0 && dz0.d && !jeSpojen(d) && Math.abs(dm - dz0.d) > 0.5 ? h("small", { class: "upozorenje" }, `⚠ debljina dela ${dm} mm, a ploča je ${dz0.d} mm – proverite u SketchUp modelu (kroji se sa pločom ${dz0.d} mm)`) : null; })(),
             jeSpojen(d) ? h("small", { class: "sitno" }, donjaPloca(d) ? `🔗 spojiti 2 × 18 mm: ovo je gornja ploča, donja je ${imeMat(donjaPloca(d))} (u listi tog dezena)` : "🔗 spojiti 2 × 18 mm") : null,
             jeSpojen(d) ? h("button", { class: "kroj-dugme donja-dugme", onclick: () => zameniDonjuPlocu(p, svi, d, glavniDezen("korpus"), prikazi) }, donjaPloca(d) ? "⬇ Promeni donju ploču" : "⬇ Donja ploča u drugom dezenu") : null,
             d.mat2 && d.mat2 !== d.materijal && dezenPoImenu(d.mat2, svi) !== dezenPoImenu(d.materijal || "", svi) ? h("small", { class: "upozorenje" }, `⚠ u SketchUp-u je druga strana ploče „${d.mat2}“ – uzeta je spoljna strana`) : null,
-            h("div", { class: "deo-trake-iv" }, ...[...IV.reduce((m, s) => m.set(k[s] || "", [...(m.get(k[s] || "") || []), NAZ_IV[s]]), new Map())].map(([t, l]) => h("span", { class: t ? (drugaBoja(t, d.materijal) ? "traka-druga" : "traka-ista") : "sitno" }, `${l.join(" ")}: ${t || "–"}`))));
+            h("div", { class: "deo-trake-iv" }, ...[...IV.reduce((m, s) => m.set(k[s] || "", [...(m.get(k[s] || "") || []), NAZ_IVICA(d)[s]].sort()), new Map())].map(([t, l]) => h("span", { class: t ? (drugaBoja(t, d.materijal) ? "traka-druga" : "traka-ista") : "sitno" }, `${l.join(" ")}: ${t || "–"}`))));
         // ✎ trake po ivicama: izbor se samo priprema, čuva se (i šalje u SketchUp) tek na „✓ U redu“; „Otkaži“ ne menja ništa
         const uredi = h("button", { class: "kroj-dugme ikona-dugme", title: "Trake po ivicama", "aria-label": "Trake po ivicama", onclick: () => {
             if (omot.querySelector(".kroj-ivice")) { omot.querySelector(".kroj-ivice").remove(); return; }
@@ -6805,7 +6811,7 @@ async function korakDezeniSpoljni(p, deo = "dezeni") {
             const sveIvice = h("label", { class: "kroj-ivica sve-ivice" }, h("span", { class: "sitno" }, "Sve 4 ivice odjednom"), h("select", { onchange: e => {
                 const v = e.target.value; if (v === "?") return; for (const s of IV) { nacrt[s] = v; polja[s].value = v; } promenjeno(); } },
                 h("option", { value: "?" }, "– izaberi traku –"), h("option", { value: "" }, "bez trake"), ...ponuda.map(o => h("option", { value: o }, o))));
-            omot.append(h("div", { class: "kroj-ivice" }, sveIvice, ...IV.map(s => h("label", { class: "kroj-ivica" }, h("span", { class: "sitno" }, NAZ_IV[s] + (s[0] === "d" ? " (dužina)" : " (širina)")),
+            omot.append(h("div", { class: "kroj-ivice" }, sveIvice, ...IV.map(s => h("label", { class: "kroj-ivica" }, h("span", { class: "sitno" }, NAZ_IVICA(d)[s] + (NAZ_IVICA(d)[s][0] === "D" ? " (dužina)" : " (širina)")),
                 polja[s] = h("select", { onchange: e => { nacrt[s] = e.target.value; promenjeno(); } },
                     h("option", { value: "" }, "– bez trake –"), ...ponuda.map(o => h("option", { value: o, selected: o === (k[s] || "") }, o))))),
                 h("div", { class: "kroj-ok-red" }, h("button", { class: "kroj-dugme", onclick: () => omot.querySelector(".kroj-ivice").remove() }, "Otkaži"), ok)));
@@ -6817,22 +6823,25 @@ async function korakDezeniSpoljni(p, deo = "dezeni") {
                 h("p", { class: "opis" }, "Dezeni koji su već u nacrtu. Novi dezen dodaješ u koraku „5. Dezeni“ (＋ Dodaj dezen)."),
                 ...paletaDezena().filter(x => { const vr = q => q && ["R", "C"].includes(q.m) ? "radna" : q && q.m === "H" ? "hdf" : "ploca", sad = dezenPoImenu(d.materijal || "", svi); return !sad || vr(x) === vr(sad); }).map(x => h("div", { class: "izbor-rez" + (dezenPoImenu(d.materijal || "", svi) === x ? " izabran" : ""), onclick: async () => { const n = await promeniDezenDelova(p, [i], x); l.remove(); poruka(n ? `🎨 ${naslov}: ${x.s}` : "Već je taj dezen."); posle(); } },
                     h("img", { src: x.img || "ikone/logo.png", alt: "" }), h("div", { style: "min-width:0" }, h("b", { style: "font-size:.85rem" }, `${x.s} - ${nazivDezena(x)}`)), h("span", { class: "sitno" }, "Izaberi ›")))); } }, "🎨");
+        // ↻ god: samo uvučen projekat i TV set (kod kuhinje iz aplikacije pravac se menja klikom u nacrtu)
+        const okreniGod = !p.__kuhinja && imaPravacD(dezenPoImenu(d.materijal || "", svi)) ? h("button", { class: "kroj-dugme ikona-dugme", title: "Okreni god (dužina i širina se zamene u krojnoj listi)", "aria-label": "Okreni god", onclick: async () => {
+            d.gxR = godS(d) ? "d" : "s"; await projekti.sacuvaj(p); poruka(`↻ ${d.naziv}: god po ${(godS(d) ? d.sirina <= d.duzina : d.duzina < d.sirina) ? "kraćoj" : "dužoj"} meri, kroji se ${mereG(d)} mm`); prikazi(); } }, "↻") : null;
         const obrisi = h("button", { class: "kroj-dugme deo-obrisi ikona-dugme", "aria-label": "Obriši deo", title: "Obriši ovaj deo iz projekta (SketchUp model se ne menja)", onclick: () => {
             const kol = d.kol || 1, ime = d.naziv + (d.element ? " · " + d.element : ""), skini = async n => {
                 (p.obrisaniDelovi = p.obrisaniDelovi || []).push({ ...snimakDela(d), ...(d.raz ? { raz: d.raz } : {}), kol: n, kant: { ...(d.kant || {}) }, datum: new Date().toISOString() });
                 if (n >= kol) p.delovi.splice(i, 1); else d.kol = kol - n;
                 await projekti.sacuvaj(p); l.remove(); poruka(`🗑 Obrisano: ${ime} (${n} kom)`); prikazi(); };
-            const l = otvoriList("🗑 Obriši deo: " + ime, h("p", { class: "opis" }, `${kol} × ${mm1(d.duzina)}×${mm1(d.sirina)}×${mm1(d.debljina)} mm · ${d.materijal || ""}. Deo se briše iz projekta (krojna lista, cena); SketchUp model ostaje kakav je.`),
+            const l = otvoriList("🗑 Obriši deo: " + ime, h("p", { class: "opis" }, `${kol} × ${mereG(d)} mm · ${d.materijal || ""}. Deo se briše iz projekta (krojna lista, cena); SketchUp model ostaje kakav je.`),
                 h("div", { class: "red", style: "gap:.5rem;flex-wrap:wrap" }, kol > 1 ? h("button", { onclick: () => skini(1) }, "🗑 Obriši 1 kom") : null, h("button", { class: "opasno", onclick: () => skini(kol) }, kol > 1 ? `🗑 Obriši sve (${kol} kom)` : "🗑 Obriši deo"), h("button", { onclick: () => l.remove() }, "Odustani")));
         } }, "🗑");
-        omot.append(h("div", { class: "deo-trake-red" }, skicaDela(d), opis, h("div", { class: "deo-dugmad" }, uredi, dezenDela), obrisi));
+        omot.append(h("div", { class: "deo-trake-red" }, skicaDela(d), opis, h("div", { class: "deo-dugmad" }, uredi, dezenDela, okreniGod), obrisi));
         return omot;
     };
     // donja ploča spoja u listi svog dezena: bez kanta, sa napomenom uz koju ploču ide
     const redDonje = i => { const d = delovi[i], k = kljucSkice(d), omot = h("div", { class: "deo-trake donja-ploca", onclick: e => { if (!e.target.closest("button,select")) istakniDeoNaSkici(d); } });
         redoviDelova.set("donja¦" + k, { el: omot, d });
         omot.append(h("div", { class: "deo-trake-red" }, skicaDela({ ...d, kant: {} }), h("div", { class: "deo-trake-tekst" },
-            h("div", {}, h("span", {}, d.naziv + (elementiDela(d) ? " · " + elementiDela(d) : "")), h("span", { class: "sitno" }, `  ${d.kol} × ${mm1(d.duzina)}×${mm1(d.sirina)}×18mm`)),
+            h("div", {}, h("span", {}, d.naziv + (elementiDela(d) ? " · " + elementiDela(d) : "")), h("span", { class: "sitno" }, `  ${d.kol} × ${mereG({ ...d, debljina: 1.8 })}mm`)),
             h("small", { class: "donja-napomena" }, `⬇ donja ploča za spajanje sa ${imeMat(d.materijal)}, bez kanta`)),
             h("div", { class: "deo-dugmad" }, h("button", { class: "kroj-dugme ikona-dugme", title: "Promeni donju ploču", "aria-label": "Promeni donju ploču", onclick: () => zameniDonjuPlocu(p, svi, d, glavniDezen("korpus"), prikazi) }, "🎨"))));
         return omot; };
@@ -6864,7 +6873,7 @@ async function korakDezeniSpoljni(p, deo = "dezeni") {
             if (!SIROKO.matches && p.skice && p.skice.p3) { otvori3d(izvor3dSkice(p, svi), { pocetni: filterKorpusa ? filterKorpusa.g : null, ploca: q => q.src.k === kljucSkice(d) }); return; } istakniDeoNaSkici(d); } });
         redoviDelova.set(kljucSkice(d), { el: omot, d });
         omot.append(h("div", { class: "deo-trake-red" }, skicaDela(d), h("div", { class: "deo-trake-tekst" },
-            h("div", {}, h("span", {}, imeElementa(d.naziv) === "grupa bez naziva" ? "ploča bez naziva" : d.naziv), gde ? " · " + gde : "", h("span", { class: "sitno" }, `  ${d.kol || 1} × ${mm1(d.duzina)}×${mm1(d.sirina)}×${mm1(d.debljina)}mm`)),
+            h("div", {}, h("span", {}, imeElementa(d.naziv) === "grupa bez naziva" ? "ploča bez naziva" : d.naziv), gde ? " · " + gde : "", h("span", { class: "sitno" }, `  ${d.kol || 1} × ${mereG(d)}mm`)),
             h("small", { class: "upozorenje" }, blok ? "⚠ nacrtano kao jedan blok (uređaj ili korpus bez posebnih ploča)" : imaDezen(d) ? "🎨 " + d.materijal + " – nije u listi" : d.materijal ? `⚠ „${d.materijal}“ nije dezen iz cenovnika` : "⚠ bez dezena")),
             blok ? null : h("div", { class: "deo-dugmad" }, imaDezen(d) ? h("button", { class: "kroj-dugme", onclick: () => uListu([d]) }, "➕ U listu") : null, h("button", { class: "kroj-dugme", onclick: () => dezenZaVan(d.naziv, [d]) }, "🎨 Dezen"))));
         return omot;

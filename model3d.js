@@ -421,6 +421,13 @@ export function kratakNaziv(deo, element) {
     return t.charAt(0).toUpperCase() + t.slice(1);
 }
 export const deloviZaMontazu = model => model.elementi.filter(e => !e.slobodan).flatMap(e => (e.delovi || []).filter(d => d.box && !d.bezKroja).map(d => { const q = [...merePloce(d)].sort((a, b) => b - a); return { naziv: d.naziv, element: e.naziv, duzina: q[0], sirina: q[1], kol: 1 }; }));   // za pravila okova (okovMontaze)
+// ide li god po kraćoj meri iz osePloce (isto pravilo i okretanje zbog table kao u krojnaLista) – za listu ploča i skice
+export function godPoKracoj(d, mt = {}, duz) {
+    if (!(mt.grain ?? imaPravac(mt)) || d.mat === "radna") return false;
+    const dim = merePloce(d), deb = dim.indexOf(Math.min(...dim)); let osa = osaGoda(d, dim); if (osa === deb) return false;
+    const druga = [0, 1, 2].find(i => i !== osa && i !== deb), tb = tablaMaterijala(mt); if ((dim[osa] > tb[0] || dim[druga] > tb[1]) && dim[druga] <= tb[0] && dim[osa] <= tb[1]) osa = druga;
+    return osa !== duz;
+}
 export function krojnaLista(model, { poElementu = false } = {}) {
     const mapa = new Map(), r20 = v => { const t = Math.round(v * 100) / 100; return Math.round(t * 100) % 10 === 5 ? t : Math.round(t * 10) / 10; };   // mere u mm; tačno pola mm ostaje (npr. 348,5)
     for (const el of model.elementi) for (const d of el.delovi) {

@@ -275,7 +275,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     const osaOkretanja = () => { if (prati || S.g === sve) return null; const { u, f, ok } = S.g, a = (ok[0] + ok[1]) / 2, b = (ok[2] + ok[3]) / 2; return [u[0] * a + f[0] * b, u[1] * a + f[1] * b, (ok[4] + ok[5]) / 2]; };
     const tamno = () => true;   // svi ekrani su plavi; podloga i mrežica su u stil.css (.p3-okvir)
     function crtajGl(X, k, dpr) {
-        const { gl, c, lice, lin } = X, W = platno.width, H = platno.height;
+        const { gl, c, lice, lin } = X, tm = tamno(), W = platno.width, H = platno.height;
         if (c.width < W || c.height < H) { c.width = Math.max(c.width, W); c.height = Math.max(c.height, H); }
         if (X.cija !== moje) { gl.bindBuffer(gl.ARRAY_BUFFER, X.bv); gl.bufferData(gl.ARRAY_BUFFER, Va, gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, X.bl); gl.bufferData(gl.ARRAY_BUFFER, La, gl.STATIC_DRAW); X.cija = moje; }
         gl.viewport(0, c.height - H, W, H); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -347,9 +347,19 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         const W = platno.clientWidth, H = platno.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1);
         if (!W || !H) return;
         if (platno.width !== Math.round(W * dpr) || platno.height !== Math.round(H * dpr)) { platno.width = Math.round(W * dpr); platno.height = Math.round(H * dpr); }
+        if (uklopi) { uklopi = false; uKrupniPlan(W, H); }
         K = kamera(W, H); if (pamti) POGLEDI.set(pamti, { yaw: S.yaw, pitch: S.pitch, zum: S.zum, px: S.px, py: S.py });
         const X = glx(), x = X ? crtajGl(X, K, dpr) : crtaj2d(K, dpr);
         if (S.mere) kote(x, K);
+    }
+    // izabran element: krupno preko celog prozora (front ka posmatraču); „Sve“ vraća celu skicu
+    let uklopi = false;
+    function uKrupniPlan(W, H) {
+        Object.assign(S, { zum: 1, px: 0, py: 0 }); if (S.g === sve) return;
+        const pr = Math.atan2(S.g.u[1], S.g.u[0]) - Math.atan2(sve.u[1], sve.u[0]), raz1 = Math.atan2(Math.sin(S.yaw - pr), Math.cos(S.yaw - pr)); if (Math.abs(raz1) > 0.9) S.yaw = pr + (raz1 < 0 ? -0.5 : 0.5);
+        const k = kamera(W, H), { u, f, ok } = S.g, T = []; for (const a of [0, 1]) for (const b of [2, 3]) for (const z of [4, 5]) T.push(k.P([u[0] * ok[a] + f[0] * ok[b], u[1] * ok[a] + f[1] * ok[b], ok[z]]));
+        const x0 = Math.min(...T.map(t => t[0])), x1 = Math.max(...T.map(t => t[0])), y0 = Math.min(...T.map(t => t[1])), y1 = Math.max(...T.map(t => t[1])), mx = S.mere ? Math.min(74, W * 0.16) : 16, my = S.mere ? 44 : 16;
+        S.zum = Math.max(0.4, Math.min(14, Math.min((W - 2 * mx) / Math.max(1, x1 - x0), (H - 2 * my) / Math.max(1, y1 - y0)))); S.px = -((x0 + x1) / 2 - W / 2) * S.zum; S.py = -((y0 + y1) / 2 - H / 2) * S.zum;
     }
     let zakazano = false;
     const osvezi = () => { if (zakazano) return; zakazano = true; requestAnimationFrame(() => { zakazano = false; crtaj(); }); };
@@ -434,6 +444,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     function izaberi(id, { tiho = false } = {}) {
         const g = id == null ? sve : lista.find(q => q.id === String(id));
         if (!g || g === S.g) return g || null;
+        if (!prati) uklopi = true;
         Object.assign(S, { g, istaknuta: null }, prati ? { zum: 1, px: 0, py: 0, yaw: POCETAK.yaw * 0.6, pitch: POCETAK.pitch } : {}); pod = null; stanje(); osvezi();   // mala skica: front uvek ka posmatraču
         if (!tiho) naIzbor(g === sve ? null : g);
         return g;
@@ -452,7 +463,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         elem("div", { class: "p3-red p3-biraj" }, dug("‹", () => korak(-1), "Prethodni element"), izborEl, dug("›", () => korak(1), "Sledeći element"), uvecaj ? dug("⤢", () => uvecaj(S.g.id), "Preko celog ekrana") : null),
         elem("div", { class: "p3-red p3-alati" }, dug("3D", pocetak, "Početni pogled: cela skica"), elem("span", { class: "p3-razmak" }), ...okl, elem("span", { class: "p3-razmak" }), fr, me, zaKupca ? elem("span", { class: "p3-razmak" }) : null, zaKupca ? elem("button", { type: "button", class: "p3-dugme p3-kupac", title: "Prikaz za kupca: samo 3D, sa dezenima, uređajima i prostorijom", onclick: () => zaKupca() }, "👤 Za kupca") : null),
         elem("div", { class: "p3-sredina" }, stubac, okvir), info);
-    if (pocetni != null) { const g = lista.find(q => q.id === String(pocetni)); if (g) S.g = g; }
+    if (pocetni != null) { const g = lista.find(q => q.id === String(pocetni)); if (g) { S.g = g; if (!prati && !POGLEDI.has(pamti)) uklopi = true; } }
     stanje();
     omot.v3 = { lista, sve, stanje: S, izaberi, osvezi, crtaj, okvir, platno,
         // istakni ploču (skok: prikaži element kome pripada); vraća njenu sredinu u px platna – za strelicu prozorčića
