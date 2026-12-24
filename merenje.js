@@ -39,32 +39,14 @@ export const spoji = intervali => [...intervali].sort((a, b) => a[0] - b[0] || a
 }, []);
 // zone koje dodiruju traku visine y1..y2 za element date dubine; deo: "stranica", "polica" ili "lesonit"
 export const zone = (p, zid, y1, y2, dubina, deo) => elementiZida(p, zid).filter(({ zona: z, ...e }) => z && z[deo] === false && z.y1 < y2 && z.y2 > y1 && uDubini(e, dubina));
-export const zabranjenoZaStranice = (p, zid, y1, y2, dubina) => spoji(zone(p, zid, y1, y2, dubina, "stranica").map(e => [e.zona.x1, e.zona.x2]));
-export const stranicaSme = (p, zid, x, debljina, y1, y2, dubina) => !zabranjenoZaStranice(p, zid, y1, y2, dubina).some(([a, b]) => x < b && x + debljina > a);
 // najbliže slobodno mesto u granicama od..do; pri istom rastojanju veća vrednost (polica ide na gore); null ako ga nema
 export function najblize(zabranjeno, v, debljina, od, doKraja) {
     const mesta = [v, ...zabranjeno.flatMap(([a, b]) => [a - debljina, b])]
         .filter(m => m >= od && m + debljina <= doKraja && !zabranjeno.some(([a, b]) => m < b && m + debljina > a));
     return mesta.length ? mesta.sort((a, b) => Math.abs(a - v) - Math.abs(b - v) || b - a)[0] : null;
 }
-export const najblizeZaStranicu = (p, zid, x, debljina, y1, y2, dubina, od, doKraja) => najblize(zabranjenoZaStranice(p, zid, y1, y2, dubina), x, debljina, od, doKraja);
-// polica u korpusu x1..x2 zadržava dubinu, pomera se samo po visini
-export const najblizeZaPolicu = (p, zid, x1, x2, y, debljina, dubina, od, doKraja) => najblize(
-    spoji(elementiZida(p, zid).filter(e => e.zona && e.zona.polica === false && e.zona.x1 < x2 && e.zona.x2 > x1 && uDubini(e, dubina)).map(e => [e.zona.y1, e.zona.y2])), y, debljina, od, doKraja);
-// rupe u leđima korpusa, od donjeg levog ugla leđa; prepreke: tu korpus sa leđima uopšte ne može
-export function ledja(p, zid, x1, x2, y1, y2, dubina) {
-    const rupe = [], prepreke = [];
-    for (const e of elementiZida(p, zid)) {
-        const z = e.zona;
-        if (!(z && z.x1 < x2 && z.x2 > x1 && z.y1 < y2 && z.y2 > y1) || !uDubini(e, dubina)) continue;
-        if (z.lesonit === "otvor") rupe.push({ sifra: e.sifra, x1: Math.max(z.x1, x1) - x1, x2: Math.min(z.x2, x2) - x1, y1: Math.max(z.y1, y1) - y1, y2: Math.min(z.y2, y2) - y1 });
-        else if (z.lesonit === false) prepreke.push(e.sifra);
-    }
-    return { rupe, prepreke };
-}
 
 // --- promene: zidovi pogođeni od prethodne revizije ---
-export const promenjeniZidovi = promene => [...new Set((promene || []).map(c => (/^ZID-(.)/.exec(c.sifra) || [])[1]).filter(Boolean))];
 
 // --- prevod u mere aplikacije (p.mere, u cm; x od golog levog ugla, kao u merenju) ---
 const cm = v => v == null ? null : Math.round(Number(v) * 10) / 100;

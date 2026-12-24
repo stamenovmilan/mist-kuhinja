@@ -220,7 +220,6 @@ function slepiOdozgo(ugao, drugi, U) {
     return z + r(ost[0], g, Math.max(2, ost[1] - ost[0]), d) + r(bx, boc[0] + boc[1], d, 40 - boc[0] - boc[1]) + (U ? r(drugaS, g + (ugao ? 0 : 0), d, 35, DRVO, IVICA) : "")
         + r(ceo[0], g, ceo[1], d, naCeonom ? S : DRVO, naCeonom ? ISTAK : IVICA) + r(bx, boc[0], d, boc[1], naCeonom ? DRVO : S, naCeonom ? IVICA : ISTAK) + t(naCeonom ? ceo[0] + (lev ? 13 : 7) : bx + (lev ? 17 : -6), naCeonom ? 23 : 22, "slepi", 5.5);
 }
-export const imaIlu = kljuc => !!SLIKE[ALIAS[kljuc] || kljuc];
 // dodatne slike za jedan korpus i garderober (vrednosti true/false)
 Object.assign(SLIKE, {
     stubRerna: v => SLIKE.rerna(da(v) ? "stub" : "ne"),

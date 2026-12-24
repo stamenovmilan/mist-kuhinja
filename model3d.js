@@ -507,43 +507,6 @@ export function krojnaZaMasinu(lista, format = "bnest") {
 const CP1250 = { "č": 0xE8, "ć": 0xE6, "š": 0x9A, "ž": 0x9E, "đ": 0xF0, "Č": 0xC8, "Ć": 0xC6, "Š": 0x8A, "Ž": 0x8E, "Đ": 0xD0, "–": 0x96, "—": 0x97, "×": 0xD7, "„": 0x84, "“": 0x93, "”": 0x94, "°": 0xB0 };
 const cp1250 = t => [...String(t ?? "")].map(c => c.charCodeAt(0) < 128 ? c.charCodeAt(0) : (CP1250[c] ?? 0x3F));
 function pascal(b, od, tekst, max) { const x = cp1250(tekst).slice(0, max); b[od] = x.length; x.forEach((v, i) => { b[od + 1 + i] = v; }); }
-function real48(b, od, v) {                                             // Delphi Real (6 bajtova): 1,0 = 81 00 00 00 00 00
-    if (!(v > 0)) return;
-    let e = Math.floor(Math.log2(v)), m = Math.round((v / 2 ** e - 1) * 2 ** 39);
-    if (m >= 2 ** 39) { m = 0; e++; }
-    b[od] = e + 129;
-    for (let i = 1; i <= 5; i++) { b[od + i] = m % 256; m = Math.floor(m / 256); }
-}
-const debKanta = (ime, kantovi = {}) => { const k = kantovi[ime]; if (k && k.debljina) return k.debljina; if (/42\s*\/\s*2|2\s*\/\s*42|ABS/i.test(ime)) return 2; return /PVC/i.test(ime) ? 0.5 : 1; };
-export function wintableFajl(redovi, { nazivMat = "", sifra = "", napomena = "", kantovi = {}, tabla = null } = {}) {
-    const trake = [...new Set(redovi.flatMap(r => ["d1", "d2", "s1", "s2"].map(s => r.kant && r.kant[s]).filter(Boolean)))];
-    const delovi = [];
-    for (const r of redovi) { let n = r.kom; while (n > 0) { const k = Math.min(n, 255); delovi.push({ ...r, kom: k }); n -= k; } }
-    const b = new Uint8Array(1421 + 79 * delovi.length + 1 + 100 * trake.length + 21 + (tabla ? 120 : 0)), dv = new DataView(b.buffer);
-    pascal(b, 0, "DAT6.4", 6); pascal(b, 7, "TABDTA", 6); pascal(b, 14, "1.2", 3); b[20] = 6;
-    dv.setUint16(23, delovi.length, true); b[25] = delovi.some(r => r.grain) ? 1 : 0;
-    pascal(b, 165, napomena, 255); pascal(b, 421, nazivMat, 50); pascal(b, 472, sifra, 20); b[527] = 1; if (tabla) b[531] = 1;
-    delovi.forEach((r, i) => {
-        const o = 1421 + 79 * i;
-        dv.setInt32(o, Math.round(mmKroj(r.duzina)), true); dv.setInt32(o + 4, Math.round(mmKroj(r.sirina)), true);
-        if (r.grain) b[o + 29] = 1;
-        dv.setUint16(o + 31, r.kom, true);
-        ["d1", "d2", "s1", "s2"].forEach((s, j) => { const t = r.kant && r.kant[s]; if (t) b[o + 43 + j] = trake.indexOf(t) + 1; });
-        b[o + 50] = 1;
-        const nz = r.kratko || r.naziv, pun = `${r.oznaka ? r.oznaka + " " : ""}${nz}`;
-        pascal(b, o + 53, pun.length > 25 && / - /.test(nz) ? `${r.oznaka ? r.oznaka + " " : ""}${nz.split(" - ")[0]}` : pun, 25);   // predugo: element se izostavlja (oznaka ga već kaže)
-    });
-    const t = 1421 + 79 * delovi.length;
-    b[t] = trake.length;
-    trake.forEach((ime, j) => { const e = t + 1 + 100 * j; pascal(b, e + 22, ime, 66); real48(b, e + 89, debKanta(ime, kantovi)); });
-    if (tabla) {                                                        // tabla za sečenje (bez magacina u Wintable-u): dužina, širina, debljina, smer, naziv, šifra
-        const s = t + 1 + 100 * trake.length + 21;
-        dv.setInt32(s, tabla.duzina, true); dv.setInt32(s + 4, tabla.sirina, true); dv.setFloat32(s + 8, tabla.debljina, true);
-        b[s + 12] = tabla.grain ? 1 : 0; pascal(b, s + 25, nazivMat, 40); pascal(b, s + 66, sifra, 20);
-        dv.setUint16(s + 111, 653, true); b[s + 117] = 1;
-    }
-    return b;
-}
 // ── Wintable 3.30: JEDAN .TAB za ceo projekat, isto kao fajl iz programa za sečenje (primer „Francuz kuhinja (7045UMUM).TAB“) ──
 // Zaglavlje 1421 bajt (verzija 3.30, naziv projekta, broj delova, traka i tabli), delovi po 79 bajtova (deo → broj table na +50),
 // zatim 3 trake programa (uvek iste, bajt po bajt kao u programu, da ih prepozna) i table po 120 bajtova (mere, debljina, cena, naziv, šifra).
@@ -650,45 +613,4 @@ export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = (
         pascal(b, s + 25, tb.naziv, 40); pascal(b, s + 66, tb.sif.replace(/\s+/g, ""), 10); b[s + 117] = 1;
     });
     return { podatak: b, table: table.length, delova: delovi.reduce((a, r) => a + r.kom, 0), nejasne };
-}
-// Svi .TAB fajlovi projekta (po jedan za svaki materijal i debljinu) + PROCITAJ.txt, spakovani u .zip
-export function wintableZip(lista, { projekat = "", kantovi = {} } = {}) {
-    const grupe = new Map();
-    for (const r of lista) { const k = `${r.sifra || r.materijal}|${mmKroj(r.debljina)}`; if (!grupe.has(k)) grupe.set(k, []); grupe.get(k).push(r); }
-    const cisto = t => String(t).replace(/đ/g, "dj").replace(/Đ/g, "Dj").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9,.-]+/g, "-").replace(/^-+|-+$/g, "");
-    const fajlovi = [], opis = [];
-    for (const rr of grupe.values()) {
-        const r0 = rr[0], deb = String(mmKroj(r0.debljina)).replace(".", ","), sif = r0.sifra || r0.materijal;
-        const radna = rr.some(r => r.radna) || /radna/i.test(rr[0].naziv), tabla = { duzina: radna ? 4100 : 2800, sirina: radna ? 650 : 2070, debljina: mmKroj(r0.debljina), grain: rr.some(r => r.grain) };
-        const ime = `${cisto(projekat || "MiSt").slice(0, 30)}-${cisto(sif).slice(0, 30)}-${deb}mm.TAB`;
-        fajlovi.push({ ime, podatak: wintableFajl(rr, { nazivMat: r0.nazivMat || r0.materijal, sifra: sif, kantovi, tabla,
-            napomena: `MiSt | ${projekat} | ${sif} ${deb}mm | mere su GOTOVE (sa kantom) - Wintable oduzima traku` }) });
-        opis.push(`  - ${ime}: ${r0.materijal}, ${deb} mm - ${rr.reduce((a, r) => a + r.kom, 0)} kom`);
-    }
-    const txt = [`WINTABLE (.TAB) ZA SELCO SK4 - ${projekat}`, "", "Po jedan .TAB fajl za svaki dezen:", ...opis, "",
-        "Mere su GOTOVE (sa kant trakom). Wintable sam oduzima debljinu trake.",
-        "Tabla je upisana u svaki fajl: univer i HDF 2800 x 2070, radna ploča 4100 x 650.",
-        "Na nalepnici: oznaka elementa (zid + D donji / G gornji + broj, npr. AD4), deo i element (npr. Bočna - sudopera).",
-        "Fajl se otvara u Wintable-u, zatim optimizacija i slanje na mašinu."].join("\r\n");
-    fajlovi.push({ ime: "PROCITAJ.txt", podatak: new Uint8Array(cp1250(txt)) });
-    return zipFajlovi(fajlovi);
-}
-// Mali ZIP bez kompresije („stored“) – dovoljno za nekoliko .TAB fajlova
-const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
-const crc32 = u => { let c = 0xFFFFFFFF; for (const x of u) c = CRC[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
-export function zipFajlovi(fajlovi) {
-    const delovi = [], centralni = [];
-    let od = 0;
-    const upisi = (dv, polja) => polja.forEach(([o, v, n]) => n === 4 ? dv.setUint32(o, v, true) : dv.setUint16(o, v, true));
-    for (const f of fajlovi) {
-        const ime = new TextEncoder().encode(f.ime), p = f.podatak, crc = crc32(p);
-        const lh = new DataView(new ArrayBuffer(30)), ch = new DataView(new ArrayBuffer(46));
-        upisi(lh, [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [12, 0x21, 2], [14, crc, 4], [18, p.length, 4], [22, p.length, 4], [26, ime.length, 2]]);
-        upisi(ch, [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [14, 0x21, 2], [16, crc, 4], [20, p.length, 4], [24, p.length, 4], [28, ime.length, 2], [42, od, 4]]);
-        delovi.push(new Uint8Array(lh.buffer), ime, p); centralni.push(new Uint8Array(ch.buffer), ime);
-        od += 30 + ime.length + p.length;
-    }
-    const vel = centralni.reduce((a, x) => a + x.length, 0), kraj = new DataView(new ArrayBuffer(22));
-    upisi(kraj, [[0, 0x06054b50, 4], [8, fajlovi.length, 2], [10, fajlovi.length, 2], [12, vel, 4], [16, od, 4]]);
-    return new Blob([...delovi, ...centralni, new Uint8Array(kraj.buffer)], { type: "application/zip" });
 }

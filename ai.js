@@ -1,7 +1,3 @@
-// AI: za razvoj lokalni most (Gemini CLI na računaru), kasnije posrednik sa Gemini API ključem.
-// Šalju se samo slike i podaci ovog projekta, samo kad korisnik klikne; ništa se ne čuva na serveru.
-// Na računaru (razvoj): lokalni most; na telefonu (objavljena aplikacija): AI posrednik na Cloudflare-u (ključ je tajna u posredniku)
-export const AI_URL = location.hostname === "localhost" || location.hostname === "127.0.0.1" ? "http://127.0.0.1:8768" : "https://mist-ai.stamenovmilan.workers.dev";
 
 const uDataUrl = blob => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
 
@@ -13,14 +9,6 @@ export async function proveriKljuc(kljuc) { if (!kljuc) throw new Error("ključ 
 async function posalji(put, telo) {
     const kljuc = podesavanja().geminiKljuc;
     return direktno(put, telo, kljuc || null);                         // korisnikov besplatni Gemini, a bez ključa besplatni AI (Pollinations)
-}
-async function posaljiMostu(put, telo) {                               // stari lokalni most / posrednik (više se ne koristi)
-    let r;
-    try { r = await fetch(AI_URL + put, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(telo) }); }
-    catch (e) { throw new Error(AI_URL.includes("127.0.0.1") ? "AI most nije pokrenut na računaru" : "AI nije dostupan – proverite internet"); }
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.greska || ("AI greška " + r.status));
-    return j;
 }
 const odgovoriTekst = p => Object.fromEntries(Object.entries((p.ai && p.ai.odgovori) || {}).map(([id, v]) => [((p.ai.pitanjaTekst || {})[id]) || id, v]));
 // AI-ju se šalju manje slike (najviše 1024 px, JPEG 0.7) – brže slanje i brži odgovor; u telefonu ostaju originali
