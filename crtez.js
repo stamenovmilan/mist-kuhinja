@@ -281,7 +281,10 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
                 const n = Math.max(1, e.frontCount || 1);
                 for (let i = 1; i < n; i++) s.el("line", { ...(bezV ? { class: "otvaranje" } : {}), x1: fx + fw * i / n, x2: fx + fw * i / n, y1: fy, y2: fy + fh, stroke: B.linija, "stroke-width": 1.2 });
                 if (e.masina) otvara(fx, fy, fw, fh, "gore", ""); else if (!e.zica && !e.maska) for (let i = 0; i < n; i++) otvara(fx + fw * i / n, fy, fw / n, fh, n === 1 ? (ugaoDesno ? "levo" : "desno") : i % 2 === 0 ? "desno" : "levo", e.naziv || e.tip);
-                if (e.masina || e.zica) rucica(fx + fw / 2, fy + 10, Math.min(60, fw * .5), 0, true);       // mašina i žica: ručica na sredini fronta
+                if (e.rucMas && !bezV) { const w = Math.min(60, fw * .5), a = fx + fw / 2 - w / 2;                 // push: samo mašina ima ručicu
+                    if (e.rucMas === "preko") s.el("rect", { x: a, y: fy - 1, width: w, height: 4, fill: B.linija });
+                    else s.el("rect", { x: a, y: fy + 7, width: w, height: 7, rx: 1.5, fill: "none", stroke: B.linija, "stroke-width": 1.4 }); }
+                else if (e.masina || e.zica) rucica(fx + fw / 2, fy + 10, Math.min(60, fw * .5), 0, true);       // mašina i žica: ručica na sredini fronta
                 else for (let i = 0; i < n; i++) { const xr = n === 1 ? (ugaoDesno ? fx + 8 : fx + fw - 8) : (i === 0 ? fx + fw / n - 8 : fx + fw * i / n + 8); rucica(xr, fy + 22, 0, 26, false); }
             }
         }
@@ -772,6 +775,8 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
             return;
         }
         if (e.masina) lomi(b, [[0, b.z0], [.5, b.z1], [1, b.z0]]);
+        if (e.rucMas) { if (!opts.bezVrata) { if (e.rucMas === "preko") poli([naFrontu(b, .25, b.z1 - 1.2), naFrontu(b, .75, b.z1 - 1.2), naFrontu(b, .75, b.z1), naFrontu(b, .25, b.z1)], B.linija);
+            else poli([naFrontu(b, .25, b.z1 - 8), naFrontu(b, .75, b.z1 - 8), naFrontu(b, .75, b.z1 - 4.5), naFrontu(b, .25, b.z1 - 4.5)], "none"); } return; }   // push: samo mašina ima ručicu
         if (e.masina || e.zica) { ruc(b, .25, b.z1 - 6, .75, b.z1 - 6); return; }                // ručica na sredini fronta
         if (e.vrataPoVisini) {                                                     // ugradni frižider: vrata po visini
             const u = 1 - rel(6);

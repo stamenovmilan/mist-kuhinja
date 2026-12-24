@@ -21,6 +21,8 @@ const ARTIKLI = {
     slepi: ["Klap šarka slepi ugao", "GTV Klap šarka SLEPI UGAO sa usporivačem (soft close)", "kom"],
     pinovi: ["Pinovi za police", "Fah nosač police F5 (metal/plastika)", "kom"],
     rucice: ["Ručica", "Nameštajska ručica za kuhinjski element, proveriti model i razmak rupa", "kom"],
+    rucMasukopana: ["Ručica za mašinu – ukopavajuća", "Ukopavajuća ručica za masku mašine za sudove", "kom"],
+    rucMaspreko: ["Ručica za mašinu – preko ivice", "Ručica preko ivice fronta za masku mašine za sudove, šrafi se otpozadi", "kom"],
     srucica: ["Šraf za ručicu", "Spojni šraf za nameštaj i ručicu, proveriti dužinu", "kom"],
     push: ["Push sistem za vrata", "Push-to-open mehanizam za nameštajska vrata sa magnetom", "kom"],
     nogice: ["Nogica PVC 100mm", "PVC podesiva nogica za kuhinjski element 100 mm", "kom"],
@@ -85,6 +87,7 @@ function okovOsnovni(e) {
     // Mašina za sudove: samo front (bez elementa) – ručica sa 2 šrafa, ako kuhinja ima ručice.
     if (e.masina) {
         if (nacin === "rucica") { dodaj("rucice", fr * k); dodaj("srucica", fr * OP.srucica * k); }
+        else if (e.rucMas) { dodaj("rucMas" + e.rucMas, fr * k); if (e.rucMas === "preko") dodaj("s164", OP.srucica * fr * k); }   // push sistem: ručicu ima samo mašina
         return L;
     }
     // Vertikalna fioka: 2 klizača na dnu + bočni na 100, 500, 900 … mm od dna fioke (Hf = H − 62 mm); front ide sa fiokom (1 ručica)
@@ -173,8 +176,9 @@ export const dihtKom = delovi => Math.ceil(dihtDuzina(delovi) / DIHT_SIPKA - 0.0
 export const LED_BOJE = [["", "nije izabrana"], ["3000", "topla bela 3000K"], ["4000", "neutralna bela 4000K"], ["6000", "hladna bela 6000K"], ["rgb", "RGB (menja boje)"], ["druga", "druga (upiši)"]];
 export const LED_UPRAVLJANJE = [["prekidac", "običan prekidač"], ["daljinski", "daljinski"], ["pokret", "senzor pokreta"], ["vrata", "senzor na otvaranje vrata"]];
 const LED_ARTIKAL = { daljinski: "Daljinska kontrola LED", pokret: "Senzor pokreta za LED", vrata: "Senzor na vrata za LED" }, SNAGE = [20, 30, 40, 60, 75, 100, 150, 200, 250, 300], LED_T = "LED traka (po m)", LED_RGB = "LED traka RGB (po m)";
+export const artikalRuciceMasine = v => ARTIKLI["rucMas" + (v === "preko" ? "preko" : "ukopana")][0];
 export const golaArtikal = (vrsta, boja) => `Gola profil ${vrsta} ${boja === "crna" ? "crni" : "aluminijum"} (po m)`;
-export const BEZ_CENE = new Set([golaArtikal("L"), golaArtikal("U"), golaArtikal("L", "crna"), golaArtikal("U", "crna"), "Montaž kit", "Klizač vertikalne fioke", LED_RGB, "RGB kontroler sa daljinskim", LED_ARTIKAL.pokret, LED_ARTIKAL.vrata]);   // u cenovniku su sa 0 dok se cena ne upiše
+export const BEZ_CENE = new Set([golaArtikal("L"), golaArtikal("U"), golaArtikal("L", "crna"), golaArtikal("U", "crna"), "Montaž kit", "Klizač vertikalne fioke", artikalRuciceMasine("ukopana"), artikalRuciceMasine("preko"), LED_RGB, "RGB kontroler sa daljinskim", LED_ARTIKAL.pokret, LED_ARTIKAL.vrata]);   // u cenovniku su sa 0 dok se cena ne upiše
 export const ledIzbor = o => { const l = o.ledO || {}; return { ...l, boja: l.boja || "", upravljanje: l.upravljanje || (o.ledDaljinski ? "daljinski" : "prekidac"), kol: Math.max(1, Math.round(Number(l.kol) || 1)) }; };
 // okov: Map artikal → { kol, jed, naziv? }. Dodaje kabal, napajanje i upravljanje uz LED traku; vraća { kupac, izrada } (tekst) ili null kad LED-a nema
 export function primeniLed(okov, o = {}) {
@@ -202,6 +206,8 @@ const NABAVKA = {
     "Klap šarka slepi ugao": [SAR, "GTV, za slepi ugao, SA USPORIVAČEM (soft close)", "vrata pored slepog fronta", "podloška (pločica) uz šarku"],
     "Klap šarka žaba": [SAR, "žaba", "vrata", "tip i ugao otvaranja"],
     "Ručica": [SAR, "nameštajska ručica", "po jedna na svaki front", "model, boja i razmak rupa (mm)"],
+    "Ručica za mašinu – ukopavajuća": [SAR, "ukopavajuća ručica, upušta se u lice fronta", "samo maska mašine za sudove, ostalo je na push", "model, boja i mere otvora za glodanje"],
+    "Ručica za mašinu – preko ivice": [SAR, "ručica preko gornje ivice fronta, viri napred, šrafi se otpozadi", "samo maska mašine za sudove, ostalo je na push", "model, boja i dužina"],
     "Šraf za ručicu": [SRF, "spojni šraf za ručicu", "2 po ručici, front 18 mm", "dužina prema modelu ručice"],
     "Push sistem za vrata": [SAR, "push-to-open sa magnetom, otvaranje na pritisak", "vrata bez ručica, po jedan na svako krilo"],
     "Amortizer 60N": [SAR, "gasni amortizer 60 N, za podizanje", "klapne na gore širine do 600 mm, 2 po klapni"],

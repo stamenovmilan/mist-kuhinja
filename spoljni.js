@@ -3,7 +3,7 @@
 // delovi: [{ naziv, element, kol, duzina, sirina, debljina (cm), materijal, kant: { d1, d2, s1, s2 } }]
 import { OTPAD, zavrsiObracun, saDodatim, dodajDodatePloce, cenaTrake, pushKlizaci, BARSKI, sloziRadnu, opisSlozeneRadne } from "./obracun.js";
 import { deloviSlobodnih } from "./slobodan.js";
-import { OP, brojSarki, snaleCokle, okovMontaze, primeniLed, BEZ_CENE, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
+import { OP, artikalRuciceMasine, brojSarki, snaleCokle, okovMontaze, primeniLed, BEZ_CENE, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
 
 // ---------- Pravila prepoznavanja okova po nazivu dela (⚙ Podešavanja → Pravila okova) ----------
 export const PRAVILA_OSNOVNA = {
@@ -140,7 +140,7 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
         const n = norm(d.naziv), el = norm(d.element), kol = d.kol, zica = /\bzic/.test(el), bezSarki = zica || /fiok|slepi|masin|^vf /.test(n);   // front fioke, slepi (fiksni), mašine, vertikalne fioke, žičani element: bez šarki
         const otvorena = /otvoren/.test(el) && !/^(vrata|front|klapn)/.test(n), jeF = !otvorena && ima("front", n.replace(/\(?(u )?dezenu? fronta\)?/g, "")) && !/^le(đ|dj)a/.test(n);   // „(dezen fronta)“ je boja ploče, a ne vrata: otvorena polica nema vrata, ručice ni šarke
         const naDole = !otvorena && /front|vrata|klapn/.test(n) && !/fiok/.test(n) && /obara|obaraj|na ?dole|barsk|\bbar\b|\btv (vrata|front|klapn)|(vrata|front|klapna) tv\b/.test(n + " " + el.replace(/\btv\b|\bbar\b/g, ""));   // vrata koja se obaraju na dole: 2 barska amortizera
-        if (jeF && !/^slepi|rasponk|mask|lajsn|cokl/.test(n)) { if (/fiok/.test(n)) frontFioke = true; if (!(uFiokaru && /fiok/.test(n) && !/vidljiv/.test(n) && !/po meri/.test(el))) r.front += kol;   // fioke u fiokaru garderobera su iza vrata: bez ručica (hvat u razmaku)
+        if (jeF && !/^slepi|rasponk|mask|lajsn|cokl/.test(n)) { if (/fiok/.test(n)) frontFioke = true; if (!(uFiokaru && /fiok/.test(n) && !/vidljiv/.test(n) && !/po meri/.test(el))) { r.front += kol; if (/masin/.test(n)) r.masina = (r.masina || 0) + kol; }   // fioke u fiokaru garderobera su iza vrata: bez ručica (hvat u razmaku)
 
             if (!bezSarki) { const ns = naDole || /^klapna/.test(n) ? 2 : brojSarki(duz(d)); r[slepiEl.has(d.element || "") ? "slepe" : "sarke"] += ns * kol; } }   // vrata pored slepog fronta: šarke za slepi ugao
         if (!P.sink.iskljuceno && !sadrzi(n, P.sink.keyword) && sadrzi(d.element, P.sink.keyword)) sudopere.add(d.element);
@@ -166,7 +166,7 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
     r.sil += sudopere.size;                                               // sudopera prepoznata po grupi (elementu): jednom po elementu
     const C = Math.ceil, fr = r.front + (frontFioke ? 0 : r.fioka), out = [];   // ručice: frontovi; fioke samo ako nema posebnih frontova fioka
     const dodaj = (artikal, kol, jed = "kom") => { if (!(kol > 0)) return; const p = out.find(x => x.artikal === artikal); if (p) p.kol = Math.round((p.kol + kol) * 100) / 100; else out.push({ artikal, kol: Math.round(kol * 100) / 100, jed }); };
-    dodaj("Klap šarka ravna", C(r.sarke)); dodaj("Klap šarka slepi ugao", C(r.slepe)); dodaj("Ručica", C(fr)); dodaj("Šraf za ručicu", C(fr * OP.srucica));
+    dodaj("Klap šarka ravna", C(r.sarke)); dodaj("Klap šarka slepi ugao", C(r.slepe)); dodaj("Ručica", C(fr)); dodaj("Šraf za ručicu", C(fr * OP.srucica)); out.masina = r.masina || 0;
     Object.keys(kl).sort((a, b) => a - b).forEach(m => dodaj(`Klizač ${m} mm (po paru)`, C(kl[m]), "par"));
     dodaj("Pinovi za police", C(r.polica * (+P.shelf.pins || 0))); dodaj("Silikon sanitarni", C(r.sil)); dodaj("Nogica PVC 100mm", C(r.nog)); dodaj("Šnale za coklu", r.snale);
     dodaj("Žičana korpa za korpus", r.zica); if (r.zicaS && out.length && r.zica > 0) out[out.length - 1].dodatak = ` · za korpus širine ${[...r.zicaS].sort((a, b) => a - b).join(" i ")} cm`;
@@ -188,13 +188,20 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
     return out;
 }
 
+// push: po jedan umesto svake ručice, fioke dobijaju push klizače, a maska mašine za sudove ručicu koju je kupac izabrao
+function pushOkov(okov, masina = 0, vrsta) {
+    const fr = (okov.get("Ručica") || {}).kol || 0, m = Math.min(fr, masina); okov.delete("Ručica"); okov.delete("Šraf za ručicu");
+    if (fr - m > 0) okov.set("Push sistem za vrata", { artikal: "Push sistem za vrata", kol: fr - m, jed: "kom" }); pushKlizaci(okov);
+    if (!m) return; const a = artikalRuciceMasine(vrsta); okov.set(a, { artikal: a, kol: m, jed: "kom" });
+    if (vrsta === "preko") { const s = okov.get("Šraf 3,5x16") || { artikal: "Šraf 3,5x16", kol: 0, jed: "kom" }; okov.set("Šraf 3,5x16", { ...s, kol: s.kol + OP.srucica * m }); }
+}
 // ⬜ okov elemenata po meri u kuhinji i garderoberu: ista pravila kao za projekat iz SketchUp-a; push umesto ručica po izboru projekta
-export function okovSlobodnih(elementi, { push = false } = {}) {
-    if (!elementi.length) return []; const okov = new Map(okovIzDelova(deloviSlobodnih(elementi)).map(x => [x.artikal, x]));
+export function okovSlobodnih(elementi, { push = false, rucicaMasine } = {}) {
+    if (!elementi.length) return []; const izD = okovIzDelova(deloviSlobodnih(elementi)), okov = new Map(izD.map(x => [x.artikal, x]));
     const upusten = e => { const f = e.delovi.filter(d => /vrata|front/i.test(d.naziv) && !/fiok|mask|deko|cokl/i.test(d.naziv)), s = e.delovi.filter(d => /stranica|bočna/i.test(d.naziv) && !d.fioka && !/mask|deko/i.test(d.naziv)); return f.length && s.length && f.every(d => s.some(q => Math.abs(q.box[3] - d.box[3]) < 0.35)); };   // front u ravni sa stranicama: šarka puno koleno
     let kolena = 0; for (const e of elementi) if (e.delovi && e.delovi.every(d => d.box) && upusten(e)) kolena += (okovIzDelova(deloviSlobodnih([e])).find(x => x.artikal === "Klap šarka ravna") || {}).kol || 0;
     if (kolena) { const r = okov.get("Klap šarka ravna"); r.kol -= kolena; if (r.kol <= 0) okov.delete("Klap šarka ravna"); okov.set("Klap šarka koleno", { artikal: "Klap šarka koleno", kol: kolena, jed: "kom" }); }
-    if (push) { const fr = (okov.get("Ručica") || {}).kol || 0; okov.delete("Ručica"); okov.delete("Šraf za ručicu"); if (fr) okov.set("Push sistem za vrata", { artikal: "Push sistem za vrata", kol: fr, jed: "kom" }); pushKlizaci(okov); }
+    if (push) pushOkov(okov, izD.masina, rucicaMasine);
     return [...okov.values()];
 }
 // ---------- Obračun projekta iz delova (isti oblik rezultata kao obracunaj, za ponudu i PDF-ove) ----------
@@ -227,10 +234,10 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     const KN = o.kant || {};
     for (const [kk, m] of kant) { const [ime, sfP] = kk.split("\u0001"), dzP = sfP ? { s: sfP } : null, n = norm(ime), cena = cenaTrake(n, KN); dodaj("Kant", ime, m, "m", cena, undefined, dzP ? { sifra: dzP.s } : undefined); }
     // okov po pravilima + ručne izmene i dodatni artikli (🔩 Okov)
-    const okov = new Map(okovIzDelova(delovi, o.pravilaOkova, o.pravilaSifre).map(x => [x.artikal, { ...x }]));
+    const izD = okovIzDelova(delovi, o.pravilaOkova, o.pravilaSifre), okov = new Map(izD.map(x => [x.artikal, { ...x }]));
     // opcije projekta (⚙ Opcije): push umesto ručica, LED, aspirator, sudopera, pop-up šuko – pre ručnih izmena okova
     const opc = o.opcijeS || {}, postavi = (art, kol, jed = "kom") => { if (kol > 0) okov.set(art, { artikal: art, kol, jed }); else okov.delete(art); };
-    if (opc.otvaranje === "push") { const fr = (okov.get("Ručica") || {}).kol || 0; postavi("Ručica", 0); postavi("Šraf za ručicu", 0); postavi("Push sistem za vrata", fr); pushKlizaci(okov); }   // push: po jedan umesto svake ručice, a fioke dobijaju push klizače
+    if (opc.otvaranje === "push") pushOkov(okov, izD.masina, opc.rucicaMasine);
     if (opc.led === "ne") { postavi("LED traka (po m)", 0); postavi("LED profil (po m)", 0); }
     else if (Number(opc.led) > 0) { postavi("LED traka (po m)", Number(opc.led), "m"); postavi("LED profil (po m)", Number(opc.led), "m"); }
     const ledOpis = primeniLed(okov, { ...o, ledDaljinski: o.ledDaljinski || opc.ledDaljinski });   // kabal, napajanje (W), boja i upravljanje

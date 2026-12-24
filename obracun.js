@@ -338,7 +338,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     }
     {   // montaža i učvršćivanje (vinkle, montaž kit, maske, radna ploča, T lajsna) iz svih delova modela; kabal za LED
         const l = []; if (o.deloviKuhinje) try { l.push(...okovMontaze(o.deloviKuhinje(plan, mat))); } catch (e) { console.error(e); }
-        l.push(...okovSlobodnih(slob, { push: o.rucice === false }).filter(x => x.artikal !== "Šnale za coklu"));   // šnale su već izbrojane gore, iz krojne liste
+        l.push(...okovSlobodnih(slob, { push: o.rucice === false, rucicaMasine: (plan.opcije || {}).rucicaMasine }).filter(x => x.artikal !== "Šnale za coklu"));   // šnale su već izbrojane gore, iz krojne liste
         for (const x of l) if (x.kol > 0) { const r = okov.get(x.artikal) || { naziv: x.naziv || x.artikal, kol: 0, jed: x.jed }; r.kol += x.kol; okov.set(x.artikal, r); }
     }
     if (gerovano > 0) okov.set(GEROVANJE, { naziv: "Gerovanje frontova", kol: gerovano, jed: "kom" });

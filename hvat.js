@@ -14,6 +14,9 @@ export const HVAT = { zazor: 3, visina: 5, prednja: 1.8, visecaIspod: 1, testera
 export const GOLA_PROFIL = { L: 5.7, U: 7.4, dubina: 2.6, sipka: 273 };
 const D = 1.8;
 export const OTVARANJA = [["rucica", "Ručica"], ["push", "Push sistem"], ["golaAlu", "Gola sa U i L lajsnama"], ["golaDeko", "Gola sa deko lajsnama"], ["gero", "Gerovana vrata"]];
+// push sistem: samo maska ugradne mašine za sudove ima ručicu (kupac bira koju)
+export const RUCICE_MASINE = [["ukopana", "Ukopavajuća ručica"], ["preko", "Ručica preko ivice fronta (šrafi se otpozadi)"]];
+export const vrstaRuciceMasine = o => (o && o.rucicaMasine === "preko" ? "preko" : "ukopana");
 export const GOLA_BOJE = [["alu", "Aluminijum"], ["crna", "Crna"]];
 export const LAJSNA_TOP = "gola lajsna gornja", LAJSNA_FIOKE = "gola lajsna između fioka";
 export const GERO_TOP = "gero lajsna gornja", GERO_FIOKE = "gero lajsna između fioka", GEROVANJE = "Gerovanje (po vratima)";
@@ -43,7 +46,7 @@ export const povisenje = o => (jeGola(o) && o.lajsnaPreko === true ? visinaLajsn
 export function oznaciHvat(zidovi, o) {
     const gola = jeGola(o), preko = povisenje(o) > 0, alu = otvaranje(o) === "golaAlu" ? { alu: o.golaBoja === "crna" ? "crna" : "alu" } : jeGero(o) ? { gero: true } : {};
     for (const z of zidovi) {
-        for (const e of [...z.donjiRed, ...z.gornjiRed]) { delete e.hvat; delete e.hvatG; delete e.hvatPush; delete e.nadRernom; }
+        for (const e of [...z.donjiRed, ...z.gornjiRed]) { delete e.hvat; delete e.hvatG; delete e.hvatPush; delete e.nadRernom; delete e.rucMas; if (otvaranje(o) === "push" && e.masina && !e.samostojeca) e.rucMas = vrstaRuciceMasine(o); }
         if (!gola) continue;
         const maskeDole = z.gornjiRed.filter(q => q.prozorDno || q.prednjaMaska);
         for (const e of z.donjiRed) {

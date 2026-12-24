@@ -47,7 +47,7 @@ const MAT = {
 
 // ---------- scena ----------
 // telo = { mat, v: [x, y, z, nx, ny, nz, u, v …], pokret, senka, zid }
-function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor = null, plan = null, rucke = true, uredjaji = {}, uredjajiPlan = null, bojeZidova = null } = {}) {
+function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor = null, plan = null, rucke = true, uredjaji = {}, uredjajiPlan = null, bojeZidova = null, ruckaMasine = null } = {}) {
     const izModela = prostor && prostor.skica && prostor.skica.length ? prostor.skica : null, podModela = izModela ? Math.min(...izModela.map(z => z.P0[2])) : 0;   // prostor nacrtan u SketchUp-u
     const lista = stablo(podaci), vrhovi = lista.filter(g => g.nivo === 0), tela = [], pokreti = [], poMat = new Map();
     const dezenMat = d => { if (!poMat.has(d)) poMat.set(d, { dezen: d, boja: "#e7e0d3", sjaj: /gloss|sjaj|\bPG\b|\bHG\b|high/i.test(`${d.s} ${d.n}`) ? 0.9 : 0.16 }); return poMat.get(d); };
@@ -183,7 +183,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
             if (!p) {
                 const o = otvaranjeFronta(q, F, g), obrt = (O, osa, ugao, ost = {}) => ({ vrsta: "obrt", o: O, osa, ugao, t: 0, cilj: 0, ...ost });   // svi se okreću ka napred (ka posmatraču)
                 if (o === "fioka") p = { vrsta: "fioka", smer: g.f, duz: 40, t: 0, cilj: 0 };
-                else if (o === "masina") p = obrt(P(0, q.b1, q.z0), g.u, 1.45);
+                else if (o === "masina") p = obrt(P(0, q.b1, q.z0), g.u, 1.45, { masina: true });
                 else if (o === "klapna") p = obrt(P(0, q.b1, q.z1), g.u, -1.4, { klapna: true });
                 else p = obrt(P(o === "desno" ? q.a1 : q.a0, q.b1, 0), [0, 0, 1], o === "desno" ? 1.75 : -1.75, { desno: o === "desno" });
                 if (p.vrsta === "obrt") {                                    // šarke: čašica u vratima (ide sa vratima), ruka i pločica na korpusu
@@ -195,6 +195,11 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
                 pokreti.push(p); poPloci.set(q.x, p);
             }
             if (!p.lica) p.lica = []; p.lica.push({ ...q, P });
+            if (ruckaMasine && p.masina) {                                   // push sistem: ručicu ima samo maska mašine za sudove
+                const t = telo(MAT.rucka, { pokret: p, rucka: true });
+                if (ruckaMasine === "preko") { kutija(t, P, sr - dr, sr + dr, q.b1 - 1.8, q.b1 + 2.2, q.z1, q.z1 + 0.15); kutija(t, P, sr - dr, sr + dr, q.b1 + 2.05, q.b1 + 2.2, q.z1 - 1.4, q.z1); }
+                else { const z = q.z1 - 7; for (const [a, b, c, d] of [[-dr, dr, -2, -1.6], [-dr, dr, 1.6, 2], [-dr, -dr + 0.4, -2, 2], [dr - 0.4, dr, -2, 2]]) kutija(t, P, sr + a, sr + b, q.b1 - 0.1, q.b1 + 0.2, z + c, z + d); kutija(telo(MAT.tamno, { pokret: p, rucka: true }), P, sr - dr + 0.4, sr + dr - 0.4, q.b1 - 0.1, q.b1 + 0.05, z - 1.6, z + 1.6); }
+                continue; }
             if (!rucke || og.rucice === false) continue;
             if (vf) r = [[sr, (q.z0 + q.z1) / 2 - 16], [sr, (q.z0 + q.z1) / 2 + 16]];
             else if (p.vrsta === "fioka" || p.vrsta === "obrt" && p.osa[2] < 0.5) { const z = p.klapna ? q.z0 + 4 : q.z1 - Math.min(5, H / 2); r = [[sr - dr, z], [sr + dr, z]]; }
