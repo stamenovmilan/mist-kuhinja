@@ -1,8 +1,9 @@
 // Model kuhinje po pločama (svaka ploča = kvadar sa materijalom i kantom po ivicama) – za SketchUp (OpenCutList) i krojnu listu.
 // Jedinice: cm. Koordinate ploče su u okviru zida: x duž zida (od levog kraja), y od zida ka prostoriji, z od poda.
-import { STANDARD, BOKS_OD_ZIDA, DEKO_LAJSNA_DEB, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, deloviStuba, NISA_MIKRO, RAZMAK_UGLA, odmakDoMaske, oblogaZida, OBLOGA_DEB, OBLOGA_KOMAD, vrhKuhinje, MASKA_BOKSA, pocetakBokseva, krajBokseva, vfMere, korpusDubinaZida, radnaZida, plociceIzaZida, plociceFrizZida, visinaPolica } from "./plan.js";
+import { STANDARD, BOKS_OD_ZIDA, DEKO_LAJSNA_DEB, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, deloviStuba, NISA_MIKRO, RAZMAK_UGLA, odmakDoMaske, oblogaZida, OBLOGA_DEB, OBLOGA_KOMAD, vrhKuhinje, MASKA_BOKSA, pocetakBokseva, krajBokseva, vfMere, korpusDubinaZida, radnaZida, plociceIzaZida, plociceFrizZida, visinaPolica } from "./plan.js";
 import { napraviOblogu } from "./obloga.js";
 import { napraviSlobodne } from "./slobodan.js";
+import { primeniKant } from "./kant.js";
 import { delovi, frontovi, visineFrontovaFioka, klizacFioke, nisaRerneE, COKLA, RASPONKA_UGLA, KONSTR } from "./obracun.js";
 import { HVAT, mereGole, kutijaGole, aluBoja, dubinaUseka, sirinaKomada, spustFronta, ispodDna, visinaVrata, razmaciFioka, useciStranice, gornjeLajsne, komadFronta, LAJSNA_TOP, LAJSNA_FIOKE, GERO_TOP, GERO_FIOKE, OPIS_KOSINE, kosinaGera, geroZid } from "./hvat.js";
 
@@ -105,7 +106,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
             if (e.prednjaMaska) { dodaj(e.naziv, dekoMat, 0, W, LES + Dub, LES + Dub + D, e.zOd, e.zOd + e.visina, svi4(KANTOVI.abs)); ploce(e, L); continue; }   // ispred stuba: maska u ravni visećih frontova
             if (e.deko) {                                                       // bočna deko maska: vertikalna ploča u ravni bočne strane
                 const z0 = e.gornjiDeko ? e.zOd : NOG - COKLA, h = e.gornjiDeko ? e.visina : e.visina + COKLA;
-                dodaj(e.naziv || "bočna deko maska", dekoMat, 0, D, 0, e.gornjiDeko ? Dub + LES + 2 : Math.min(DEKO_MASKA_DUB, Number((STANDARD.dubineZidova || {})[e.zid]) || DEKO_MASKA_DUB), z0, z0 + h, svi4(KANTOVI.abs));   // plića strana kuhinje: i maska je plića
+                dodaj(e.naziv || "bočna deko maska", dekoMat, 0, D, 0, e.gornjiDeko ? Dub + LES + 2 : maskaDubina(e), z0, z0 + h, svi4(KANTOVI.abs));   // plića strana kuhinje: i maska je plića
                 if (e.kos) zakosi(L, e, z0);
                 if (e.frizMaska) pomeri(L, TF);                                 // maske ugradnog frižidera naležu na pločice
                 ploce(e, L); continue;
@@ -372,6 +373,7 @@ export function materijaliIKantovi(elementi, mat, ceneKanta = {}) {
     const pvcZa = k => kantU(dezenZa(k), "PVC", 22, cK.pvc, "PVC");
     const jeDeko = d => !/^(gola|gero) (deko )?lajsna/.test(d.naziv) && (/^deko|^obloga|^oz:/.test(d.mat) || /maska|lajsna|cokla/i.test(d.naziv));      // deko obloge: PVC 0,5 u dezenu; frontovi: ABS 2 u dezenu
     const absRadna = () => kantU(mat.radna, "ABS", 42, cK.abs242, "ABS 2/42");
+    primeniKant(elementi, KANTOVI.pvc, KANTOVI.abs);                          // način kantovanja iz 🔧 Podešavanja majstora
     for (const el of elementi) for (const d of el.delovi) for (const s of ["d1", "d2", "s1", "s2"]) {
         const v = d.kant && d.kant[s]; if (!v) continue;
         d.kant[s] = v === KANTOVI.pvc ? (el.kantMat && !d.fioka ? pvcZa(el.kantMat) : mat.kantPoFrontu && el.kf ? pvcZa(el.kf) : pvc) : v === KANTOVI.absRadna ? absRadna() : v === KANTOVI.abs ? (jeDeko(d) ? pvcZa(d.mat) : absZa(d.mat)) : v;

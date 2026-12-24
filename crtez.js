@@ -3,7 +3,7 @@
 //  • crtajBocno    – bočni presek sa visinama
 //  • crtajPerspektiva(…, "skica")  – perspektiva kao tehnički crtež: svetla pozadina, crvene kote, bez uređaja
 //  • crtajPerspektiva(…, "render") – 3D render: senčenje, uređaji (sudopera, ploča, rerna, aspirator, frižider), pločice, bela pozadina
-import { STANDARD, MONTAZA_GORE, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba, vrstaPlocica, plociceIzaZida, plociceFrizZida, zoneZida, kosineZida, visinaPolica } from "./plan.js";
+import { STANDARD, MONTAZA_GORE, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, maskaDubina, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba, vrstaPlocica, plociceIzaZida, plociceFrizZida, zoneZida, kosineZida, visinaPolica } from "./plan.js";
 const imaOblogu = (plan, opts) => !!(opts && opts.obloga && plan.opcije && plan.opcije.obloga);   // nema pločica: obloga zida od iverice
 import { mestaSarki, brojSarki } from "./pregled3d.js";
 import { visineFrontovaFioka, vrataFrizidera } from "./obracun.js";
@@ -516,7 +516,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         const pom = gore ? (e.iznadFrizidera && e.dubina <= 58.5 ? TFz(z) + DEKO_MASKA_DUB - e.dubina : 0)        // korpus iznad frižidera: front u ravni sa maskama
             : (e.vrataPoVisini || e.frizMaska) ? TFz(z)                                                          // ugradni frižider i njegove maske naležu na pločice
             : TPz(z) > 0 && e.tip !== "PLAKAR" && !(e.deko && e.visoki) ? TPz(z) : 0;
-        const dub = e.vertFioka ? DEKO_MASKA_DUB : gore ? (e.boks ? e.dubina + (e.odZida || 0) : e.iznadFrizidera || e.bojler ? e.dubina : e.gornjiDeko ? (e.bojlerMaska ? e.dubina : GD) + 2.3 : GD) : e.tip === "PLAKAR" ? DEKO_MASKA_DUB : e.deko ? DEKO_MASKA_DUB : D;   // visoki: front u ravni sa prednjom ivicom deko maski
+        const dub = e.vertFioka ? DEKO_MASKA_DUB : gore ? (e.boks ? e.dubina + (e.odZida || 0) : e.iznadFrizidera || e.bojler ? e.dubina : e.gornjiDeko ? (e.bojlerMaska ? e.dubina : GD) + 2.3 : GD) : e.tip === "PLAKAR" ? DEKO_MASKA_DUB : e.deko ? maskaDubina(e) : D;   // visoki: front u ravni sa prednjom ivicom deko maski
         const z0 = e.vertFioka ? e.zOd : gore ? (e.zOd ?? GORNJI_DNO) : e.deko ? 0 : STANDARD.nogice, z1 = e.vertFioka ? e.zOd + e.visina : gore ? (e.zOd ?? GORNJI_DNO) + e.visina : e.tip === "PLAKAR" || (e.deko && e.visoki) ? STANDARD.nogice + e.visina : RADNA_VIS;
         if (L && z === zidA) {
             const y1 = z.duzina - e.x;

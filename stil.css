@@ -1245,3 +1245,23 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .ps-opis > p { margin: 4px 0 0; }
 .ps-polja { align-items: end; }
 .ps-kraj { position: sticky; bottom: 0; z-index: 2; background: var(--bg, var(--podloga, #0a1a45)); padding: 8px 0; margin: 0; }
+
+/* 🔧 Podešavanja majstora: grupe koje se otvaraju i crtež kantovanja */
+.majstor { margin-top: 14px; }
+.majstor-grupa > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; cursor: pointer; min-height: 32px; list-style: none; }
+.majstor-grupa > summary::-webkit-details-marker { display: none; }
+.majstor-grupa > summary::before { content: "›"; font-size: 1.25rem; line-height: 1; color: var(--mu); transition: transform .15s; }
+.majstor-grupa[open] > summary::before { transform: rotate(90deg); }
+.majstor-grupa > summary > .sitno { margin-left: auto; text-align: right; }
+.majstor-grupa .rg-izbor { margin-top: 8px; }
+.majstor-grupa h3 { margin: 12px 0 4px; font-size: .95rem; }
+.majstor-vazi { margin: 2px 0 6px; }
+.kant-omot { margin: 8px 0; display: flex; justify-content: center; }
+.kant-crtez { width: 100%; max-width: 460px; height: auto; background: #fff; border-radius: 14px; touch-action: manipulation; }
+.ki-ploca { fill: #f3ede2; stroke: #cfc6b6; stroke-width: 1; }
+.ki-ime { font: 600 10.5px/1 system-ui, sans-serif; fill: #3d4657; pointer-events: none; }
+.ki { cursor: pointer; outline: none; }
+.ki-meta { stroke: transparent; stroke-width: 20; stroke-linecap: butt; }
+.ki-traka { stroke: #8e98a8; stroke-width: 1.6; stroke-dasharray: 5 4; pointer-events: none; }
+.ki.ima .ki-traka { stroke: #e2631b; stroke-width: 5.5; stroke-dasharray: none; stroke-linecap: round; }
+.ki:hover .ki-meta, .ki:focus-visible .ki-meta { stroke: rgba(35,72,199,.18); }

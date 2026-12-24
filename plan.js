@@ -88,6 +88,7 @@ function element(o) {
 }
 
 // Popunjava dužinu standardnim širinama (prednost većim), ostatak < 30 cm postaje maska.
+const policeDonjih = o => o && o.policeDonji != null && Number(o.policeDonji) >= 0 ? Math.min(4, Math.round(Number(o.policeDonji))) : 1;   // 🔧 Podešavanja majstora → Police u donjim
 function popuni(duzina) {
     const r = [];
     let ostatak = Math.round(duzina);
@@ -208,7 +209,7 @@ function rasporedPoMerenju(z, blokovi, st, o) {
     let imaFiokar = false;
     const korpusi = g => sirineZa(g).flatMap(w => { if (w < 15) return [{ prazno: true, maska: true, naziv: `Deko maska ${Math.round(w * 10)} mm`, sirina: w }];
         if (!imaFiokar && w >= 40 && SIRINE.includes(w)) { imaFiokar = true; return [element({ naziv: `Fiokar ${w}`, vrsta: "Fiokar", sirina: w, frontCount: 0, drawerCount: 4, shelfCount: 0 })]; }
-        return [element({ naziv: `Donji element ${w}`, vrsta: w >= 60 ? "Donji dvokrilni" : "Donji jednokrilni", sirina: w, frontCount: w >= 60 ? 2 : 1, shelfCount: 1 })]; });
+        return [element({ naziv: `Donji element ${w}`, vrsta: w >= 60 ? "Donji dvokrilni" : "Donji jednokrilni", sirina: w, frontCount: w >= 60 ? 2 : 1, shelfCount: policeDonjih(o) })]; });
     return naj.res.flatMap((q, i) => [...saMaskama(i, [...q.fl, ...q.g.flatMap((v, j) => [...korpusi(v), ...(q.bl[j] ? q.bl[j].els : [])]), ...q.fd]), ...(i < zadnja ? [stub[i]] : [])]);
 }
 // blokovi zida (sudopera sa mašinom, ploča sa žicom) i ciljevi: odvod / priključak, ili strana koju je izabrao korisnik; ako ne staje, prvo otpada uređaj ispod ploče, pa mašina
@@ -328,7 +329,7 @@ export function napraviPlan(o) {
         const { sirine, maska } = popuni(Math.max(0, slobodno));
         const ostali = sirine.map((w, i) => i === 0 && w >= 40
             ? element({ naziv: `Fiokar ${w}`, vrsta: "Fiokar", sirina: w, frontCount: 0, drawerCount: 4, shelfCount: 0 })
-            : element({ naziv: `Donji element ${w}`, vrsta: w >= 60 ? "Donji dvokrilni" : "Donji jednokrilni", sirina: w, frontCount: w >= 60 ? 2 : 1, shelfCount: 1 }));
+            : element({ naziv: `Donji element ${w}`, vrsta: w >= 60 ? "Donji dvokrilni" : "Donji jednokrilni", sirina: w, frontCount: w >= 60 ? 2 : 1, shelfCount: policeDonjih(o) }));
         const blokS = z.obavezni.filter(e => e === sudopera || e === masina || podPult.includes(e));
         const redS = des => (o.masinaStrana === "levo" || (o.masinaStrana !== "desno" && des)) && blokS.length > 1 ? [...blokS].reverse() : blokS;   // mašina levo ili desno od sudopere (izbor); bez izbora: ka sredini zida
         const blokP = z.obavezni.includes(ploca) ? (zicaEl ? (o.zicaStrana === "desno" ? [ploca, zicaEl] : [zicaEl, ploca]) : [ploca]) : [];   // žica odmah uz rernu, na izabranoj strani
@@ -461,6 +462,8 @@ export function stubElement(vVis, rerna, mikro, sirina = 60, izmene = null) {
 const TIP_DELA = { donji: "DONJI", nise: "NISE", gornji: "GORNJI" };
 // Visoki elementi između bočnih deko maski (stub, visokar frižidera, ostava): front u ravni sa prednjom ivicom maske (603 mm od zida) –
 // korpus ostaje svoje dubine i odmiče se od zida (odmak = razmak iza leđa)
+// bočna deko maska prati dubinu reda: uža strana zida ili drugačija dubina donjeg korpusa (standard 560) → maska je isto toliko plića / dublja; visoki ostaju na punoj meri
+export const maskaDubina = e => { const z = Number((STANDARD.dubineZidova || {})[e.zid]); return z ? Math.min(DEKO_MASKA_DUB, z) : e.visoki ? DEKO_MASKA_DUB : Math.round((DEKO_MASKA_DUB + STANDARD.donjiDubina - 56) * 10) / 10; };
 export const odmakDoMaske = dub => Math.max(0, Math.round((DEKO_MASKA_DUB - DEKO - 0.3 - dub) * 10) / 10);
 // Stub sa ugradnom rernom: korpusi ispod i iznad rerne kraći 50 mm (od zida) zbog protoka vazduha; front ostaje u ravni
 export const VAZDUH_RERNE = 5;

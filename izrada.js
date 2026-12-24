@@ -5,6 +5,7 @@ import { postaviPravilaModela } from "./model3d.js";
 import { G } from "./garderober.js";
 import { postaviPravilaPlana } from "./plan.js";
 import { postaviHvat } from "./hvat.js";
+import { postaviKant } from "./kant.js";
 
 export const NACINI_IZRADE = [
     { kljuc: "korpus", naziv: "Korpus (donji, visoki, garderober)", izbor: [["naPodnici", "Bočne stoje na podnici (podnica cele širine)"], ["saStrane", "Bočne sa strane podnice (bočne cele visine)"]] },
@@ -65,6 +66,7 @@ export function primeniIzradu(izrada = {}) {
     postaviPravilaModela(z);
     postaviPravilaPlana(z);
     postaviHvat(z);
+    postaviKant(p.kant);
     for (const k of GARD) G[k] = Number.isFinite(z[k]) ? z[k] : G0[k];
     return p;
 }

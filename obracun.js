@@ -7,7 +7,7 @@ import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
 import { merilaObloge, NAZIV_OZ } from "./obloga.js";
 import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, primeniLed, postaviNajRadnu, BEZ_CENE, golaUOkov, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
-import { STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, vfMere, plociceIzaZida } from "./plan.js";
+import { STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, vfMere, plociceIzaZida } from "./plan.js";
 
 import { HVAT, mereGole, kutijaGole, aluBoja, spustFronta, visinaVrata, razmaciFioka, gornjeLajsne, sirinaKomada, ispodDna, geroZid, GEROVANJE } from "./hvat.js";
 
@@ -153,7 +153,7 @@ function frontovi(e) {
     if (e.vertFioka) { const v = vfMere(e), nm = (e.vfMaskaL ? 1 : 0) + (e.vfMaskaD ? 1 : 0);   // front (fuga 1,5 mm u krug) + vertikalne deko maske (visina H, do ravni fronta)
         return [[v.W - FUGA, v.H - FUGA, 1], ...(nm ? [[DEKO_MASKA_DUB, v.H, nm]] : [])]; }
     if (e.prozorDno) return [[e.sirina, e.dubina + 0.3 + 2, 1]];          // donja deko maska iznad prozora: širina × dubina bočnih maski
-    if (e.deko) return [[e.gornjiDeko ? e.dubina + 0.3 + 2 : DEKO_MASKA_DUB, e.gornjiDeko ? e.visina : e.visina + COKLA, 1]];   // donja i visoka: 603 mm   // gornja: visina gornjeg + lajsna
+    if (e.deko) return [[e.gornjiDeko ? e.dubina + 0.3 + 2 : maskaDubina(e), e.gornjiDeko ? e.visina : e.visina + COKLA, 1]];   // donja i visoka: 603 mm   // gornja: visina gornjeg + lajsna
     const slepo = e.slepoCm ? e.slepoCm + (e.tip === "DONJI" ? SLEPI_ZAZOR : 0) : 0;
     const W = e.sirina - slepo - FUGA, H = Math.round(visinaVrata(e, FUGA) * 100) / 100, HF = Math.round((e.visina - (e.hvat ? HVAT.zazor : 0) + ispodDna(e)) * 100) / 100;               // ugaoni: vrata samo na vidljivom delu
     if (slepo && e.tip === "DONJI") return [[slepo, HF, 1], [W, H, 1], [RAZMAK_UGLA, HF, 1]];   // slepi front (fiksan, puna visina korpusa) + vrata + prednja rasponka ugla (dezen fronta)

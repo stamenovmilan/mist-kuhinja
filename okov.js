@@ -262,6 +262,10 @@ const NABAVKA = {
     "Donja šina 1m": [GARD, "donja šina za klizna vrata, računato po 1 m", "klizna vrata", "boja; tražiti u celim dužinama"],
     "Vertikalna lajsna za vrata 2,7m": [GARD, "vertikalna lajsna (rukohvat) za klizno krilo, dužina 2,7 m", "2 po krilu", "boja"]
 };
+// marka i usporivač iz 🔧 Podešavanja majstora: menjaju opis u porudžbini (cena je u cenovniku)
+let MARKA = "GTV", USPORIVAC = true;
+export function primeniMarku(m = {}) { MARKA = (m && m.marka) || "GTV"; USPORIVAC = !(m && m.usporivac === "ne"); }
+const poMarki = t => { const r = String(t || "").replace(/\bGTV\b/g, () => MARKA); return USPORIVAC ? r : r.replace(/SA USPORIVAČEM \(soft close\)/g, "BEZ USPORIVAČA"); };
 export function opisNabavke(x, nazivi = {}) {
     const a = x.artikal || x.naziv || "", dod = String(x.dodatak || "").replace(/^ · /, ""), m = /^(Push k|K)lizač (\d+) mm/.exec(a), g = /^Gola profil (L|U) (\S+) (\d) m$/.exec(a), e = /^Dodatak za escajg K(\d+)/.exec(a);
     let [grupa, opis, gde, proveri] = NABAVKA[a] || (m ? [KLZ, m[1] === "K" ? `GTV klizač za fioku, dužina ${m[2]} mm, SA USPORIVAČEM (soft close), par = levi + desni` : `push klizač za fioku, dužina ${m[2]} mm, otvaranje na pritisak, bez ručke, par = levi + desni`, "fioka"]
@@ -273,7 +277,7 @@ export function opisNabavke(x, nazivi = {}) {
     if (a === "Žičana korpa za korpus" && !dod) proveri = "širina korpusa";
     if (a === "LED napajanje 12V" && !dod) proveri = "snaga u W";
     const naziv = String(nazivi[a] || a).replace(/ \((po m|po paru)\)$/, "").replace(/(\d)x(?=\d)/g, "$1×");
-    return { grupa, naziv, opis: [opis, dod].filter(Boolean).join(" · "), gde: gde || "", proveri: proveri || "", jed: bez ? "m" : x.jed || "kom" };
+    return { grupa, naziv, opis: [poMarki(opis), dod].filter(Boolean).join(" · "), gde: gde || "", proveri: proveri || "", jed: bez ? "m" : x.jed || "kom" };
 }
 // klizač od 550 mm ne postoji u ponudi: ručno dodat u starijem projektu poručuje se kao najduži koji postoji, 500 mm
 export const postojeciKlizac = a => String(a || "").replace(/^(Push k|K)lizač 550 mm/, "$1lizač 500 mm");
