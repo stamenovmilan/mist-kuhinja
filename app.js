@@ -5707,9 +5707,16 @@ function vanListe(p) {
         r.set(kl, { naziv, ...(raz ? { raz: Number(raz) } : {}), element: x.g ? imeElementa(g3[String(x.g)]) : "", kol: 1, duzina, sirina, debljina, materijal, kant: { ...(x.kant || o.kant || {}) } }); }
     return [...r.values(), ...(p.izostavljeni || []).filter(d => !uNacrtu.has(kljucSkice(d)) && !ima.has(kljucSkice(d)) && !jeZid(d))];
 }
+// 🗑 obrisane ploče nestaju i iz 3D prikaza, crteža, mera i ponude (traženo 24.12.); od više istih sklanja se onoliko komada koliko je obrisano
+function bezObrisanih(p, pl) {
+    const broj = l => { const m = new Map(); for (const [k, n] of l) m.set(k, (m.get(k) || 0) + n); return m; }, obr = broj(p.obrisaniDelovi.map(d => [kljucSkice(d), d.kol || 1])), ima = broj((p.delovi || []).map(d => [kljucSkice(d), d.kol || 1])), crt = broj(pl.map(x => [x.k, 1])), van = new Set();
+    for (const [k, n] of obr) { let ost = Math.min(n, Math.max(0, (crt.get(k) || 0) - (ima.get(k) || 0))); for (let i = pl.length - 1; i >= 0 && ost > 0; i--) if (pl[i].k === k) { van.add(pl[i]); ost--; } }
+    return van.size ? pl.filter(x => !van.has(x)) : pl;
+}
 function p3Skice(p) {
     const pl = (p.skice && p.skice.p3) || []; if (!pl.length) return pl;
-    if (p3Kes.has(pl)) return p3Kes.get(pl);
+    const ob = p.obrisaniDelovi || [], obK = ob.length ? JSON.stringify([ob.map(d => [kljucSkice(d), d.kol]), (p.delovi || []).map(d => [kljucSkice(d), d.kol])]) : "", kes = p3Kes.get(pl);
+    if (kes && kes.obK === obK) return kes.out;
     uskladiKljuceve(p, pl);
     const t = pl.flatMap(x => licaPloce(x).flat()), mn = [0, 1].map(i => Math.min(...t.map(q => q[i]))), mx = [0, 1].map(i => Math.max(...t.map(q => q[i])));
     const kant = new Map((p.delovi || []).map(d => [kljucSkice(d), d.kant || {}]));
@@ -5732,7 +5739,7 @@ function p3Skice(p) {
     const naj = Object.entries(strane).sort((a, b) => b[1] - a[1])[0], r = naj[1] > 0 ? naj[0] : "-y";
     const rot = { "-y": q => q, "+x": ([x, y, z]) => [y, -x, z], "+y": ([x, y, z]) => [-x, -y, z], "-x": ([x, y, z]) => [-y, x, z] }[r];
     const out = r === "-y" ? pl : pl.map(x => ({ ...x, p: (x.p || []).map(f => f.map(rot)), iv: Object.fromEntries(Object.entries(x.iv || {}).map(([s, f]) => [s, f.map(rot)])) }));
-    p3Kes.set(pl, out); p3Okret.set(pl, rot); return out;
+    const vid = ob.length ? bezObrisanih(p, out) : out; p3Kes.set(pl, { out: vid, obK }); p3Okret.set(pl, rot); return vid;
 }
 // vrsta ploče na skici: front (po ulozi dela), polica (ime ili vodoravna ploča unutar korpusa), ostalo
 function vrstePloca3d(p, pl) {
@@ -6215,7 +6222,14 @@ function ulogeDelova(delovi) {
     delovi.forEach((d, i) => { if (u[i] === "korpus" && d.materijal !== kor) { const f = gornjiEl(d.element) ? fG : fD; if (f && d.materijal === f) u[i] = gornjiEl(d.element) ? "frontG" : "frontD"; } });
     return u;
 }
-const dezenPoImenu = (ime, svi) => svi.find(d => ime === `${d.s} - ${d.n}` || ime === `${d.s} - ${nazivDezena(d)}`) || svi.filter(d => d.s === sifraIz(ime)).sort((a, b) => (tipPloce(a) === "R") - (tipPloce(b) === "R"))[0] || null;
+// pronađeni dezen se pamti po spisku (WeakMap); važi dok je spisak iste dužine i dezen ima istu šifru i naziv
+const DEZEN_IME = new WeakMap();
+const dezenPoImenu = (ime, svi) => {
+    let k = DEZEN_IME.get(svi); if (!k || k.n !== svi.length) DEZEN_IME.set(svi, k = { n: svi.length, m: new Map() });
+    const z = k.m.get(ime); if (z && (!z.d || z.d.s === z.s && z.d.n === z.naz && tipPloce(z.d) === z.t)) return z.d;
+    const d = nadjiDezenPoImenu(ime, svi); k.m.set(ime, { d, s: d && d.s, naz: d && d.n, t: d && tipPloce(d) }); return d;
+};
+const nadjiDezenPoImenu = (ime, svi) => svi.find(d => ime === `${d.s} - ${d.n}` || ime === `${d.s} - ${nazivDezena(d)}`) || svi.filter(d => d.s === sifraIz(ime)).sort((a, b) => (tipPloce(a) === "R") - (tipPloce(b) === "R"))[0] || null;
 // ista izmena i u otvorenom SketchUp modelu: delovi (stari naziv/mere/materijal) + novi dezen ploče i/ili zamene traka
 function posaljiIzmenuDelova(stari, novo, trake, kantovi) {
     if (!(window.sketchup && window.sketchup.zameni_delove) || !stari.length || bezSketchupIzmena) return;
@@ -6882,7 +6896,7 @@ async function korakDezeniSpoljni(p, deo = "dezeni") {
                 (p.obrisaniDelovi = p.obrisaniDelovi || []).push({ ...snimakDela(d), ...(d.raz ? { raz: d.raz } : {}), kol: n, kant: { ...(d.kant || {}) }, datum: new Date().toISOString() });
                 if (n >= kol) p.delovi.splice(i, 1); else d.kol = kol - n;
                 await projekti.sacuvaj(p); l.remove(); poruka(`🗑 Obrisano: ${ime} (${n} kom)`); prikazi(); };
-            const l = otvoriList("🗑 Obriši deo: " + ime, h("p", { class: "opis" }, `${kol} × ${mereG(d)} mm · ${d.materijal || ""}. Deo se briše iz projekta (krojna lista, cena); SketchUp model ostaje kakav je.`),
+            const l = otvoriList("🗑 Obriši deo: " + ime, h("p", { class: "opis" }, `${kol} × ${mereG(d)} mm · ${d.materijal || ""}. Deo se briše iz projekta: iz prikaza, mera, krojne liste i cene. SketchUp model ostaje kakav je.`),
                 h("div", { class: "red", style: "gap:.5rem;flex-wrap:wrap" }, kol > 1 ? h("button", { onclick: () => skini(1) }, "🗑 Obriši 1 kom") : null, h("button", { class: "opasno", onclick: () => skini(kol) }, kol > 1 ? `🗑 Obriši sve (${kol} kom)` : "🗑 Obriši deo"), h("button", { onclick: () => l.remove() }, "Odustani")));
         } }, "🗑");
         omot.append(h("div", { class: "deo-trake-red" }, skicaDela(d), opis, h("div", { class: "deo-dugmad" }, uredi, dezenDela, okreniGod), obrisi));
@@ -6921,7 +6935,7 @@ async function korakDezeniSpoljni(p, deo = "dezeni") {
     const imaDezen = d => !!dezenPoImenu(d.materijal || "", svi);
     // 🗑 ploča koja nije u listi: sklanja se sa spiska i iz upozorenja i ne vraća se posle „Osveži iz SketchUp-a“ (traženo 24.12.)
     const obrisiVan = async l => { const n = l.reduce((a, d) => a + (d.kol || 1), 0), jedna = l.length === 1 ? `„${imeElementa(l[0].naziv) === "grupa bez naziva" ? "ploča bez naziva" : l[0].naziv}“ ${mereG(l[0])} mm (${n} kom)` : `svih ${n} kom bez dezena`;
-        if (!confirm(`Obrisati ${jedna} iz projekta? SketchUp model ostaje kakav je.`)) return;
+        if (!confirm(`Obrisati ${jedna} iz projekta (i iz prikaza)? SketchUp model ostaje kakav je.`)) return;
         p.obrisaniDelovi = [...(p.obrisaniDelovi || []), ...l.map(d => ({ ...snimakDela(d), ...(d.raz ? { raz: d.raz } : {}), kol: d.kol || 1, kant: { ...(d.kant || {}) }, van: true, datum: new Date().toISOString() }))];
         await projekti.sacuvaj(p); poruka(`🗑 Obrisano: ${n} kom`); prikazi(); };
     const obrisaneVan = (p.obrisaniDelovi || []).filter(d => d.van), vratiVan = async () => { p.obrisaniDelovi = p.obrisaniDelovi.filter(d => !d.van); await projekti.sacuvaj(p); prikazi(); };

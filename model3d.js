@@ -389,8 +389,14 @@ export function nazivDela(deo, element, sirina) {
 // Grain 1: prva mera (dužina) ide u pravcu goda. Podrazumevano: frontovi, maske i bočne lajsne od poda ka plafonu; ležeći delovi
 // (maska iznad prozora, police, dno, vrh) od zida ka prostoru; ležeća deko lajsna po dužoj strani; cokla naviše (po kraćoj strani). d.pravac = "v" / "h" menja pravac (klik u nacrtu).
 // Naziv dezena bez šifre (šifra se uvek piše posebno, npr. „K689 PW - Univer 18mm natural canella strata“); bezDebljine: i bez „18mm“ (debljina posebno)
+const NAZIVI = new Map();   // isti naziv se traži hiljadama puta pri svakom prikazu: računa se jednom
 export function nazivDezena(d, bezDebljine = false) {
     if (!d) return "";
+    const k = `${d.s || d.sifra || ""}\u0001${d.n || d.naziv || ""}\u0001${bezDebljine ? 1 : 0}`; let v = NAZIVI.get(k);
+    if (v === undefined) { if (NAZIVI.size > 20000) NAZIVI.clear(); NAZIVI.set(k, v = izracunajNaziv(d, bezDebljine)); }
+    return v;
+}
+function izracunajNaziv(d, bezDebljine) {
     const s = String(d.s || d.sifra || "").trim();
     let n = String(d.n || d.naziv || "");
     if (s && n.trim().toLowerCase() !== s.toLowerCase()) n = n.replace(new RegExp(`\\s*(-\\s*)?\\(?(?<![\\w])${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s*")}(?![\\w])\\)?`, "gi"), "");

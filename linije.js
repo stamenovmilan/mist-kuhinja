@@ -32,7 +32,9 @@ function tackeLinije(e) {
     const o = e.tagName === "rect" ? [br(e, "x"), br(e, "y"), br(e, "x") + br(e, "width"), br(e, "y") + br(e, "height")] : okvir(tacke(e));
     return na([o[0], o[1]], [o[2], o[3]]);
 }
-export async function oznaciLinije(svg, { stampa = false } = {}) {
+export async function oznaciLinije(svg, { stampa = false } = {}) { (await izmeriLinije(svg, stampa))(); return svg; }
+// samo čita; vraća funkciju koja upisuje klase – tako se za mnogo crteža prvo sve pročita, pa sve upiše (pregledač ne računa stilove iznova za svaki)
+async function izmeriLinije(svg, stampa) {
     const el = [...svg.querySelectorAll("rect, polygon, polyline, line, circle, g.sarka")].filter(e => !e.closest("defs") && !(e.tagName !== "g" && e.closest("g.sarka")));
     const uzorci = new Map(); await Promise.all([...svg.querySelectorAll("pattern")].map(async p => { const im = p.querySelector("image"); if (!im) return; const u = im.getAttribute("href"), w = br(p, "width"), h = br(p, "height"), iw = br(im, "width") || w, ih = br(im, "height") || h;
         uzorci.set(p.id, u && await prosek(u, [-br(im, "x") / iw, -br(im, "y") / ih, Math.min(1, w / iw), Math.min(1, h / ih)])); }));
@@ -49,16 +51,16 @@ export async function oznaciLinije(svg, { stampa = false } = {}) {
         if (!svoja) { const g = tackeLinije(e).map(ispod), da = g.filter(x => x === true).length, ne = g.filter(x => x === false).length; if (da || ne) tamna = da >= ne; }
         posao.push([e, tamna, rucka]);
     }
-    for (const [e, t, rucka] of posao) {
+    return () => { for (const [e, t, rucka] of posao) {
         if (stampa) { if (t) { if (e.getAttribute("stroke") && e.getAttribute("stroke") !== "none") e.setAttribute("stroke", "#ffffff"); if (rucka && e.tagName === "rect") e.setAttribute("fill", "#ffffff"); } }
         else { e.classList.toggle("na-tamnom", t !== false); e.classList.toggle("na-svetlom", t === false); }   // van ploča je plava podloga crteža
-    }
-    return svg;
+    } };
 }
 // svaki crtež koji se pojavi na ekranu
 const CRTEZI = ":is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu)";
 export function pratiCrteze(koren = document.body) {
     const red = new Set(); let ceka = false;
-    const obradi = () => { ceka = false; const l = [...red]; red.clear(); for (const s of l) if (s.isConnected && s.matches(CRTEZI)) oznaciLinije(s).catch(e => console.error(e)); };
+    const obradi = async () => { ceka = false; const l = [...red].filter(s => s.isConnected && s.matches(CRTEZI)); red.clear();
+        const upis = await Promise.all(l.map(s => izmeriLinije(s, false).catch(e => { console.error(e); return () => { }; }))); for (const f of upis) f(); };
     new MutationObserver(m => { for (const x of m) for (const n of x.addedNodes) { if (n.nodeType !== 1) continue; if (n.tagName === "svg") red.add(n); else if (n.firstElementChild) n.querySelectorAll("svg").forEach(s => red.add(s)); } if (red.size && !ceka) { ceka = true; queueMicrotask(obradi); } }).observe(koren, { childList: true, subtree: true });
 }
