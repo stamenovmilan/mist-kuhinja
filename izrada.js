@@ -22,15 +22,15 @@ export const ZAZORI_IZRADE = [
     ["lesonitManji", "Lesonit (leđa, dno odozdo) manji u krug", 2, "Kuhinja i garderober"],
     ["lesonit", "Debljina lesonita", 3, "Kuhinja"],
     ["slepiZazor", "Slepi ugao: vrata uža / slepi front širi", 50, "Kuhinja"],
-    ["maskaDubina", "Bočna deko maska: dubina (donje, visoke, frižider)", 600, "Maske i lajsne (kuhinja)"],
-    ["lajsnaSirina", "Deko lajsna na visećim: širina", 100, "Maske i lajsne (kuhinja)"],
-    ["lajsnaKomad", "Deko lajsna: najduži komad", 2700, "Maske i lajsne (kuhinja)"],
-    ["maskaAspirator", "Maska ispod aspiratora: visina", 40, "Maske i lajsne (kuhinja)"],
-    ["zidRazmak", "Od zida do prvog korpusa / maske", 7, "Razmaci od zida, plafona i prozora (kuhinja)"],
-    ["plafonRazmak", "Od plafona do gornje lajsne (montaža)", 10, "Razmaci od zida, plafona i prozora (kuhinja)"],
+    ["maskaDubina", "Bočna deko maska: dubina (donje, visoke, frižider)", 600, "Deko maske i deko lajsne (kuhinja)"],
+    ["lajsnaSirina", "Deko lajsna na visećim: širina", 100, "Deko maske i deko lajsne (kuhinja)"],
+    ["lajsnaKomad", "Deko lajsna: najduži komad", 2700, "Deko maske i deko lajsne (kuhinja)"],
+    ["maskaAspirator", "Deko maska ispod aspiratora: visina", 40, "Deko maske i deko lajsne (kuhinja)"],
+    ["zidRazmak", "Od zida do prvog korpusa / deko maske", 7, "Razmaci od zida, plafona i prozora (kuhinja)"],
+    ["plafonRazmak", "Od plafona do gornje deko lajsne (montaža)", 10, "Razmaci od zida, plafona i prozora (kuhinja)"],
     ["prozorRazmak", "Viseći od prozora", 20, "Razmaci od zida, plafona i prozora (kuhinja)"],
     ["stubRazmak", "Korpus od stuba u zidu", 10, "Razmaci od zida, plafona i prozora (kuhinja)"],
-    ["ugaoRazmak", "Maska u uglu (razmak do slepog ugla)", 50, "Razmaci od zida, plafona i prozora (kuhinja)"],
+    ["ugaoRazmak", "Deko maska u uglu (razmak do slepog ugla)", 50, "Razmaci od zida, plafona i prozora (kuhinja)"],
     ["boksOdZida", "Boksevi odmaknuti od zida", 50, "Razmaci od zida, plafona i prozora (kuhinja)"],
     ["utorDub", "Utor za dno fioke: dubina", 8, "Utor (dno fioke u utoru)"],
     ["utorOd", "Utor: od donje ivice stranice", 10, "Utor (dno fioke u utoru)"],
@@ -40,7 +40,7 @@ export const ZAZORI_IZRADE = [
     ["profilDubina", "Dubina useka za profil", 26, "Gola sistem sa U i L lajsnama"],
     ["profilSipka", "Najduži komad L profila (šipka 4 m)", 4000, "Gola sistem sa U i L lajsnama"],
     ["golaZazor", "Kanal za prste iznad fronta (gola i gerovana vrata)", 30, "Gola sistem sa deko lajsnama"],
-    ["golaVisina", "Visina useka i zadnje lajsne (i gerovana vrata)", 50, "Gola sistem sa deko lajsnama"],
+    ["golaVisina", "Visina useka i zadnje deko lajsne (i gerovana vrata)", 50, "Gola sistem sa deko lajsnama"],
     ["visecaIspod", "Viseća vrata ispod dna korpusa (gola i gerovana vrata)", 10, "Gola sistem sa deko lajsnama"],
     ["zazorVrata", "Zazor vrata u krug", 2, "Garderober"],
     ["sarka", "Zazor šarke (vrata ispred korpusa)", 2, "Garderober"],
@@ -50,11 +50,12 @@ export const ZAZORI_IZRADE = [
     ["policaUvucena", "Polica uvučena od prednje ivice", 10, "Garderober"],
     ["coklaUvucena", "Cokla uvučena od prednje ivice korpusa", 30, "Garderober"],
     ["fiokaZazor", "Front fioke u fiokaru: zazor", 2, "Garderober"],
-    ["zazorZid", "Od zida do bočne lajsne / maske", 7, "Garderober"]
+    ["bocnaLajsna", "Bočna deko maska uz zid: širina spreda", 200, "Garderober"],
+    ["zazorZid", "Od zida do bočne deko maske", 7, "Garderober"]
 ];
 export const IZRADA_PODRAZUMEVANO = { korpus: "naPodnici", fioka: "prednjaCela", dnoFioke: "odozdo", ...Object.fromEntries(ZAZORI_IZRADE.map(([k, , v]) => [k, v])) };
 const G0 = { ...G };
-const GARD = ["zazorVrata", "sarka", "preklop", "mehanizam", "kliznoPlice", "policaUvucena", "coklaUvucena", "fiokaZazor", "zazorZid"];
+const GARD = ["zazorVrata", "sarka", "preklop", "mehanizam", "kliznoPlice", "policaUvucena", "coklaUvucena", "fiokaZazor", "zazorZid", "bocnaLajsna"];
 
 // mm iz podešavanja → cm u pravila (obračun, model, garderober)
 export function primeniIzradu(izrada = {}) {

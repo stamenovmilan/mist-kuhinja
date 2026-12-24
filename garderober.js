@@ -18,7 +18,9 @@ export const G = {
     visinaOduzmi: 1,          // visina prostora − 10 mm (osnovno pravilo 19.12.)
     cokla: 10, coklaUvucena: 3,
     lajsnaGore: 20,           // položena gornja deko lajsna (obični), klizni + mehanizam
-    bocnaLajsna: 10,          // vertikalna deko lajsna uz zid (obični), klizni 20 + mehanizam
+    // PRAVILO za bočnu deko masku (korisnik 24.12.2026.): vidna strana (nije uz zid) = cela dubina: 3 mm lesonit + korpus + 20 mm vrata, od poda do vrha;
+    // strana uz zid = samo 200 mm spreda (vidi se samo prednja strana, šrafi se iznutra); kod kliznih vrata još i prostor za mehanizam
+    bocnaLajsna: 20,
     mehanizam: 8,             // klizni: prostor za šine
     kliznoPlice: 6,           // mešano (klizna + obična po korpusu): klizni korpus je 60 mm plići, svi frontovi u istoj ravni
     dubina: 60,               // korpus (izbor i 58)
@@ -332,7 +334,7 @@ export function modelGarderobera(plan, mat = {}, ceneKanta = {}) {
         const ks = z.korpusi.filter(k => !k.slepi), segs = z.segmenti || [];
         const bocna = (x, kl) => z => z === "vidna"
             ? dod("bočna deko maska", "front", [x, x + D, 0, yF + G.LES * 0, 0, H], svi4(KANTOVI.abs))
-            : dod("bočna deko lajsna", "front", [x, x + D, yF - (kl ? 20 + G.mehanizam : G.bocnaLajsna), yF, 0, H], poDuzini);
+            : dod("bočna deko maska (uz zid)", "front", [x, x + D, yF - (kl ? G.bocnaLajsna + G.mehanizam : G.bocnaLajsna), yF, 0, H], poDuzini);
         const kl = z.kosine || [], raw = (a, b) => linijaK(kl, a, b), poslednja = () => L[L.length - 1];
         const krajnja = (x, klz, vrsta) => { bocna(x, klz)(vrsta); const f = raw(x, x + D), d = poslednja(); if (!f) return; const g = [Math.min(H, f(x)), Math.min(H, f(x + D))]; if (Math.min(...g) > H - 0.05) return; if (Math.min(...g) < 10) { L.pop(); return; }
             d.kos = [0, g[0], 0, g[1]].map(r2); d.box[5] = r2(Math.max(...g)); d.koso = "gornja ivica pod uglom kosine"; };
@@ -377,7 +379,7 @@ export function modelGarderobera(plan, mat = {}, ceneKanta = {}) {
             dod("deko maska ugla (prednja)", "front", [yF, yF + G.razmakUgla, yK + G.sarka, yF, G.cokla, T], poDuzini);
             dod("rasponka ugla (zadnja)", "korpus", [yF, yF + G.razmakUgla, yK - D, yK, G.cokla, T], {});
         }
-        elementi.push({ naziv: `Lajsne, maske i cokla – ${z.naziv}`, zid: z.kljuc, x: 0, sirina: z.duzina, delovi: L, kljuc: null });
+        elementi.push({ naziv: `Deko lajsne, deko maske i cokla – ${z.naziv}`, zid: z.kljuc, x: 0, sirina: z.duzina, delovi: L, kljuc: null });
     }
     const uloge = plan.L ? { A: "levo", B: "nazad" } : { A: "nazad" };
     const Wz = plan.L ? plan.zidovi[1].duzina : plan.zidovi[0].duzina;
@@ -401,7 +403,7 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
         for (const [s, v] of Object.entries(d.kant || {})) if (v) kant[v] = (kant[v] || 0) + (s[0] === "d" ? dim[0] : dim[1]) / 100;
         if (d.kosina && Object.values(d.kant || {})[0]) { const v = d.kant.d1 || Object.values(d.kant)[0]; kant[v] = (kant[v] || 0) + (d.box[1] - d.box[0]) / 100; }   // gerovana ivica: traka i na kosini
     }
-    const naziv = { korpus: "Korpus", front: "Frontovi, maske, lajsne i cokla", hdf: "Leđa i dno fioka" };
+    const naziv = { korpus: "Korpus", front: "Frontovi, deko maske, deko lajsne i cokla", hdf: "Leđa i dno fioka" };
     for (const [k, v] of Object.entries(m2)) { const d = mat[k] || (/^oz:/.test(k) && (mat.oz || {})[k.slice(3)]); if (!d) continue; dodaj("Ploče", `${naziv[k] || NAZIV_OZ[k] || k}: ${d.n}`, v * (1 + OTPAD), "m²", d.c, { sifra: d.s }); }
     const KN = o.kant || {};
     for (const [ime, m] of Object.entries(kant)) { const c = /\bPVC\b/i.test(ime) ? (KN.pvc || 100) : (KN.abs || 200); dodaj("Kant", ime, m, "m", c); }

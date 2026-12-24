@@ -15,7 +15,10 @@ export function prepolovi(r) {
         const x = { ...r, [m]: r[m] / 2, kant, naziv: ime(r.naziv) }; if (r.kratko) x.kratko = ime(r.kratko); if (/ne staje na tablu/.test(r.napomena || "")) delete x.napomena; return x; });
 }
 // podela se pamti u projektu (ceneOpcije.podela) po materijalu, nazivu i meri dela – važi za obračun i sve krojne liste
-export const kljucPodele = r => [r.materijal, r.naziv, Math.round(Math.max(r.duzina, r.sirina) * 10), Math.round(Math.min(r.duzina, r.sirina) * 10)].join("|");
+// 24.12.2026. dekorativni delovi dobili su „deko“ u nazivu; ključevi zapamćenih izmena (trake, podela, obrisane ploče) ostaju po starom nazivu, da se ništa ne izgubi
+export const stariNaziv = n => String(n || "").replace("bočna deko maska (uz zid)", "bočna deko lajsna").replace(/^(gola|gero) deko lajsna/i, "$1 lajsna").replace(/^deko maska(?=$| ispred stuba| bokseva| iza TV| \d)/, "maska")
+    .replace(/^Deko maska(?= bokseva| \d)/, "Maska").replace("Završna deko maska", "Završna maska").replace(/^TV deko maska/, "TV maska").replace(/^Deko lajsne, deko maske/, "Lajsne, maske").replace("cokla i deko lajsne", "cokla i lajsne");
+export const kljucPodele = r => [r.materijal, stariNaziv(r.naziv), Math.round(Math.max(r.duzina, r.sirina) * 10), Math.round(Math.min(r.duzina, r.sirina) * 10)].join("|");
 export const primeniPodelu = (lista, podela) => podela && Object.keys(podela).length ? (lista || []).flatMap(r => podela[kljucPodele(r)] ? primeniPodelu(prepolovi(r), podela) : [r]) : lista;
 
 // slaganje u trake (giljotinski rez kao na formatizeru): traka preko cele dužine table, u traci kolone, u koloni delovi jedan iznad drugog

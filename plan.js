@@ -206,7 +206,7 @@ function rasporedPoMerenju(z, blokovi, st, o) {
     if (!naj) return null;
     if (naj.res.some(q => q.pretesno)) z.neStaje = true;
     let imaFiokar = false;
-    const korpusi = g => sirineZa(g).flatMap(w => { if (w < 15) return [{ prazno: true, maska: true, naziv: `Maska ${Math.round(w * 10)} mm`, sirina: w }];
+    const korpusi = g => sirineZa(g).flatMap(w => { if (w < 15) return [{ prazno: true, maska: true, naziv: `Deko maska ${Math.round(w * 10)} mm`, sirina: w }];
         if (!imaFiokar && w >= 40 && SIRINE.includes(w)) { imaFiokar = true; return [element({ naziv: `Fiokar ${w}`, vrsta: "Fiokar", sirina: w, frontCount: 0, drawerCount: 4, shelfCount: 0 })]; }
         return [element({ naziv: `Donji element ${w}`, vrsta: w >= 60 ? "Donji dvokrilni" : "Donji jednokrilni", sirina: w, frontCount: w >= 60 ? 2 : 1, shelfCount: 1 })]; });
     return naj.res.flatMap((q, i) => [...saMaskama(i, [...q.fl, ...q.g.flatMap((v, j) => [...korpusi(v), ...(q.bl[j] ? q.bl[j].els : [])]), ...q.fd]), ...(i < zadnja ? [stub[i]] : [])]);
@@ -350,7 +350,7 @@ export function napraviPlan(o) {
         else {
             z.donjiRed = saDekoMaskama([...z.levo, ...red, ...z.desno], z);
             const ostalo = uskladiZid(z.donjiRed, korisnoZida(z));
-            if (ostalo > 0) z.donjiRed.push({ prazno: true, maska: true, naziv: `Maska ${Math.round(ostalo * 10)} mm`, sirina: Math.round(ostalo * 10) / 10 });   // samo ako nema nijednog korpusa sa vratima ni sudopere
+            if (ostalo > 0) z.donjiRed.push({ prazno: true, maska: true, naziv: `Deko maska ${Math.round(ostalo * 10)} mm`, sirina: Math.round(ostalo * 10) / 10 });   // samo ako nema nijednog korpusa sa vratima ni sudopere
         }
         sve.push(...z.donjiRed);
     }
@@ -386,9 +386,9 @@ function elementStuba(s, k) {
     if (s.vrsta === "radijator") return { ...st, prazno: true, maska: false, prepreka: "radijator", naziv: `Radijator ${Math.round(s.sirina * 10)} (slobodno ispod radne ploče)` };
     // ispred stuba (pitanje u ⚙ Raspored, 21.12.): otvorene police od poda do plafona, maska u ravni frontova ili plitak korpus (podrazumevano po dubini)
     if (s.ispred === "police" && ost >= STUB_KORPUS_MIN && w >= 15) return element({ ...st, naziv: `Otvorene police ispred stuba ${mere} (od poda do plafona)`, vrsta: "Otvorena polica – visoka", tip: "PLAKAR", otvoren: true, visina: s.vVis || 210, dubina: ost, frontCount: 0, shelfCount: 4 });
-    if (s.ispred === "maska") return { ...st, prazno: true, maska: ost >= 0, naziv: `Stub ${mere} (maska ispred)` };
+    if (s.ispred === "maska") return { ...st, prazno: true, maska: ost >= 0, naziv: `Stub ${mere} (deko maska ispred)` };
     if (ost >= STUB_KORPUS_MIN && w >= 15) return element({ ...st, naziv: `Plitak korpus ispred stuba ${mere}`, vrsta: w >= 60 ? "Donji dvokrilni" : "Donji jednokrilni", dubina: ost, frontCount: w >= 60 ? 2 : 1, shelfCount: 1 });
-    return { ...st, prazno: true, maska: ost >= 0, naziv: `Stub ${mere}` + (ost >= 0 ? " (maska ispred)" : "") };
+    return { ...st, prazno: true, maska: ost >= 0, naziv: `Stub ${mere}` + (ost >= 0 ? " (deko maska ispred)" : "") };
 }
 const stubSaMestom = (st, poc, kraj, z) => st.map((s, i) => { let a = s.x - STUB_RAZMAK, b = s.x + s.sirina + STUB_RAZMAK; if (a - poc < 3) a = poc; if (!i && z && z.frizDoZida) a = s.x; if (kraj - b < 3) b = kraj; return { ...s, a, b }; });   // mesto stuba između deko maski; uz sam kraj zida do kraja
 // Raspored oko stubova: korpusi po redu u delove zida između stubova, pa svaki deo tačno usklađen
@@ -413,7 +413,7 @@ function saStubovima(elementi, st, z) {
         let ostalo = uskladiZid(deo, b - a);
         // previše: izbaci običan korpus sa vratima (ne obavezni) i ponovo uskladi
         while (ostalo < 0) { const j = deo.map(e => sirljiv(e) && !e.hasSink).lastIndexOf(true); if (j < 0) break; deo.splice(j, 1); ostalo = uskladiZid(deo, b - a); }
-        if (ostalo > 0) deo.push({ prazno: true, maska: true, naziv: `Maska ${Math.round(ostalo * 10)} mm`, sirina: Math.round(ostalo * 10) / 10 });
+        if (ostalo > 0) deo.push({ prazno: true, maska: true, naziv: `Deko maska ${Math.round(ostalo * 10)} mm`, sirina: Math.round(ostalo * 10) / 10 });
         out.push(...deo); deo = [];
     };
     for (const e of red) { if (e.stub) { zatvori(); out.push(e); i++; } else deo.push(e); }
@@ -496,7 +496,7 @@ function rucnaDeko(tip, z) {
 }
 function dekoMaska(visoki, z, kraj) {
     const cela = !visoki && kraj && STANDARD.zavrsnaMaska === "cela", dub = Math.min(STANDARD.donjiDubina, korpusDubinaZida(z && z.kljuc));   // plića strana kuhinje: i maska je plića
-    if (!visoki) return { deko: true, tip: "DEKO", naziv: cela ? "Završna maska (od poda do vrha)" : "Bočna deko maska", vrsta: "Bočna deko maska", sirina: DEKO, krajKuhinje: !!kraj, celaMaska: cela,
+    if (!visoki) return { deko: true, tip: "DEKO", naziv: cela ? "Završna deko maska (od poda do vrha)" : "Bočna deko maska", vrsta: "Bočna deko maska", sirina: DEKO, krajKuhinje: !!kraj, celaMaska: cela,
         visina: cela ? Math.round((vrhKuhinje() - STANDARD.nogice + (STANDARD.boksevi ? 0 : DEKO_LAJSNA_DEB)) * 10) / 10 : STANDARD.donjiVisina, dubina: dub, visoki: false,
         frizMaska: false, kolonaMaska: false, sirinaVisokog: 0, frontCount: 0, drawerCount: 0, shelfCount: 0, kol: 1, x: 0 };
     return { deko: true, tip: "DEKO", naziv: visoki ? "Bočna deko maska (visoki)" : "Bočna deko maska", vrsta: "Bočna deko maska", sirina: DEKO,
@@ -537,13 +537,13 @@ function plocaOdVisokog(z) {
         if (!strana) continue;
         let treba = PLOCA_OD_VISOKOG;
         for (const m of z.donjiRed.filter(x => x.maska && !x.stub && x.sirina > 0)) {
-            const uz = Math.min(treba, m.sirina); m.sirina = r1(m.sirina - uz); m.naziv = `Maska ${Math.round(m.sirina * 10)} mm`; treba = r1(treba - uz); if (!treba) break; }
+            const uz = Math.min(treba, m.sirina); m.sirina = r1(m.sirina - uz); m.naziv = `Deko maska ${Math.round(m.sirina * 10)} mm`; treba = r1(treba - uz); if (!treba) break; }
         z.donjiRed = z.donjiRed.filter(x => !(x.maska && !x.stub && x.sirina < 0.05));
         for (const k of [...z.donjiRed.filter(x => sirljiv(x) && !x.hasSink), ...z.donjiRed.filter(x => sirljiv(x) && x.hasSink)]) { if (!treba) break;
             const uz = Math.min(treba, Math.max(0, r1(k.sirina - (k.hasSink ? 60 : 30)))); if (uz > 0) { promeniSirinu(k, k.sirina - uz); treba = r1(treba - uz); } }
         const dobio = r1(PLOCA_OD_VISOKOG - treba);
         if (dobio <= 0) continue;
-        if (e.rerna) { e.plocaMaska = true; z.donjiRed.splice(strana === "levo" ? i : i + 1, 0, { prazno: true, maska: true, naziv: `Maska ${Math.round(dobio * 10)} mm`, sirina: dobio }); continue; }   // korpus rerne ostaje tačno po niši (pravilo 21.12.): umesto širenja maska do visokog
+        if (e.rerna) { e.plocaMaska = true; z.donjiRed.splice(strana === "levo" ? i : i + 1, 0, { prazno: true, maska: true, naziv: `Deko maska ${Math.round(dobio * 10)} mm`, sirina: dobio }); continue; }   // korpus rerne ostaje tačno po niši (pravilo 21.12.): umesto širenja maska do visokog
         promeniSirinu(e, e.sirina + dobio); e.plocaStrana = strana; e.plocaOdIvice = dobio;
     }
 }
@@ -1340,6 +1340,7 @@ export function planIzRasporeda(raspored, o) {
         })) }));
     for (const z of zidovi) z.donjiRed.forEach(e => { if (e.ploca && !e.prazno && !e.plocaStrana) e.plocaMaska = true; });
     for (const z of zidovi) z.donjiRed.forEach(e => { if (e.vrataPoVisini && e.tip === "PLAKAR") e.nisaFrizV = nisaCm("frizider", "v", 178); });   // i stari ručni raspored: vrata i pregrada po niši   // ručni raspored: maska uz ploču ostaje gde je korisnik ostavi (ne slaže se ponovo – 21.12.)
+    for (const z of zidovi) for (const e of [...z.donjiRed, ...(z.gornjiRed || [])]) if (e.naziv) e.naziv = String(e.naziv).replace(/^Maska(?= \d)/, "Deko maska").replace("Završna maska", "Završna deko maska").replace("(maska ispred)", "(deko maska ispred)");   // raniji raspored: isti nazivi kao u novom
     const preUgla = zidovi.slice(1).map(z => !((z.pocetak || 0) > 0));           // gde je slepi bio kad je raspored sačuvan
     krajeviMerenja(zidovi, o); postaviUglove(zidovi, o); frizDoZida(zidovi, o);
     ugloviPlana(zidovi).forEach(({ z, s, drugi }, i) => {                        // promenjen zid slepog korpusa: premesti ga, ostali korpusi ostaju i usklade se
@@ -1351,7 +1352,7 @@ export function planIzRasporeda(raspored, o) {
             w.donjiRed = saDekoMaskama(w.donjiRed.filter(e => !e.deko && !e.stub && !(e.prazno && e.maska)), w);
             let ost = uskladiZid(w.donjiRed, korisnoZida(w));
             while (ost < 0) { const j = w.donjiRed.map(e => sirljiv(e) && !e.hasSink).lastIndexOf(true); if (j < 0) break; w.donjiRed.splice(j, 1); ost = uskladiZid(w.donjiRed, korisnoZida(w)); }
-            if (ost > 0.05) w.donjiRed.push({ prazno: true, maska: true, naziv: `Maska ${Math.round(ost * 10)} mm`, sirina: Math.round(ost * 10) / 10 });
+            if (ost > 0.05) w.donjiRed.push({ prazno: true, maska: true, naziv: `Deko maska ${Math.round(ost * 10)} mm`, sirina: Math.round(ost * 10) / 10 });
         }
     });
     bezFiokaraUzUgao(zidovi);
@@ -1379,7 +1380,7 @@ export function promeniSirinu(e, sirina, bezGornje, bezDonje) {
     if (e.naziv) e.naziv = e.naziv.replace(/\b\d{2,3}(?:\.\d+)*\b(?!.*\b\d{2,3}\b)/, String(e.sirina));   // i stara širina sa decimalom (63.4 → 63.4, ne 63.4.4)
     if (!e.masina && !e.ugao && !e.hasSink && !e.drawerCount && e.tip === "DONJI" && !e.rucnoVrata) { e.frontCount = e.sirina >= 60 ? 2 : 1; e.vrsta = e.sirina >= 60 ? "Donji dvokrilni" : "Donji jednokrilni"; }
     if (e.tip === "PLAKAR" && !e.rucnoVrata) e.frontCount = e.sirina >= 60 ? 2 : 1;
-    if (e.maska) e.naziv = `Maska ${Math.round(e.sirina * 10)} mm`;
+    if (e.maska) e.naziv = `Deko maska ${Math.round(e.sirina * 10)} mm`;
 }
 // Aspirator: korpus je 4 cm kraći (vrh u liniji sa ostalim gornjim), u tih 4 cm dole ide prednja maska aspiratora
 export let MASKA_ASPIRATORA = 4; 

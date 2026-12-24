@@ -8,7 +8,7 @@ export const GRUPE_OPSTIH = [
     ["Korpus i fioke", [["s450", 14, "Šrafova 4×50 po korpusu"], ["s430", 4, "Šrafova 4×30 po korpusu"], ["s450vertikala", 4, "Šrafova 4×50 po srednjoj vertikali"], ["s430fioka", 11, "Šrafova 4×30 po fioci"], ["s450fioka", 0, "Šrafova 4×50 po fioci"], ["s164klizac", 6, "Šrafova 3,5×16 po paru klizača"], ["pinovi", 4, "Pinova po polici"], ["srucica", 2, "Šrafova po ručici"]]],
     ["Viseći, klapne i šipka", [["nosaci", 2, "Nosača, tipli i šrafova 6×80 po visećem"], ["amortizer", 2, "Gasnih amortizera po klapni"], ["granicaAmort", 600, "Amortizer 60N do širine (mm), šire 80N"], ["barski", 2, "Barskih amortizera po klapni na dole"], ["sipkaNosac", 2, "Nosača po garderobnoj šipki"], ["s418sipka", 2, "Šrafova 4×18 po nosaču šipke"]]],
     ["Učvršćivanje na zid", [["vinkle", 2, "Vinkli po visokom korpusu (preko 1,5 m i stub)"], ["vinklaZid", 1, "Šrafova 6×80 i tipli po vinkli"], ["vinkla418", 2, "Šrafova 4×18 po vinkli"], ["tvRazmak", 600, "TV set: šraf 6×80 i tipla na svakih (mm)"]]],
-    ["Obloga, maske, radna ploča i LED", [["kitM2", 2, "Montaž kit: jedan na (m²) obloge zida"], ["letvicaRazmak", 500, "Letvice i lamele: šraf 4×30 na svakih (mm)"], ["maska", 4, "Šrafova 4×30 po deko maski i lajsni (do 1 m)"], ["maskaMetar", 2, "Šrafova 4×30 za svaki sledeći metar maske"], ["radnaMetar", 6, "Šrafova 4×30 po metru radne ploče"], ["tLajsna", 1, "T lajsni po spoju radne ploče (ugao ili nastavak)"]]],
+    ["Obloga, deko maske, radna ploča i LED", [["kitM2", 2, "Montaž kit: jedan na (m²) obloge zida"], ["letvicaRazmak", 500, "Letvice i lamele: šraf 4×30 na svakih (mm)"], ["maska", 4, "Šrafova 4×30 po deko maski i deko lajsni (do 1 m)"], ["maskaMetar", 2, "Šrafova 4×30 za svaki sledeći metar deko maske"], ["radnaMetar", 6, "Šrafova 4×30 po metru radne ploče"], ["tLajsna", 1, "T lajsni po spoju radne ploče (ugao ili nastavak)"]]],
     ["LED rasveta", [["ledKabal", 5, "Kabla za LED po projektu (m)"], ["ledWm", 10, "Snaga LED trake (W po metru)"], ["ledRezerva", 20, "Rezerva napajanja (%)"]]]
 ];   // [grupa, [[ključ, ugrađena vrednost, opis]]]
 export const OPSTA_PRAVILA = Object.fromEntries(GRUPE_OPSTIH.flatMap(([, l]) => l.map(([k, v]) => [k, v])));
@@ -21,8 +21,8 @@ const ARTIKLI = {
     slepi: ["Klap šarka slepi ugao", "GTV Klap šarka SLEPI UGAO sa usporivačem (soft close)", "kom"],
     pinovi: ["Pinovi za police", "Fah nosač police F5 (metal/plastika)", "kom"],
     rucice: ["Ručica", "Nameštajska ručica za kuhinjski element, proveriti model i razmak rupa", "kom"],
-    rucMasukopana: ["Ručica za mašinu – ukopavajuća", "Ukopavajuća ručica za masku mašine za sudove", "kom"],
-    rucMaspreko: ["Ručica za mašinu – preko ivice", "Ručica preko ivice fronta za masku mašine za sudove, šrafi se otpozadi", "kom"],
+    rucMasukopana: ["Ručica za mašinu – ukopavajuća", "Ukopavajuća ručica za deko masku mašine za sudove", "kom"],
+    rucMaspreko: ["Ručica za mašinu – preko ivice", "Ručica preko ivice fronta za deko masku mašine za sudove, šrafi se otpozadi", "kom"],
     srucica: ["Šraf za ručicu", "Spojni šraf za nameštaj i ručicu, proveriti dužinu", "kom"],
     push: ["Push sistem za vrata", "Push-to-open mehanizam za nameštajska vrata sa magnetom", "kom"],
     nogice: ["Nogica PVC 100mm", "PVC podesiva nogica za kuhinjski element 100 mm", "kom"],
@@ -156,7 +156,7 @@ export function okovMontaze(delovi) {
         if (/^obloga zida|^podloga lamela/.test(n) || /^obloga zida/.test(el) && /^(podloga|ploca)/.test(n)) r.kit += m2;                       // lepi se na zid ili pločice
         else if (/^(letvica|lamela)/.test(n)) r.s430 += Math.max(OP.letvicaRazmak > 0 ? 2 : 0, naSvakih(L, OP.letvicaRazmak)) * kol;             // na podlogu, sa zadnje strane
         else if (/montazna letva|^zidna maska/.test(n) || /^tv polica/.test(el) && /^ledja|^leda/.test(n)) r.s680 += (OP.tvRazmak > 0 ? (naSvakih(L, OP.tvRazmak) + 1) * (W > 60 ? 2 : 1) : 0) * kol;   // široka maska: dva reda
-        else if (/mask|deko lajsna/.test(n) && !/maskica|maska iza|zadnja|\(sina\)|front/.test(n.replace("dezen fronta", ""))) r.s430 += (OP.maska + OP.maskaMetar * Math.max(0, Math.ceil(L / 100 - 0.001) - 1)) * kol;
+        else if (/mask|deko lajsna/.test(n) && !/^(gola|gero) /.test(n) && !/maskica|maska iza|zadnja|\(sina\)|front/.test(n.replace("dezen fronta", ""))) r.s430 += (OP.maska + OP.maskaMetar * Math.max(0, Math.ceil(L / 100 - 0.001) - 1)) * kol;
         else if (/radna/.test(n) && !/lajsn/.test(n)) { r.radna += L * kol; nastavaka += Math.max(0, Math.ceil((L - 0.051) / najRadna) - 1) * kol; const z = el.match(/(levi|desni|ceoni) zid/); if (z) zidoviRadne.add(z[1]); }
         else if (/stranica|^bocna/.test(n) && !/fiok|lajsn|^vf |rama/.test(n) && !/^tv /.test(el) && (L >= 150 || /^stub . gornji/.test(el))) r.vinkla += OP.vinkle / 2 * kol;   // dve stranice = jedan korpus
     }
@@ -210,8 +210,8 @@ const NABAVKA = {
     "Klap šarka slepi ugao": [SAR, "GTV, za slepi ugao, SA USPORIVAČEM (soft close)", "vrata pored slepog fronta", "podloška (pločica) uz šarku"],
     "Klap šarka žaba": [SAR, "žaba", "vrata", "tip i ugao otvaranja"],
     "Ručica": [SAR, "nameštajska ručica", "po jedna na svaki front", "model, boja i razmak rupa (mm)"],
-    "Ručica za mašinu – ukopavajuća": [SAR, "ukopavajuća ručica, upušta se u lice fronta", "samo maska mašine za sudove, ostalo je na push", "model, boja i mere otvora za glodanje"],
-    "Ručica za mašinu – preko ivice": [SAR, "ručica preko gornje ivice fronta, viri napred, šrafi se otpozadi", "samo maska mašine za sudove, ostalo je na push", "model, boja i dužina"],
+    "Ručica za mašinu – ukopavajuća": [SAR, "ukopavajuća ručica, upušta se u lice fronta", "samo deko maska mašine za sudove, ostalo je na push", "model, boja i mere otvora za glodanje"],
+    "Ručica za mašinu – preko ivice": [SAR, "ručica preko gornje ivice fronta, viri napred, šrafi se otpozadi", "samo deko maska mašine za sudove, ostalo je na push", "model, boja i dužina"],
     "Šraf za ručicu": [SRF, "spojni šraf za ručicu", "2 po ručici, front 18 mm", "dužina prema modelu ručice"],
     "Push sistem za vrata": [SAR, "push-to-open sa magnetom, otvaranje na pritisak", "vrata bez ručica, po jedan na svako krilo"],
     "Amortizer 60N": [SAR, "gasni amortizer 60 N, za podizanje", "klapne na gore širine do 600 mm, 2 po klapni"],
@@ -233,7 +233,7 @@ const NABAVKA = {
     "Šraf 6x80": [SRF, "6 × 80 mm, pocinkovan", "u DuoPower tiplu 10×80"],
     "Šraf 3,5x16": [SRF, "za ivericu 3,5 × 16 mm, pocinkovan", "šarke i klizači"],
     "Šraf 4x18": [SRF, "za ivericu 4 × 18 mm, pocinkovan", "nogice, vinkle i nosači šipke"],
-    "Šraf 4x30": [SRF, "za ivericu 4 × 30 mm, pocinkovan", "spajanje korpusa, maske, frontovi fioka, radna ploča"],
+    "Šraf 4x30": [SRF, "za ivericu 4 × 30 mm, pocinkovan", "spajanje korpusa, deko maske, frontovi fioka, radna ploča"],
     "Šraf 4x50": [SRF, "za ivericu 4 × 50 mm, pocinkovan", "sklapanje korpusa"],
     "Dvonavojna matica": [SRF, "dvonavojna matica", "spajanje", "navoj i dužina"],
     "LED traka (po m)": [LEDG, () => `12 V DC, ${OP.ledWm} W po metru, jednobojna`, "u LED profil", "IP zaštita"],

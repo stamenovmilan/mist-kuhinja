@@ -18,8 +18,8 @@ export const OTVARANJA = [["rucica", "Ručica"], ["push", "Push sistem"], ["gola
 export const RUCICE_MASINE = [["ukopana", "Ukopavajuća ručica"], ["preko", "Ručica preko ivice fronta (šrafi se otpozadi)"]];
 export const vrstaRuciceMasine = o => (o && o.rucicaMasine === "preko" ? "preko" : "ukopana");
 export const GOLA_BOJE = [["alu", "Aluminijum"], ["crna", "Crna"]];
-export const LAJSNA_TOP = "gola lajsna gornja", LAJSNA_FIOKE = "gola lajsna između fioka";
-export const GERO_TOP = "gero lajsna gornja", GERO_FIOKE = "gero lajsna između fioka", GEROVANJE = "Gerovanje (po vratima)";
+export const LAJSNA_TOP = "gola deko lajsna gornja", LAJSNA_FIOKE = "gola deko lajsna između fioka";
+export const GERO_TOP = "gero deko lajsna gornja", GERO_FIOKE = "gero deko lajsna između fioka", GEROVANJE = "Gerovanje (po vratima)";
 export const kosinaGera = () => Math.round((D - HVAT.kosinaRavno) * 100) / 100;   // 13 mm (kosi deo je širok 18,4 mm)
 export const OPIS_KOSINE = { gore: "gornja ivica: 5 mm ravno, pa kosina 45° ka pozadi – traka i na ravnom delu i na kosini", dole: "donja ivica: 5 mm ravno, pa kosina 45° ka pozadi – traka i na ravnom delu i na kosini" };
 export function postaviHvat(p = {}) { const br = (v, d) => (Number(v) > 0 ? Number(v) : d);

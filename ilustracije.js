@@ -73,7 +73,7 @@ const SLIKE = {
         + (v === "police" ? r(20, 4, 24, 40) + [12, 20, 28, 36].map(y => l(21, y, 43, y, IVICA, .8)).join("")
             : v === "maska" ? r(20, 26, 24, 18, BELO) + r(18, 23, 28, 3, RADNA, "#5d6167")
             : r(20, 26, 24, 18) + r(18, 23, 28, 3, RADNA, "#5d6167") + l(32, 26, 32, 44) + l(28, 30, 30, 30, IVICA, 1.4) + l(34, 30, 36, 30, IVICA, 1.4))
-        + t(54, 14, v === "police" ? "police" : v === "maska" ? "maska" : "korpus", 6, ISTAK),
+        + t(54, 14, v === "police" ? "police" : v === "maska" ? "deko" : "korpus", 6, ISTAK),
     // deko maska uz korpus (meni korpusa, 21.12.): crvena maska – cela visina / ispod radne do poda / uz viseći / uz viseći i boks
     dekoKorpusa: v => r(14, 2, 30, 6, "#e8dcc4") + r(14, 9, 30, 13) + r(12, 27, 34, 2.5, RADNA, "#5d6167") + r(14, 30, 30, 13) + l(2, 43.5, 62, 43.5, ZID, 1.2)
         + (v === "cela" ? r(44, 2, 3, 41.5, ISTAK, ISTAK) : v === "donja" ? r(44, 27, 3, 16.5, ISTAK, ISTAK) : v === "gornja" ? r(44, 9, 3, 13, ISTAK, ISTAK) : v === "gornjaBoks" ? r(44, 2, 3, 20, ISTAK, ISTAK) : ""),
@@ -144,8 +144,8 @@ const SLIKE = {
     gornjiG: v => garderoberSpreda({ gornji: da(v), delovi: 2 }),
     gornjiNacin: v => v === "ne" ? garderoberSpreda({ gornji: false }) : v === "jednaVrata" ? garderoberSpreda({ gornji: false }) + l(10, 12.5, 54, 12.5, "#3d2b14", 1, 'stroke-dasharray="2 1.5"') : garderoberSpreda({ gornji: true, delovi: 2 }),
     dubina: v => r(8, 6, 48, 2, ZID, ZID) + r(10, 8, 44, Number(v) === 58 ? 26 : 28, BELO) + r(10, Number(v) === 58 ? 34 : 36, 44, 2.5) + kota(58, 8, 58, Number(v) === 58 ? 34 : 36) + t(46, 24, mm(v), 7),
-    levo: v => r(4, 2, 4, 40, ZID, ZID) + (v === "zid" ? r(8.5, 3, 3, 36, "#e9c77f") + t(30, 24, "lajsna", 6) : r(8.5, 3, 3, 36, "#c39650") + t(30, 24, "maska", 6)) + r(12, 3, 44, 36, BELO),
-    desno: v => r(56, 2, 4, 40, ZID, ZID) + (v === "zid" ? r(52.5, 3, 3, 36, "#e9c77f") + t(32, 24, "lajsna", 6) : r(52.5, 3, 3, 36, "#c39650") + t(32, 24, "maska", 6)) + r(8, 3, 44, 36, BELO),
+    levo: v => r(4, 2, 4, 40, ZID, ZID) + (v === "zid" ? r(8.5, 3, 3, 36, "#e9c77f") + t(30, 24, "200", 7) : r(8.5, 3, 3, 36, "#c39650") + t(30, 24, "deko", 6)) + r(12, 3, 44, 36, BELO),
+    desno: v => r(56, 2, 4, 40, ZID, ZID) + (v === "zid" ? r(52.5, 3, 3, 36, "#e9c77f") + t(32, 24, "200", 7) : r(52.5, 3, 3, 36, "#c39650") + t(32, 24, "deko", 6)) + r(8, 3, 44, 36, BELO),
     ugao: v => p("M6 40 V6 H58", "none", ZID, 2.2) + (v === "L" ? p("M7 38 V7 H32 V18 H18 V38 Z", BELO) + t(42, 32, "L", 9) : p("M7 38 V7 H18 V38 Z", BELO) + p("M18 7 H56 V18 H18 Z", BELO) + r(7, 7, 11, 11, "#ddd", "#999", 'stroke-dasharray="2 1.5"') + t(40, 32, "slepi", 7)),
     gornjiKorpus: v => garderoberSpreda({ gornji: da(v) }),
     grupa: v => v === "garderober" ? korpusGarderobera(18, 28, "sipka") : pod + radnaSpreda(14, 36) + donjiSpreda(14, 36) + gornjiSpreda(14, 36),

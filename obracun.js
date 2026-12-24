@@ -296,7 +296,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     for (const [k, q] of Object.entries(oz)) { const d = (mat.oz || {})[k.slice(3)]; if (d) dodaj("Ploče", `${NAZIV_OZ[k]}: ${d.n}`, sOtpadom(q.m2), d.j || "m²", d.c, { sifra: d.s }); }
     dodaj("Ploče", `Frontovi${mat.gornji ? " – donji" : ""}: ${mat.front.n}`, sOtpadom(frontDonjiM2), "m²", mat.front.c, { sifra: mat.front.s });
     if (mat.gornji) dodaj("Ploče", `Frontovi – gornji: ${mat.gornji.n}`, sOtpadom(frontGornjiM2), "m²", mat.gornji.c, { sifra: mat.gornji.s });
-    for (const { d, m2: m2x } of Object.values(poElementu)) dodaj("Ploče", `Frontovi i maske izabranih elemenata: ${d.n}`, sOtpadom(m2x), "m²", d.c, { sifra: d.s });
+    for (const { d, m2: m2x } of Object.values(poElementu)) dodaj("Ploče", `Frontovi i deko maske izabranih elemenata: ${d.n}`, sOtpadom(m2x), "m²", d.c, { sifra: d.s });
     if (mat.hdf) dodaj("Ploče", `Leđa i dno fioka: ${mat.hdf.n}`, sOtpadom(ledjaM2), "m²", mat.hdf.c, { sifra: mat.hdf.s });
     for (const { d, kol } of Object.values(pd.dodatno || {})) dodaj("Ploče", `Ploče u drugom dezenu: ${d.n}`, sOtpadom(kol), d.j || "m²", d.c, { sifra: d.s });
     // ručne izmene traka po pločama (dodata / uklonjena traka): metri po vrsti kanta se dodaju ili oduzimaju
@@ -306,7 +306,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     if (kd.abs242) a242 = Math.max(0, a242 + kd.abs242);
     dodaj("Kant", "PVC kant korpusa (vidne ivice)", korpusKant, "m", KN.pvc, { sifra: mat.korpus.s });
     dodaj("Kant", "ABS kant frontova 2 mm (u dezenu)", frontKant, "m", KN.abs, { sifra: mat.front.s });
-    dodaj("Kant", "PVC kant deko obloga 0,5 mm (u dezenu: maske, lajsne, cokla)", dekoKant, "m", KN.pvc, { sifra: mat.front.s });
+    dodaj("Kant", "PVC kant deko obloga 0,5 mm (deko maske, deko lajsne, cokla)", dekoKant, "m", KN.pvc, { sifra: mat.front.s });
     for (const [k, q] of Object.entries(oz)) { const d = (mat.oz || {})[k.slice(3)]; if (d) dodaj("Kant", `PVC kant: ${NAZIV_OZ[k].toLowerCase()} (u dezenu)`, q.kant, "m", KN.pvc, { sifra: d.s }); }
     if (a242) dodaj("Kant", "ABS 2/42 (po dizajnu)", a242, "m", KN.abs242);
 
@@ -397,7 +397,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     // Napomene za izradu (radionica)
     const napomeneIzrade = ledOpis ? [ledOpis.izrada] : [];
     // stubovi: radna ploča se useca tačno oko stuba; gornji elementi i korpusi ga zaobilaze
-    [...(plan.praznine || []), ...plan.elementi.filter(e => e.tip === "DONJI")].filter(p => p.stub).map(p => ({ ...p, sirina: p.stubSirina ?? p.sirina, x: p.stubX ?? p.x })).forEach(p => napomeneIzrade.push(`Stub ${Math.round(p.sirina * 10)}×${Math.round(p.stubDubina * 10)}mm (${p.zid === "B" ? "zid B" : p.zid === "C" ? "zid C" : "zid A"}, od ${Math.round(p.x * 10)}mm): ${p.prekidRadne ? "radna ploča se prekida kod stuba" : `radna ploča se useca tačno oko stuba (izrez ${Math.round(p.sirina * 10)}×${Math.round(p.stubDubina * 10)}mm)`}${plan.elementi.some(e => e.boks && (e.zid || "A") === (p.zid || "A") && e.x < p.x + p.sirina && e.x + e.sirina > p.x) ? ", a isto tako i deko maska ispod bokseva" : ""}; deko maske korpusa su na 10 mm od stuba` + (p.maska ? `; ispred stuba maska ${Math.round(p.sirina * 10)}mm sa coklom.` : ".")));
+    [...(plan.praznine || []), ...plan.elementi.filter(e => e.tip === "DONJI")].filter(p => p.stub).map(p => ({ ...p, sirina: p.stubSirina ?? p.sirina, x: p.stubX ?? p.x })).forEach(p => napomeneIzrade.push(`Stub ${Math.round(p.sirina * 10)}×${Math.round(p.stubDubina * 10)}mm (${p.zid === "B" ? "zid B" : p.zid === "C" ? "zid C" : "zid A"}, od ${Math.round(p.x * 10)}mm): ${p.prekidRadne ? "radna ploča se prekida kod stuba" : `radna ploča se useca tačno oko stuba (izrez ${Math.round(p.sirina * 10)}×${Math.round(p.stubDubina * 10)}mm)`}${plan.elementi.some(e => e.boks && (e.zid || "A") === (p.zid || "A") && e.x < p.x + p.sirina && e.x + e.sirina > p.x) ? ", a isto tako i deko maska ispod bokseva" : ""}; deko maske korpusa su na 10 mm od stuba` + (p.maska ? `; ispred stuba deko maska ${Math.round(p.sirina * 10)}mm sa coklom.` : ".")));
     const po = plan.opcije || {}, strujaFaza = o.strujaFaza || po.strujaFaza, ledDovod = o.ledDovod || po.ledDovod;
     if (strujaFaza) napomeneIzrade.push(strujaFaza === "tro" ? "Struja za ploču: trofazni priključak 400 V (ploča pune snage)." : strujaFaza === "mono" ? "Struja za ploču: monofazni priključak 230 V – ploča do 7,4 kW (proveriti osigurač)." : "Struja za ploču: vrsta priključka nije poznata – proveriti na licu mesta.");
     if (ledDovod && ledDovod !== "nema") napomeneIzrade.push(ledDovod === "prekidac" ? "LED trake ispod gornjih: postoji dovod iznad pločica sa prekidačem – LED se vezuje na prekidač." : "LED trake ispod gornjih: dovod iznad pločica bez prekidača – LED sa senzorom ili daljinskim.");

@@ -213,7 +213,7 @@ export function saKorenom(delovi, koreni, o) {
 }
 export const saKosinom = (delovi, o) => golaS(o) ? (delovi || []).map(d => { const k = kosinaS(d, o); return k ? { ...d, koso: OPIS_KOSINE[k] } : d; }) : delovi;
 // gola sa deko lajsnama: u modelu su dva komada (50 + 18), a kroji se jedan od 72 mm koji se raseca
-const golaZaKroj = delovi => (delovi || []).filter(d => !/^gola lajsna .*prednja 18/.test(norm(d.naziv))).map(d => { if (!/^gola lajsna/.test(norm(d.naziv)) || Math.abs(Math.min(d.duzina, d.sirina) - HVAT.visina) > 0.15) return d;
+const golaZaKroj = delovi => (delovi || []).filter(d => !/^gola (deko )?lajsna .*prednja 18/.test(norm(d.naziv))).map(d => { if (!/^gola (deko )?lajsna/.test(norm(d.naziv)) || Math.abs(Math.min(d.duzina, d.sirina) - HVAT.visina) > 0.15) return d;
     const k = d.kant || {}, t = Object.values(k).find(Boolean), lezi = d.duzina >= d.sirina, mm = v => String(Math.round(v * 10)); return { ...d, ...(lezi ? { sirina: sirinaKomada() } : { duzina: sirinaKomada() }), kant: t ? (lezi ? { d1: t, d2: t } : { s1: t, s2: t }) : {}, koso: `raseca se po dužini na ${mm(HVAT.visina)} + ${mm(HVAT.prednja)} mm (testera ${mm(HVAT.testera)} mm)` }; });
 // komadi L i U profila (cm): iz modela ako su nacrtani, inače po širini donjih frontova i broju fioka
 export function komadiProfila(delovi, izostavljeni = []) {

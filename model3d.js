@@ -98,7 +98,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 const fi = fioka ?? oznakaFioke(naziv), lice = /^(front|frontGornji|deko|dekoGornji)$/.test(m), pr = lice ? e.pravacLica : m === "korpus" && !fi ? e.pravacKorpusa : null;
                 L.push({ naziv, mat: lice && e.dezenLica ? "dz:" + e.dezenLica.s : m, box, kant: kant && kant.__strane ? kantStrane(box, naziv, kant.__strane, KANTOVI.pvc) : (kant || {}), ...(fi ? { fioka: String(fi) } : {}), ...(pr ? { pravac: pr } : {}) }); };
             const W = e.sirina, H = e.visina || 0, Dub = e.dubina || (gornji ? STANDARD.gornjiDubina : STANDARD.donjiDubina), kaoGornji = e.tip === "GORNJI";   // gornji korpus stuba: građen kao gornji (dno i vrh između stranica)
-            if (e.maska) { dodaj(e.stub ? "maska ispred stuba" : "maska", "front", 0, W, DZ + LES, DZ + LES + D, NOG, NOG + STANDARD.donjiVisina - (e.hvat ? HVAT.zazor : 0), svi4(KANTOVI.abs)); ploce(e, L); continue; }
+            if (e.maska) { dodaj(e.stub ? "deko maska ispred stuba" : "deko maska", "front", 0, W, DZ + LES, DZ + LES + D, NOG, NOG + STANDARD.donjiVisina - (e.hvat ? HVAT.zazor : 0), svi4(KANTOVI.abs)); ploce(e, L); continue; }
             if (e.prozorDno) {                                                  // donja deko maska iznad prozora: vodoravna, između bočnih maski, njihove dubine
                 dodaj(e.naziv, dekoMat, 0, W, 0, Dub + LES + 2, e.zOd, e.zOd + D, svi4(KANTOVI.abs)); ploce(e, L); continue;
             }
@@ -214,7 +214,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
             ploce(e, L);
         }
         // gola: gornja lajsna u celini preko korpusa, do dužine table (sastav na spoju dva korpusa); u uglu do linije korpusa susednog zida
-        for (const [a, b] of gornjeLajsne(z)) elementi.push({ naziv: `${golaAlu ? "Gola profil L" : gero ? "Gero lajsna gornja" : "Gola lajsna gornja"} (${z.naziv})`, zid: z.kljuc, x: a, sirina: b - a, delovi: golaAlu ? golaProfil("L", 0, b - a, LES + DZ + T, NOG + STANDARD.donjiVisina) : gero ? geroLajsna(GERO_TOP, 0, b - a, LES + DZ + T, NOG + STANDARD.donjiVisina) : golaLajsna(LAJSNA_TOP, 0, b - a, LES + DZ + T, NOG + STANDARD.donjiVisina) });
+        for (const [a, b] of gornjeLajsne(z)) elementi.push({ naziv: `${golaAlu ? "Gola profil L" : gero ? "Gero deko lajsna gornja" : "Gola deko lajsna gornja"} (${z.naziv})`, zid: z.kljuc, x: a, sirina: b - a, delovi: golaAlu ? golaProfil("L", 0, b - a, LES + DZ + T, NOG + STANDARD.donjiVisina) : gero ? geroLajsna(GERO_TOP, 0, b - a, LES + DZ + T, NOG + STANDARD.donjiVisina) : golaLajsna(LAJSNA_TOP, 0, b - a, LES + DZ + T, NOG + STANDARD.donjiVisina) });
         // radna ploča, cokla i deko lajsna po zidu
         const donji = z.donjiRed.filter(e => (e.tip === "DONJI" && !e.prazno) || e.maska || (e.stub && !e.prekidRadne) || (e.deko && !e.visoki));
         const L = [], dod = (naziv, m, b, kant) => L.push({ naziv, mat: m, box: b.map(v => Math.round(v * 100) / 100), kant });
@@ -289,8 +289,8 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         for (const xs of ugB) {                                         // maska u uglu: prednja (dezen fronta) + iza nje zadnja (dezen korpusa), 50 mm, kant sa sve 4 strane (izbor korisnika 21.12.)
             const xb = Math.abs(xs), prod = xs < 0 && z.boksUgaoK ? 2 * D : 0, yF = LES + STANDARD.boksDubina, zB = bk[0].zOd, r2 = v => Math.round(v * 100) / 100;   // jedna strana produžena 36 mm (dve ploče drugog zida) da se maske spoje
             const fM = bk.some(e => e.boksDonji) ? "front" : mat.gornji ? "frontGornji" : "front", x0 = xb - RAZMAK_UGLA, x1 = xb + prod, zz = [zB - MASKA_BOKSA, zB + STANDARD.boksVisina];
-            elementi.push({ naziv: `Maska bokseva u uglu (${z.naziv})`, zid: z.kljuc, x: 0, sirina: RAZMAK_UGLA, delovi: [
-                { naziv: "maska bokseva u uglu – prednja (dezen fronta)", mat: fM, box: [x0, x1, yF, yF + D, ...zz].map(r2), kant: svi4(KANTOVI.abs) },
+            elementi.push({ naziv: `Deko maska bokseva u uglu (${z.naziv})`, zid: z.kljuc, x: 0, sirina: RAZMAK_UGLA, delovi: [
+                { naziv: "deko maska bokseva u uglu – prednja (dezen fronta)", mat: fM, box: [x0, x1, yF, yF + D, ...zz].map(r2), kant: svi4(KANTOVI.abs) },
                 { naziv: "maska bokseva u uglu – zadnja (dezen korpusa)", mat: "korpus", box: [x0, x1, yF - D, yF, ...zz].map(r2), kant: svi4(KANTOVI.abs) }] });
         }
         // samostojeći frižider: samo dve deko maske sa strana do vrha lajsne (bez W908 stranica); između njih korpus iznad frižidera (širina frižidera + 10 mm)
@@ -329,7 +329,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 for (let i = 0; i < n; i++) dod("obloga zida", "obloga", [a + i * k, i === n - 1 ? b : a + (i + 1) * k, 0, OBLOGA_DEB, zo, zo + STANDARD.razmak], { d1: KANTOVI.abs, s1: KANTOVI.abs, s2: KANTOVI.abs });
             }
         }
-        if (L.length) elementi.push({ naziv: `Radna ploča, cokla i lajsne – ${z.naziv}`, zid: z.kljuc, x: 0, sirina: z.duzina, delovi: L });
+        if (L.length) elementi.push({ naziv: `Radna ploča, cokla i deko lajsne – ${z.naziv}`, zid: z.kljuc, x: 0, sirina: z.duzina, delovi: L });
     }
     // zidovi: početak i pravac (pogled odozgo: zadnji zid duž x, levi duž −y, desni duž +y)
     const uloge = plan.uloge || Object.fromEntries(plan.zidovi.map((z, i) => [z.kljuc, plan.zidovi.length === 1 ? "nazad" : plan.zidovi.length === 2 ? ["levo", "nazad"][i] : ["levo", "nazad", "desno"][i]]));
@@ -370,7 +370,7 @@ export function materijaliIKantovi(elementi, mat, ceneKanta = {}) {
     const dezenZa = k => (/^oz:/.test(k) && (mat.oz || {})[k.slice(3)]) || (/^dz:/.test(k) && (mat.dz || {})[k.slice(3)]) || { front: mat.front, frontGornji: mat.gornji || mat.front, deko: mat.deko || mat.front, dekoGornji: mat.dekoGornji || mat.gornji || mat.front, obloga: mat.obloga || mat.front }[k] || mat.front;
     const absZa = k => kantU(dezenZa(k), "ABS", 22, cK.abs, "ABS");
     const pvcZa = k => kantU(dezenZa(k), "PVC", 22, cK.pvc, "PVC");
-    const jeDeko = d => !/^(gola|gero) lajsna/.test(d.naziv) && (/^deko|^obloga|^oz:/.test(d.mat) || /maska|lajsna|cokla/i.test(d.naziv));      // deko obloge: PVC 0,5 u dezenu; frontovi: ABS 2 u dezenu
+    const jeDeko = d => !/^(gola|gero) (deko )?lajsna/.test(d.naziv) && (/^deko|^obloga|^oz:/.test(d.mat) || /maska|lajsna|cokla/i.test(d.naziv));      // deko obloge: PVC 0,5 u dezenu; frontovi: ABS 2 u dezenu
     const absRadna = () => kantU(mat.radna, "ABS", 42, cK.abs242, "ABS 2/42");
     for (const el of elementi) for (const d of el.delovi) for (const s of ["d1", "d2", "s1", "s2"]) {
         const v = d.kant && d.kant[s]; if (!v) continue;

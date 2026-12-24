@@ -5,7 +5,7 @@ import { KANTOVI, zakosi } from "./model3d.js";
 import { podeleVanZona } from "./plan.js";
 import { spoji, najblize } from "./merenje.js";
 
-export const TV_VRSTE = [["boks", "Donji boks sa klapnama"], ["polica", "Vertikalna polica (LED)"], ["maska", "Maska iza TV-a (LED)"], ["lamele", "Lamele sa utičnicom"]];
+export const TV_VRSTE = [["boks", "Donji boks sa klapnama"], ["polica", "Vertikalna polica (LED)"], ["maska", "Deko maska iza TV-a (LED)"], ["lamele", "Lamele sa utičnicom"]];
 // podrazumevane mere (iz modela korisnika)
 export const TV_MERE = {
     boks: { sirina: 268.2, visina: 40, dubina: 36.3, odPoda: 20 },
@@ -60,7 +60,7 @@ export function tvElement(vrsta, o = {}) {
     } else if (vrsta === "maska") {
         // maska u dezenu spreda; iza nje zidna maska manja za offset sa svih strana, šrafi se na zid, LED traka po njenim kantovima (izbor korisnika 21.12.)
         const of = Number(o.offset) >= 0 && o.offset !== "" && o.offset != null ? Number(o.offset) : 5, w2 = W - 2 * of, h2 = H - 2 * of;
-        delovi.push(belo("zidna maska (šrafi se na zid, LED po kantovima)", [of, W - of, 0, D, Z + of, Z + H - of]), belo("maska iza TV-a", [0, W, D, 2 * D, Z, Z + H]));
+        delovi.push(belo("zidna maska (šrafi se na zid, LED po kantovima)", [of, W - of, 0, D, Z + of, Z + H - of]), belo("deko maska iza TV-a", [0, W, D, 2 * D, Z, Z + H]));
         info.push(`LED traka po kantovima zidne maske: ${Math.round(2 * (w2 + h2) * 10)} mm`);
     } else {
         // lamele 50 mm na 100 mm, na beloj podlozi; utičnica (bela maskica 180 × 180) prekida lamele; maska TV-a preko lamela ih prekida
@@ -80,7 +80,7 @@ export function tvElement(vrsta, o = {}) {
     if (kos) { const vr = Math.max(kos.l, kos.d) - H; for (const d of delovi) if (vr && d.box[5] > Z + H - 2 * D - 0.01) { d.box[5] += vr; if (/^gornja ploča/.test(d.naziv)) d.box[4] += vr; }   // vrh elementa na višu stranu kosine, pa kosi rez
         const gor = x => Z + kos.l + (kos.d - kos.l) * x / W; for (let i = delovi.length - 1; i >= 0; i--) { const d = delovi[i]; if (/^(lamela|maskica)/.test(d.naziv) && Math.min(gor(d.box[0]), gor(d.box[1])) < d.box[4] + 5) delovi.splice(i, 1); else if (/^lamela .* dole$/.test(d.naziv)) d.box[5] = r2(Math.min(d.box[5], gor(d.box[0]), gor(d.box[1]))); else if (/^maskica/.test(d.naziv) && Math.min(gor(d.box[0]), gor(d.box[1])) < d.box[5]) { smeta.push("maskica utičnice zalazi u kosinu"); delovi.splice(i, 1); } }
         if (kos.l !== kos.d) zakosi(delovi.filter(d => !/^lamela .* dole$/.test(d.naziv)), { kos, sirina: W }, Z); }
-    const naziv = { boks: "TV boks", polica: "TV polica", maska: "TV maska", lamele: "TV lamele" }[vrsta] + " " + Math.round(W * 10);
+    const naziv = { boks: "TV boks", polica: "TV polica", maska: "TV deko maska", lamele: "TV lamele" }[vrsta] + " " + Math.round(W * 10);
     if (zone.length && vrsta !== "lamele" && vrsta !== "maska") for (const q of zone.filter(q => q.st && q.d1 > D)) for (const [x, s] of [[0, "leva"], [W - D, "desna"]]) if (q.x1 < x + D && q.x2 > x) smeta.push(`${s} stranica je u crvenoj zoni – ${q.ime} ${q.o}`);
     return { naziv, sirina: W, visina: H, dubina: Dub, odPoda: Z, kos: kos && kos.l !== kos.d ? kos : null, delovi, info, smeta };
 }
