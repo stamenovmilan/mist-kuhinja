@@ -5,6 +5,10 @@ const API = "https://api.github.com", REPO = "mist-3d", APLIKACIJA = "https://st
 const vlasnik = () => { const r = String(podesavanja().githubRepo || "").trim().replace(/^https?:\/\/github\.com\//, "").split("/")[0]; return /^[\w-]+$/.test(r) ? r : ""; };
 export const imaVezu = () => !!(podesavanja().githubToken && vlasnik());
 export const adresa3d = id => `https://${vlasnik().toLowerCase()}.github.io/${REPO}/${id}/`;
+// bez uključenog GitHub Pages-a na mist-3d (traženo 24.12.): link vodi na stranicu ove aplikacije, a model se čita iz javnog repozitorijuma; slika uz link je tada ista za sve projekte
+export const adresaBez = id => `${APLIKACIJA}3d/#${id}`;
+const izvorBez = id => `https://raw.githubusercontent.com/${vlasnik()}/${REPO}/main/${id}/`;
+export async function imaPages() { try { return (await fetch(`https://${vlasnik().toLowerCase()}.github.io/${REPO}/robots.txt?t=${Date.now()}`, { cache: "no-store" })).ok; } catch (e) { return false; } }
 export const noviId3d = () => { const A = "abcdefghjkmnpqrstuvwxyz23456789"; return Array.from(crypto.getRandomValues(new Uint8Array(8)), v => A[v % A.length]).join(""); };
 export class NemaPristupa extends Error { }
 
@@ -15,7 +19,7 @@ async function gh(put, o = {}) {
     return r.status === 204 ? null : r.json();
 }
 const post = (put, telo, method = "POST") => gh(put, { method, body: JSON.stringify(telo) });
-export const proveriPristup = () => gh("/git/ref/heads/main");
+export async function proveriPristup() { await gh("/git/ref/heads/main"); return { javan: (await gh("")).private === false }; }
 // jedan upis za sve fajlove; upis nema prethodnika, da obrisani modeli ne ostaju u istoriji. Ako je drugi uređaj u međuvremenu upisao svoje, kreće se ponovo.
 async function upisi(napravi) {
     for (let i = 0; i < 4; i++) {
@@ -42,9 +46,9 @@ export async function objavi3d(id, { kod, slika, naslov }) {
     return verzija;
 }
 // stranica je na internetu tek kad je GitHub izgradi (obično oko minut)
-export async function sacekaj3d(id, kod, dokle = 240000, aktivno = () => true) {
+export async function sacekaj3d(id, kod, dokle = 240000, aktivno = () => true, bezPages = false) {
     for (const kraj = Date.now() + dokle; Date.now() < kraj && aktivno();) {
-        try { const r = await fetch(`${adresa3d(id)}m.txt?t=${Date.now()}`, { cache: "no-store" }); if (r.ok && (await r.text()).trim() === kod) return true; } catch (e) { }
+        try { const r = await fetch(`${bezPages ? izvorBez(id) : adresa3d(id)}m.txt?t=${Date.now()}`, { cache: "no-store" }); if (r.ok && (await r.text()).trim() === kod) return true; } catch (e) { }
         await new Promise(ok => setTimeout(ok, 5000));
     }
     return false;

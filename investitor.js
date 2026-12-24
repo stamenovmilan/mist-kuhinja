@@ -69,7 +69,8 @@ async function otvori() {
     const mesto = document.querySelector("#mesto"), kratak = (location.hash.match(/[#&]m=([a-z0-9]+)/) || [])[1]; let kod = (location.hash.match(/[#&]k=([\w.-]+)/) || [])[1];
     const greska = t => { mesto.className = "inv-greska"; mesto.textContent = t; };
     if (kratak) {                                                           // kratak link: model stoji na maloj stranici projekta (linkovi.js) dok se projekat ne završi
-        try { const r = await fetch(`/mist-3d/${kratak}/m.txt?v=${(location.hash.match(/[#&]v=([a-z0-9]+)/) || [])[1] || ""}`, { cache: "no-cache" }); if (r.status === 404) { greska("Ovaj link više nije aktivan. Zamolite majstora da vam pošalje nov."); return; } if (!r.ok) throw new Error(r.status); kod = (await r.text()).trim(); }
+        try { const vl = /^([\w-]+)\.github\.io$/.exec(location.hostname), mesto3d = /[#&]r=1/.test(location.hash) ? `https://raw.githubusercontent.com/${vl ? vl[1] : "stamenovmilan"}/mist-3d/main` : "/mist-3d";   // r=1: „mist-3d“ nema svoju internet stranicu, model se čita pravo iz javnog repozitorijuma
+            const r = await fetch(`${mesto3d}/${kratak}/m.txt?v=${(location.hash.match(/[#&]v=([a-z0-9]+)/) || [])[1] || ""}`, { cache: "no-cache" }); if (r.status === 404) { greska("Ovaj link više nije aktivan. Zamolite majstora da vam pošalje nov."); return; } if (!r.ok) throw new Error(r.status); kod = (await r.text()).trim(); }
         catch (e) { greska("Nema veze sa internetom. Proverite vezu, pa otvorite link ponovo."); return; }
     }
     if (!kod) { greska("Link nije ceo. Zamolite majstora da ga pošalje ponovo."); return; }
