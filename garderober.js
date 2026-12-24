@@ -389,7 +389,7 @@ export function modelGarderobera(plan, mat = {}, ceneKanta = {}) {
     if (mat.slobodni) elementi.push(...napraviSlobodne(mat.slobodni, zidovi));   // ⬜ elementi po meri
     if (mat.oblogeZida) elementi.push(...napraviOblogu(mat.oblogeZida, zidovi, elementi));   // 🧱 obloge zida (24.12.)
     const { materijali, kantovi } = materijaliIKantovi(elementi, { korpus: mat.korpus, front: mat.front, deko: mat.front, dekoGornji: mat.front, gornji: null, hdf: mat.hdf, kantKorpusa: mat.kantKorpusa || mat.korpus, oz: mat.oz }, ceneKanta);
-    return { format: "mist-kuhinja-model", verzija: 2, jedinica: "cm", vrsta: "garderober", zidovi, elementi, materijali, kantovi };
+    return { format: "mist-kuhinja-model", verzija: 2, jedinica: "cm", vrsta: "garderober", zidovi, elementi, materijali, kantovi, ...(mat.frontKomad ? { frontKomad: true } : {}) };
 }
 
 // ---------- Obračun: ploče (m² po materijalu, sa otpadom), kant po traci, okov ----------

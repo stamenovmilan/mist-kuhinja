@@ -5,6 +5,7 @@ import { napraviOblogu } from "./obloga.js";
 import { napraviSlobodne } from "./slobodan.js";
 import { primeniKant } from "./kant.js";
 import { delovi, frontovi, visineFrontovaFioka, klizacFioke, nisaRerneE, COKLA, RASPONKA_UGLA, KONSTR } from "./obracun.js";
+import { komadModela } from "./komad.js";
 import { HVAT, mereGole, kutijaGole, aluBoja, dubinaUseka, sirinaKomada, spustFronta, ispodDna, visinaVrata, razmaciFioka, useciStranice, gornjeLajsne, komadFronta, LAJSNA_TOP, LAJSNA_FIOKE, GERO_TOP, GERO_FIOKE, OPIS_KOSINE, kosinaGera, geroZid } from "./hvat.js";
 
 const D = 1.8, NISA = 59.5, VFZ = 1.3;            // VFZ: razmak vertikalne fioke od korpusa (klizači)
@@ -344,7 +345,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         elementi.push(...napraviOblogu({ ...mat.oblogeZida, razmakRadne: STANDARD.razmak, nise }, zidovi, elementi));
     }
     const { materijali, kantovi } = materijaliIKantovi(elementi, mat, ceneKanta);
-    return { format: "mist-kuhinja-model", verzija: 2, jedinica: "cm", zidovi, elementi, materijali, kantovi };
+    return { format: "mist-kuhinja-model", verzija: 2, jedinica: "cm", zidovi, elementi, materijali, kantovi, ...(mat.frontKomad ? { frontKomad: true } : {}) };
 }
 // Materijali (dezeni) i kant trake modela: svaka ploča dobija kant u dezenu svog materijala (front, deko: PVC u dezenu), korpus PVC, radna ABS 2/42.
 // Zajedničko za kuhinju i garderober (menja d.kant u imena kant traka).
@@ -448,7 +449,7 @@ export function godPoKracoj(d, mt = {}, duz) {
 }
 export function krojnaLista(model, { poElementu = false } = {}) {
     const mapa = new Map(), r20 = v => { const t = Math.round(v * 100) / 100; return Math.round(t * 100) % 10 === 5 ? t : Math.round(t * 10) / 10; };   // mere u mm; tačno pola mm ostaje (npr. 348,5)
-    for (const el of model.elementi) for (const d of el.delovi) {
+    for (const el of model.elementi) for (const d of model.frontKomad ? komadModela(el.delovi, model.materijali, tablaMaterijala) : el.delovi) {   // frontovi fioka iz jednog komada
         if (d.mat === "staklo" || d.bezKroja) continue;                               // staklena vrata se ne kroje
         const dim = merePloce(d).map(r20);
         const debI = dim.indexOf(Math.min(...dim)), deb = dim[debI], ostale = [0, 1, 2].filter(i => i !== debI);
@@ -457,24 +458,25 @@ export function krojnaLista(model, { poElementu = false } = {}) {
         const osaK = vert ? 2 : (dim[ostale[0]] >= dim[ostale[1]] ? ostale[0] : ostale[1]);
         const mt = model.materijali[d.mat] || {};
         const grain = mt.grain ?? (["D", "K", "T"].includes(mt.vrstaDezena) ? 1 : 0);
-        let osa = grain ? osaGoda(d, dim) : osaK, napomena = "";
+        let osa = grain ? osaGoda(d, dim) : osaK, napomena = "", okrenut = false;
         if (osa === debI) osa = osaK;
         if (grain && d.mat !== "radna") {                               // staje li na tablu u pravcu goda? ako ne – okreni i javi (radna ploča je posebna ploča, ne kroji se iz table)
             const druga = ostale.find(i => i !== osa);
             const tb = tablaMaterijala(mt);                             // MDF: 2800 × 1220
             if (dim[osa] > tb[0] || dim[druga] > tb[1]) {
-                if (dim[druga] <= tb[0] && dim[osa] <= tb[1]) { osa = druga; napomena = "dezen okrenut – u zadatom pravcu ne staje na tablu"; }
+                if (dim[druga] <= tb[0] && dim[osa] <= tb[1]) { osa = druga; okrenut = true; napomena = "po godu ne staje na tablu"; }
                 else napomena = `ne staje na tablu ${Math.round(tb[0] * 10)} × ${Math.round(tb[1] * 10)}`;
             }
         }
         let k = d.kant || {};
         if (osa !== osaK) k = Object.fromEntries(Object.entries({ d1: k.s1, d2: k.s2, s1: k.d1, s2: k.d2 }).filter(([, v]) => v));   // dužina je sada druga ivica: kant d ↔ s
         const duzina = dim[osa], sirina = dim[ostale.find(i => i !== osa)];
-        const naziv = nazivDela(d.naziv, el.naziv, el.sirina);
+        const naziv = nazivDela(d.naziv, el.naziv, el.sirina) + (d.komada ? ` – ${d.komada} kom iz jednog komada` : "");
         const oznaka = poElementu ? oznakaElementa(el) : "";
         const kljuc = [mt.sifra, naziv, duzina, sirina, deb, k.d1, k.d2, k.s1, k.s2, grain, napomena, oznaka, d.koso || ""].join("|");
         const r = mapa.get(kljuc) || { element: el.naziv, naziv, ...(poElementu ? { oznaka, kratko: kratakNaziv(d.naziv, el.naziv), sifra: mt.sifra || d.mat, nazivMat: mt.naziv || d.mat, ...(d.mat === "radna" ? { radna: true } : {}) } : {}), materijal: mt.sifra ? `${mt.sifra} ${mt.naziv}` : d.mat, kom: 0, duzina, sirina, debljina: deb, kant: k, grain, ...(napomena ? { napomena } : {}) };
         if (d.koso) r.koso = d.koso;                                     // kosi rez: kroji se pravougaonik, pa se seče po ovoj meri
+        if (okrenut) r.okrenutDeo = true;                                // majstor bira: okreni god ili podeli na dva
         r.kom++; mapa.set(kljuc, r);
     }
     return [...mapa.values()].sort((a, b) => a.materijal.localeCompare(b.materijal) || b.duzina - a.duzina);

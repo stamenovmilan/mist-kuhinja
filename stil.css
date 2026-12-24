@@ -1340,3 +1340,4 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
     .list-dve { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, 40%, 540px); gap: 16px; } .list-dve > * { min-height: 0; overflow-y: auto; margin: 0; }
 }
 .mera-forma .red > button:has(+ .rasiri), .ekran-telo .red > button:has(+ .rasiri) { flex: none; min-width: 48px; }
+.van-table-red { border-top: 1px solid rgba(210, 50, 45, .3); padding: 6px 0; margin-top: 6px; } .van-table-red .red { margin-top: 6px; } .van-table > button { margin-top: 8px; }

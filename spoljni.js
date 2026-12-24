@@ -305,7 +305,7 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     samoBarski(okov);
     for (const [art, r] of okov) { const c = cene[art] ?? (/^Amortizer \d+N$/.test(art) ? cene["Amortizer"] : undefined); if (c == null) { nemaCene.push(art); continue; } if (c === 0 && BEZ_CENE.has(art)) nemaCene.push(art); if (r.kol > 0) st.push({ grupa: "Okov", naziv: ((o.naziviArtikala || {})[art] || art) + (r.dodatak || ""), artikal: art, kol: r.kol, jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!r.rucno }); }
     dodajDodatePloce(st, o);
-    if (o.tableZa && !o.table) try { o = { ...o, table: o.tableZa(saDodatim(krojnaSpoljnog(delovi), o, o.imeDezena), [], {}, { podela: o.podela, uracunaj: !!o.uracunajVelike }) }; } catch (e) { console.error(e); }
+    if (o.tableZa && !o.table) try { o = { ...o, table: o.tableZa(saDodatim(krojnaSpoljnog(o.zaKroj ? o.zaKroj(delovi) : delovi), o, o.imeDezena), [], {}, { podela: o.podela, uracunaj: !!o.uracunajVelike }) }; } catch (e) { console.error(e); }
     const { materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, uv, fin } = zavrsiObracun(st, o);
     const sp = spojeniPregled(delovi), napomeneIzrade = sp.komada ? [`Spojeni delovi 36 mm: ${sp.komada} kom (svaki od 2 iverice po 18 mm – u krojnoj listi duplo). Kant ABS 2/42 u dezenu iverice: ${String(sp.kantM).replace(".", ",")} m.`, ...delovi.filter(donjaPloca).map(d => `Donja ploča spoja u drugom dezenu: ${d.naziv} ${Math.round(d.duzina * 10)}×${Math.round(d.sirina * 10)} mm, ${d.kol} kom – gornja ${d.materijal}, donja ${donjaPloca(d)} (bez kanta).`)] : [];
     const dm = cm => cm ? String(Math.round(cm * 10)) : "?";

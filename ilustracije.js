@@ -340,6 +340,8 @@ Object.assign(SLIKE, {
     zamenaGornjeg: v => { const m = v === "aspirator" ? r(24, 8, 16, 14, DRVO, ISTAK) + l(32, 8, 32, 22) + `<path d="M26 22 H38 L41 28 H23 Z" fill="${APARAT}" stroke="${ISTAK}"/>` : r(24, 8, 16, 20, v === "polica" ? "#efe6d4" : v === "staklo" ? "#d3e6ee" : DRVO, ISTAK);   // srednji viseći: šta je na njegovom mestu (aspirator: kraći korpus + napa ispod)
         return r(6, 8, 18, 20) + r(40, 8, 18, 20) + (v === "prazno" ? '<rect x="25.5" y="8" width="13" height="20" fill="none" stroke="' + ISTAK + '" stroke-dasharray="2 2"/>' + r(24, 7, 1.5, 21, ISTAK, ISTAK) + r(38.5, 7, 1.5, 21, ISTAK, ISTAK)
             : m + (v === "polica" ? l(24, 15, 40, 15) + l(24, 21, 40, 21) : v === "staklo" ? l(24, 15, 40, 15, "#8fa9b5") + l(24, 21, 40, 21, "#8fa9b5") + l(28, 18, 35, 10, "#fff", 1.6) : l(32, 8, 32, 28))) + pod; },
+    frontKomad: v => { const y = [6, 18, 30], jed = v === "jedan";   // tri fioke: god prekinut po fioci ili teče preko svih
+        return y.map((q, i) => r(14, q, 36, 11, DRVO, IVICA) + [0, 1, 2, 3].map(j => { const x = 20 + j * 8 + (jed ? 0 : [0, 3, -2][i]); return l(x, q + 0.8, x + (jed ? 0 : 1.5), q + 10.2, "#9a6b34", 1); }).join("")).join("") + (jed ? '<rect x="11.5" y="4" width="41" height="39.5" fill="none" stroke="' + ISTAK + '" stroke-width="1.4" stroke-dasharray="3 2"/>' : ""); },
     anker: oblik => {                                                     // SketchUp: gde se klikne (levi donji ugao kuhinje na podu, uz zid)
         const L = oblik === "L" || oblik === "U", x = 18, tacka = c(x, 30, 3.4, ISTAK, "#fff", 1.2) + c(x, 30, 6, "none", ISTAK, 1);
         return (L ? p("M18 3 L3 9 V42 L18 30 Z", "#e9e4da", ZID, .8) : "") + p("M18 3 H61 V30 H18 Z", "#f3efe8", ZID, .8)

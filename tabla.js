@@ -19,7 +19,16 @@ export function prepolovi(r) {
 export const stariNaziv = n => String(n || "").replace("bočna deko maska (uz zid)", "bočna deko lajsna").replace(/^(gola|gero) deko lajsna/i, "$1 lajsna").replace(/^deko maska(?=$| ispred stuba| bokseva| iza TV| \d)/, "maska")
     .replace(/^Deko maska(?= bokseva| \d)/, "Maska").replace("Završna deko maska", "Završna maska").replace(/^TV deko maska/, "TV maska").replace(/^Deko lajsne, deko maske/, "Lajsne, maske").replace("cokla i deko lajsne", "cokla i lajsne");
 export const kljucPodele = r => [r.materijal, stariNaziv(r.naziv), Math.round(Math.max(r.duzina, r.sirina) * 10), Math.round(Math.min(r.duzina, r.sirina) * 10)].join("|");
-export const primeniPodelu = (lista, podela) => podela && Object.keys(podela).length ? (lista || []).flatMap(r => podela[kljucPodele(r)] ? primeniPodelu(prepolovi(r), podela) : [r]) : lista;
+// deo koji po godu ne staje na tablu (24.12.2026.): majstor bira okretanje (god ide drugim pravcem) ili podelu na dva. Odluka stoji uz podelu: { okret: true }.
+// r.okrenutDeo = mere su već zamenjene (prva mera nije više u pravcu goda); r.odlukaGod = okretanje je izabrao majstor
+const zameniMere = r => { const k = r.kant || {}, n = {}; for (const [a, b] of [["d1", "s1"], ["d2", "s2"], ["s1", "d1"], ["s2", "d2"]]) if (k[b]) n[a] = k[b]; return { ...r, duzina: r.sirina, sirina: r.duzina, kant: n }; };
+const poGoduDeo = r => { if (!r.okrenutDeo) return r; const x = zameniMere(r); for (const q of ["okrenutDeo", "odlukaGod", "napomena"]) delete x[q]; return x; };
+export const okreniDeo = r => ({ ...(r.okrenutDeo ? r : zameniMere(r)), okrenutDeo: true, odlukaGod: true, napomena: "god okrenut – izbor majstora" });
+export const podeliRed = r => prepolovi(poGoduDeo(r));
+// "ok" | "okret" (staje samo kad se god okrene) | "veliko" (ne staje nikako)
+export function stanjeGoda(r, tabla) { if (r.odlukaGod) return stajeNaTablu(r.duzina, r.sirina, tabla, true) ? "ok" : "veliko"; const x = poGoduDeo(r);
+    return stajeNaTablu(x.duzina, x.sirina, tabla, true) ? "ok" : stajeNaTablu(x.sirina, x.duzina, tabla, true) ? "okret" : "veliko"; }
+export const primeniPodelu = (lista, podela) => podela && Object.keys(podela).length ? (lista || []).flatMap(r => { const z = podela[kljucPodele(r)]; return !z ? [r] : z.okret ? [r.odlukaGod ? r : okreniDeo(r)] : primeniPodelu(podeliRed(r), podela); }) : lista;
 
 // slaganje u trake (giljotinski rez kao na formatizeru): traka preko cele dužine table, u traci kolone, u koloni delovi jedan iznad drugog
 export function slozi(delovi, tabla = [280, 207], opc = {}) {
