@@ -6,7 +6,7 @@ import { crtajSpreda, crtajOtvore, crtajKosi, crtajBocno, crtajPerspektiva, crta
 import { saDodatim, postaviRadnuDuz, obracunaj, kmPutem, BARSKI, OTPAD, PROCENTI_ZARADE } from "./obracun.js";
 import { engleski } from "./ai-besplatno.js";
 import { ai, planIzAnalize, proveriKljuc } from "./ai.js";
-import { podesavanja, sacuvajPodesavanja, osveziKurs } from "./podesavanja.js";
+import { podesavanja, sacuvajPodesavanja, osveziKurs, procitajKurs, nazivKursa } from "./podesavanja.js";
 import { primeniIzradu, NACINI_IZRADE, ZAZORI_IZRADE, IZRADA_PODRAZUMEVANO } from "./izrada.js";
 import * as Mer from "./merenje.js";
 import { crtajZidMerenja } from "./merenje-prikaz.js";
@@ -956,8 +956,8 @@ function otvoriPodesavanja() {
     const status = h("p", { class: "opis" }, s.geminiKljuc ? "✓ Ključ je upisan (čuva se samo u ovom telefonu)." : "Ključ nije upisan – koristi se besplatni AI (Pollinations, bez naloga). Gemini ključ je opcija za tačniju analizu.");
     const kljuc = h("input", { type: "password", value: s.geminiKljuc || "", placeholder: "nalepite ključ (počinje sa AIza…)", autocomplete: "off",
         onchange: e => { s.geminiKljuc = e.target.value.trim(); sacuvaj(); status.textContent = s.geminiKljuc ? "✓ Ključ je upisan." : "Ključ nije upisan."; } });
-    const kursTxt = h("p", { class: "opis" }, s.kursEur ? `Prodajni kurs evra (NBS): ${String(s.kursEur).replace(".", ",")} – ${s.kursDatum || ""}${s.kursRucno ? " (ručno)" : ""}` : "Kurs još nije preuzet.");
-    otvoriList("⚙ Podešavanja",
+    const kursTxt = h("p", { class: "opis" }, s.kursEur ? `${s.kursRucno ? "Kurs evra" : "Prodajni kurs evra (NBS)"}: ${String(s.kursEur).replace(".", ",")} – ${s.kursDatum || ""}${s.kursRucno ? " (ručno)" : ""}` : "Kurs još nije preuzet.");
+    const pre = JSON.stringify(podesavanja()), prozor = otvoriList("⚙ Podešavanja",
         h("h2", {}, "🤖 AI (Gemini) – vaš Google nalog"),
         h("p", { class: "opis" }, "1) Dodirnite „Napravi besplatni ključ“ i prijavite se svojim Google nalogom. 2) Na stranici Google AI Studio dodirnite „Create API key“. 3) Kopirajte ključ i nalepite ga ovde. Aplikacija tada koristi vašu besplatnu Gemini kvotu."),
         h("button", { onclick: () => window.open("https://aistudio.google.com/apikey", "_blank", "noopener") }, "🔑 Napravi besplatni ključ (Google)"),
@@ -1039,8 +1039,11 @@ function otvoriPodesavanja() {
         kursTxt,
         h("div", { class: "red" },
             h("button", { onclick: async () => { s.kursRucno = false; sacuvaj(); kursTxt.textContent = "Preuzimam kurs…"; const k = await osveziKurs(true); Object.assign(s, podesavanja()); kursTxt.textContent = k ? `Prodajni kurs evra (NBS): ${String(k).replace(".", ",")} – ${s.kursDatum}` : "Kurs nije preuzet (nema interneta)."; } }, "↻ Preuzmi sa NBS"),
-            h("label", { class: "polje", style: "flex:1;margin:0" }, h("input", { type: "number", step: "0.0001", placeholder: "ručno, npr. 117,2", value: s.kursRucno ? s.kursEur : "",
-                onchange: e => { const v = Number(e.target.value); if (v > 0) { s.kursEur = v; s.kursRucno = true; s.kursDatum = new Date().toISOString().slice(0, 10); } else s.kursRucno = false; sacuvaj(); kursTxt.textContent = s.kursRucno ? `Ručno upisan kurs: ${v}` : "Ručni kurs obrisan."; } }))),
+            h("label", { class: "polje", style: "flex:1;margin:0" }, h("input", { type: "text", inputmode: "decimal", placeholder: "ručno, npr. 117,2", value: s.kursRucno ? String(s.kursEur).replace(".", ",") : "",
+                onchange: async e => { const t = e.target.value.trim(), v = procitajKurs(t);
+                    if (t && !v) { kursTxt.textContent = `⚠ „${t}“ nije ispravan kurs. Upišite npr. 117,2. Važi i dalje: ${String(s.kursEur || "–").replace(".", ",")}`; return; }
+                    if (v) { s.kursEur = v; s.kursRucno = true; s.kursDatum = new Date().toISOString().slice(0, 10); sacuvaj(); kursTxt.textContent = `✓ Ručno upisan kurs: ${String(v).replace(".", ",")} – važi u svim obračunima`; return; }
+                    s.kursRucno = false; sacuvaj(); kursTxt.textContent = "Ručni kurs obrisan, preuzimam kurs NBS…"; const k = await osveziKurs(true); Object.assign(s, podesavanja()); kursTxt.textContent = `Prodajni kurs evra (NBS): ${String(k || "–").replace(".", ",")}`; } }))),
         h("h2", {}, "📐 Mere za nove projekte"),
         h("div", { class: "dve" },
             izbor("Radna visina", "radnaVisina", [[85, "850mm"], [86, "860mm"], [88, "880mm"], [90, "900mm"], [92, "920mm"], [95, "950mm"]]),
@@ -1048,6 +1051,7 @@ function otvoriPodesavanja() {
             izbor("Visina gornjih", "gornjiVisina", [["plafon", "do plafona (−20 slobodno −18 lajsna)"], [72, "720mm"], [90, "900mm"]]),
             izbor("Police u gornjim", "policeGornji", [["auto", "automatski"], [1, "1"], [2, "2"], [3, "3"]])),
         h("p", { class: "opis" }, "Podešavanja se čuvaju samo u ovom telefonu. Mere važe za nove projekte; u projektu se menjaju u ⚙ Raspored."));
+    prozor.zatvori = () => { if (JSON.stringify(podesavanja()) !== pre) prikazi(); };   // promenjen kurs ili cena: otvoren ekran (npr. kupac) odmah računa novo
 }
 // 🔧 Podešavanja izrade: način sklapanja i zazori (mm); važe za sve projekte
 function otvoriPodesavanjaIzrade() {
@@ -3749,7 +3753,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
         if (!ponuda) osveziUSketchupu(p, () => kljucIzbora());              // kuhinja je u SketchUp modelu: posle izmene se odmah ponovo crta
         rezultatKratko.replaceChildren(h("div", { class: "ukupno" },
             h("span", { class: "sitno" }, "Orijentaciona cena"), h("b", { "data-cena": p.id }, din(r.ukupno)), h("span", { class: "sitno za-kupca", "data-cena-kupac": p.id }, tekstZaKupca(r)),
-            r.kurs ? h("span", { class: "sitno" }, `≈ ${eur(r.ukupno / r.kurs)} · kurs NBS ${String(r.kurs).replace(".", ",")}`) : null,
+            r.kurs ? h("span", { class: "sitno" }, `≈ ${eur(r.ukupno / r.kurs)} · ${nazivKursa()} ${String(r.kurs).replace(".", ",")}`) : null,
             h("span", { class: "sitno" }, `raspon ${dinEur(r.raspon[0], r.kurs)} – ${dinEur(r.raspon[1], r.kurs)}` + (m.privremeno ? " · ⚠ bez izabranih dezena" : ""))),
             h("p", { class: "uputstvo-crteza", style: "margin-top:4px" }, "ℹ Približna ponuda – stvarna posle mera na licu mesta i razrade nacrta (🧮 Obračun)."));
         obracunEl.replaceChildren(karticaObracuna(r, co, () => { sacuvaj(); preracunaj(); }, { prevoz: pomocPrevoza }, avansStavke(p, r)));
@@ -7369,7 +7373,7 @@ function karticaObracuna(r, co, promena, ...dodatak) {
             h("div", { class: "obr-red" }, h("span", {}, "Zarada"), h("div", { class: "red" }, zaradaSel, h("b", {}, n0(r.izrada) + " Din"))),
             h("div", { class: "obr-ukupno" }, h("div", {}, h("span", {}, "UKUPNO Din"), h("b", {}, n0(r.ukupno))), h("div", {}, h("span", {}, "UKUPNO Eur"), h("b", {}, r.kurs ? n0(r.ukupno / r.kurs) : "–"))),
             f.kupac ? h("div", { class: "obr-ukupno obr-kupac", title: "Cena za kupca sa ručno upisanim iznosima (ide samo u štampu za kupca)" }, h("div", {}, h("span", {}, "👤 ZA KUPCA Din"), h("b", {}, n0(f.kupac.ukupno))), h("div", {}, h("span", {}, "👤 ZA KUPCA Eur"), h("b", {}, r.kurs ? n0(f.kupac.ukupno / r.kurs) : "–"))) : null,
-            r.kurs ? h("p", { class: "sitno" }, `Kurs NBS (prodajni) ${String(r.kurs).replace(".", ",")}`) : null),
+            r.kurs ? h("p", { class: "sitno" }, `${podesavanja().kursRucno ? "Ručno upisan kurs" : "Kurs NBS (prodajni)"} ${String(r.kurs).replace(".", ",")}`) : null),
         ...dodatak);
 }
 // ===== ⚙ Pravila prepoznavanja okova (osnovna + po šifri dela) =====

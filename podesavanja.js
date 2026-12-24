@@ -21,10 +21,14 @@ export function podesavanja() {
         if (!sacuvano.abs122v220) { s.kantABS122 = 220; s.abs122v220 = true; if (Object.keys(sacuvano).length) sacuvajPodesavanja(s); }   // ABS 1/22: 220 din/m (traženo 21.12., jednom; posle se poštuje izbor)
         if (!sacuvano.radna4100) { if (Number(s.radnaDuz) === 4000) s.radnaDuz = 4100; s.radna4100 = true; if (Object.keys(sacuvano).length) sacuvajPodesavanja(s); }   // radna ploča je 4100 mm (potvrđeno 23.12., jednom; posle se poštuje izbor)
         if (!sacuvano.rok30) { s.napomenaPDF = String(s.napomenaPDF || "").replace("Rok izrade je 60 dana", "Rok izrade je 30 radnih dana"); s.rok30 = true; if (Object.keys(sacuvano).length) sacuvajPodesavanja(s); }   // rok u ponudi isti svuda: 30 radnih dana (izbor korisnika 23.12., jednom; posle se poštuje izbor)
+        if (s.kursRucno && Number(s.kursEur) >= 1000) { while (s.kursEur >= 1000) s.kursEur /= 10; s.kursEur = Math.round(s.kursEur * 10000) / 10000; sacuvajPodesavanja(s); }   // ranije je polje gubilo zarez: 120,5 se pamtilo kao 1205
         return s;
     }
     catch (e) { return { ...PODRAZUMEVANO }; }
 }
+export const nazivKursa = () => podesavanja().kursRucno ? "ručni kurs" : "kurs NBS";
+// upisan kurs: prima i zarez i tačku; null = nije ispravan (kurs evra je između 50 i 500 din)
+export const procitajKurs = t => { const v = Number(String(t).trim().replace(/\s/g, "").replace(",", ".")); return v >= 50 && v <= 500 ? Math.round(v * 10000) / 10000 : null; };
 export function sacuvajPodesavanja(p) { localStorage.setItem(KLJUC, JSON.stringify(p)); }
 
 // Prodajni (devizni) kurs evra po kursnoj listi NBS, jednom dnevno; servis kurs.resenje.org prenosi kursnu listu NBS
@@ -36,7 +40,9 @@ export async function osveziKurs(sila = false) {
         const r = await fetch("https://kurs.resenje.org/api/v1/currencies/eur/rates/today", { cache: "no-store" });
         const j = await r.json();
         const k = Number(j.exchange_sell);
-        if (k > 0) { p.kursEur = Math.round(k * 10000) / 10000; p.kursDatum = j.date || danas; sacuvajPodesavanja(p); }
+        const sad = podesavanja();                                       // dok se kurs preuzimao, korisnik je mogao da upiše svoj: ručni se ne prepisuje
+        if (sad.kursRucno && sad.kursEur) return sad.kursEur;
+        if (k > 0) { sad.kursEur = Math.round(k * 10000) / 10000; sad.kursDatum = j.date || danas; sacuvajPodesavanja(sad); return sad.kursEur; }
     } catch (e) { /* bez interneta: ostaje poslednji poznati kurs */ }
     return p.kursEur;
 }
