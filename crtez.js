@@ -127,7 +127,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
         s.el("polyline", { class: "otvaranje", points: T.map(q => q.join(",")).join(" "), fill: "none", stroke: B.linija, "stroke-width": 0.9, "stroke-dasharray": "6 4", opacity: .8, "pointer-events": "none" });
         if (!bezV || kraj === "gore") return;                                           // bez frontova = vrata otvorena: skica šarki (čašica Ø35, ruka i pločica) na strani na kojoj su
         const usp = kraj !== "dole", D = usp ? h : w, zn = kraj === "desno" ? 1 : -1, r = 1.75 * S;
-        for (const m of mestaSarki(D / S, usp ? brojSarki(D / S, naziv) : 2)) { const g = s.el("g", { class: "sarka", stroke: B.linija, fill: "none", "stroke-width": 1.1, "pointer-events": "none" });
+        for (const m of mestaSarki(D / S, usp ? brojSarki(D / S) : 2)) { const g = s.el("g", { class: "sarka", stroke: B.linija, fill: "none", "stroke-width": 1.1, "pointer-events": "none" });
             const [cx, cy] = usp ? [(zn > 0 ? L[0] : L[2]) + zn * 5.5 * S, L[3] - m * S] : [L[0] + m * S, L[1] + 5.5 * S];
             s.el("circle", { cx, cy, r }, null, g);
             if (usp) { const a = zn > 0 ? L[0] + 1.8 * S : L[2] - 1.8 * S; s.el("rect", { x: Math.min(a, cx - zn * r), y: cy - S, width: Math.abs(cx - zn * r - a), height: 2 * S }, null, g); s.el("line", { x1: a, x2: a, y1: cy - 3 * S, y2: cy + 3 * S, "stroke-width": 2 }, null, g); }

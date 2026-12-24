@@ -20,6 +20,7 @@ import { ilu, iluURazmeri, visineIzMera } from "./ilustracije.js";
 import { modelKuhinje as modelKuhinjeT, krojnaLista as krojnaListaT } from "./model3d.js";
 import { tablePoMaterijalu, opisTable, postaviMinVisak, postaviSecenje, opisNeStaje, stajeNaTablu, kljucPodele, primeniPodelu, prepolovi } from "./tabla.js";
 import { trakeDezena, nazivDezena, osaGoda, merePloce } from "./model3d.js";
+import { postaviOpsta, OPSTA_PRAVILA, OPIS_OPSTIH } from "./okov.js";
 import { pregled3d, podaciModela, podaciSkice, mm1, stablo, linijeOtvaranja } from "./pregled3d.js";
 // padajući izbor / polje sa sličicom koja prati izabranu vrednost (sličica desno od pitanja, ne gura tekst)
 const iluMesto = (kljuc, v, opts) => { const el = h("span", { class: "ilu-mesto" }, ilu(kljuc, v, opts)); el.osvezi = nv => el.replaceChildren(...bez(ilu(kljuc, nv, opts))); return el.firstChild ? el : null; };
@@ -31,7 +32,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => primiMeru(Number(mm));
 
-const VERZIJA = "2.6.0";
+const VERZIJA = "2.7.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -142,7 +143,7 @@ const eur = n => Math.round(n).toLocaleString("sr-RS") + " €";
 const dinEur = (n, kurs) => din(n) + (kurs ? ` (≈ ${eur(n / kurs)})` : "");
 // parametri obračuna iz podešavanja aplikacije
 function obracunIzPodesavanja() {
-    const s = podesavanja(); postaviRadnuDuz(s.radnaDuz); postaviSecenje(s.testera, s.krajcovanje); postaviMdf();
+    const s = podesavanja(); postaviOpsta((s.pravilaOkova || {}).opsta); postaviRadnuDuz(s.radnaDuz); postaviSecenje(s.testera, s.krajcovanje); postaviMdf();
     return { kant: { pvc: s.kantPVC, abs: s.kantABS, abs242: s.kantABS242, abs122: s.kantABS122 }, prevozDinKm: s.prevozDinKm, uvecanje: s.uvecanje, uvecanjeNa: s.uvecanjeNa, kurs: s.kursEur, ogledaloEur: s.cenaOgledalaEur, stakloEur: s.cenaStaklaEur, naziviArtikala: naziviArtikala(),
         imeDezena: nazivDezena, tableZa: tableIzKrojne, krojnaKuhinje: (plan, mat) => krojnaListaT(modelKuhinjeT(plan, mat, {})), oblogaKuhinje: (plan, mat) => modelKuhinjeT(plan, mat, {}).elementi.filter(e => e.obloga) };   // ploče po tablama 2800 × 2070 (višak > pola table se ne naplaćuje)
 }
@@ -7221,8 +7222,11 @@ function otvoriPravilaOkova(posle = null) {
     crtajSifre();
     const lista = otvoriList("⚙ Pravila prepoznavanja okova",
         h("p", { class: "opis" }, "Ugrađena pravila: tekst koji se traži u nazivu dela (iz SketchUp-a ili krojne liste) i količine okova po delu."),
+        h("section", { class: "karta" }, h("b", {}, "Opšta pravila: kuhinja, garderober, TV set i SketchUp"),
+            h("div", { class: "dve" }, ...OPIS_OPSTIH.map(([k, oz]) => h("label", { class: "polje" }, oz, h("input", { type: "number", min: "0", value: (s.pravilaOkova.opsta || {})[k] ?? OPSTA_PRAVILA[k],
+                onchange: e => { s.pravilaOkova.opsta = { ...(s.pravilaOkova.opsta || {}), [k]: e.target.value === "" ? OPSTA_PRAVILA[k] : Number(e.target.value) }; postaviOpsta(s.pravilaOkova.opsta); sacuvaj(); } }))))),
         ...osnovna,
-        h("button", { onclick: () => { s.pravilaOkova = {}; sacuvaj(); document.querySelectorAll(".list").forEach(x => x.remove()); otvoriPravilaOkova(posle); } }, "↺ Vrati ugrađena pravila"),
+        h("button", { onclick: () => { s.pravilaOkova = {}; postaviOpsta(); sacuvaj(); document.querySelectorAll(".list").forEach(x => x.remove()); otvoriPravilaOkova(posle); } }, "↺ Vrati ugrađena pravila"),
         h("h2", {}, "Pravila po šifri dela"),
         h("p", { class: "opis" }, "Za svaku šifru upiši tekst iz naziva dela, pa izaberi artikle iz cenovnika i količinu po komadu dela."),
         sifreMesto,
@@ -7319,6 +7323,7 @@ function karticaOkova(p, co, posle) {
                 h("div", { class: "okov-iznos" }, din(x.iznos))))),
             h("div", { class: "okov-zbir" }, h("span", {}, `${okov.length} artikala`), h("b", {}, "Ukupno okov: " + din(zbir))),
             h("div", { class: "okov-dodaj" }, h("b", {}, "＋ Dodaj artikal"), h("div", { class: "okov-dodaj-red" }, trazi, kol, h("button", { class: "glavno", onclick: dodaj }, "Dodaj")), dl),
+            h("button", { onclick: () => otvoriPravilaOkova(async () => { await posle(); crtaj(); }) }, "⚙ Pravila okova (za sve projekte)"),
             Object.keys(co.okovIzmene).length || co.dodatniOkov.length ? h("button", { onclick: () => { co.okovIzmene = {}; co.dodatniOkov = []; delete co.barskiPo; posle(); crtaj(); } }, "↺ Vrati automatski okov") : null,
             zadnji.nemaCene.length ? h("p", { class: "opis upozorenje" }, "Bez cene u cenovniku: " + zadnji.nemaCene.join(", ")) : null].filter(x => x != null));
     }
@@ -7461,8 +7466,8 @@ function blokoviNabavke(r) {
                 { podebljano: true, celije: ["", "Zbir – " + g, "", "", din0(st.reduce((a, x) => a + x.iznos, 0)) + " Din"] }] } });
     }
     b.push({ tabela: { kolone: [[880, false], [200, true]], redovi: [{ podebljano: true, celije: ["UKUPNO za nabavku", din0(r.materijal) + " Din"] }] } });
-    if (r.razlikaKroja) b.push({ tekst: `Ploče prebačene u pregledu krojne liste: nabavka ${r.razlikaKroja < 0 ? "manja" : "veća"} za ${din0(Math.abs(r.razlikaKroja))} Din (cena za kupca nije menjana).`, vel: 18, boja: "#6b4a2b" });
-    if (r.nemaCene && r.nemaCene.length) b.push({ tekst: "Bez cene u cenovniku (nabaviti, cena nije uračunata): " + r.nemaCene.join(", "), vel: 18, boja: "#a33" });
+    if (r.razlikaKroja) b.push({ tekst: `Ploče prebačene u pregledu krojne liste: nabavka ${r.razlikaKroja < 0 ? "manja" : "veća"} za ${din0(Math.abs(r.razlikaKroja))} Din (cena za kupca nije menjana).`, vel: 18, boja: "#222" });
+    if (r.nemaCene && r.nemaCene.length) b.push({ tekst: "Bez cene u cenovniku (nabaviti, cena nije uračunata): " + r.nemaCene.join(", "), vel: 18, boja: "#222" });
     return b;
 }
 // ===== 📋 Pregled krojne liste pre izvoza: deo (ili samo deo komada) na drugu ploču + raspored delova na tablama =====
@@ -7815,7 +7820,7 @@ async function stampaKrojne(p, m) {
         const red = lista.filter(x => x.materijal === mat), deb = red[0] && red[0].debljina ? ` · ${String(Math.round(red[0].debljina * 100) / 10).replace(".", ",")} mm` : "";
         if (prviMat) prviMat = false; else b.push({ novaStrana: true });   // svaki sledeći dezen uvek na novom papiru
         b.push({ naslov: `${mat}${deb} (${red.reduce((a, x) => a + x.kom, 0)} kom)` });
-        for (const t of tablePo.filter(t => t.materijal === mat)) b.push({ tekst: "📐 " + opisTable(t), vel: 17, boja: "#6b4a2b" });
+        for (const t of tablePo.filter(t => t.materijal === mat)) b.push({ tekst: "📐 " + opisTable(t), vel: 17, boja: "#222" });
         b.push({ tabela: { vel: 17, zaglavlje: ["Rb.", "Naziv dela", "Materijal", "Dužina", "kom", "Kant", "Širina", "kom", "Kant", "Kol."],
             kolone: [[55, false], [250, false], [140, false], [85, true], [60, true], [150, false], [85, true], [60, true], [140, false], [55, true]],
             redovi: red.map(x => { const k = kantMere(x.kant), kr = t => t.split(" / ").map(n => n.split(" ").slice(0, 3).join(" ")).join(" / ");

@@ -4,7 +4,7 @@ import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
 import { merilaObloge, NAZIV_OZ } from "./obloga.js";
-import { okovOsnovni, postaviRucice } from "./okov.js";
+import { okovOsnovni, postaviRucice, brojSarki, snaleCokle } from "./okov.js";
 import { STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, vfMere, plociceIzaZida } from "./plan.js";
 
 export const KANT = { pvc: 100, abs: 200, abs242: 400, abs122: 220 };       // din po metru (kant + kantovanje)
@@ -154,7 +154,13 @@ function frontovi(e) {
     if (fr && e.vrataPoVisini) { const v = vrataFrizidera(e); if (v) { [...v].reverse().forEach(h => r.push([W, h, 1])); return r; } r.push([W, H / fr, fr]); return r; }     // ugradni frižider: vrata jedna iznad drugih, cela širina (po niši: odozgo nadole)
     if (fr) r.push([fr > 1 ? Math.round((e.sirina / fr - FUGA) * 100) / 100 : W, H, fr]);   // više vrata jedno pored drugih: svako = širina modula / broj − 3 mm (razmak između njih 3 mm)
     return r;
-}const m2 = l => l.reduce((a, [, x, y, n]) => a + x * y * n, 0) / 10000;
+}// ukupno šarki za element, po visini svakog fronta (slepi front je fiksan)
+export function sarkiElementa(e) {
+    const fr = Math.round(Number(e.frontCount) || 0); if (!fr || e.deko || e.vertFioka || e.masina) return undefined;
+    let l = frontovi(e); if (e.slepoCm) l = l.slice(1, 2);
+    const n = l.reduce((a, q) => a + q[2], 0); return n ? l.reduce((a, [, h, k]) => a + k * brojSarki(h), 0) / n * fr : undefined;
+}
+const m2 = l => l.reduce((a, [, x, y, n]) => a + x * y * n, 0) / 10000;
 const m2f = l => l.reduce((a, [x, y, n]) => a + x * y * n, 0) / 10000;
 // Kant korpusa samo na vidnim ivicama (pravilo korisnika): podnica napred i bočno, stranice napred (gornji korpus i dole i gore),
 // dno, vrh, police, rasponke i pregrade napred, kutije fioka gore; rasponka ugla (zadnja) bez kanta. Isto kao u model3d (kantStrane).
@@ -293,12 +299,17 @@ export function obracunaj(plan, mat, cene, o = {}) {
 
     // Okov po pravilima iz SketchUp dodatka i aplikacije
     const okov = new Map();
-    for (const e of razlozi(plan.elementi).filter(x => !x.deko)) for (const s of okovOsnovni({ ...e, klizac: klizacFioke(e) })) {   // klizač po dubini korpusa
+    for (const e of razlozi(plan.elementi).filter(x => !x.deko)) for (const s of okovOsnovni({ ...e, klizac: klizacFioke(e), sarki: sarkiElementa(e) })) {   // klizač po dubini korpusa
         const kljuc = s.artikal;
         const r = okov.get(kljuc) || { naziv: s.naziv, kol: 0, jed: s.jedinica };
         r.kol += s.kol; okov.set(kljuc, r);
     }
     if (o.rucice === false) pushKlizaci(okov);
+    {   // šnale za coklu: po svakom komadu cokle iz krojne liste
+        let kom = []; if (o.krojnaKuhinje) try { kom = o.krojnaKuhinje(plan, mat).filter(r => /^cokla/i.test(r.naziv || "")).flatMap(r => Array(r.kom || 1).fill(Math.max(r.duzina, r.sirina))); } catch (e) { console.error(e); }
+        if (!kom.length && coklaM > 0) kom = [coklaM * 100];
+        const n = kom.reduce((a, L) => a + snaleCokle(L), 0); if (n) okov.set("Šnale za coklu", { naziv: "Šnala za coklu", kol: n, jed: "kom" });
+    }
     // ručne izmene okova u projektu (🔩 Okov u koraku 6): ispravljena količina automatskog artikla (0 = bez njega) i dodatni artikli iz cenovnika
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
     for (const x of o.dodatniOkov || []) {

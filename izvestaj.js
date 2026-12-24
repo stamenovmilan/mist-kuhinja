@@ -64,35 +64,31 @@ function novaStrana() {
 //          | { slike: [Image…], natpisi: [tekst…], maxH } – slike jedna pored druge
 //          | { dezeni: [{ gde, sifra, naziv, img }] } – dezeni sa sličicom
 //          | { tabela: { zaglavlje: [...], kolone: [[širina px, desno]], redovi: [[...], { podebljano, celije }] } }
-// izgled "ponuda" (za kupca): hrast u zaglavlju, slova iz aplikacije, žuta traka na ukupnoj ceni; ostali dokumenti (krojna, montaža, okov, obračun) imaju samo nove boje zaglavlja
-const BOJA = { zuta: "#FFC629", tinta: "#17202E", linija: "#C9D0DB", magla: "#EDF0F4", siva: "#56627A" };
+// izgled "ponuda" (za kupca): slova iz aplikacije i podeoci metra u zaglavlju; svi dokumenti su crno-beli, boja ide samo na slike (izbor korisnika 24.12.)
+const BOJA = { tinta: "#17202E", linija: "#C9D0DB", magla: "#EDF0F4", siva: "#56627A" };
 function metarNaPapiru(g, x, y, w, h) {
-    g.fillStyle = BOJA.zuta; g.fillRect(x, y, w, h); g.fillStyle = BOJA.tinta;
-    for (let i = 1, k = x + 12; k < x + w - 2; i++, k += 12) g.fillRect(k, y, 1.5, i % 5 ? h * 0.4 : h * 0.75);
+    g.fillStyle = BOJA.tinta; g.fillRect(x, y + h - 1.5, w, 1.5);          // štampa bez boje (24.12.): samo linija i podeoci, boja ide samo na slike
+    for (let i = 1, k = x + 12; k < x + w - 2; i++, k += 12) { const v = i % 5 ? h * 0.4 : h * 0.75; g.fillRect(k, y + h - v, 1.5, v); }
 }
-async function slovaIHrast() {
+async function slova() {
     if (document.fonts) await Promise.race([Promise.all(['400 20px Onest', '600 20px Onest', '700 20px "Bricolage Grotesque"'].map(f => document.fonts.load(f, "Aač").catch(() => null))), new Promise(ok => setTimeout(ok, 4000))]);
-    return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = "ikone/hrast.jpg"; });
 }
 export async function pdfDokument({ naslov, podnaslov = "", logo = null, blokovi = [], izgled = "" }) {
-    const pon = izgled === "ponuda", hrast = pon ? await slovaIHrast() : null, SISTEM = 'system-ui, "Segoe UI", Roboto, Arial, sans-serif';
+    const pon = izgled === "ponuda"; if (pon) await slova();
+    const SISTEM = 'system-ui, "Segoe UI", Roboto, Arial, sans-serif';
     const strane = [];
     let s = novaStrana();
     const font = (vel, deb = 400) => { s.g.font = pon ? `${deb >= 700 ? 600 : deb} ${vel}px Onest, ${SISTEM}` : `${deb} ${vel}px ${SISTEM}`; };
     const fontN = vel => { if (pon) s.g.font = `700 ${vel}px "Bricolage Grotesque", Onest, ${SISTEM}`; else font(vel, 700); };   // naslovi i cena
     const sir = A4.w - 2 * M;
     function zaglavlje(kratko) {
-        if (hrast) {                                                    // hrast desno gore, kao u aplikaciji
-            const x = kratko ? 940 : 640, v = kratko ? 56 : 130, k = v / 140 * 1.15, w = 660 * k; s.g.save(); s.g.beginPath(); s.g.moveTo(x, 0); s.g.lineTo(A4.w, 0); s.g.lineTo(A4.w, v); s.g.lineTo(x + 28, v); s.g.quadraticCurveTo(x, v, x, v - 28); s.g.closePath(); s.g.clip();
-            for (let q = x; q < A4.w; q += w) s.g.drawImage(hrast, q, 0, w, w * hrast.height / hrast.width); s.g.restore();
-        }
         if (logo) { const k = (kratko ? 56 : 96) / logo.height; s.g.drawImage(logo, M, s.y, logo.width * k, logo.height * k); }
         const x0 = M + (logo ? (kratko ? 76 : 120) : 0);
         fontN(kratko ? 24 : 40); s.g.fillStyle = BOJA.tinta; s.g.fillText(naslov, x0, s.y + (kratko ? 38 : 48));
         const linije = String(podnaslov || "").split("\n").filter(Boolean);
         if (!kratko) linije.forEach((t, i) => { font(22, i === 0 && linije.length > 1 ? 700 : 400); s.g.fillStyle = i === 0 && linije.length > 1 ? BOJA.tinta : BOJA.siva; s.g.fillText(t, x0, s.y + 84 + i * 30); });
         s.y += kratko ? 72 : 116 + Math.max(0, linije.length - 1) * 30;
-        if (pon) { metarNaPapiru(s.g, M, s.y - 10, sir, 16); s.y += 18; } else { s.g.fillStyle = BOJA.tinta; s.g.fillRect(M, s.y - 10, sir, 3); s.g.fillStyle = BOJA.zuta; s.g.fillRect(M, s.y - 10, 180, 6); }
+        if (pon) { metarNaPapiru(s.g, M, s.y - 10, sir, 16); s.y += 18; } else { s.g.fillStyle = BOJA.tinta; s.g.fillRect(M, s.y - 10, sir, 3); s.g.fillRect(M, s.y - 10, 180, 6); }
     }
     const podnozje = () => { font(18); s.g.fillStyle = pon ? BOJA.siva : "#999"; s.g.fillText(`MiSt Enterijer · ${naslov === "MiSt Enterijer" ? String(podnaslov).split("\n")[0].toLowerCase() : naslov}${String(podnaslov).includes("\n") ? " · " + String(podnaslov).split("\n").slice(naslov === "MiSt Enterijer" ? 1 : 0).join(" · ") : ""} · strana ${strane.length + 1}`, M, A4.h - 40); };
     const nova = () => { podnozje(); strane.push(s.c); s = novaStrana(); zaglavlje(true); };
@@ -150,7 +146,7 @@ export async function pdfDokument({ naslov, podnaslov = "", logo = null, blokovi
                 const cel = Array.isArray(r) ? r : r.celije, jak = !Array.isArray(r) && r.podebljano;
                 if (s.y + vis > A4.h - M - 40) { nova(); glava(); }
                 if (pon && jak && /^UKUPNO Din/.test(cel[0])) {           // ukupna cena: krupno na žutoj traci
-                    mesto(60); s.y += 4; s.g.fillStyle = BOJA.zuta; s.g.fillRect(M, s.y, sir, 50); s.y += 8; cel.forEach((v, i) => celija(v, i, 700, BOJA.tinta, 28)); s.y += 46; continue;
+                    mesto(60); s.y += 4; s.g.strokeStyle = BOJA.tinta; s.g.lineWidth = 2.5; s.g.strokeRect(M + 1, s.y, sir - 2, 50); s.y += 8; cel.forEach((v, i) => celija(v, i, 700, BOJA.tinta, 28)); s.y += 46; continue;
                 }
                 if (jak) { s.g.fillStyle = BOJA.magla; s.g.fillRect(M, s.y, sir, vis); }
                 cel.forEach((v, i) => celija(v, i, jak ? 700 : 400, "#222"));

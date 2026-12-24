@@ -1,4 +1,5 @@
 import { mestaSarki, brojSarki } from "./pregled3d.js";
+import { OP, snaleCokle } from "./okov.js";
 // Garderober po meri: raspored korpusa, ploče (model za SketchUp / OpenCutList i krojnu listu), crtež spreda i obračun.
 // Jedinice: cm. Koordinate ploče su u okviru zida: x duž zida (od levog kraja), y od zida ka prostoriji, z od poda.
 // Pravila korisnika (specifikacija-garderober-boksevi.md): sve mere su predlozi i menjaju se u projektu.
@@ -376,16 +377,18 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
     for (const [ime, m] of Object.entries(kant)) { const c = /\bPVC\b/i.test(ime) ? (KN.pvc || 100) : (KN.abs || 200); dodaj("Kant", ime, m, "m", c); }
     // okov
     const okov = new Map(), plus = (art, kol, jed = "kom") => { if (kol > 0) { const r = okov.get(art) || { kol: 0, jed }; r.kol += kol; okov.set(art, r); } };
-    const korpusi = model.elementi.filter(e => e.kljuc), vrata = model.elementi.flatMap(e => e.delovi.filter(d => /^vrata/.test(d.naziv)));
-    for (const v of vrata) { const vis = v.box[5] - v.box[4]; const n = vis <= 100 ? 2 : vis <= 160 ? 3 : vis <= 220 ? 4 : 5; plus("Klap šarka ravna", n); plus("Šraf 4x18", n * 4); if (o.rucice === false) plus("Push sistem za vrata", 1); else { plus("Ručica", 1); plus("Šraf za ručicu", 2); } }   // push (bez ručica): izbor korisnika
+    const korpusi = model.elementi.filter(e => e.kljuc), vrata = model.elementi.flatMap(e => e.delovi.filter(d => /^vrata/.test(d.naziv)).map(d => ({ ...d, slepi: e.delovi.some(q => /^slepi/.test(q.naziv)) })));
+    for (const v of vrata) { const vis = v.box[5] - v.box[4]; const n = brojSarki(vis); plus(v.slepi ? "Klap šarka slepi ugao" : "Klap šarka ravna", n); plus("Šraf 3,5x16", n * OP.s164sarka); if (o.rucice === false) plus("Push sistem za vrata", 1); else { plus("Ručica", 1); plus("Šraf za ručicu", 2); } }   // push (bez ručica): izbor korisnika
     for (const e of korpusi) {
         if (e.visece) { plus("Nosač viseći", 2); plus("Šraf 6x80", 2); plus("DuoPower tipla 10×80", 2); }
-        plus("Nogica PVC 100mm", e.nogice || 4); plus("Šnale za coklu", 2);
-        plus("Šraf 4x50", e.delovi.filter(d => /^(podnica|plafon)/.test(d.naziv)).length * 4 + e.delovi.filter(d => /vertikala/.test(d.naziv)).length * 4);
+        plus("Nogica PVC 100mm", e.nogice || 4); plus("Šraf 4x18", (e.nogice || 4) * OP.s418nogica);
+        const kor = Math.max(1, e.delovi.filter(d => /^podnica/.test(d.naziv)).length);   // korpusa u elementu: donji + gornji + fiokar
+        plus("Šraf 4x50", kor * OP.s450 + e.delovi.filter(d => /vertikala/.test(d.naziv)).length * 4); plus("Šraf 4x30", kor * OP.s430);
         plus("Pinovi za police", e.delovi.filter(d => /^polica$/.test(d.naziv)).length * 4);
         for (const s of e.info?.sipke || []) { plus("Garderoberna šipka (po m)", Math.ceil(s.duzina) / 100, "m"); plus("Nosač garderoberne šipke", 2); }
-        for (const f of e.info?.fioke || []) { plus(`Klizač ${f.klizac} mm (po paru)`, 1, "par"); plus("Šraf 4x30", 8); }
+        for (const f of e.info?.fioke || []) { plus(`Klizač ${f.klizac} mm (po paru)`, 1, "par"); plus("Šraf 4x30", OP.s430fioka); plus("Šraf 3,5x16", OP.s164klizac); }
     }
+    for (const d of model.elementi.flatMap(e => e.delovi).filter(d => d.naziv === "cokla")) plus("Šnale za coklu", snaleCokle(merePloce(d).reduce((a, b) => Math.max(a, b), 0)));   // po svakom komadu cokle
     for (const z of plan.zidovi) for (const k of kliznaZida(z)) {
         plus("Gornja šina 1m", Math.ceil(k.span / 100), "kom"); plus("Donja šina 1m", Math.ceil(k.span / 100), "kom");
         plus("Vertikalna lajsna za vrata 2,7m", 2 * k.n); plus("Usporivači", k.n);
@@ -425,7 +428,7 @@ export function crtajGarderober(plan, model, { saVratima = false, boje = {}, naK
             const [x0, x1, , , z0, z1] = d.box, sred = deli.filter(o => o.x === x && /^vrata/.test(o.d.naziv) && o.d.box[4] === z0).length > 1, el0 = model.elementi.find(e => e.zid === zid && e.x === x);
             const desno = sred ? (x0 + x1) / 2 < (el0 ? el0.sirina / 2 : 0) : !(d.kos && d.kos[1] < d.kos[3]), h = desno ? x0 : x1, k = desno ? x1 : x0, vh = d.kos ? (desno ? d.kos[1] : d.kos[3]) : z1, zn = desno ? 1 : -1, X = q => ox + x + q, sk = { "pointer-events": "none", fill: "none" };
             naKraju.push(() => { el("polyline", { ...sk, class: "otvaranje", points: [[h, vh], [k, (z0 + z1) / 2], [h, z0]].map(([q, v]) => `${X(q)},${Y(v)}`).join(" "), stroke: "#3a3530", "stroke-width": 0.5, "stroke-dasharray": "3 2", opacity: .8 });
-                if (!saVratima) for (const m of mestaSarki(vh - z0, brojSarki(vh - z0, "", true))) { const a = h + zn * 1.8, c = h + zn * 5.5, v = Y(z0 + m), o = { ...sk, class: "sarka", stroke: "#3a3530", "stroke-width": 0.7 };
+                if (!saVratima) for (const m of mestaSarki(vh - z0, brojSarki(vh - z0))) { const a = h + zn * 1.8, c = h + zn * 5.5, v = Y(z0 + m), o = { ...sk, class: "sarka", stroke: "#3a3530", "stroke-width": 0.7 };
                     el("circle", { ...o, cx: X(c), cy: v, r: 1.75 }); el("rect", { ...o, x: X(Math.min(a, c - zn * 1.75)), y: v - 1, width: Math.abs(c - zn * 1.75 - a), height: 2 }); el("line", { ...o, "stroke-width": 1.2, x1: X(a), x2: X(a), y1: v - 3, y2: v + 3 }); } });
             return desno; };
         for (const { d, x } of deli) {

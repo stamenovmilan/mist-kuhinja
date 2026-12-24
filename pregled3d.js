@@ -2,6 +2,7 @@
 // Podaci su ploče u prostoru (cm): iz skice aplikacije po SketchUp modelu (tačke ploča iz modela) ili iz modela aplikacije (kuhinja, garderober).
 // Srednji (ili levi) taster miša i jedan prst: okretanje · točkić i dva prsta: zum · desni taster ili Shift: pomeranje · dupli klik: početak.
 // x desno, y unazad (od posmatrača), z gore.
+import { brojSarki } from "./okov.js";
 
 // mere u mm, sa jednom decimalom samo kad nije ceo broj (348,5)
 export const mm1 = cm => { const v = Math.round(cm * 100) / 10; return (Number.isInteger(v) ? String(v) : v.toFixed(1)).replace(".", ","); };
@@ -177,8 +178,8 @@ export function linijaOtvaranja(q, o) {
 export function linijeOtvaranja(vrhovi) {
     return vrhovi.flatMap(g => { const F = frontoviGrupe(g); return F.map(q => { const o = otvaranjeFronta(q, F, g), l = linijaOtvaranja(q, o); return l && { g, q, o, T: l.map(([a, z]) => [g.u[0] * a + g.f[0] * q.b1, g.u[1] * a + g.f[1] * q.b1, z]) }; }).filter(Boolean); });
 }
-// broj šarki kao u okovu: garderober po visini vrata, visoki elementi 3, ostalo 2; mesta od donje ivice (cm), 100 mm od krajeva
-export const brojSarki = (H, naziv = "", garderober = false) => garderober ? (H <= 100 ? 2 : H <= 160 ? 3 : H <= 220 ? 4 : 5) : /visokar|ostav|plakar/i.test(naziv) || H > 130 ? 3 : 2;
+// broj šarki kao u okovu (okov.js: po visini vrata); mesta od donje ivice (cm), 100 mm od krajeva
+export { brojSarki };
 export const mestaSarki = (duz, n) => { const k = Math.min(10, duz * 0.2); return Array.from({ length: n }, (_, i) => k + (duz - 2 * k) * i / (n - 1)); };
 
 // ---------- crtanje (WebGL, jedan za sve prikaze; bez WebGL-a: obično crtanje po dubini) ----------
@@ -229,7 +230,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         x._l = [od, L.length / 8 - od];
     }
     // vrata: isprekidane linije otvaranja na licu i šarke (vide se kad su frontovi providni)
-    const LIN = { otvaranje: [], sarke: [] }, gar = !!podaci.garderober;
+    const LIN = { otvaranje: [], sarke: [] };
     const duzi = (x, l, isp) => { const od = L.length / 8; for (const [A, B] of l) { const d = Math.hypot(...raz(B, A)), k = isp ? Math.max(1, Math.round(d / 7)) : 1; for (let i = 0; i < k; i++) { const T = t => A.map((v, j) => v + (B[j] - v) * t), a = T(i / k), b = T(isp ? (i + 0.58) / k : 1); for (const [t, s] of [[0, -1], [0, 1], [1, -1], [1, -1], [0, 1], [1, 1]]) L.push(...a, ...b, t, s); } } return { x, _l: [od, L.length / 8 - od] }; };
     for (const g of vrhovi) { const F = frontoviGrupe(g), P = (a, b, z) => [g.u[0] * a + g.f[0] * b, g.u[1] * a + g.f[1] * b, z];
         for (const q of F) { const o = otvaranjeFronta(q, F, g); if (/klizno|fioka/.test(o)) continue;
@@ -237,7 +238,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
             const [s, vrhT, e] = linijaOtvaranja(q, o), T = t => P(t[0], b, t[1]);
             LIN.otvaranje.push(duzi(q.x, [[T(s), T(vrhT)], [T(vrhT), T(e)]], true));
             const uspravno = o === "levo" || o === "desno", H = (uspravno ? e[1] - s[1] : a1 - a0), zn = o === "levo" ? 1 : -1, bk = q.b0 - 0.1, l = [];
-            for (const m of mestaSarki(H, uspravno ? brojSarki(H, g.naziv, gar) : 2)) {   // čašica Ø35 u vratima + ruka i pločica na stranici
+            for (const m of mestaSarki(H, uspravno ? brojSarki(H) : 2)) {   // čašica Ø35 u vratima + ruka i pločica na stranici
                 const C = uspravno ? (p, d, h) => P((o === "levo" ? a0 : a1) + zn * p, bk - d, s[1] + m + h) : (p, d, h) => P(a0 + m + h, bk - d, (o === "klapna" ? z1 : z0) + (o === "klapna" ? -1 : 1) * p);
                 const kr = Array.from({ length: 12 }, (_, i) => { const u = i / 6 * Math.PI; return C(3.9 + 1.75 * Math.cos(u), 0, 1.75 * Math.sin(u)); });
                 kr.forEach((A, i) => l.push([A, kr[(i + 1) % 12]])); for (const h of [-0.7, 0.7]) l.push([C(3.9, 0, h), C(2.1, 1, h)], [C(2.1, 1, h), C(2.1, 7, h)]); l.push([C(2.1, 7, -0.7), C(2.1, 7, 0.7)], [C(2.1, 4.5, -2.4), C(2.1, 4.5, 2.4)]); }

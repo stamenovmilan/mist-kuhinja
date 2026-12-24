@@ -185,7 +185,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
                 else p = obrt(P(o === "desno" ? q.a1 : q.a0, q.b1, 0), [0, 0, 1], o === "desno" ? 1.75 : -1.75, { desno: o === "desno" });
                 if (p.vrsta === "obrt") {                                    // šarke: čašica u vratima (ide sa vratima), ruka i pločica na korpusu
                     const usp = p.osa[2] > 0.5, H0 = usp ? q.z1 - q.z0 : W, Hs = usp && kv ? (p.desno ? kv[3] : kv[1]) - q.z0 : H0, zn = p.desno ? -1 : 1, bk = q.b0;
-                    for (const m of mestaSarki(Hs, usp ? brojSarki(Hs, g.naziv, !!podaci.garderober) : 2)) {
+                    for (const m of mestaSarki(Hs, usp ? brojSarki(Hs) : 2)) {
                         const C = usp ? (r, d, h) => P((p.desno ? q.a1 : q.a0) + zn * r, bk - d, q.z0 + m + h) : (r, d, h) => P(q.a0 + m + h, bk - d, p.klapna ? q.z1 - r : q.z0 + r);
                         const cas = telo(MAT.celik, { pokret: p }); cev(cas, [C(3.9, 0.35, 0), C(3.9, -0.05, 0)], 1.75);
                         const ruka = telo(MAT.celik); kutija(ruka, C, 2, 2.9, 1.2, 7, -0.8, 0.8); kutija(ruka, C, 1.85, 2.3, 3.4, 5.2, -2.4, 2.4); } }

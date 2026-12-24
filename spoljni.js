@@ -2,12 +2,13 @@
 // Delovi → ploče (m² po materijalu, sa otpadom), kant (m po kant traci), okov po pravilima prepoznavanja (kao obračun naplate).
 // delovi: [{ naziv, element, kol, duzina, sirina, debljina (cm), materijal, kant: { d1, d2, s1, s2 } }]
 import { OTPAD, zavrsiObracun, saDodatim, dodajDodatePloce, cenaTrake, pushKlizaci, BARSKI, sloziRadnu, opisSlozeneRadne } from "./obracun.js";
+import { OP, brojSarki, snaleCokle } from "./okov.js";
 
 // ---------- Pravila prepoznavanja okova po nazivu dela (⚙ Podešavanja → Pravila okova) ----------
 export const PRAVILA_OSNOVNA = {
-    side: { keyword: "bocna|stranica", factor: 3 },             // bočna stranica: šrafovi 4×50 (više reči: razdvojiti sa |)
-    front: { keyword: "front|vrata|klapna", hinges: 2, screws: 8 },   // front: šarke i šrafovi 4×18 (front fioke, slepi, mašine: bez šarki)
-    drawer: { keyword: "fioka bocna|bocna stranica", divisor: 2, screws450: 8, screws430: 3 },   // bočnica fioke: klizač (par = 2 bočnice), šrafovi
+    side: { keyword: "bocna|stranica" },                        // bočne stranice: dve = jedan korpus (šrafovi po korpusu, opšta pravila); više reči: razdvojiti sa |
+    front: { keyword: "front|vrata|klapna" },                   // front: šarke po visini vrata i šrafovi 3,5×16 (front fioke, slepi, mašine: bez šarki)
+    drawer: { keyword: "fioka bocna|bocna stranica", divisor: 2 },   // bočnica fioke: klizač (par = 2 bočnice), šrafovi po fioci
     shelf: { keyword: "polica", pins: 4 },                       // polica: pinovi
     sink: { keyword: "sudoper" },                                // sudopera: silikon
     bottom: { keyword: "dno donji|podnica", legs: 4 },           // dno donjeg (MiSt: podnica): nogice
@@ -15,9 +16,9 @@ export const PRAVILA_OSNOVNA = {
     aspirator: { keyword: "aspirator" }                          // aspirator: crevo
 };
 export const OPIS_PRAVILA = [
-    ["side", "Bočna stranica: šrafovi 4×50", [["keyword", "Traženi tekst"], ["factor", "Šrafova po komadu"]]],
-    ["front", "Front: šarke i šrafovi 4×18", [["keyword", "Traženi tekst"], ["hinges", "Šarki po frontu"], ["screws", "Šrafova 4×18 po frontu"]]],
-    ["drawer", "Bočnica fioke: klizači i šrafovi", [["keyword", "Traženi tekst"], ["divisor", "Delilac količine"], ["screws450", "Šrafova 4×50 po paru"], ["screws430", "Šrafova 4×30 po paru"]]],
+    ["side", "Bočna stranica: dve stranice = jedan korpus", [["keyword", "Traženi tekst"]]],
+    ["front", "Front: šarke po visini vrata", [["keyword", "Traženi tekst"]]],
+    ["drawer", "Bočnica fioke: klizači i šrafovi", [["keyword", "Traženi tekst"], ["divisor", "Bočnica po fioci"]]],
     ["shelf", "Police: pinovi", [["keyword", "Traženi tekst"], ["pins", "Pinova po polici"]]],
     ["sink", "Sudopera: silikon", [["keyword", "Traženi tekst"]]],
     ["bottom", "Donje dno: nogice", [["keyword", "Traženi tekst"], ["legs", "Nogica po komadu"]]],
@@ -82,44 +83,68 @@ export function spojeniPregled(delovi) {
 }
 
 // ---------- Okov iz delova po pravilima (isto kao „analiza CSV-a“ u obračunu naplate) ----------
-const klizac = d => { const x = d * 10 + 36; for (const m of [500, 450, 400, 350, 300, 250, 200]) if (x >= m) return m; return 200; };
+const klizac = d => { const x = d * 10 + 36; for (const m of [550, 500, 450, 400, 350, 300, 250, 200]) if (x >= m) return m; return 200; };
 export function okovIzDelova(delovi, pravila = {}, sifre = []) {
     delovi = (delovi || []).filter(jePloca);
     const STARE = { side: "bocna", front: "front", drawer: "fioka bocna", bottom: "dno donji" };   // sačuvana stara osnovna reč → nova osnovna (sa MiSt nazivima)
     const P = {}; for (const k of Object.keys(PRAVILA_OSNOVNA)) { const s = { ...(pravila[k] || {}) }; if (s.keyword === STARE[k]) delete s.keyword; P[k] = { ...PRAVILA_OSNOVNA[k], ...s }; }
     const ima = (k, n) => !P[k].iskljuceno && sadrzi(n, P[k].keyword);
-    const r = { sarke: 0, front: 0, fioka: 0, polica: 0, s450: 0, s430: 0, s418: 0, sil: 0, nog: 0, s680: 0, tipl: 0, nos: 0 }, kl = {};
-    let visecaDno = 0, radna = 0, asp = false, frontFioke = false;
+    const r = { sarke: 0, slepe: 0, front: 0, fioka: 0, polica: 0, sil: 0, nog: 0, s680: 0, tipl: 0, nos: 0, korpusa: 0, snale: 0, zica: 0, sipkaM: 0, sipki: 0, vertikala: 0, krila: 0, sina: 0, led: 0 }, kl = {};
+    let radna = 0, asp = false, frontFioke = false;
     const sudopere = new Set(), viseci = el => /gornji|boks|viseci|iznad/.test(norm(el)) && !/stub|visokar/.test(norm(el));   // MiSt: delovi nose naziv grupe (elementa)
+    const naziviEl = new Map(); for (const d of delovi) { const k = d.element || ""; if (!naziviEl.has(k)) naziviEl.set(k, []); naziviEl.get(k).push(d); }
+    const duz = d => Math.max(Number(d.duzina) || 0, Number(d.sirina) || 0);
+    const bocnicaFioke = n => !/^vf |fiokara/.test(n) && (sadrzi(n, P.drawer.keyword) && /fiok|bocna stranica/.test(n) || /fiok/.test(n) && /bocn|stranic/.test(n));
+    const stranicaK = n => ima("side", n) && !bocnicaFioke(n) && !/mask|deko|lajsn|^vf |rama/.test(n);
+    for (const [el, l] of naziviEl) {                                         // po elementu: korpusi (dve stranice = jedan), nogice garderobera, šipka
+        const s = l.filter(d => stranicaK(norm(d.naziv))), kom = a => a.reduce((x, d) => x + d.kol, 0); r.korpusa += Math.ceil(kom(s) / 2 - 1e-9);
+        if (/^garderober/.test(norm(el))) {                                   // gornji korpus i fiokar ne stoje na podu: nogice samo na najvišem (donjem)
+            const veliki = s.filter(d => !/fiokar/.test(norm(d.naziv))), vis = Math.max(0, ...veliki.map(duz)), donjih = Math.round(kom(veliki.filter(d => duz(d) > vis - 1)) / 2), W = Number((el.match(/(\d{3,4})(?!.*\d{3})/) || [])[1]) / 10 || 0;
+            if (!P.bottom.iskljuceno) r.nog += donjih * (W > 60 ? 6 : +P.bottom.legs || 0);
+            if (/sipka/.test(norm(el)) && W > 10) { r.sipkaM += Math.ceil(W - 3.6) / 100 * donjih; r.sipki += donjih; }
+        }
+    }
+    const uFiokaru = delovi.some(d => /fiokara/.test(norm(d.naziv)));
+    const slepiEl = new Set([...naziviEl].filter(([, l]) => l.some(d => /^slepi/.test(norm(d.naziv)))).map(([k]) => k));
     for (const d of delovi) {
-        const n = d.naziv, kol = d.kol, bezSarki = /fiok|slepi|masin|^vf /.test(norm(n));   // front fioke, slepi (fiksni), mašine, vertikalne fioke: bez šarki
-        if (ima("side", n) && !sadrzi(n, P.drawer.keyword) && !/mask|deko/.test(norm(n))) r.s450 += (+P.side.factor || 0) * kol;
-        if (ima("front", n) && !/^slepi|rasponk|mask|lajsn|cokl/.test(norm(n))) { r.front += kol; if (/fiok/.test(norm(n))) frontFioke = true;
-            if (!bezSarki) { const ns = /visokar/.test(norm(d.element)) || (/stub/.test(norm(d.element)) && d.duzina > 100) ? Math.max(3, +P.front.hinges || 0) : +P.front.hinges || 0; r.sarke += ns * kol; r.s418 += (+P.front.screws || 0) * kol; } }   // visoka vrata: 3 šarke
+        const n = norm(d.naziv), el = norm(d.element), kol = d.kol, zica = /\bzic/.test(el), bezSarki = zica || /fiok|slepi|masin|^vf /.test(n);   // front fioke, slepi (fiksni), mašine, vertikalne fioke, žičani element: bez šarki
+        const naDole = /front|vrata|klapn/.test(n) && !/fiok/.test(n) && /obara|obaraj|na ?dole|barsk|\bbar\b|\btv (vrata|front|klapn)|(vrata|front|klapna) tv\b/.test(n + " " + el.replace(/\btv\b|\bbar\b/g, ""));   // vrata koja se obaraju na dole: 2 barska amortizera
+        if (ima("front", n) && !/^slepi|rasponk|mask|lajsn|cokl/.test(n)) { if (/fiok/.test(n)) frontFioke = true; if (!(uFiokaru && /fiok/.test(n))) r.front += kol;   // fioke u fiokaru garderobera su iza vrata: bez ručica (hvat u razmaku)
+
+            if (!bezSarki) { const ns = naDole || /^klapna/.test(n) ? 2 : brojSarki(duz(d)); r[slepiEl.has(d.element || "") ? "slepe" : "sarke"] += ns * kol; } }   // vrata pored slepog fronta: šarke za slepi ugao
         if (!P.sink.iskljuceno && !sadrzi(n, P.sink.keyword) && sadrzi(d.element, P.sink.keyword)) sudopere.add(d.element);
-        if (!P.wallBottom.iskljuceno && norm(n) === "dno" && viseci(d.element) && !ima("wallBottom", n)) { const f = +P.wallBottom.factor || 0; r.s680 += f * kol; r.tipl += f * kol; r.nos += f * kol; if (!/boks|iznad/.test(norm(d.element))) visecaDno += d.duzina * kol; }
-        if (!P.aspirator.iskljuceno && sadrzi(d.element, P.aspirator.keyword)) asp = true;
-        if (ima("drawer", n) && !/^vf /.test(norm(n))) { const par = kol / (+P.drawer.divisor || 1); r.fioka += par; r.s450 += (+P.drawer.screws450 || 0) * par; r.s430 += (+P.drawer.screws430 || 0) * par; const m = klizac(d.duzina); kl[m] = (kl[m] || 0) + par; }
-        if (ima("shelf", n) && !/^vf /.test(norm(n))) r.polica += kol;   // police vertikalne fioke su fiksne (bez pinova)
+        const dnoV = ima("wallBottom", n) || !P.wallBottom.iskljuceno && n === "dno" && viseci(d.element);
+        if (dnoV) { const f = +P.wallBottom.factor || 0; r.s680 += f * kol; r.tipl += f * kol; r.nos += f * kol;
+            if (!/boks|iznad|bojler/.test(el) && !sadrzi(d.element, P.aspirator.keyword)) { const sl = (naziviEl.get(d.element || "") || []).find(x => /^slepi/.test(norm(x.naziv)));   // LED: tačna širina elementa, bez aspiratora i bez slepog dela
+                r.led += Math.max(0, duz(d) + 3.6 - (sl ? Math.min(sl.duzina, sl.sirina) - 2 : 0)) * kol; } }
+        if (!P.aspirator.iskljuceno && (sadrzi(d.element, P.aspirator.keyword) || ima("aspirator", n))) asp = true;
+        if (!P.drawer.iskljuceno && bocnicaFioke(n)) { const par = kol / (+P.drawer.divisor || 1); r.fioka += par; const m = klizac(d.duzina); kl[m] = (kl[m] || 0) + par; }
+        if (ima("shelf", n) && !/^vf /.test(n) && !/ispod sipke/.test(n)) r.polica += kol;   // police vertikalne fioke i polica ispod šipke su fiksne (bez pinova)
         if (ima("sink", n) && !sadrzi(d.element, P.sink.keyword)) r.sil += kol;   // MiSt: sudopera po grupi (gore)
-        if (ima("bottom", n) && !/visokar|stub/.test(norm(d.element))) r.nog += (+P.bottom.legs || 0) * kol;
-        if (ima("wallBottom", n)) { const f = +P.wallBottom.factor || 0; r.s680 += f * kol; r.tipl += f * kol; r.nos += f * kol; visecaDno += d.duzina * kol; }
-        const naDole = /front|vrata|klapn/.test(norm(n)) && !/fiok/.test(norm(n)) && /obara|obaraj|na ?dole|barsk|\bbar\b|\btv (vrata|front|klapn)|(vrata|front|klapna) tv\b/.test(norm(n) + " " + norm(d.element).replace(/\btv\b|\bbar\b/g, ""));   // vrata koja se obaraju na dole: 2 barska amortizera
+        if (ima("bottom", n) && !/gornja podnica|fiokara/.test(n) && !/^garderober/.test(el) && (!/stub/.test(el) || /donji/.test(el))) r.nog += ((+P.bottom.legs || 0) + (slepiEl.has(d.element || "") && duz(d) > 60 ? 2 : 0)) * kol;   // slepi donji širi od 60 cm: + 2 srednje
         if (naDole) r.barski = (r.barski || 0) + 2 * kol;
-        else if (/^klapna/.test(norm(n))) r[d.duzina > 60 ? "am80" : "am60"] = (r[d.duzina > 60 ? "am80" : "am60"] || 0) + 2 * kol;   // klapna (boks): 2 gasna amortizera, širi od 60 cm = 80 N
+        else if (/^klapna/.test(n)) r[d.duzina > 60 ? "am80" : "am60"] = (r[d.duzina > 60 ? "am80" : "am60"] || 0) + 2 * kol;   // klapna (boks): 2 gasna amortizera, širi od 60 cm = 80 N
+        if (zica && ima("front", n)) r.zica += kol;
+        if (/^cokla/.test(n) && !/prelaz/.test(n)) r.snale += snaleCokle(duz(d)) * kol;
+        if (/vertikala/.test(n)) r.vertikala += kol;
+        if (/klizno krilo/.test(n)) r.krila += kol;
+        if (/lajsna \(sina\)/.test(n)) r.sina += Math.ceil(duz(d) / 100 - 0.05) * kol;
+        if (/led po kantovima/.test(n)) r.led += 2 * (d.duzina + d.sirina) * kol; else if (/zleb za led/.test(n)) r.led += duz(d) * kol;   // TV set: maska (obim) i polica (žleb u stranicama)
         if (sadrzi(n, "radna")) radna += d.duzina * kol;
-        if (ima("aspirator", n)) asp = true;
     }
     r.sil += sudopere.size;                                               // sudopera prepoznata po grupi (elementu): jednom po elementu
     const C = Math.ceil, fr = r.front + (frontFioke ? 0 : r.fioka), out = [];   // ručice: frontovi; fioke samo ako nema posebnih frontova fioka
     const dodaj = (artikal, kol, jed = "kom") => { if (kol > 0) out.push({ artikal, kol: Math.round(kol * 100) / 100, jed }); };
-    dodaj("Klap šarka ravna", C(r.sarke)); dodaj("Ručica", C(fr)); dodaj("Šraf za ručicu", C(fr * 2));
+    dodaj("Klap šarka ravna", C(r.sarke)); dodaj("Klap šarka slepi ugao", C(r.slepe)); dodaj("Ručica", C(fr)); dodaj("Šraf za ručicu", C(fr * 2));
     Object.keys(kl).sort((a, b) => a - b).forEach(m => dodaj(`Klizač ${m} mm (po paru)`, C(kl[m]), "par"));
-    dodaj("Pinovi za police", C(r.polica * (+P.shelf.pins || 0))); dodaj("Silikon sanitarni", C(r.sil)); dodaj("Nogica PVC 100mm", C(r.nog));
+    dodaj("Pinovi za police", C(r.polica * (+P.shelf.pins || 0))); dodaj("Silikon sanitarni", C(r.sil)); dodaj("Nogica PVC 100mm", C(r.nog)); dodaj("Šnale za coklu", r.snale);
+    dodaj("Žičana korpa za korpus", r.zica);
+    dodaj("Garderoberna šipka (po m)", r.sipkaM, "m"); dodaj("Nosač garderoberne šipke", 2 * r.sipki);
+    dodaj("Gornja šina 1m", r.sina); dodaj("Donja šina 1m", r.sina); dodaj("Vertikalna lajsna za vrata 2,7m", 2 * r.krila); dodaj("Usporivači", r.krila);
     dodaj("Amortizer 60N", C(r.am60 || 0)); dodaj("Amortizer 80N", C(r.am80 || 0)); dodaj(BARSKI, C(r.barski || 0));
     dodaj("Nosač viseći", C(r.nos)); dodaj("Šraf 6x80", C(r.s680)); dodaj("DuoPower tipla 10×80", C(r.tipl));
-    dodaj("Šraf 4x50", C(r.s450)); dodaj("Šraf 4x30", C(r.s430)); dodaj("Šraf 4x18", C(r.s418));
-    if (visecaDno > 0) { const m = Math.round(visecaDno / 100 * 1.25 * 10) / 10; dodaj("LED traka (po m)", m, "m"); dodaj("LED profil (po m)", m, "m"); }
+    dodaj("Šraf 4x50", r.korpusa * OP.s450 + r.vertikala * 4); dodaj("Šraf 4x30", C(r.korpusa * OP.s430 + r.fioka * OP.s430fioka)); dodaj("Šraf 3,5x16", C((r.sarke + r.slepe) * OP.s164sarka + r.fioka * OP.s164klizac)); dodaj("Šraf 4x18", C(r.nog * OP.s418nogica));
+    if (r.led > 0) { const m = Math.round(r.led) / 100; dodaj("LED traka (po m)", m, "m"); dodaj("LED profil (po m)", m, "m"); }
     if (radna > 0) dodaj("Ugaona lajsna za radnu ploču 4m", C(radna / 100 / 4));
     if (asp) { dodaj("Crevo za aspirator", 1); dodaj("Reducir za crevo aspiratora", 1); }
     // pravila po šifri dela: { code: tekst u nazivu, stavke: [{ artikal, mult }] }
