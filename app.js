@@ -391,12 +391,11 @@ async function ekranKorpus() {
     const saLajsnom = st => imaLajsnu(st) && !!st.dekoGore && !plocaGore(st);
     function dodajPlocuGore(r, s) {
         const deb = plocaGore(s), dz = izaberiDezen(s.gpDezen || s.front) || izaberiDezen("W908 SM|F"); if (!deb || !dz || !r.elementi.length) return r;
-        const sviD = r.elementi.flatMap(e => e.delovi), jeMaska = d => /^bočna deko maska (levo|desno)$/.test(d.naziv), maske = sviD.filter(jeMaska), b = granice(sviD.filter(d => !jeMaska(d))), r2 = v => Math.round(v * 100) / 100, box = [b[0], b[1], b[2], b[3], b[5], b[5] + deb].map(r2), mat = "dz:" + dz.s, z = dezenZaSketchup(dz);
+        const sviD = r.elementi.flatMap(e => e.delovi), b = granice(sviD), r2 = v => Math.round(v * 100) / 100, box = [b[0], b[1], b[2], b[3], b[5], b[5] + deb].map(r2), mat = "dz:" + dz.s, z = dezenZaSketchup(dz);
         const dT = s.gpKant === "bez" ? null : s.gpKant === "w908" ? izaberiDezen("W908 SM|F") : s.gpKant === "drugi" ? izaberiDezen(s.gpKantDezen || s.front) : dz, sve = dT ? dezenZaSketchup(dT).kantovi : {}, vr = deb > 2 ? "ABS 2/42" : s.gpTraka || "ABS 2/22", ime = Object.keys(sve).find(k => k.endsWith(" " + vr));
         r.model.materijali[mat] = r.model.materijali[mat] || { ...z.materijal, tip: "ploca", vrstaDezena: dz.v || "" }; if (ime) r.model.kantovi[ime] = r.model.kantovi[ime] || sve[ime];
-        // ploča ostaje u širini korpusa i kad ima bočnih maski (traženo 24.12.): maske idu do vrha ploče i zatvaraju je sa strane, pa ta ivica nema traku
-        const strane = (s.gpStrane === "sve" ? ["+y", "-y", "-x", "+x"] : ["+y", "-x", "+x"]).filter(k => !maske.some(m => k === (/levo$/.test(m.naziv) ? "-x" : "+x")));
-        r.elementi = r.elementi.map(e => ({ ...e, delovi: e.delovi.map(d => jeMaska(d) ? { ...d, box: [...d.box.slice(0, 5), box[5]] } : d) }));
+        // ploča ide preko bočnih deko maski, a maske staju u visini korpusa (izbor korisnika 24.12.)
+        const strane = s.gpStrane === "sve" ? ["+y", "-y", "-x", "+x"] : ["+y", "-x", "+x"];
         const d = { naziv: "gornja ploča", mat, box, kant: ime ? m3.kantStrane(box, "gornja ploča", strane, ime) : {} };
         r.elementi = r.elementi.map((e, i) => i ? e : { ...e, delovi: [...e.delovi, d] }); return r;
     }
