@@ -391,8 +391,6 @@ nav.koraci, .dno-omot, .donji-red { flex-shrink: 0; }
     .ekran-telo[data-korak] > .alati button { min-height: 52px; font-size: .9rem; }
     .ekran-telo[data-korak] > :last-child:not(.rasiri) { align-self: start; }
     /* Projekat: dve karte jedna pored druge */
-    .ekran-telo[data-korak="podaci"] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: max-content; overflow-y: auto; }
-    .ekran-telo[data-korak="podaci"] > * { grid-column: auto; }
     /* Kupac: podaci, stavke i zbirna ponuda u tri kolone */
     .ekran-telo[data-korak="kupac"] { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: max-content; overflow-y: auto; align-items: start; }
     .ekran-telo[data-korak="kupac"] > * { grid-column: auto; }
@@ -401,15 +399,7 @@ nav.koraci, .dno-omot, .donji-red { flex-shrink: 0; }
     .ekran-telo[data-korak^="garderober-"] { overflow-y: auto; }
     .ekran-telo[data-korak^="garderober-"] > .karta:has(.crtez-garderobera) { grid-column: 1; grid-row: 1 / -1; align-self: start; }
     .ekran-telo[data-korak^="garderober-"] .crtez-garderobera { max-height: calc(100vh - 230px); }
-    .ekran-telo[data-korak="garderober-podaci"] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: max-content; }
-    .ekran-telo[data-korak="garderober-podaci"] > * { grid-column: auto; }
     /* Slike: slike levo, izbor zidova i AI analiza desno */
-    .ekran-telo[data-korak="slike"] > .red { grid-column: 1; grid-row: 1; }
-    .ekran-telo[data-korak="slike"] > .red.analiza-prostora { grid-row: 2; }                      /* SketchUp: analiza prostora ispod Slikaj / Galerija */
-    .ekran-telo[data-korak="slike"] > .opis { grid-column: 1; grid-row: 3; }
-    .ekran-telo[data-korak="slike"] > .stranice-omot { grid-column: 1; grid-row: 4 / -1; align-self: start; }
-    .ekran-telo[data-korak="slike"] > .izbor-zidova { grid-column: 2; grid-row: 1; }
-    .ekran-telo[data-korak="slike"] > .rasiri { grid-column: 2; grid-row: 2 / -1; overflow-y: auto; }
     /* Mere: forma desno sme da se skroluje ako je prozor nizak */
     .ekran-telo[data-korak="mere"] > .mera-forma { grid-row: 2 / -1; overflow-y: auto; align-self: stretch; }
     /* Dezeni: lista dezena desno preko cele visine (telo koraka ima svoj stil u kodu – ovde ga nadjačavamo) */
@@ -1329,3 +1319,24 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .merac-sada { border: 2px solid var(--hrast); background: var(--blaga-zuta); border-radius: 14px; padding: 9px 12px; display: flex; gap: 10px; align-items: flex-start; } .merac-sada > b { flex: none; background: var(--hrast); color: #17202E; border-radius: 8px; padding: 4px 8px; font-size: .8rem; letter-spacing: .04em; } .merac-sada > .merac-opis { flex: 1; }
 .merac-posle { margin: 0; text-align: center; font-size: .88rem; color: var(--mu); } .merac-posle b { color: var(--tx); }
 @media print { .sada-traka { display: none; } .sada-ovde { outline: 0 !important; } }
+
+/* 2.22.0 (24.12.): računar – na svakom koraku crtež levo, uputstvo i podešavanja desno */
+@media (min-width: 1000px) and (min-height: 520px) {
+    .ekran-telo[data-korak]:has(> .crtez-levo) { grid-template-columns: minmax(0, 1fr) clamp(360px, 36%, 560px); grid-template-rows: repeat(12, max-content) auto; align-items: start; align-content: start; }
+    .ekran-telo[data-korak]:has(> .crtez-levo) > :not(.crtez-levo) { grid-column: 2; grid-row: auto; }
+    .ekran-telo[data-korak] > .crtez-levo { grid-column: 1; grid-row: 1 / -1; position: sticky; top: 0; height: calc(100dvh - 176px); min-height: 260px; }
+    .crtez-levo { display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-y: auto; }
+    .crtez-levo > svg, .crtez-levo > .crtez, .crtez-levo > .kant-omot, .crtez-levo > .izbor-zidova { flex: 1 1 0; min-height: 0; width: 100%; }
+    .crtez-levo > .crtez > svg { width: 100%; height: 100%; max-height: none; }
+    .crtez-levo > svg.merac-crtez { height: 100%; max-height: none; max-width: none; }
+    .ekran-telo .crtez-levo ~ .majstor .kant-vrste, .list-dve .kant-vrste { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .zid-levo > .crtez { min-height: 0; } .zid-levo > .crtez > svg { min-height: 0; }
+    .crtez-levo > .kant-omot { margin: 0; } .crtez-levo .kant-crtez { height: 100%; max-width: none; max-height: none; } .crtez-levo .kant-naslov { flex: none; align-items: center; gap: 12px; } .crtez-levo .kant-naslov .opis { margin: 0; }
+    .crtez-levo > .izbor-zidova { display: flex; flex-direction: column; } .crtez-levo > .izbor-zidova > .tlocrt { flex: 1 1 0; min-height: 0; width: 100%; max-width: none; max-height: none; height: auto; }
+    .crtez-levo .slike-traka { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } .crtez-levo .slike-traka .slika { height: auto; aspect-ratio: 4 / 3; }
+    .crtez-levo > .karta:has(.crtez-garderobera) { flex: 1.7 1 0; min-height: 260px; display: flex; flex-direction: column; } .crtez-levo .crtez-omot { flex: 1 1 0; min-height: 0; } .crtez-levo .crtez-garderobera { height: 100%; max-height: 100% !important; width: 100%; }
+    .crtez-levo > .zid-levo { flex: 1 1 0; min-height: 170px; } .zid-levo > .crtez { height: 100%; } .zid-levo > .crtez > svg { width: 100%; height: 100%; max-height: none; } .crtez-levo > .zid-levo:empty { display: none; }
+    .list.list-siroka { width: min(1320px, 96vw); height: 92vh; } .list-siroka .list-telo { overflow: hidden !important; }
+    .list-dve { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, 40%, 540px); gap: 16px; } .list-dve > * { min-height: 0; overflow-y: auto; margin: 0; }
+}
+.mera-forma .red > button:has(+ .rasiri), .ekran-telo .red > button:has(+ .rasiri) { flex: none; min-width: 48px; }

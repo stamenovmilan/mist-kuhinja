@@ -123,6 +123,10 @@ export function crtezMere(M, x) {
     return slika(osn + uspravno(z === "D" ? cx : u(a.X(b.x1) - 6, L0 + 6, D0 - 6), P0, a.Y(z === "D" ? b.y1 : z === "G" ? b.y2 : b.cy), "1. od poda", z === "D" ? "2. do donje ivice" : z === "G" ? "2. do gornje ivice" : "2. do sredine", false), x.d.ime);
 }
 
+// prazan prostor sa svim što se meri (korak Slike dok još ništa nije izmereno)
+export const crtezProstora = () => slika(pg([[L0, P0], [D0, P0], [350, 250], [0, 250]], POD) + pr(L0, G0, D0 - L0, P0 - G0, ZID, { stroke: LIN, "stroke-width": 1.8 }) + pg([[0, 0], [L0, G0], [L0, P0], [0, 250]], STRANA) + ln(0, 0, L0, G0) + ln(L0, P0, 0, 250) + pg([[350, 0], [D0, G0], [D0, P0], [350, 250]], STRANA) + ln(350, 0, D0, G0) + ln(D0, P0, 350, 250)
+    + znakElementa("prozor", 190, 58, 66, 56) + znakElementa("uticnica", 104, 112, 13, 13) + znakElementa("voda", 128, 146, 30, 18) + zrak(L0, 134, D0, 134) + laser(L0, 134, 0) + mera(84, P0, 84, G0) + strelica(136, 62, "visina zida", 90, 92) + strelica(236, 206, "širina zida", 216, 137) + strelica(150, 96, "utičnice", 118, 114) + strelica(92, 208, "voda i odvod", 138, 167), "Šta se meri: širina i visina zida, prozor, utičnice, voda i odvod");
+
 // ---------- plan stana odozgo ----------
 // dodir na zid: naZid(w); krugovi sa „＋“: kraj zida { w, s } ili ugao { w, n }
 export function crtezPlana(M, { plus = [], izabran = null } = {}) {
