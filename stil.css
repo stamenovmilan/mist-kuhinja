@@ -1280,3 +1280,18 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .unos-mere input { width: 148px; min-height: 36px; padding: 6px 40px 6px 12px; margin: 0; border-radius: 12px; font-size: .88rem; }
 .unos-mere span { bottom: auto; top: 50%; transform: translateY(-50%); font-size: .82rem; }
 .unos-mere.aktivan input { border-color: var(--hrast); box-shadow: 0 0 0 1px var(--hrast); font-weight: 700; }
+.kant-vrste { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+.kant-vrsta { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-height: 84px; padding: 6px 2px; border-radius: 12px; font-size: .74rem; font-weight: 600; }
+.kant-vrsta.aktivan { outline: 2px solid var(--hrast); outline-offset: -1px; background: var(--karta2); color: var(--tx); }
+.kant-mala { width: 56px; height: 50px; pointer-events: none; }
+.kant-mala polygon { stroke-width: 2.5; }
+.kant-uputstvo { margin: 10px 0 0; text-align: center; }
+.majstor-jos { margin-top: 10px; }
+.majstor-jos > summary { cursor: pointer; list-style: none; display: inline-block; padding: 6px 2px; color: var(--mu); font-weight: 600; }
+.majstor-jos > summary::-webkit-details-marker { display: none; }
+.majstor-jos[open] > summary { color: var(--tx); }
+.polje.sa-slikom { display: flex; flex-direction: column; gap: 4px; justify-content: flex-end; }
+.polje.sa-slikom > svg.ilu { width: 100%; height: 64px; }
+.majstor .cipovi .cip > .ilu { width: 44px; height: 30px; }
+.jedinica > .naziv-mere { position: static; color: inherit; }
+@media (min-width: 700px) { .kant-vrste { grid-template-columns: repeat(7, minmax(0, 1fr)); } }

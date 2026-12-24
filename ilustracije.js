@@ -387,3 +387,16 @@ SLIKE.kantKorpusa = v => { const G = "#c9a06a", w = v === "front";   // viseći 
 // stub: donji korpus – fiokar ili 2 vrata (1 polica)
 SLIKE.stubDonji = v => { let o = l(2, 42, 62, 42, ZID, 1.2) + r(20, 3, 24, 12, BELO, IVICA) + r(20, 15, 24, 10, APARAT, APARAT) + r(20, 25, 24, 15, DRVO, IVICA) + r(20, 40, 24, 2, "#444441", "#444441");
     return o + (v === "vrata" ? l(32, 25, 32, 40, IVICA, .8) + l(30, 27, 30, 31, IVICA, .9) + l(34, 27, 34, 31, IVICA, .9) : l(20, 29, 44, 29, IVICA, .6) + l(20, 33, 44, 33, IVICA, .6) + l(20, 37, 44, 37, IVICA, .6)); };
+// 🔧 Podešavanja majstora: način izrade i zazori
+Object.assign(SLIKE, {
+    izradaKorpus: v => v === "saStrane" ? r(14, 4, 5, 36, "#e8b9a5", ISTAK) + r(45, 4, 5, 36, "#e8b9a5", ISTAK) + r(19, 35, 26, 5) : r(14, 4, 5, 31, "#e8b9a5", ISTAK) + r(45, 4, 5, 31, "#e8b9a5", ISTAK) + r(14, 35, 36, 5),
+    izradaFioka: v => v === "bocneCele" ? r(12, 4, 5, 36, "#e8b9a5", ISTAK) + r(47, 4, 5, 36, "#e8b9a5", ISTAK) + r(17, 4, 30, 5) + r(17, 35, 30, 5) : r(12, 9, 5, 26) + r(47, 9, 5, 26) + r(12, 4, 40, 5, "#e8b9a5", ISTAK) + r(12, 35, 40, 5, "#e8b9a5", ISTAK),
+    izradaDno: v => r(10, 8, 6, 28) + r(48, 8, 6, 28) + (v === "utor" ? r(13, 28, 38, 2.6, "#e8b9a5", ISTAK) : r(10, 36, 44, 2.6, "#e8b9a5", ISTAK)),
+    fuga: () => r(6, 5, 23, 34) + r(35, 5, 23, 34) + kota(29, 22, 35, 22),
+    slepiZazor: () => p("M4 40 V4 H60", "none", ZID, 2.2) + r(6, 6, 15, 34) + r(29, 6, 31, 14) + kota(21, 13, 29, 13),
+    ugaoRazmak: () => p("M4 40 V4 H60", "none", ZID, 2.2) + r(6, 6, 15, 34) + r(29, 6, 31, 14) + r(21, 20, 8, 3, "#e8b9a5", ISTAK) + kota(21, 28, 29, 28),
+    zidRazmak: () => r(3, 3, 4, 38, ZID, ZID) + r(16, 8, 42, 32) + kota(7, 24, 16, 24),
+    plafonRazmak: () => r(3, 2, 58, 4, ZID, ZID) + r(12, 15, 40, 26) + kota(32, 6, 32, 15),
+    maskaDubina: () => r(6, 12, 44, 28, "#e8b9a5", ISTAK) + r(4, 9, 48, 3, RADNA, "#5d6167") + kota(6, 26, 50, 26),
+    lajsnaSirina: () => r(6, 16, 52, 24) + r(6, 6, 52, 9, "#e8b9a5", ISTAK) + kota(32, 6, 32, 15)
+});
