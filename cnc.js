@@ -15,6 +15,11 @@ function krug3(a, b, c) {
 }
 const ugao = (o, a, b) => Math.atan2((a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), (a[0] - o[0]) * (b[0] - o[0]) + (a[1] - o[1]) * (b[1] - o[1]));   // od a do b oko o, sa znakom
 const KORAK = 40 * Math.PI / 180;                                    // jedna duž luka je najviše 40°: šestougao i kvadrat nisu krug
+// kriva ivica, i kad nije deo kruga (elipsa, slobodna linija): bar dva uzastopna mala skretanja na istu stranu
+export function jeKriva(t0) {
+    const t = t0.filter((q, i) => { const b = t0[(i + 1) % t0.length]; return Math.hypot(q[0] - b[0], q[1] - b[1]) > 0.02; }), n = t.length, sk = t.map((q, i) => { const a = t[(i + n - 1) % n], b = t[(i + 1) % n], u = [q[0] - a[0], q[1] - a[1]], v = [b[0] - q[0], b[1] - q[1]]; return Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]); });
+    return n > 4 && sk.some((s, i) => { const d = sk[(i + 1) % n]; return s * d > 0 && [s, d].every(x => Math.abs(x) > 0.012 && Math.abs(x) <= KORAK); });
+}
 // t: zatvorena kontura [[x, y]] u mm → { krug } ili niz delova { t: "L" | "A", a, b, c, r, kut }
 export function prepoznajLukove(t0) {
     let t = t0.filter((q, i) => Math.hypot(q[0] - t0[(i + 1) % t0.length][0], q[1] - t0[(i + 1) % t0.length][1]) > 0.02);
@@ -43,21 +48,22 @@ function konturaPloce(x, vid) {
     if (!v) { let naj = [0, 0, 0]; f.forEach((a, i) => { const e = razl(f[(i + 1) % f.length], a); if (duz(e) > duz(naj) * 1.01) naj = e; }); const L = f.length > 8 && duz(naj) < 8 ? [1, 0, 0] : naj; const u0 = jed(razl(L, n.map(q => q * skal(L, n)))); v = vek(n, u0); }   // ležeći deo: najduža prava ivica vodoravno
     const u = vek(v, n), u2 = q => [skal(q, u) * 10, skal(q, v) * 10], sp = prepoznajLukove(f.map(u2)), ot = (x.r || []).map(l => prepoznajLukove(l.map(u2)));
     if (!sp.krug && !sp.delovi.length) return null; const o = okvirK(sp), pom = k => sredi(pomeri(k, -o[0], -o[1]));
-    return { spolja: pom(sp), otvori: ot.map(pom).sort((a, b) => okvirK(a)[0] - okvirK(b)[0]), W: r1(o[2] - o[0]), H: r1(o[3] - o[1]) };
+    return { spolja: pom(sp), kriva: jeKriva(f.map(u2)), otvori: ot.map(pom).sort((a, b) => okvirK(a)[0] - okvirK(b)[0]), W: r1(o[2] - o[0]), H: r1(o[3] - o[1]) };
 }
 // svi delovi projekta za CNC: oni sa lukom ili otvorom, i uz njih sva ogledala i leđa ogledala. kljuc(d) = isti ključ kao u skici
 export function cncOblici(p, kljuc) {
     const red = (p.skice && p.skice.p3) || []; if (!red.length) return []; const deo = new Map(), ost = new Map(); for (const d of p.delovi || []) { const k = kljuc(d); if (d.bezKroja) continue; if (!deo.has(k)) deo.set(k, d); ost.set(k, (ost.get(k) || 0) + (Number(d.kol) || 1)); }
+    const van = new Set(); for (const d of p.izostavljeni || []) { const k = kljuc(d), deb = d.debljina * 10; if (deo.has(k) || deb < 2.5 || deb > 40 || Math.min(d.duzina, d.sirina) < 10) continue; van.add(k); deo.set(k, d); ost.set(k, Number(d.kol) || 1); }   // kružna ploča bez dezena iz ponude nije u krojnoj listi, ali nacrt za nju postoji
     const l = red.filter(x => { const m = String(x.k).split("|").slice(1).map(Number); if (!deo.has(x.k) || !(x.p || [])[0] || m[2] > 60 || m[1] < 50 || !(ost.get(x.k) > 0)) return false; ost.set(x.k, ost.get(x.k) - 1); return true; });   // cevi, ručke i nogice nisu ploče; obrisani komadi se ne broje
     const og = l.filter(x => JE_OGLEDALO.test(x.mat || "")).map(x => ({ x, c: sredina(x.p[0]), n: normala(x.p[0]) }));
     const vid = x => { const c = sredina(x.p.flat()), n = normala(x.p[0]), jeO = JE_OGLEDALO.test(x.mat || ""); let naj = null;   // vidljiva strana: ogledalo gleda od svojih leđa, leđa ka ogledalu
         for (const y of jeO ? l.filter(q => !JE_OGLEDALO.test(q.mat || "")).map(q => ({ x: q, c: sredina(q.p.flat()), n: normala(q.p[0]) })) : og) { if (y.x === x || Math.abs(skal(n, y.n)) < 0.99) continue; const d = razl(y.c, c), h = skal(d, n), bok = duz(razl(d, n.map(q => q * h))); if (Math.abs(h) < 6 && Math.abs(h) > 0.05 && bok < 60 && (!naj || Math.abs(h) < Math.abs(naj.h))) naj = { h }; }
         if (naj) return n.map(q => q * Math.sign(naj.h) * (jeO ? -1 : 1)); return Math.abs(n[2]) > 0.7 ? [0, 0, 1] : Math.abs(n[1]) > 0.05 ? [0, -1, 0] : [1, 0, 0]; };
-    const svi = l.map(x => { try { return { x, k: konturaPloce(x, vid(x)) }; } catch (e) { return { x, k: null }; } }).filter(q => q.k), zaCnc = q => imaLuk(q.k.spolja) || q.k.otvori.length > 0;
-    if (!svi.some(zaCnc)) return []; const m = new Map();
-    for (const { x, k } of svi.filter(q => zaCnc(q) || imeOgledala(q.x))) {
+    const svi = l.map(x => { try { return { x, k: konturaPloce(x, vid(x)) }; } catch (e) { return { x, k: null }; } }).filter(q => q.k), zaCnc = q => q.k.kriva || imaLuk(q.k.spolja) || q.k.otvori.length > 0;
+    const m = new Map();
+    for (const { x, k } of svi.filter(q => zaCnc(q) || (!van.has(q.x.k) && imeOgledala(q.x)))) {   // svako ogledalo i leđa ogledala, i kad su ravni
         const d = deo.get(x.k), db = String(x.k).split("|").map(Number)[3], potpis = s => s.krug ? ["K", ...s.krug.c, s.krug.r].map(v => typeof v === "number" ? Math.round(v * 5) : v) : s.delovi.map(q => [q.t, ...q.a, q.r || 0].map(v => typeof v === "number" ? Math.round(v * 5) : v)), kl = JSON.stringify([d.naziv, d.materijal, db, potpis(k.spolja), k.otvori.map(potpis)]);
-        const q = m.get(kl) || { ...k, naziv: d.naziv, element: new Set(), materijal: d.materijal || "", deb: r1(d.debljina * 10), ogledalo: JE_OGLEDALO.test(x.mat || d.materijal || ""), uzOgledalo: imeOgledala(x), lista: [r1(d.duzina * 10), r1(d.sirina * 10)], kom: 0 };
+        const q = m.get(kl) || { ...k, naziv: d.naziv, element: new Set(), materijal: d.materijal || "", deb: r1(d.debljina * 10), ogledalo: JE_OGLEDALO.test(x.mat || d.materijal || ""), uzOgledalo: imeOgledala(x), van: van.has(x.k), slobodna: k.kriva && !imaLuk(k.spolja), lista: [r1(d.duzina * 10), r1(d.sirina * 10)], kom: 0 };
         q.kom++; if (d.element) q.element.add(d.element); m.set(kl, q);
     }
     return [...m.values()].sort((a, b) => b.ogledalo - a.ogledalo || b.uzOgledalo - a.uzOgledalo || a.naziv.localeCompare(b.naziv, "sr", { numeric: true })).map((q, i) => ({ ...q, element: [...q.element], oznaka: "C" + (i + 1),

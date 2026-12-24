@@ -36,7 +36,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => primiMeru(Number(mm));
 
-const VERZIJA = "2.18.0";
+const VERZIJA = "2.18.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -5268,7 +5268,7 @@ function pitajOsvezavanje(bilo, sada, isto) {
     });
 }
 window.mistSkica = async json => {
-    const puno = punoOsvezavanje; punoOsvezavanje = null;
+    const puno = punoOsvezavanje, stampa = otvoriStampuPosle; punoOsvezavanje = null; otvoriStampuPosle = null;
     try { const p = projekatZaSkicu && await projekti.uzmi(projekatZaSkicu); if (!p) return;
         const pogled = p.skice && p.skice.pogled, novaSkica = JSON.parse(json);
         if (puno === p.id && p.vrsta !== "spoljni" && Array.isArray(novaSkica.ploce3d) && novaSkica.ploce3d.length) { await kuhinjaUSpoljni(p, novaSkica); return; }   // kuhinja / garderober iz aplikacije: projekat postaje kao uvučen, sve iz modela (izbor A, 21.12.)
@@ -5278,7 +5278,9 @@ window.mistSkica = async json => {
             if (ima < p.delovi.length * 0.3) { poruka("Skica nije promenjena: u SketchUp-u je otvoren (ili izabran) drugi model, a ne ovaj projekat."); return; } }
         for (const s of await slike.zaProjekat(p.id)) await slike.obrisi(s.id);
         const saOb = jeUvucen(p) && imaDodatke(p); await sacuvajSkice(p, saOb ? bezObloge(novaSkica) : novaSkica); if (pogled) p.skice.pogled = pogled; if (saOb) await obnoviOblogu(p); dodeliRazlike(p);
-        await projekti.sacuvaj(p); poruka("🔄 Skica osvežena" + (p.skice.polozaj ? " – ploče se sada obeležavaju na skici." : ".")); prikazi(); }
+        await projekti.sacuvaj(p); poruka("🔄 Skica osvežena" + (p.skice.polozaj ? " – ploče se sada obeležavaju na skici." : "."));
+        const st = stampa === p.id; if (st) { document.querySelectorAll(".cnc-oblici").forEach(e => { const l = e.closest(".list"); if (l) l.remove(); }); if (bezOblika(p)) poruka("SketchUp nije poslao oblike ploča. Pošaljite sliku ovog prozora da vidimo zašto."); }
+        await prikazi(); if (st && !bezOblika(p)) { const d = [...document.querySelectorAll(".alati button")].find(b => /Štampa/.test(b.textContent)); if (d) d.click(); } }
     catch (e) { poruka("Skica nije osvežena: " + e.message); }
 };
 function oznaciRed(r) {
@@ -6638,7 +6640,7 @@ async function korakDezeniSpoljni(p, deo = "dezeni") {
     };
     // delovi po dezenu (iz SketchUp modela): na svakom delu skica i traka po ivici; promena trake ide i u otvoreni SketchUp model
     elementiPloca = elementiPoKljucu(p); redoviDelova.clear(); izabranRed = new Set(); dezeniZaOblacic = svi; setTimeout(() => { if (filterKorpusa && filterKorpusa.p === p.id) primeniFilterKorpusa(); }, 50);
-    if (window.sketchup && window.sketchup.osvezi_skicu && !(p.skice && p.skice.polozaj && p.skice.pv >= 3) && !autoSkica.has(p.id)) { autoSkica.add(p.id); projekatZaSkicu = p.id; setTimeout(() => window.sketchup.osvezi_skicu(""), 800); }   // ekstenzija: položaji ploča se sami čitaju iz modela (model se ne menja)
+    if (window.sketchup && window.sketchup.osvezi_skicu && (bezOblika(p) || !(p.skice && p.skice.polozaj && p.skice.pv >= 3)) && !autoSkica.has(p.id)) { autoSkica.add(p.id); projekatZaSkicu = p.id; setTimeout(() => window.sketchup.osvezi_skicu(""), 800); }   // ekstenzija: položaji ploča se sami čitaju iz modela (model se ne menja)
     // izbor trake nudi samo trake koje već postoje u projektu; projekat bez ijedne trake – trake dezena iz projekta
     const koriscene = [...new Set(delovi.flatMap(d => Object.values(d.kant || {}).filter(Boolean)))];
     const sveTrake = (koriscene.length ? koriscene : [...new Set([...new Set(delovi.map(d => d.materijal))].map(m => dezenPoImenu(m, svi)).filter(Boolean).flatMap(d => trakeDezena(d).map(t => t.ime)))]).sort((a, b) => a.localeCompare(b));
@@ -7896,10 +7898,23 @@ async function nabavkaSaIzmenama(p, r) {
 }
 // 📐 krojna lista (po materijalu; kant trake kao oznake K1, K2… sa legendom)
 // ⭕ ogledala, leđa ogledala i drugi kružni delovi: nacrt za ručni unos na CNC-u (PDF) i DXF sa pravim lukovima; isto za jedan projekat i zbirno za kupca (traženo 24.12.)
-const cncProjekata = stavke => stavke.flatMap(x => { try { return cncOblici(x, kljucSkice).map(q => ({ ...q, projekat: stavke.length > 1 ? x.naziv || ikonaStavke(x) : "" })); } catch (e) { console.error(e); return []; } }).map((q, i) => ({ ...q, oznaka: "C" + (i + 1) }));
+// ploče usklađene sa krojnom listom, bez obrisanih, sa frontom napred (kao na skici); otvori se okreću isto kao ploča
+const zaCncSkica = p => { const pl = p3Skice(p), rot = p.skice && p3Okret.get(p.skice.p3); if (!rot || pl === p.skice.p3) return pl; let i = 0; const izv = p.skice.p3; return pl.map(x => { while (i < izv.length && izv[i] !== x && !(izv[i].k === x.k && izv[i].g === x.g && JSON.stringify((izv[i].p || [])[0].map(rot)) === JSON.stringify((x.p || [])[0]))) i++; const o = izv[i++]; return o && o !== x && o.r ? { ...x, r: o.r.map(f => f.map(rot)) } : x; }); };
+const staraSkica = p => !!(p.skice && p.skice.p3 && p.skice.p3.length && !(p.skice.pv >= 4));
+const cncProjekata = stavke => stavke.flatMap(x => { try { return cncOblici({ ...x, skice: { ...(x.skice || {}), p3: zaCncSkica(x) } }, kljucSkice).map(q => ({ ...q, stara: staraSkica(x), projekat: stavke.length > 1 ? x.naziv || ikonaStavke(x) : "" })); } catch (e) { console.error(e); return []; } }).map((q, i) => ({ ...q, oznaka: "C" + (i + 1) }));
+// projekat uvučen iz SketchUp-a koji ima samo slike, bez oblika ploča (stariji dodatak): oblici se preuzimaju iz otvorenog modela; lista, mere, dezeni i cene se ne menjaju
+const bezOblika = p => p.vrsta === "spoljni" && /SketchUp/i.test(p.izvor || "") && !(p.skice && p.skice.p3 && p.skice.p3.length) && (p.delovi || []).length > 0;
+function bezOblikaRed(vl, stavke) {
+    const mogu = stavke.length === 1 && vl.id === stavke[0].id && window.sketchup && window.sketchup.osvezi_skicu;
+    return h("div", { class: "cnc-oblici" }, h("p", { class: "opis upozorenje" }, "⭕ Nacrt za CNC i DXF: " + (stavke.length > 1 ? "projekat „" + stavke.filter(bezOblika).map(x => x.naziv || "").join("“, „") + "“ ima" : "ovaj projekat ima") + " samo slike iz SketchUp-a, bez oblika ploča, pa se luk ne vidi. " + (mogu ? "Otvorite model ovog projekta u SketchUp-u i kliknite dugme ispod." : "Otvorite taj projekat u aplikaciji u SketchUp-u, pa u 🖨 Štampa kliknite „⬇ Preuzmi oblike ploča iz SketchUp-a“.")),
+        mogu ? h("button", { style: "justify-content:flex-start;text-align:left", onclick: () => { projekatZaSkicu = stavke[0].id; punoOsvezavanje = null; otvoriStampuPosle = stavke[0].id; poruka("⬇ Čitam oblike ploča iz SketchUp-a…"); window.sketchup.osvezi_skicu(JSON.stringify({ ploca: 0, koren: (stavke[0].skice || {}).koren || null })); } }, h("span", {}, "⬇ Preuzmi oblike ploča iz SketchUp-a"), h("small", { class: "sitno", style: "display:block" }, "krojna lista, dezeni i cena ostaju isti")) : null);
+}
+let otvoriStampuPosle = null;   // posle preuzimanja oblika Štampa se sama ponovo otvara, sa dugmadima za CNC
 const dugmadCnc = (dok, vl, stavke) => cncProjekata(stavke).length ? [
     dok("⭕", "Ogledala i kružni delovi – nacrt za CNC", "mere, poluprečnici, centri i tačke konture za ručni unos", () => stampaKruznih(vl, stavke, false)),
-    dok("💾", "Ogledala i kružni delovi – DXF", "konture 1:1 u milimetrima, sa pravim lukovima i krugovima, za CNC program", () => stampaKruznih(vl, stavke, true))] : [];
+    dok("💾", "Ogledala i kružni delovi – DXF", "konture 1:1 u milimetrima, sa pravim lukovima i krugovima, za CNC program", () => stampaKruznih(vl, stavke, true))]
+    : stavke.some(x => bezOblika(x)) ? [bezOblikaRed(vl, stavke)]
+    : stavke.some(x => x.vrsta === "spoljni") ? [h("p", { class: "sitno" }, "⭕ Nacrt za CNC i DXF: u ovom projektu nema ogledala ni ploče sa kružnom ivicom. Ako ih u modelu ima, u SketchUp-u instalirajte dodatak 2.1.4 i kliknite „🔄 Osveži iz SketchUp-a“.")] : [];
 async function stampaKruznih(vl, stavke, dxf) {
     const { crtezOblika, redoviOblika, dxfOblika, obimK } = await import("./cnc.js"), l = cncProjekata(stavke); if (!l.length) throw new Error("nema ogledala ni kružnih delova");
     if (dxf) { sacuvajBlob(new Blob([dxfOblika(l.map(q => ({ ...q, naziv: (q.projekat ? q.projekat + " - " : "") + q.naziv })))], { type: "application/dxf" }), imeFajla(vl, "dxf", "Ogledala i kruzni delovi")); return; }
@@ -7908,6 +7923,9 @@ async function stampaKruznih(vl, stavke, dxf) {
     for (const [i, q] of l.entries()) { if (i) b.push({ novaStrana: true });
         b.push({ naslov: `${q.oznaka} · ${q.naziv} · ${mmT1(q.W)} × ${mmT1(q.H)} mm · ${q.kom} kom`, slika: await svgUSliku(crtezOblika(q), 1600), maxH: 760 },
             { tekst: [q.projekat, q.element.join(", "), q.materijal, `debljina ${mmT1(q.deb)} mm`, `obim ${mmT1(Math.round(obimK(q.spolja)))} mm`].filter(Boolean).join(" · "), vel: 18 },
+            ...(q.stara ? [{ tekst: "Pažnja: skica je iz starijeg dodatka i tačke su zaokružene na 1 mm. Pre sečenja osvežite projekat iz SketchUp-a.", vel: 19, okvir: true }] : []),
+            ...(q.van ? [{ tekst: "Ovaj deo nije u krojnoj listi (nema dezen iz ponude).", vel: 19, okvir: true }] : []),
+            ...(q.slobodna ? [{ tekst: "Kriva nije deo kruga: data je tačkama i kratkim pravim linijama, kako je nacrtana u modelu.", vel: 19, okvir: true }] : []),
             ...(q.manje ? [{ tekst: `Pažnja: u krojnoj listi za ovaj deo piše ${mmT1(q.lista[0])} × ${mmT1(q.lista[1])} mm. Za ceo oblik treba ploča najmanje ${mmT1(Math.max(q.W, q.H))} × ${mmT1(Math.min(q.W, q.H))} mm.`, vel: 19, okvir: true }] : []),
             { tabela: { vel: 17, prelom: true, zaglavlje: ["Tačka", "X", "Y", "Od te tačke"], kolone: [[290, false], [110, true], [110, true], [570, false]], redovi: redoviOblika(q) } }); }
     sacuvajBlob(await pdfDokument({ naslov: "Ogledala i kružni delovi", podnaslov: podnaslovPdf(vl), logo: await ucitajLogo(), blokovi: b }), imeFajla(vl, "pdf", "Ogledala i kruzni delovi"));
