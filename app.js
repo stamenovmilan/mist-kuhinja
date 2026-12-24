@@ -1212,7 +1212,10 @@ const donjaTraka = () => h("nav", { class: "donja-traka", "aria-label": "Glavni 
 const danasIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 // 🔒 završen projekat: stavke kupca se zaključaju (cena, krojna lista i model po pravilima te verzije); nezavršeni posle svakog update-a rade po novim pravilima
 async function zakljucajKupca(k) {
+    const zapamtiKurs = x => { if (x.avansValuta === "eur") x.avansKurs = kursAvansa({ ...x, zavrsen: false }) || null; };   // od završetka avans ostaje po ovom kursu
+    if (k.zavrsen) zapamtiKurs(k);
     for (const p of await stavkeKupca(k.id)) {
+        if (k.zavrsen && !p.zakljucano) zapamtiKurs(p);
         if (k.zavrsen) { if (!p.zakljucano) try { const pk = await paketProjekta(p, { saSlikama: false }); p.zakljucano = { verzija: VERZIJA, datum: new Date().toISOString(), ponuda: pk.ponuda, krojnaLista: pk.krojnaLista, ukupno: p.poslednjiObracun ? p.poslednjiObracun.ukupno : (pk.ponuda && pk.ponuda.ukupno) }; } catch (e) { console.error(e); } }
         else delete p.zakljucano;
         await projekti.sacuvaj(p);
@@ -1251,8 +1254,10 @@ function karticaIsporuke(k, sacuvaj) {
     return h("section", { class: "karta" }, h("h2", {}, "💶 Avans, isporuka i montaža"), telo);
 }
 // ===== 💶 Dat avans i ostatak za plaćanje: svaka stavka (kuhinja, garderober…) ima svoj avans; kod kupca se sabiraju, uz moguć zajednički avans =====
-const avansDin = k => { const i = Number(k && k.avansIznos) || 0; return k && k.avansValuta === "eur" ? i * (Number(k.avansKurs) || Number(podesavanja().kursEur) || 0) : i; };   // evri po kursu na dan upisa
-const opisAvansa = k => k.avansValuta === "eur" ? `${Math.round(k.avansIznos).toLocaleString("sr-RS")} € × ${String(k.avansKurs || podesavanja().kursEur || "?").replace(".", ",")}` : "";
+// kurs avansa u evrima: ručno upisan kurs važi i za već upisane avanse (traženo 24.12.); bez ručnog – kurs NBS na dan upisa; završen projekat zadržava svoj kurs
+const kursAvansa = k => { const s = podesavanja(), sad = Number(s.kursEur) || 0, dan = Number(k.avansKurs) || 0; return (k.zakljucano || k.zavrsen) && dan ? dan : s.kursRucno && sad ? sad : dan || sad; };
+const avansDin = k => { const i = Number(k && k.avansIznos) || 0; return k && k.avansValuta === "eur" ? i * kursAvansa(k) : i; };
+const opisAvansa = k => k.avansValuta === "eur" ? `${Math.round(k.avansIznos).toLocaleString("sr-RS")} € × ${String(kursAvansa(k) || "?").replace(".", ",")}` : "";
 const avansSvega = (k, stavke) => ({ avansIznos: avansDin(k) + stavke.reduce((a, x) => a + avansDin(x), 0) });   // svi avansi stavki + zajednički
 // avans kupca je jedan za sve projekte (traženo 23.12.): čuva se kod kupca; ako kupac ima samo jedan projekat, čuva se u tom projektu
 const POLJA_AVANSA = ["avansIznos", "avansValuta", "avansKurs"];
