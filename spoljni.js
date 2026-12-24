@@ -98,6 +98,19 @@ export function spojeniPregled(delovi) {
     return { komada: s.reduce((a, d) => a + d.kol, 0), kantM: Math.round(kantM * 100) / 100 };
 }
 
+// nogica ispod jednog dna (cm): isto za okov i za 3D prikaz; garderober se broji po elementu (nogicaGarderobera)
+function nogicaIspod(b, naziv, element, duz, slepi) {
+    const n = norm(naziv), el = norm(element); if (b.iskljuceno || !sadrzi(n, b.keyword) || /gornja podnica|fiokara/.test(n) || /^garderober/.test(el) || /stub/.test(el) && !/donji/.test(el)) return 0;
+    return (+b.legs || 0) + (slepi && duz > 60 || /po meri/.test(el) && duz > 90 ? OP.nogiceSrednje : 0);
+}
+const sirinaGarderobera = el => Number((norm(el).match(/(\d{3,4})(?!.*\d{3})/) || [])[1]) / 10 || 0;
+// 3D prikaz: { naziv, element, ploce: [{ naziv, duz, z }] } → [[redni broj ploče-dna, broj nogica]]
+export function nogiceElementa({ element, ploce }, pravila = {}) {
+    const b = { ...PRAVILA_OSNOVNA.bottom, ...(pravila.bottom || {}) }; if (b.keyword === "dno donji") b.keyword = PRAVILA_OSNOVNA.bottom.keyword; b.legs ??= OP.nogice;
+    if (/^garderober/.test(norm(element))) { if (b.iskljuceno) return []; let naj = -1; ploce.forEach((p, i) => { if (/^(dno|podnica)/.test(norm(p.naziv)) && !/fiok/.test(norm(p.naziv)) && (naj < 0 || p.z < ploce[naj].z - 0.1 || Math.abs(p.z - ploce[naj].z) <= 0.1 && p.duz > ploce[naj].duz)) naj = i; }); return naj < 0 ? [] : [[naj, (+b.legs || 0) + (sirinaGarderobera(element) > 60 ? OP.nogiceSrednje : 0)]]; }
+    const slepi = ploce.some(p => /^slepi/.test(norm(p.naziv)));
+    return ploce.map((p, i) => [i, nogicaIspod(b, p.naziv, element, p.duz, slepi)]).filter(q => q[1] > 0);
+}
 // ---------- Okov iz delova po pravilima (isto kao „analiza CSV-a“ u obračunu naplate) ----------
 const klizac = d => { const x = d * 10 + 36; for (const m of [550, 500, 450, 400, 350, 300, 250, 200]) if (x >= m) return m; return 200; };
 export function okovIzDelova(delovi, pravila = {}, sifre = []) {
@@ -139,7 +152,7 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
         if (!P.drawer.iskljuceno && bocnicaFioke(n)) { const par = kol / (+P.drawer.divisor || 1); r.fioka += par; const m = klizac(d.duzina); kl[m] = (kl[m] || 0) + par; }
         if (ima("shelf", n) && !/^vf /.test(n) && !/ispod sipke/.test(n)) r.polica += kol;   // police vertikalne fioke i polica ispod šipke su fiksne (bez pinova)
         if (ima("sink", n) && !sadrzi(d.element, P.sink.keyword)) r.sil += kol;   // MiSt: sudopera po grupi (gore)
-        if (ima("bottom", n) && !/gornja podnica|fiokara/.test(n) && !/^garderober/.test(el) && (!/stub/.test(el) || /donji/.test(el))) r.nog += ((+P.bottom.legs || 0) + (slepiEl.has(d.element || "") && duz(d) > 60 || /po meri/.test(el) && duz(d) > 90 ? OP.nogiceSrednje : 0)) * kol;   // slepi donji širi od 60 cm: + 2 srednje
+        r.nog += nogicaIspod(P.bottom, d.naziv, d.element, duz(d), slepiEl.has(d.element || "")) * kol;   // slepi donji širi od 60 cm: + 2 srednje
         if (naDole) r.barski = (r.barski || 0) + OP.barski * kol;
         else if (/^klapna/.test(n)) { const a = d.duzina > OP.granicaAmort / 10 ? "am80" : "am60"; r[a] = (r[a] || 0) + OP.amortizer * kol; }   // klapna (boks): 2 gasna amortizera, širi od 60 cm = 80 N
         if (zica && ima("front", n)) r.zica += kol;

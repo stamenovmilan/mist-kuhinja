@@ -4,6 +4,7 @@
 // x desno, y unazad (od posmatrača), z gore.
 import { tamnaBoja } from "./linije.js";
 import { brojSarki } from "./okov.js";
+import { nogiceElementa } from "./spoljni.js";
 
 // mere u mm, sa jednom decimalom samo kad nije ceo broj (348,5)
 export const mm1 = cm => { const v = Math.round(cm * 100) / 10; return (Number.isInteger(v) ? String(v) : v.toFixed(1)).replace(".", ","); };
@@ -188,6 +189,20 @@ export function linijeOtvaranja(vrhovi) {
 export { brojSarki };
 export const mestaSarki = (duz, n) => { const k = Math.min(10, duz * 0.2); return Array.from({ length: n }, (_, i) => k + (duz - 2 * k) * i / (n - 1)); };
 
+// 🦶 nogice ispod korpusa (traženo 24.12.): broj po istom pravilu kao u okovu; [{ dno: ploča, a, b, z0, z1, g }] u osama elementa
+export function nogiceModela(ploce, grupe, vrhovi, pravila) {
+    const ime = new Map(grupe.map(g => [g.id, g.naziv])), out = [], zP = x => { const z = (x.p || []).flat().map(q => q[2]); return [Math.min(...z), Math.max(...z)]; };
+    const pod = Math.min(...ploce.filter(x => x.p && x.p[0]).map(x => zP(x)[0])), po = new Map();
+    for (const x of ploce) if (x.p && x.p[0]) { if (!po.has(x.g)) po.set(x.g, []); po.get(x.g).push(x); }
+    for (const [id, l] of po) for (const [i, n] of nogiceElementa({ element: ime.get(id) || "", ploce: l.map(x => ({ naziv: x.naziv, duz: Math.max(x.mere[0], x.mere[1]), z: zP(x)[0] })) }, pravila)) {
+        const x = l[i], g = vrhovi.find(v => v.ploce.includes(x)); if (!g) continue;
+        const t = x.p.flat(), op = v => { const q = t.map(p => pl(p, v)); return [Math.min(...q), Math.max(...q)]; }, [a0, a1] = op(g.u), [b0, b1] = op(g.f), z1 = zP(x)[0], svoj = Math.min(...g.ploce.map(q => zP(q)[0]));
+        const h = [z1 - svoj, z1 - pod].find(v => v >= 3 && v <= 30) || 10, ua = Math.min(6, (a1 - a0) / 4), uz = Math.min(5, (b1 - b0) / 4), up = Math.min(10, (b1 - b0) / 3);   // napred iza cokle
+        const red = [Math.ceil(n / 2), Math.floor(n / 2)];
+        red.forEach((k, r) => { for (let j = 0; j < k; j++) out.push({ dno: x, g, a: k === 1 ? (a0 + a1) / 2 : a0 + ua + (a1 - a0 - 2 * ua) * j / (k - 1), b: r ? b0 + uz : b1 - up, z0: z1 - h, z1 }); });
+    }
+    return out;
+}
 // ---------- crtanje (WebGL, jedan za sve prikaze; bez WebGL-a: obično crtanje po dubini) ----------
 let GLX;
 function glx() {
@@ -236,6 +251,11 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
             for (const [t, s] of [[0, -1], [0, 1], [1, -1], [1, -1], [0, 1], [1, 1]]) L.push(...a, ...b, t, s); });
         x._l = [od, L.length / 8 - od];
     }
+    const NOG = nogiceModela(ploce, podaci.grupe, vrhovi, podaci.pravilaOkova).map(o => {
+        const P = (r, z, i) => { const w = i / 10 * 2 * Math.PI, a = o.a + r * Math.cos(w), b = o.b + r * Math.sin(w); return [o.g.u[0] * a + o.g.f[0] * b, o.g.u[1] * a + o.g.f[1] * b, z]; }, kr = (r, z) => Array.from({ length: 10 }, (_, i) => P(r, z, i)), pl3 = Math.min(1, (o.z1 - o.z0) / 4), str = [], od = V.length / 6, odL = L.length / 8;
+        for (const [r0, r1, q0, q1] of [[2.6, 2.6, o.z0, o.z0 + pl3], [1.7, 1.7, o.z0 + pl3, o.z1 - pl3], [3.4, 3.4, o.z1 - pl3, o.z1]]) { const A = kr(r0, q0), B = kr(r1, q1); str.push(A, B); A.forEach((a, i) => { const j = (i + 1) % 10; str.push([a, A[j], B[j], B[i]]); if (r0 !== 1.7) for (const [m, k] of [[a, A[j]], [B[i], B[j]]]) for (const [t, s] of [[0, -1], [0, 1], [1, -1], [1, -1], [0, 1], [1, 1]]) L.push(...m, ...k, t, s); }); }
+        for (const f of str) { const n = normala(f); for (const t of trouglovi(f)) for (const q of t) V.push(...q, ...n); }
+        return { x: o.dno, vrsta: "nogica", boja: "#6b7280", _s: str, _v: [od, V.length / 6 - od], _l: [odL, L.length / 8 - odL] }; });
     // vrata: isprekidane linije otvaranja na licu i šarke (vide se kad su frontovi providni)
     const LIN = { otvaranje: [], sarke: [] };
     const duzi = (x, l, isp) => { const od = L.length / 8; for (const [A, B] of l) { const d = Math.hypot(...raz(B, A)), k = isp ? Math.max(1, Math.round(d / 7)) : 1; for (let i = 0; i < k; i++) { const T = t => A.map((v, j) => v + (B[j] - v) * t), a = T(i / k), b = T(isp ? (i + 0.58) / k : 1); for (const [t, s] of [[0, -1], [0, 1], [1, -1], [1, -1], [0, 1], [1, 1]]) L.push(...a, ...b, t, s); } } return { x, _l: [od, L.length / 8 - od] }; };
@@ -310,8 +330,9 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         const ug = new Set(S.g.ploce), ost = S.g === sve ? [] : ploce.filter(x => !ug.has(x)), po = l => l.map(x => [x._v, x]), bj = al => x => rgb(bojaPloce(x), al), ist = S.istaknuta, ivicePo = (l, al, w) => { ivice(l.filter(svetlaLin), rgb("#FFFFFF", al), w); ivice(l.filter(x => !svetlaLin(x)), rgb("#101B33", al), w); };   // ivice: tamne na svetlom dezenu, svetle na tamnom i na plavoj ploči bez dezena
         if (ost.length && S.okolina === "sve") { strane(po(ost), x => [...rgb(bojaPloce(x)).slice(0, 3).map(v => v * 0.32 + 0.1), 1]); ivice(ost, rgb("#7FA3E6"), 1); }
         else if (ost.length && S.okolina === "providno") { gl.disable(gl.DEPTH_TEST); gl.depthMask(false); strane(po(ost), () => rgb("#b9b2a4", 0.035)); ivice(ost, tm ? rgb("#AEB9CB", 0.26) : rgb("#8f887b", 0.22), 1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); }
-        const providni = S.g.ploce.filter(x => x !== ist && (ist && ug.has(ist) || !S.frontovi && x.vrsta === "front" || x.vrsta === "staklo")), puni = S.g.ploce.filter(x => x !== ist && !providni.includes(x));
+        const providni = S.g.ploce.filter(x => x !== ist && (ist && ug.has(ist) || !S.frontovi && (x.vrsta === "front" || /^cokla/i.test(x.naziv)) || x.vrsta === "staklo")), puni = S.g.ploce.filter(x => x !== ist && !providni.includes(x));
         strane(po(puni), bj(1)); ivicePo(S.g === sve && S.frontovi ? puni.filter(x => !/^(polica|ledja)$/.test(x.vrsta) && (x.vrsta === "front" || !/fiok|polic|dno|podnic/i.test(x.naziv))) : puni, 1, 1.2);   // cela kuhinja: bez ivica unutrašnjih ploča
+        { const l = NOG.filter(o => ug.has(o.x)); if (l.length) { strane(po(l), bj(1)); ivice(l, rgb("#101B33", 0.9), 1); } }
         if (god.length) { const P = new Set(puni), l = god.filter(o => P.has(o.x)); ivice(l.filter(o => svetlaLin(o.x)), rgb("#FFFFFF", 0.3), 1); ivice(l.filter(o => !svetlaLin(o.x)), rgb("#3a220c", 0.45), 1); }
         const isti = ist ? (S.isti || []).filter(x => S.okolina !== "sakrij" || ug.has(x)) : [];
         if (isti.length) { strane(po(isti), () => rgb("#87c8ff", 0.5)); ivice(isti, rgb("#1f63b0", 0.7), 1.4); }
@@ -334,7 +355,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
             for (const { f, p } of s) { x.beginPath(); f.forEach((q, i) => { const [a, b] = k.P(q); if (i) x.lineTo(a, b); else x.moveTo(a, b); }); x.closePath(); x.globalAlpha = alfa(p); x.fillStyle = p === ist || ist && (S.isti || []).includes(p) ? "#87c8ff" : bojaPloce(p); x.fill(); x.globalAlpha = linija; x.strokeStyle = svetlaLin(p) ? "#FFFFFF" : "#101B33"; x.lineWidth = 0.9; x.stroke(); }
             x.globalAlpha = 1; };
         if (S.g !== sve && S.okolina !== "sakrij") red(ploce.filter(p => !ug.has(p)), () => S.okolina === "sve" ? 0.6 : 0.04, S.okolina === "sve" ? 0.5 : 0.2);
-        red(S.g.ploce.filter(p => p !== ist), p => ist || !S.frontovi && p.vrsta === "front" ? 0.15 : 1, ist ? 0.45 : 1);
+        red([...S.g.ploce.filter(p => p !== ist), ...NOG.filter(o => ug.has(o.x))], p => ist || !S.frontovi && p.vrsta === "front" ? 0.15 : 1, ist ? 0.45 : 1);
         if (ist && (S.isti || []).length) red(S.isti.filter(p => S.okolina !== "sakrij" || ug.has(p)), () => 0.45, 0.7);
         if (ist) red([ist], () => 1, 1);
         return x;
@@ -471,7 +492,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     function stanje() {
         const ok = S.g.ok; izborEl.value = S.g.id == null ? "" : S.g.id;
         for (const [g, b] of stavke) { const a = g === S.g; b.classList.toggle("aktivan", a); b.setAttribute("aria-selected", a); if (a && b.isConnected && stubac.clientHeight && (b.offsetTop < stubac.scrollTop || b.offsetTop + b.offsetHeight > stubac.scrollTop + stubac.clientHeight)) stubac.scrollTop = b.offsetTop - stubac.clientHeight / 2; }
-        opis.textContent = `${S.g.naziv}: širina ${mm1(ok[1] - ok[0])} × visina ${mm1(ok[5] - ok[4])} × dubina ${mm1(ok[3] - ok[2])} mm · ploča: ${S.g.ploce.filter(x => !(x.src && x.src.bezKroja)).length}`;
+        opis.textContent = `${S.g.naziv}: širina ${mm1(ok[1] - ok[0])} × visina ${mm1(ok[5] - ok[4])} × dubina ${mm1(ok[3] - ok[2])} mm · ploča: ${S.g.ploce.filter(x => !(x.src && x.src.bezKroja)).length}${(n => n ? ` · nogica: ${n}` : "")(NOG.filter(o => S.g.ploce.includes(o.x)).length)}`;
         okl.forEach(b => b.classList.toggle("aktivan", S.okolina === b.dataset.v)); fr.classList.toggle("aktivan", S.frontovi); me.classList.toggle("aktivan", S.mere);
     }
     const omot = elem("div", { class: "p3 " + klasa },
