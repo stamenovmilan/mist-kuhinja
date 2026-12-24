@@ -1156,3 +1156,10 @@ body.tamno .crtez-jedan marker path { stroke: #FF7F74; }
 .obloga-ut .red b { flex: 1; }
 .obloga-ut-red { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; margin-top: 6px; }
 .obloga-ut-red .polje { margin: 0; }
+
+/* ➕ ručno dodata ploča u krojnoj listi */
+.dodaj-plocu { width: 100%; }
+.kroj-red.dodata > div:first-child b { color: var(--zeleno); }
+.kroj-dodata-dugmad { gap: 8px; flex-wrap: wrap; }
+.unos-ploce { display: flex; flex-direction: column; gap: 10px; }
+.unos-dugmad { gap: 8px; flex-wrap: wrap; justify-content: space-between; }

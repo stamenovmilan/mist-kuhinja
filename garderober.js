@@ -5,7 +5,7 @@ import { KANTOVI, kantStrane, materijaliIKantovi, krojnaLista, zakosi, merePloce
 import { napraviOblogu, NAZIV_OZ } from "./obloga.js";
 import { podeleVanZona } from "./plan.js";
 import { spoji, najblize } from "./merenje.js";
-import { OTPAD, zavrsiObracun, KONSTR, kutijaFioke, visinaStraniceFioke } from "./obracun.js";
+import { OTPAD, zavrsiObracun, saDodatim, dodajDodatePloce, KONSTR, kutijaFioke, visinaStraniceFioke } from "./obracun.js";
 
 export const G = {
     D: 1.8, LES: 0.3,
@@ -392,7 +392,8 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
     for (const x of o.dodatniOkov || []) { if (!x || !x.artikal || !(Number(x.kol) > 0)) continue; const r = okov.get(x.artikal) || { kol: 0, jed: x.jed || "kom" }; r.kol += Number(x.kol); r.rucno = true; okov.set(x.artikal, r); }
     for (const [art, r] of okov) { const c = cene[art]; if (c == null) { nemaCene.push(art); continue; } if (r.kol > 0) st.push({ grupa: "Okov", naziv: (o.naziviArtikala || {})[art] || art, artikal: art, kol: r2(r.kol), jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!r.rucno }); }
-    if (o.tableZa && !o.table) try { o = { ...o, table: o.tableZa(krojnaLista(model), Object.values(mat).filter(x => x && x.s), {}, { podela: o.podela, uracunaj: !!o.uracunajVelike }) }; } catch (e) { console.error(e); }
+    dodajDodatePloce(st, o);
+    if (o.tableZa && !o.table) try { o = { ...o, table: o.tableZa(saDodatim(krojnaLista(model), o, o.imeDezena), Object.values(mat).filter(x => x && x.s), {}, { podela: o.podela, uracunaj: !!o.uracunajVelike }) }; } catch (e) { console.error(e); }
     const { materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, uv, fin } = zavrsiObracun(st, o);
     const napomeneIzrade = plan.zidovi.flatMap(z => kliznaZida(z).map(k => `Klizna vrata (${z.naziv}${k.prvi != null ? `, korpus ${k.prvi + 1}${k.poslednji > k.prvi ? "–" + (k.poslednji + 1) : ""}` : ""}): ${k.n} krila po ${Math.round(k.krilo * 10)} mm (preklop ${Math.round(k.preklop * 10)} mm), ispuna ${Math.round(k.sirina * 10)} × ${Math.round(k.visina * 10)} mm.` + (k.upozorenje ? ` ⚠ ${k.upozorenje}` : "")));
     if (plan.mesano) napomeneIzrade.push(`Mešana vrata: korpusi sa kliznim vratima su ${G.kliznoPlice * 10} mm plići (dubina ${Math.round((plan.Dub - G.kliznoPlice) * 10)} mm), da bi klizna krila i obična vrata bila u istoj ravni.`);

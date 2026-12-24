@@ -1,7 +1,7 @@
 // Projekat „Iz SketchUp-a / CSV“: kuhinja nacrtana ručno u SketchUp-u ili krojna lista iz OpenCutList-a (CSV).
 // Delovi → ploče (m² po materijalu, sa otpadom), kant (m po kant traci), okov po pravilima prepoznavanja (kao obračun naplate).
 // delovi: [{ naziv, element, kol, duzina, sirina, debljina (cm), materijal, kant: { d1, d2, s1, s2 } }]
-import { OTPAD, zavrsiObracun, pushKlizaci, BARSKI, sloziRadnu, opisSlozeneRadne } from "./obracun.js";
+import { OTPAD, zavrsiObracun, saDodatim, dodajDodatePloce, cenaTrake, pushKlizaci, BARSKI, sloziRadnu, opisSlozeneRadne } from "./obracun.js";
 
 // ---------- Pravila prepoznavanja okova po nazivu dela (⚙ Podešavanja → Pravila okova) ----------
 export const PRAVILA_OSNOVNA = {
@@ -159,7 +159,7 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     const kant = new Map();
     for (const d of delovi) for (const [k, v] of Object.entries(jeSpojen(d) ? kantSpojenog(d) : d.kant || {})) if (v) { const kk = v + "\u0001" + ((dezenZa(d.materijal || "") || {}).s || ""); kant.set(kk, (kant.get(kk) || 0) + (k[0] === "d" ? d.duzina : d.sirina) * d.kol / 100); }   // traka po ploči na kojoj je (kao Wintable)
     const KN = o.kant || {};
-    for (const [kk, m] of kant) { const [ime, sfP] = kk.split("\u0001"), dzP = sfP ? { s: sfP } : null, n = norm(ime), cena = /pvc/.test(n) ? (KN.pvc || 100) : /2\/42|42/.test(n) ? (KN.abs242 || 400) : /\b1\s*[\/x]\s*22\b/.test(n) ? (KN.abs122 || 150) : (KN.abs || 200); dodaj("Kant", ime, m, "m", cena, undefined, dzP ? { sifra: dzP.s } : undefined); }
+    for (const [kk, m] of kant) { const [ime, sfP] = kk.split("\u0001"), dzP = sfP ? { s: sfP } : null, n = norm(ime), cena = cenaTrake(n, KN); dodaj("Kant", ime, m, "m", cena, undefined, dzP ? { sifra: dzP.s } : undefined); }
     // okov po pravilima + ručne izmene i dodatni artikli (🔩 Okov)
     const okov = new Map(okovIzDelova(delovi, o.pravilaOkova, o.pravilaSifre).map(x => [x.artikal, { ...x }]));
     // opcije projekta (⚙ Opcije): push umesto ručica, LED, aspirator, sudopera, pop-up šuko – pre ručnih izmena okova
@@ -177,7 +177,8 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
     for (const x of o.dodatniOkov || []) { if (!x || !x.artikal || !(Number(x.kol) > 0)) continue; const r = okov.get(x.artikal) || { artikal: x.artikal, kol: 0, jed: x.jed || "kom" }; r.kol += Number(x.kol); r.rucno = true; okov.set(x.artikal, r); }
     for (const [art, r] of okov) { const c = cene[art] ?? (/^Amortizer \d+N$/.test(art) ? cene["Amortizer"] : undefined); if (c == null) { nemaCene.push(art); continue; } if (r.kol > 0) st.push({ grupa: "Okov", naziv: (o.naziviArtikala || {})[art] || art, artikal: art, kol: r.kol, jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!r.rucno }); }
-    if (o.tableZa && !o.table) try { o = { ...o, table: o.tableZa(krojnaSpoljnog(delovi), [], {}, { podela: o.podela, uracunaj: !!o.uracunajVelike }) }; } catch (e) { console.error(e); }
+    dodajDodatePloce(st, o);
+    if (o.tableZa && !o.table) try { o = { ...o, table: o.tableZa(saDodatim(krojnaSpoljnog(delovi), o, o.imeDezena), [], {}, { podela: o.podela, uracunaj: !!o.uracunajVelike }) }; } catch (e) { console.error(e); }
     const { materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, uv, fin } = zavrsiObracun(st, o);
     const sp = spojeniPregled(delovi), napomeneIzrade = sp.komada ? [`Spojeni delovi 36 mm: ${sp.komada} kom (svaki od 2 iverice po 18 mm – u krojnoj listi duplo). Kant ABS 2/42 u dezenu iverice: ${String(sp.kantM).replace(".", ",")} m.`, ...delovi.filter(donjaPloca).map(d => `Donja ploča spoja u drugom dezenu: ${d.naziv} ${Math.round(d.duzina * 10)}×${Math.round(d.sirina * 10)} mm, ${d.kol} kom – gornja ${d.materijal}, donja ${donjaPloca(d)} (bez kanta).`)] : [];
     const dm = cm => cm ? String(Math.round(cm * 10)) : "?";

@@ -324,7 +324,8 @@ export function obracunaj(plan, mat, cene, o = {}) {
     if ((plan.opcije || {}).popupSuko) dodaj("Okov", "Pop-up šuko utičnica u radnoj ploči", 1, "kom", cene["Pop up šuko utičnica"] || 0);
     if (donjaDuz > 0) dodaj("Okov", "Al diht lajsna za radnu ploču 4 m", Math.ceil(donjaDuz / 400), "kom", cene["Ugaona lajsna za radnu ploču 4m"] || 0);
 
-    if (o.tableZa && o.krojnaKuhinje && !o.table) try { o = { ...o, table: o.tableZa(o.krojnaKuhinje(plan, mat), [...Object.values(mat), ...Object.values(mat.dz || {})].filter(x => x && x.s), {}, { podela: o.podela, uracunaj: !!o.uracunajVelike }) }; } catch (e) { console.error(e); }
+    dodajDodatePloce(st, o);
+    if (o.tableZa && o.krojnaKuhinje && !o.table) try { o = { ...o, table: o.tableZa(saDodatim(o.krojnaKuhinje(plan, mat), o, o.imeDezena), [...Object.values(mat), ...Object.values(mat.dz || {})].filter(x => x && x.s), {}, { podela: o.podela, uracunaj: !!o.uracunajVelike }) }; } catch (e) { console.error(e); }
     const { materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, uv, fin } = zavrsiObracun(st, o);
     // Uređaji: samo napomena sa merama (ne ulaze u cenu)
     const ima = f => plan.elementi.some(f);
@@ -370,6 +371,33 @@ export function obracunaj(plan, mat, cene, o = {}) {
         materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, ukupnoEur: kurs ? ukupno / kurs : null, uvecanje: uv * 100, fin,
         raspon: [Math.round(ukupno * 0.95 / 1000) * 1000, Math.round(ukupno * 1.15 / 1000) * 1000]
     };
+}
+
+// ---------- ➕ Ručno dodate ploče (krojna lista → „Dodaj ploču“, traženo 24.12.): ulaze u krojnu listu i u cenu (ploča i traka), isto za sve vrste projekata ----------
+// ceneOpcije.dodatePloce: [{ id, naziv, dz: dezen, duzina, sirina (cm, dužina je u pravcu goda), kom, kant: { d1, d2, s1, s2 }, napomena }]
+export const cenaTrake = (ime, KN = {}) => { const n = String(ime || "").toLowerCase(); return /pvc/.test(n) ? (KN.pvc || 100) : /42/.test(n) ? (KN.abs242 || 400) : /\b1\s*[\/x]\s*22\b/.test(n) ? (KN.abs122 || 150) : (KN.abs || 200); };
+// redovi krojne liste; isti dezen i debljina koji su već u projektu idu na istu tablu
+export function redoviDodatih(ploce, lista = [], imeDezena = d => d.n) {
+    return (ploce || []).filter(x => x && x.dz && x.duzina > 0 && x.sirina > 0 && x.kom > 0).map(x => {
+        const d = x.dz, deb = (Number(d.d) || 18) / 10, ime = `${d.s} ${imeDezena(d)}`, mog = (lista || []).filter(r => !r.radna && !/radna plo/i.test(r.materijal || "") && Math.abs((Number(r.debljina) || 1.8) - deb) < 0.1);
+        const ist = mog.find(r => r.materijal === ime) || mog.find(r => String(r.materijal || "").startsWith(d.s + " "));
+        return { element: "Dodato ručno", naziv: x.naziv || "Dodata ploča", kratko: x.naziv || "Dodata ploča", sifra: d.s, nazivMat: imeDezena(d), materijal: ist ? ist.materijal : ime, kom: x.kom, kol: x.kom, duzina: x.duzina, sirina: x.sirina, debljina: deb,
+            kant: Object.fromEntries(Object.entries(x.kant || {}).filter(([, v]) => v)), grain: ["D", "K", "T"].includes(d.v) ? 1 : 0, dodata: x.id, ...(x.napomena ? { napomena: x.napomena } : {}) };
+    });
+}
+export const saDodatim = (lista, o = {}, imeDezena) => (o.dodatePloce || []).length ? [...(lista || []), ...redoviDodatih(o.dodatePloce, lista, imeDezena)] : lista;
+// stavke cene: m² po dezenu (sa otpadom, pa se kao i ostale preračunaju po tablama) i metri po traci
+export function dodajDodatePloce(st, o = {}) {
+    const rucne = o.ceneRucne || {}, cenaIz = (naziv, c) => rucne[naziv] != null && rucne[naziv] !== "" && Number(rucne[naziv]) >= 0 ? Number(rucne[naziv]) : c, r2 = v => Math.round(v * 100) / 100;
+    const ploce = new Map(), trake = new Map();
+    for (const x of redoviDodatih(o.dodatePloce)) {
+        const d = o.dodatePloce.find(q => q.id === x.dodata).dz, k = d.s + "|" + d.n, z = ploce.get(k) || { d, m2: 0 };
+        z.m2 += x.duzina * x.sirina * x.kom / 10000; ploce.set(k, z);
+        for (const [s, ime] of Object.entries(x.kant)) { const kt = ime + "|" + d.s, t = trake.get(kt) || { ime, s: d.s, m: 0 }; t.m += (s[0] === "d" ? x.duzina : x.sirina) * x.kom / 100; trake.set(kt, t); }
+    }
+    for (const { d, m2 } of ploce.values()) { const kol = m2 * (1 + OTPAD), c = cenaIz(d.n, d.j === "tabla" && d.tabla ? d.c / (d.tabla[0] * d.tabla[1] / 1e6) : d.c) || 0; st.push({ grupa: "Ploče", naziv: `Dodate ploče: ${d.n}`, kol: r2(kol), jed: "m²", cena: c, iznos: kol * c, sifra: d.s }); }
+    for (const t of trake.values()) { const c = cenaIz(t.ime, cenaTrake(t.ime, o.kant)), ima = st.find(s => s.grupa === "Kant" && s.naziv === t.ime && s.sifra === t.s && s.cena === c);
+        if (ima) { ima.kol = r2(ima.kol + t.m); ima.iznos += t.m * c; } else st.push({ grupa: "Kant", naziv: t.ime, kol: r2(t.m), jed: "m", cena: c, iznos: t.m * c, sifra: t.s }); }
 }
 
 // Kraj obračuna (isti za kuhinju i spoljni projekat) – po principu obračuna naplate:

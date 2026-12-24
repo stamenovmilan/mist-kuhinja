@@ -128,4 +128,4 @@ export function opisTable(t) {
 // upozorenje za delove veće od table (posle krajcovanja)
 export const opisNeStaje = t => t.nemaMesta ? `⛔ GREŠKA: ne staje na tablu ${Math.round(t.tabla[0] * 10)} × ${Math.round(t.tabla[1] * 10)} (uz krajcovanje ${Math.round(OKRAJAK * 10)} mm): ${[...new Set(t.neStaje)].join(", ")} – ${t.nemaMesta} kom. ${t.uracunato ? "U CENI JE (kao podeljen na dva), ali mora da se izmeni pre slanja krojne liste." : "NIJE u obračunu ploča dok se mera ne izmeni."}` : "";
 // da li deo (cm) staje na tablu (cm) posle krajcovanja (veći od table u jednom pravcu se okreće, kao u krojnoj listi)
-export const stajeNaTablu = (a, b, tabla) => { const D = tabla[0] - 2 * OKRAJAK + 0.001, S = tabla[1] - 2 * OKRAJAK + 0.001; return a <= D && b <= S || b <= D && a <= S; };
+export const stajeNaTablu = (a, b, tabla, bezOkretanja = false) => { const D = tabla[0] - 2 * OKRAJAK + 0.001, S = tabla[1] - 2 * OKRAJAK + 0.001; return a <= D && b <= S || !bezOkretanja && b <= D && a <= S; };
