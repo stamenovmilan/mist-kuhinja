@@ -195,7 +195,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             const x = X(e.x), w = e.sirina * S;
             if (e.vertFioka) { crtajVF(X, e); continue; }
             if (e.kolona) s.el("rect", { x: X(e.x), y: y(STANDARD.nogice + e.visina + 1.8), width: e.sirina * S, height: 1.8 * S, fill: fK, stroke: B.linija, "stroke-width": .8 });   // deko lajsna na vrhu stuba
-            if (e.tip === "PLAKAR" && e.vrataPoVisini) s.el("rect", { x: X(e.x), y: y(STANDARD.nogice + e.visina + 18.8), width: e.sirina * S, height: 1.8 * S, fill: fK, stroke: B.linija, "stroke-width": .8 });   // lajsna iznad frižidera
+            if (e.tip === "PLAKAR" && e.vrataPoVisini) s.el("rect", { x: X(e.x), y: y(STANDARD.nogice + e.visina + 1.8), width: e.sirina * S, height: 1.8 * S, fill: fK, stroke: B.linija, "stroke-width": .8 });   // lajsna iznad frižidera
             if (e.deko) {                                              // bočna deko maska: od poda do ispod radne ploče, dezen fronta
                 const vD = e.visoki || e.celaMaska ? e.visina + STANDARD.nogice : RADNA_VIS;          // visoka maska: do vrha visokog korpusa
                 s.el("rect", { x, y: y(vD), width: Math.max(2, w), height: vD * S, fill: fE(e, opts.deko || front, fK), stroke: B.linija, "stroke-width": 1 });
@@ -575,8 +575,8 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
                 else frizideri.push({ x0: e.x + m, x1: e.x + m + fs, y0: 0, y1: fd, z1: fv });
             }
         }
-        for (const e of z.donjiRed.filter(x => x.tip === "PLAKAR" && (x.vrataPoVisini || x.kolona))) {     // ugradni frižider: lajsna između maski, 188 mm iznad korpusa; stub: lajsna na vrhu
-            const top = STANDARD.nogice + e.visina + (e.kolona ? 1.8 : 18.8), yf = DEKO_MASKA_DUB + (e.vrataPoVisini ? TFz(z) : 0), la = { e: { maskaPloca: true, lajsna: true, donji: true }, z0: top - 1.8, z1: top, gore: true };
+        for (const e of z.donjiRed.filter(x => x.tip === "PLAKAR" && (x.vrataPoVisini || x.kolona))) {     // ugradni frižider: lajsna između maski, na korpusu; stub: lajsna na vrhu
+            const top = STANDARD.nogice + e.visina + 1.8, yf = DEKO_MASKA_DUB + (e.vrataPoVisini ? TFz(z) : 0), la = { e: { maskaPloca: true, lajsna: true, donji: true }, z0: top - 1.8, z1: top, gore: true };
             if (uloga(z) === "levo") { const y1 = z.duzina - e.x; kutije.push({ ...la, x0: yf - 10, x1: yf, y0: y1 - e.sirina, y1, frontX: true }); }
             else if (uloga(z) === "desno") kutije.push({ ...la, x0: Bd - yf, x1: Bd - yf + 10, y0: e.x, y1: e.x + e.sirina, frontXm: true });
             else kutije.push({ ...la, x0: e.x, x1: e.x + e.sirina, y0: yf - 10, y1: yf });

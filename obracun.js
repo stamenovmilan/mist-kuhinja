@@ -8,7 +8,7 @@ import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 import { mestaRasponki, RASPONKA_LEDJA } from "./usek.js";
 import { merilaObloge, NAZIV_OZ } from "./obloga.js";
 import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, primeniLed, postaviNajRadnu, BEZ_CENE, golaUOkov, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
-import { STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, radnaDoZida, vfMere, plociceIzaZida } from "./plan.js";
+import { FRIZ_KRACE, STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, radnaDoZida, vfMere, plociceIzaZida } from "./plan.js";
 
 import { HVAT, mereGole, kutijaGole, aluBoja, spustFronta, visinaVrata, razmaciFioka, gornjeLajsne, sirinaKomada, ispodDna, geroZid, GEROVANJE } from "./hvat.js";
 
@@ -88,7 +88,15 @@ export function visineFrontovaFioka(e) {                        // cm, odozgo na
 }
 // niša rerne od vrha korpusa: 595 mm, a kad gola lajsna prelazi iznad rerne još i visina lajsne
 export const nisaRerneE = e => (e.nisaRerne || NISA_RERNE) + (e.nadRernom || 0);
-function delovi(e) { const r = osnovniDelovi(e); return e.ledjaVrsta && imaLedja(e) ? saLedjima(r, e) : r; }
+function delovi(e) { const r = osnovniDelovi(e), q = e.ledjaVrsta && imaLedja(e) ? saLedjima(r, e) : r; return iznadNise(e) ? kraceIznadFrizidera(q, e) : q; }
+// ugradni frižider: pregrada, police i leđa iznad niše su od pozadi kraći 50 mm, da vazduh ide uz zid (korisnik 25.12.)
+export const iznadNise = e => !!e && e.tip === "PLAKAR" && !!e.vrataPoVisini && !e.otvoren && !!e.shelfCount && !!e.nisaFrizV && e.visina - e.nisaFrizV - 2 * 1.8 >= 10;
+function kraceIznadFrizidera(r, e) {
+    const m = KONSTR.lesonitManji, doN = 1.8 + e.nisaFrizV;
+    r.korpus = r.korpus.map(q => /^polica/.test(q[0]) ? [q[0], q[1], q[2] - FRIZ_KRACE, q[3]] : q);
+    if (r.ledja.some(q => /^leđa/.test(q[0]))) r.ledja = [["leđa", e.sirina - 2 * m, doN + 0.9 - m, 1], ["leđa iznad frižidera", e.sirina - 2 * 1.8 - 0.2, e.visina - doN - m, 1], ...r.ledja.filter(q => !/^leđa/.test(q[0]))];
+    return r;
+}
 // korpus kome se leđa biraju (kružni meni „Leđa“, 25.12.)
 export const imaLedja = e => !!e && !e.deko && !e.masina && !e.maska && !(e.prazno && !e.stub) && !e.vertFioka && !e.bojler && !e.otvoren && e.tip !== "NISE" && ["DONJI", "GORNJI", "PLAKAR"].includes(e.tip);
 function saLedjima(r, e) {
@@ -289,7 +297,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     // Samostojeći frižider: samo dve deko maske sa strana (bez W908 stranica) i deko lajsna preko vrha
     const vrhK = vrhKuhinje();
     (plan.praznine || []).filter(p => p.frizRam).forEach(p => {
-        const dekoStr = [[DEKO_MASKA_DUB, vrhK + 1.8, 2], [DEKO_MASKA_DUB, p.sirina - 2 * 1.8, 1]];   // + vodoravna maska između frižidera i korpusa iznad
+        const dekoStr = [[DEKO_MASKA_DUB, vrhK + 1.8, 2], [DEKO_MASKA_DUB - FRIZ_KRACE, p.sirina - 2 * 1.8, 1]];   // + vodoravna maska između frižidera i korpusa iznad
         dekoM2 += m2f(dekoStr); dekoKant += obimFrontova(dekoStr);
     });
     // Obloga zida (nema pločica): iverica 18 mm od radne ploče do dna gornjih, duž radne ploče; kant PVC u dezenu na gornjoj ivici i krajevima

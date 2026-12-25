@@ -284,7 +284,7 @@ export function napraviPlan(o) {
     // Visoki elementi i frižider na slobodne krajeve (kod L: levo na zidu A, desno na zidu B)
     const kraj = U ? zidC : L ? zidB : zidA, zidK = k => zidovi.find(z => z.kljuc === k);
     const naKraj = (zk, strana, podStrana, el, podZid) => { const z = (zk && zidK(zk)) || podZid, s = strana || podStrana; if (s === "levo") z.levo.unshift(el); else z.desno.push(el); };   // izabran zid i kraj zida (iz mera)
-    if (o.frizider === "ugradni") naKraj(o.frizZid, o.frizKraj, "desno", element({ naziv: `Visokar za frižider ${sirinaFrizVisokara()}`, vrsta: "Visokar za ugradni frižider", tip: "PLAKAR", sirina: sirinaFrizVisokara(), nisaFrizV: nisaCm("frizider", "v", 178), visina: Math.round((vVis - IZNAD_FRIZIDERA) * 10) / 10, frontCount: o.frizVrata === 1 ? 1 : 2, vrataPoVisini: true, shelfCount: 1 }), kraj);   // maske i lajsna 188 mm iznad korpusa, do linije gornjih
+    if (o.frizider === "ugradni") naKraj(o.frizZid, o.frizKraj, "desno", element({ naziv: `Visokar za frižider ${sirinaFrizVisokara()}`, vrsta: "Visokar za ugradni frižider", tip: "PLAKAR", sirina: sirinaFrizVisokara(), nisaFrizV: nisaCm("frizider", "v", 178), visina: vVis, frontCount: o.frizVrata === 1 ? 1 : 2, vrataPoVisini: true, shelfCount: 1 }), kraj);   // do linije gornjih, iznad je deko lajsna
     else if (o.frizider === "samostojeci") naKraj(o.frizZid, o.frizKraj, "desno", mestoZaFrizider(o), kraj);
     // Stub (od poda do plafona): ugradna rerna u stubu i/ili ugradna mikrotalasna; ostava (visokar) može pored njega
     const rernaUStubu = o.rerna === "stub" || o.rerna === "visokar", mikroUStubu = o.mikrotalasna === "ugradna" || (o.rerna === "visokar" && o.mikrotalasna == null);
@@ -441,7 +441,8 @@ function saStubovima(elementi, st, z) {
 // Ide na slobodne krajeve donjeg reda (kraj kuhinje koji nije ugao) i na stranu korpusa do niše za samostojeći frižider.
 export const DEKO = 1.8;
 export let DEKO_MASKA_DUB = 60;     // cm: dubina svake bočne deko maske (donje, visoke, ram frižidera) – pravilo korisnika 12.12.: uvek 600 mm, kao radna ploča
-export const IZNAD_FRIZIDERA = 18.8;   // cm: maske ugradnog frižidera idu 188 mm iznad korpusa, između njih na vrhu deko lajsna
+export const IZNAD_FRIZIDERA = 1.8;   // cm: korpus ugradnog frižidera ide do linije visećih, na njemu između maski deko lajsna (korisnik 25.12.; ranije 188 mm prazno)
+export const FRIZ_KRACE = 5;   // cm: sve iznad frižidera je od pozadi kraće 50 mm, za vazduh (korisnik 25.12.: „to uvek“)
 export const DEKO_LAJSNA_DEB = 1.8; export let DEKO_LAJSNA_SIR = 10, DEKO_LAJSNA_KOMAD = 270;   // položena deko lajsna na gornjim korpusima: 18 × 100 mm, komadi do 2700 mm
 // ===== Stub: grupa korpusa od poda do plafona (pravilo korisnika, 03.12.) =====
 // Dole korpus do visine radne ploče (fiokar, dve duboke fioke), iznad korpus sa nišama za ugradnu rernu (595 mm) i/ili
@@ -708,7 +709,7 @@ function zakosiGornje(z, o, boks) {
     if (sp.length) z.porukeKosine.push(`${z.naziv}: ispod niskog dela kosine nema visećih (${sp.map(([p, q]) => `${Math.round(p * 10)}–${Math.round(q * 10)} mm od levog ugla`).join(", ")}), jer bi niža strana bila manja od ${KOSI_MIN * 10} mm.`);
     // donji i visoki se ne seku: samo upozorenje koliko fali
     for (const e of z.donjiRed) { const k = linijaKosine(l, e.x, e.x + e.sirina, false); if (!k || (e.prazno && !e.frizRam && !e.sporet && !e.maska)) continue;
-        const vrh = e.frizRam ? vrhKuhinje() + DEKO_LAJSNA_DEB : e.tip === "PLAKAR" || e.visoki || e.kolona ? STANDARD.nogice + e.visina + (e.vrataPoVisini ? 18.8 : DEKO_LAJSNA_DEB) : STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina, f = vrh - Math.min(k(e.x), k(e.x + e.sirina));
+        const vrh = e.frizRam ? vrhKuhinje() + DEKO_LAJSNA_DEB : e.tip === "PLAKAR" || e.visoki || e.kolona ? STANDARD.nogice + e.visina + DEKO_LAJSNA_DEB : STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina, f = vrh - Math.min(k(e.x), k(e.x + e.sirina));
         if (f > 0.05) { e.kosinaSmeta = true; if (!e.deko) z.porukeKosine.push(`${z.naziv}: ${e.naziv} ne staje pod kosinu – fali ${Math.ceil(f * 10)} mm visine.`); } }
 }
 function zoneGornjih(z, o) {
@@ -1045,7 +1046,7 @@ function spojeniBoksevi(z, o) {
         g.x = Math.round(kraj * 10) / 10; g.sirina = w; g.naziv = String(g.naziv || "Boks").replace(/\d+(\.\d+)?/, String(w)); }
 }
 // Samostojeći frižider: mere frižidera (od korisnika ili po šifri uređaja); niša = širina frižidera + 1 cm sa svake strane
-export const FRIZIDER = { sirina: 60, visina: 186, dubina: 65, razmakGore: 3, vazduh: 1, korpusIznadDubina: 56 };   // korpus iznad: širina frižidera + 10 mm, dubina 560 + front
+export const FRIZIDER = { sirina: 60, visina: 186, dubina: 65, razmakGore: 3, vazduh: 1, korpusIznadDubina: 51 };   // korpus iznad: širina frižidera + 10 mm, dubina 510 + front (560 − 50 od pozadi, za vazduh)
 export const vrhKuhinje = () => STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak + STANDARD.gornjiVisina + (STANDARD.boksevi ? MASKA_BOKSA + STANDARD.boksVisina : 0);   // gornja linija (vrh gornjih, ili vrh bokseva kad ih ima)
 // Obloga zida (iverica 18 mm, kad nema pločica): od radne ploče do dna gornjih, duž radne ploče; ne ide iza stuba, visokih i frižidera, ni preko prozora
 export const OBLOGA_DEB = 1.8, OBLOGA_KOMAD = 280;
@@ -1078,7 +1079,7 @@ function korpusIznadFrizidera(e) {
     if (h < 15) return null;
     const ram = e.frizRam ? DEKO : 0, sir = Math.round((e.sirina - 2 * ram) * 10) / 10;      // korpus iznad je između deko maski: širina frižidera + 10 mm
     return element({ naziv: `Gornji iznad frižidera ${sir}`, vrsta: "Gornji iznad frižidera", tip: "GORNJI", sirina: sir, visina: h,
-        dubina: e.frizRam ? FRIZIDER.korpusIznadDubina : Math.min(60, Math.round(e.frizDubina || FRIZIDER.dubina)), frontCount: sir >= 60 ? 2 : 1, shelfCount: 0, zOd: od, iznadFrizidera: true, maskaIspod: ispod || 0, x: e.x + ram });
+        dubina: e.frizRam ? FRIZIDER.korpusIznadDubina : Math.min(60, Math.round(e.frizDubina || FRIZIDER.dubina)) - FRIZ_KRACE, frontCount: sir >= 60 ? 2 : 1, shelfCount: 0, zOd: od, iznadFrizidera: true, maskaIspod: ispod || 0, x: e.x + ram });
 }
 // Gornji red iznad donjih (osim iznad visokara i frižidera); iznad ploče aspirator; u uglu gornji slepi element
 function napraviGornji(z, o) {
@@ -1386,7 +1387,7 @@ export function uskladiZid(red, raspolozivo, izuzmi = null) {
 // Ručni raspored: { zidovi: [{ kljuc, naziv, duzina, pocetak, pocetakGornji, donjiRed: [...] }] } – širine menja korisnik.
 export function planIzRasporeda(raspored, o) {
     postaviMere(o);
-    const zidovi = raspored.zidovi.map((z, zi) => ({ ...z, donjiRed: z.donjiRed.map(e => e.kolona || (e.tip === "PLAKAR" && (e.rerna || e.mikrotalasna)) ? (s => e.sirinaRucnaStub ? Object.assign(s, { sirina: e.sirinaRucnaStub }) : s)(Object.assign(stubElement(visinaVisokara(o), e.rerna, e.mikrotalasna, 60, e), e._moj ? { _moj: e._moj } : {})) : ({ ...e, ...(e.rerna && e.tip === "DONJI" ? { nisaRerne: nisaCm("rerna", "v", NISA_RERNE) } : {}), ...(e.tip === "DONJI" && !e.prazno ? { visina: e.visinaRucna || STANDARD.donjiVisina, dubina: e.dubinaRucna || (e.rerna ? DUBINA_UREDJAJA : STANDARD.donjiDubina) } : e.tip === "PLAKAR" ? { visina: e.visinaRucna && !e.vrataPoVisini ? Math.min(e.visinaRucna, visinaVisokara(o)) : Math.round((visinaVisokara(o) - (e.vrataPoVisini ? IZNAD_FRIZIDERA : 0)) * 10) / 10 } : {}),
+    const zidovi = raspored.zidovi.map((z, zi) => ({ ...z, donjiRed: z.donjiRed.map(e => e.kolona || (e.tip === "PLAKAR" && (e.rerna || e.mikrotalasna)) ? (s => e.sirinaRucnaStub ? Object.assign(s, { sirina: e.sirinaRucnaStub }) : s)(Object.assign(stubElement(visinaVisokara(o), e.rerna, e.mikrotalasna, 60, e), e._moj ? { _moj: e._moj } : {})) : ({ ...e, ...(e.rerna && e.tip === "DONJI" ? { nisaRerne: nisaCm("rerna", "v", NISA_RERNE) } : {}), ...(e.tip === "DONJI" && !e.prazno ? { visina: e.visinaRucna || STANDARD.donjiVisina, dubina: e.dubinaRucna || (e.rerna ? DUBINA_UREDJAJA : STANDARD.donjiDubina) } : e.tip === "PLAKAR" ? { visina: e.visinaRucna && !e.vrataPoVisini ? Math.min(e.visinaRucna, visinaVisokara(o)) : visinaVisokara(o) } : {}),
         })) }));
     for (const z of zidovi) z.donjiRed.forEach(e => { if (e.ploca && !e.prazno && !e.plocaStrana) e.plocaMaska = true; });
     for (const z of zidovi) z.donjiRed.forEach(e => { if (e.vrataPoVisini && e.tip === "PLAKAR") e.nisaFrizV = nisaCm("frizider", "v", 178); });   // i stari ručni raspored: vrata i pregrada po niši   // ručni raspored: maska uz ploču ostaje gde je korisnik ostavi (ne slaže se ponovo – 21.12.)
@@ -1415,7 +1416,7 @@ export function planIzRasporeda(raspored, o) {
     }
     for (const z of zidovi) { const imao = z.donjiRed.some(e => e.deko); z.donjiRed = saDekoMaskama(z.donjiRed, z); z.donjiRed.forEach((e, i) => { if (!e.deko) return;
             const v = [z.donjiRed[i - 1], z.donjiRed[i + 1]].filter(q => q && !q.deko && (q.tip === "PLAKAR" || q.visoki)), rucne = v.length && v.every(q => q.visinaRucna) ? Math.max(...v.map(q => q.visina)) : 0;   // maska prati ručno promenjenu visinu visokog elementa
-            e.visina = e.visoki ? (rucne || visinaVisokara(o)) + (e.kolonaMaska ? DEKO_LAJSNA_DEB : 0) : e.celaMaska ? e.visina : STANDARD.donjiVisina; });   // maska cele visine (završna ili ručna) ostaje do vrha
+            e.visina = e.visoki ? (rucne || visinaVisokara(o)) + (e.kolonaMaska || e.frizMaska ? DEKO_LAJSNA_DEB : 0) : e.celaMaska ? e.visina : STANDARD.donjiVisina; });   // maska cele visine (završna ili ručna) ostaje do vrha
         if (!imao || Math.abs(z.donjiRed.reduce((a, e) => a + e.sirina, 0) - korisnoZida(z)) > 0.05) uskladiZid(z.donjiRed, korisnoZida(z)); }   // stari raspored (bez maski ili bez zazora 7 mm): uskladi      // stari ručni raspored bez maski: napravi mesto za njih
     return zavrsi(zidovi, o, true);
 }

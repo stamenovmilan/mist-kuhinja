@@ -45,7 +45,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.49.0";
+const VERZIJA = "2.50.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -9043,7 +9043,7 @@ function mereFrizidera(plan) {
             ["Unutrašnja niša (između stranica)", `${mm(ugr.sirina - 3.6)} široka`],
             ["Vrata (frontovi po visini)", `${ugr.frontCount || 2} kom`],
             ["Deko maske – 2 kom", `${mm(ugr.visina + IZNAD_FRIZIDERA + STANDARD.nogice)} × ${mm(DEKO_MASKA_DUB)} (v × d), 18 mm`],
-            ["Deko lajsna između deko maski", `${mm(IZNAD_FRIZIDERA)} iznad korpusa, ${mm(ugr.sirina)} široka`]);
+            ["Deko lajsna između deko maski", `na vrhu korpusa, ${mm(ugr.sirina)} široka`]);
     }
     return red;
 }
