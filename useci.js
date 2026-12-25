@@ -1,4 +1,5 @@
 // Nacrti stranica sa usecima za gola lajsnu: crtež za CNC (PDF) i DXF (mm, 1:1). Stranica leži: levo zadnja ivica, desno prednja, dole donja.
+import { obrisIzreza } from "./usek.js";
 const NS = "http://www.w3.org/2000/svg", mm = cm => Math.round(cm * 100) / 10, tx = v => String(v).replace(".", ",");
 // iste stranice jednom sa brojem komada; leva i desna su isti komad (okrene se)
 export function stranicePoObliku(model) {
@@ -29,6 +30,7 @@ export function modelIzSkice(p3, g3, kosina, kant = () => ({})) {
 }
 // obris u mm, x od zadnje ivice ka prednjoj, y od donje ivice
 export function obrisStranice(q) {
+    if (q.obris) return q.obris;
     const t = [[0, 0], [q.S, 0]];
     for (const u of q.useci) { t.push([q.S, u.z0], [q.S - u.dub, u.z0], [q.S - u.dub, u.z1]); if (u.z1 < q.V - 0.05) t.push([q.S, u.z1]); }
     if (q.useci[q.useci.length - 1].z1 < q.V - 0.05) t.push([q.S, q.V]);
@@ -86,4 +88,28 @@ export function dxfStranica(lista) {
         o.push("0", "TEXT", "8", "TEKST", "10", String(x0), "20", "-40", "30", "0", "40", "20", "1", ascii(`${q.oznaka} ${q.V}x${q.S} ${q.kom} kom`)); x0 += Math.ceil(q.S) + 250;
     }
     o.push("0", "ENDSEC", "0", "EOF"); return o.join("\r\n") + "\r\n";
+}
+// 📐 Podnice, plafoni, police i radne ploče sa usekom pozadi (stub ili zubić u zidu, 25.12.): pogled odozgo, prednja ivica dole; levo je leva strana gledano spreda
+export function plocePoIzrezu(model) {
+    const m = new Map(), r1 = v => Math.round(v * 10) / 10;
+    for (const el of model.elementi || []) for (const d of el.delovi || []) { if (!(d.izrezi || []).length || !d.box) continue;
+        const b = d.box, S = mm(b[1] - b[0]), V = mm(b[3] - b[2]), useci = d.izrezi.map(q => ({ od: mm(q.x0 - b[0]), do: mm(q.x1 - b[0]), dub: mm(q.dub) })), mt = (model.materijali || {})[d.mat] || {}, k = d.kant || {}, kljuc = JSON.stringify([d.naziv, S, V, useci, d.mat, k]);
+        const q = m.get(kljuc) || { naziv: d.naziv, S, V, izrezi: useci, obris: obrisIzreza([0, S, 0, V], useci.map(q => ({ x0: q.od, x1: q.do, dub: q.dub }))).map(([x, y]) => [r1(x), r1(V - y)]), dezen: mt.sifra ? `${mt.sifra} ${mt.naziv || ""}`.trim() : d.mat, kant: k, kom: 0, el: new Map() };
+        q.kom++; q.el.set(el.naziv, (q.el.get(el.naziv) || 0) + 1); m.set(kljuc, q); }
+    const red = q => (/^podnica|^dno/.test(q.naziv) ? 0 : /^plafon|^vrh/.test(q.naziv) ? 1 : /^radna/.test(q.naziv) ? 2 : 3);
+    return [...m.values()].sort((a, b) => red(a) - red(b)).map((q, i) => ({ ...q, oznaka: "U" + (i + 1) }));
+}
+export function crtezIzreza(q) {
+    const s = document.createElementNS(NS, "svg"), k = 1000 / Math.max(q.S, q.V * 1.4), L = 150, G = 130, W = q.S * k + L + 190, H = q.V * k + G + 150; s.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const C = "#000", el = (t, a, txt) => { const e = document.createElementNS(NS, t); for (const [n, v] of Object.entries(a)) e.setAttribute(n, v); if (txt != null) e.textContent = txt; s.append(e); }, X = x => L + x * k, Y = y => G + (q.V - y) * k;
+    const T = (x, y, t, a = {}) => el("text", { x, y, "font-size": 25, "font-family": "Arial,sans-serif", fill: C, "text-anchor": "middle", ...a }, t), li = (x1, y1, x2, y2, a = {}) => el("line", { x1, y1, x2, y2, stroke: C, "stroke-width": 1.2, ...a }), t1 = v => tx(Math.round(v * 10) / 10);
+    const kH = (a, b, y) => { if (b - a < 0.05) return; li(X(a), y, X(b), y); li(X(a), y - 7, X(a), y + 7); li(X(b), y - 7, X(b), y + 7); T((X(a) + X(b)) / 2, y - 9, t1(b - a), (b - a) * k < 60 ? { "font-size": 19 } : {}); };
+    const kV = (x, a, b, desno) => { li(x, Y(a), x, Y(b)); li(x - 7, Y(a), x + 7, Y(a)); li(x - 7, Y(b), x + 7, Y(b)); const y = (Y(a) + Y(b)) / 2; if (desno) T(x + 10, y + 8, t1(b - a), { "text-anchor": "start" }); else T(x - 12, y, t1(b - a), { transform: `rotate(-90 ${x - 12} ${y})` }); };
+    el("rect", { x: 0, y: 0, width: W, height: H, fill: "#fff" });
+    el("polygon", { points: q.obris.map(([x, y]) => `${X(x)},${Y(y)}`).join(" "), fill: "#fff", stroke: C, "stroke-width": 3 });
+    T(X(q.S / 2), 30, "ZADNJA IVICA (uz zid)", { "font-size": 22 }); T(X(q.S / 2), Y(0) + 32, "PREDNJA IVICA", { "font-weight": 700 });
+    let od = 0; for (const u of q.izrezi) { kH(od, u.od, G - 45); kH(u.od, u.do, G - 45); od = u.do;
+        const sred = X((u.od + u.do) / 2); li(sred, Y(q.V), sred, Y(q.V - u.dub), { "stroke-width": 1 }); T(sred + 8, (Y(q.V) + Y(q.V - u.dub)) / 2 + 8, t1(u.dub), { "text-anchor": "start", ...(u.dub * k < 30 ? { "font-size": 19 } : {}) }); T(sred, Y(q.V - u.dub) + 26, "usek", { "font-size": 20 }); }
+    kH(od, q.S, G - 45); kH(0, q.S, Y(0) + 85); kV(X(0) - 45, 0, q.V); const zad = q.izrezi[q.izrezi.length - 1]; if (zad && zad.do >= q.S - 0.05) kV(X(q.S) + 40, 0, q.V - zad.dub, true);
+    return s;
 }

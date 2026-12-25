@@ -3,6 +3,7 @@
 //  • crtajBocno    – bočni presek sa visinama
 //  • crtajPerspektiva(…, "skica")  – perspektiva kao tehnički crtež: svetla pozadina, crvene kote, bez uređaja
 //  • crtajPerspektiva(…, "render") – 3D render: senčenje, uređaji (sudopera, ploča, rerna, aspirator, frižider), pločice, bela pozadina
+import { jeNizak, napraviNiske } from "./nizizid.js";
 import { STANDARD, MONTAZA_GORE, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, maskaDubina, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba, vrstaPlocica, plociceIzaZida, plociceFrizZida, zoneZida, kosineZida, visinaPolica } from "./plan.js";
 const imaOblogu = (plan, opts) => !!(opts && opts.obloga && plan.opcije && plan.opcije.obloga);   // nema pločica: obloga zida od iverice
 import { mestaSarki, brojSarki } from "./pregled3d.js";
@@ -166,6 +167,10 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
         for (let v = RADNA_VRH; v < GORNJI_DNO; v += 10) s.el("line", { x1: X(0), x2: X(z.duzina), y1: y(v), y2: y(v), stroke: B.fuga, "stroke-width": .6 });
         }
         s.el("line", { x1: X(0) - 10, x2: X(z.duzina) + 10, y1: y(0), y2: y(0), stroke: B.linija, "stroke-width": 1.5 });
+        const niz = ((plan.opcije || {}).niski || {})[z.kljuc], HP = Number((plan.opcije || {}).visinaProstora) || 260;   // zid niži od ostalih: gornja ivica, ploča i letvice
+        if (jeNizak(niz, HP)) { s.el("line", { x1: X(0), x2: X(z.duzina), y1: y(niz.visina), y2: y(niz.visina), stroke: "#7b5a32", "stroke-width": 2.5, "stroke-dasharray": "10 5", "pointer-events": "none" });
+            for (const e of napraviNiske({ [z.kljuc]: niz }, [z], HP)) for (const d of e.delovi) { const b = d.box, w = d.rot ? (e.nizak.letvice[0][1] - e.nizak.letvice[0][0]) : b[1] - b[0], xa = d.rot ? d.rot.cx - w / 2 : b[0]; s.el("rect", { x: X(xa), y: y(Math.min(H, b[5])), width: w * S, height: (Math.min(H, b[5]) - b[4]) * S, fill: "#c9a97c", stroke: B.linija, "stroke-width": .5, "pointer-events": "none" }); }
+            natpisi.push([X(z.duzina / 2), y(niz.visina) + 14, `zid do ${mm(niz.visina)}`]); }
         for (const p of ((plan.opcije || {}).prozori || []).filter(p => p && p.zid === z.kljuc && p.sirina > 0)) {     // prozor (iza korpusa)
             const p0 = Number(p.parapet) || 90, p1 = Math.min(H - 5, p0 + (Number(p.visina) || 140));
             s.el("rect", { x: X(p.x), y: y(p1), width: p.sirina * S, height: (p1 - p0) * S, fill: "#dcecf7", stroke: "#5b8db3", "stroke-width": 1.5 });
@@ -180,6 +185,10 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             s.el("rect", { x: X(p.x), y: y(H), width: p.sirina * S, height: H * S, fill: "#d9d4cc", stroke: "#7b7369", "stroke-width": 1.2, "stroke-dasharray": "6 3" });
             for (let c = 10; c < H + p.sirina; c += 18) { const x0 = Math.max(0, c - H), x1 = Math.min(p.sirina, c); if (x1 > x0) s.el("line", { x1: X(p.x + x0), y1: y(c - x0), x2: X(p.x + x1), y2: y(c - x1), stroke: "#b5ada2", "stroke-width": .7 }); }
             natpisi.push([X(p.x + p.sirina / 2), y(H * 0.62), `stub ${mm(p.sirina)}×${mm(p.dubina || 20)}`]);
+        }
+        for (const p of ((plan.opcije || {}).zubovi || []).filter(p => p.zid === z.kljuc)) {   // zubić u zidu: plića strana
+            s.el("rect", { x: X(p.x), y: y(H), width: p.sirina * S, height: H * S, fill: "rgba(120,105,80,.13)" }); s.el("line", { x1: X(p.granica), x2: X(p.granica), y1: y(H), y2: y(0), stroke: "#7b7369", "stroke-width": 1.4, "stroke-dasharray": "7 4" });
+            natpisi.push([X(p.x + p.sirina / 2), y(H * 0.97), `zid plići ${mm(p.dubina)}`]);
         }
         for (const e of z.donjiRed) {
             const x = X(e.x), w = e.sirina * S;
@@ -352,6 +361,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             [[STANDARD.nogice, "#2f7d32"], [RADNA_VRH, "#2f7d32"], ...(imaG ? [[gd, "#1f5fa8"], [gv, "#1f5fa8"]] : []), ...(imaB ? [[gv + 1.8, "#b25a00"], [gv + 1.8 + STANDARD.boksVisina, "#b25a00"]] : [])].forEach(([cm, boja], i) => {
                 s.el("line", { x1: X(0) - 8, x2: X(z.duzina) + 8, y1: y(cm), y2: y(cm), stroke: boja, "stroke-width": 1.6, "stroke-dasharray": "9 4", "pointer-events": "none" });
                 if (i !== 4) s.el("text", { x: X(z.duzina) + 10, y: y(cm) + 4, "font-size": 11, "font-weight": 600, fill: boja }, String(Math.round(cm * 10))); }); }
+        if (opts.naKlik) s.el("rect", { x: X(0), y: y(H), width: z.duzina * S, height: H * S, fill: "transparent", "data-krug": `${z.kljuc}:z` });   // slobodan deo zida: meni zida (desni klik ili dug dodir)
         // klik na korpus: izbor za izmenu širine; izabrani je obeležen
         z.donjiRed.forEach((e, i) => {
             if (e.deko) return;
@@ -1143,6 +1153,12 @@ export function crtajProstor(m, aktivna = null, potvrdjene = new Set()) {
             kotaH(X(o), X(o + w), y(130), q + "Sirina", w);
             if (aktivna === q + "Dubina") s.el("text", { x: X(o + w / 2), y: y(110), "text-anchor": "middle", "font-size": 15, "font-weight": 700, fill: B.kota }, "dubina " + mm(d));
         });
+        if (m.zubDubina > 0 && naZidu(m.zubZid || "A")) {                   // zubić: plića strana zida je tamnija (izlazi ka prostoru)
+            const o = m.zubOd || 0, Lz = z.duzina, des = m.zubDublja === "desno", a = des ? 0 : o, b = des ? o : Lz;
+            if (b > a) s.el("rect", { x: X(a), y: y(H), width: (b - a) * S, height: H * S, fill: "rgba(120,105,80,.22)", stroke: "none", "data-el": "zub" });
+            s.el("line", { x1: X(o), x2: X(o), y1: y(H), y2: y(0), stroke: "#d2322d", "stroke-width": 2, "stroke-dasharray": "7 4", "data-el": "zub" });
+            s.el("text", { x: X((a + b) / 2), y: y(H * .7), "text-anchor": "middle", "font-size": 11, fill: "#5a4630" }, `zubić: ovde je pliće ${mm(m.zubDubina)}`); kotaH(X(0), X(o), y(170), "zubOd", o);
+        }
         // LED dovod iznad pločica
         if (m.led && m.led !== "nema" && m.ledOd != null && naZidu(m.ledZid)) {
             const hh = (m.plocice || 85) + (m.plociceVisina || 60) + 3;

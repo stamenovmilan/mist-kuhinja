@@ -240,7 +240,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
         const H = Math.max(prostor.visina || 260, Z1 + 1);
         for (const z of prostor.zidovi) { const pz = (prostor.prozori || []).filter(p => p && p.zid === z.kljuc && p.sirina > 0).map(p => { const a = Number(p.parapet) || 90; return [p.x, p.x + p.sirina, a, Math.min(H - 5, a + (Number(p.visina) || 140))]; });
             const u = [z.pravac[0], -z.pravac[1], 0], t = q => prostor.zidovi.some(w => w !== z && Math.abs(sk([w.normala[0], -w.normala[1], 0], u) - q) < 0.1);   // slobodan kraj zida: zid se nastavlja (prostorija), u uglu staje
-            zidovi.push({ P: zidT(z), n: [z.normala[0], -z.normala[1], 0], a0: t(1) ? 0 : -SOBA, a1: t(-1) ? z.duzina : z.duzina + SOBA, H, prozori: pz, kljuc: z.kljuc }); }
+            zidovi.push({ P: zidT(z), n: [z.normala[0], -z.normala[1], 0], a0: t(1) ? 0 : -SOBA, a1: t(-1) ? z.duzina : z.duzina + SOBA, H: (prostor.niski || {})[z.kljuc] || H, izb: (prostor.izbocine || []).filter(q => q.zid === z.kljuc), prozori: pz, kljuc: z.kljuc }); }
     } else {                                                                // prostor nije poznat (SketchUp): zid iza elemenata svakog pravca, ako iza njega nema ničega
         const pr = [];
         for (const g of vrhovi) if (imaLice(g)) { const q = pr.find(w => sk(w.f, g.f) > 0.99); if (q) { q.b = Math.min(q.b, g.ok[2]); q.n++; } else pr.push({ f: g.f, u: g.u, b: g.ok[2], n: 1 }); }
@@ -255,6 +255,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
         return { boja: /^#[0-9a-f]{6}$/i.test(b.boja || "") ? b.boja : MAT.zid.boja, ...(/^data:image\//.test(b.slika || "") ? { url: b.slika, vel: [b.cm || 200, (b.cm || 200) * (b.odnos || 1)] } : {}) }; };
     for (const w of zidovi) {
         const t = telo(matZida(w), { senka: false, zid: w }); for (const [a, b, c, d] of oduzmi([w.a0, w.a1, 0, w.H], w.prozori)) kutija(t, w.P, a, b, -12, -0.05, c, d);
+        for (const q of w.izb || []) kutija(t, w.P, q.x, q.x + q.sirina, -0.05, q.dubina, 0, w.H);   // stub i zubić u zidu
         for (const [a, b, c, d] of w.prozori) {                             // prozor: okvir, krila, staklo, daska i dnevno svetlo iza
             if (c < 15) { const v = telo(MAT.okvir, { zid: w, senka: false }); kutija(v, w.P, a, b, -9, -5, c, d); for (const [p, q, r] of [[a - 7, a, d], [b, b + 7, d]]) kutija(v, w.P, p, q, -0.05, 1.5, c, r + 7); kutija(v, w.P, a, b, -0.05, 1.5, d, d + 7); continue; }   // vrata
             const o = telo(MAT.okvir, { zid: w, senka: false }), k = (p, q, r, s) => kutija(o, w.P, p, q, -9, -4, r, s), m = (a + b) / 2;

@@ -824,6 +824,7 @@ function zavrsi(zidovi, o, rucno) {
                 x: s === "L" ? rr(ivica) : rr(ivica - DEKO), zid: z.kljuc, zOd: gornjiDno(), visina: v === "gornjaBoks" && STANDARD.boksevi ? rr(vrhKuhinje() - gornjiDno()) : rr(STANDARD.gornjiVisina + DEKO_LAJSNA_DEB),
                 dubina: STANDARD.gornjiDubina, frontCount: 0, drawerCount: 0, shelfCount: 0, kol: 1 }); } });
         z.gornjiRed.sort((a, b) => a.x - b.x);
+        z.gornjiRed.forEach(g => { const v = !g.deko && (o.ledjaGornjih || {})[z.kljuc + ":" + (g.x0 ?? Math.round(g.x))]; if (v) g.ledjaVrsta = v; });   // leđa visećeg (25.12.)
         z.gornjiRed.forEach(g => { const k = !g.deko && (o.okovGornjih || {})[z.kljuc + ":" + (g.x0 ?? Math.round(g.x))]; if (k) g.okovK = k; });   // ručni okov visećeg (obracun.js, okovKorpusa)
         // vrata gornjih elemenata (izbor korisnika po elementu)
         z.gornjiRed.forEach(g => { const m = (o.gornjiMere || {})[z.kljuc + ":" + (g.x0 ?? Math.round(g.x))];   // ručna visina / dubina jednog gornjeg: dno ostaje u ravni sa ostalima (osnovno pravilo), menja se gornja ivica

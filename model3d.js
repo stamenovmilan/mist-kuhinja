@@ -2,7 +2,9 @@
 // Jedinice: cm. Koordinate ploče su u okviru zida: x duž zida (od levog kraja), y od zida ka prostoriji, z od poda.
 import { STANDARD, BOKS_OD_ZIDA, DEKO_LAJSNA_DEB, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, deloviStuba, NISA_MIKRO, RAZMAK_UGLA, odmakDoMaske, oblogaZida, OBLOGA_DEB, OBLOGA_KOMAD, vrhKuhinje, MASKA_BOKSA, pocetakBokseva, krajBokseva, vfMere, korpusDubinaZida, radnaZida, plociceIzaZida, plociceFrizZida, visinaPolica } from "./plan.js";
 import { napraviOblogu } from "./obloga.js";
+import { napraviNiske } from "./nizizid.js";
 import { napraviSlobodne } from "./slobodan.js";
+import { useciElement, useciPlocu, pomeriOblogu, mestaRasponki } from "./usek.js";
 import { primeniKant } from "./kant.js";
 import { delovi, frontovi, visineFrontovaFioka, klizacFioke, nisaRerneE, COKLA, RASPONKA_UGLA, KONSTR } from "./obracun.js";
 import { komadModela } from "./komad.js";
@@ -14,6 +16,7 @@ export function postaviPravilaModela(p = {}) { const br = (v, d) => (Number.isFi
 const DONJA_FIOKA = 1;     // cm: donja fioka (i fioka ispod rerne) – dno od lesonita 10 mm iznad podnice
 // kantovi (OpenCutList: kant na ivicama dužine 1/2 i širine 1/2)
 export const KANTOVI = { pvc: "PVC 0,5 mm (W908)", abs: "ABS 2 mm (u dezenu)", absRadna: "ABS 2 mm (radna ploča)" };
+const r2z = v => Math.round(v * 100) / 100;
 const svi4 = k => ({ d1: k, d2: k, s1: k, s2: k });
 // Kant samo na vidnim ivicama (pravilo korisnika): strane "+y" napred, "-z"/"+z" dole/gore, "-x"/"+x" bočno.
 // Ivica → d1/d2 (duž dužine) ili s1/s2 (duž širine) po istom pravilu kao krojna lista i SketchUp dodatak.
@@ -146,7 +149,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
             const odmak = e.uStubu ? (e.odmak || 0) : e.tip === "PLAKAR" ? odmakDoMaske(Dub) + (e.vrataPoVisini ? TF : 0) : e.iznadFrizidera && Dub <= 58.5 ? odmakDoMaske(Dub) + TF
                 : (e.rerna || e.umanjen) && e.tip === "DONJI" && Dub < DZ ? DZ - Dub : e.stub && e.tip === "DONJI" ? Math.max(0, DZ - Dub) : e.odZida || 0;   // plitak korpus ispred stuba: front u ravni; boks: 50 mm od zida; boks iznad aspiratora: prostor za crevo iza   // donji za rernu (510 mm): odmaknut od zida, front u ravni
             const z0 = e.uStubu ? NOG + e.z0 : gornji ? (e.zOd ?? GDNO) : NOG, vrh = z0 + H, y0 = LES + odmak, yF = y0 + Dub;
-            const { korpus, ledja } = delovi(e);
+            const { korpus, ledja } = delovi(e), yP = y0 + (/^(puna|rasponke)$/.test(e.ledjaVrsta || "") ? D : 0);   // police stoje ispred punih leđa i rasponki
             // gola: useci u stranicama i mesto za lajsnu; prednja rasponka ide iza lajsne
             const vF = e.drawerCount && !e.frontCount && !(e.rerna && e.tip === "DONJI") ? visineFrontovaFioka(e) : [], useci = useciStranice(e, vF, FUGA), usD = mereGole(e).dub, izaL = e.hvat && e.hvat.top ? usD : 0;
             const rz = razmaciFioka(e, vF.length, FUGA), dnoF = i => vrh - rz.slice(0, i + 1).reduce((s, g) => s + g, 0) - vF.slice(0, i + 1).reduce((s, h) => s + h, 0);   // donja ivica i-tog fronta
@@ -160,10 +163,12 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 else if (/^rasponka \(vertikalna/.test(naziv)) { dodaj(naziv, "korpus", D, W - D, yF - izaL - D, yF - izaL, vrh - RASP, vrh, vidne("-z")); dodaj(naziv, "korpus", D, W - D, y0, y0 + D, vrh - RASP, vrh, vidne("-z")); }
                 else if (/^rasponka dole pozadi/.test(naziv)) dodaj(naziv, "korpus", D, W - D, y0, y0 + D, z0 + D, z0 + D + RASP, vidne("+z"));
                 else if (/^rasponka$/.test(naziv)) { dodaj("rasponka prednja", "korpus", D, W - D, yF - izaL - RASP, yF - izaL, vrh - D, vrh, kn); dodaj("rasponka zadnja", "korpus", D, W - D, y0, y0 + RASP, vrh - D, vrh, kn); }
-                else if (/^polica/.test(naziv)) for (let i = 0; i < n; i++) { const zz = e.vrataPoVisini && e.nisaFrizV && !i && e.nisaFrizV + 2 * D < H ? z0 + D + e.nisaFrizV : z0 + D + ((e.kos ? visinaPolica(e) : H) - 2 * D) * (i + 1) / (n + 1) + ((e.policePomak || [])[i] || 0);   /* ugradni frižider: pregrada tačno na visini niše */ dodaj(naziv, "korpus", D + 0.05, W - D - 0.05, y0, y0 + b, zz, zz + D, kn); }
-                else if (/^gornja podnica/.test(naziv)) { const zz = vrh - nisaRerneE(e) - D; dodaj(naziv, "korpus", D, W - D, y0, y0 + b, zz, zz + D, kn); }
+                else if (/^leđa pune/.test(naziv)) dodaj(naziv, "korpus", D, W - D, y0, y0 + D, z0 + D, z0 + D + b, {});
+                else if (/^rasponka na leđima/.test(naziv)) { const uspr = korpus.some(q => /^rasponka \(vertikalna/.test(q[0])); for (const v of mestaRasponki(H - (kaoGornji || !uspr ? 2 * D : D + RASP), { gore: !uspr })) dodaj(naziv, "korpus", D, W - D, y0, y0 + D, z0 + D + v, z0 + D + v + b, vidne("+z", "-z")); }
+                else if (/^polica/.test(naziv)) for (let i = 0; i < n; i++) { const zz = e.vrataPoVisini && e.nisaFrizV && !i && e.nisaFrizV + 2 * D < H ? z0 + D + e.nisaFrizV : z0 + D + ((e.kos ? visinaPolica(e) : H) - 2 * D) * (i + 1) / (n + 1) + ((e.policePomak || [])[i] || 0);   /* ugradni frižider: pregrada tačno na visini niše */ dodaj(naziv, "korpus", D + 0.05, W - D - 0.05, yP, yP + b, zz, zz + D, kn); }
+                else if (/^gornja podnica/.test(naziv)) { const zz = vrh - nisaRerneE(e) - D; dodaj(naziv, "korpus", D, W - D, yP, yP + b, zz, zz + D, kn); }
                 else if (/^pregrada niše/.test(naziv) && e.tip === "NISE") { let zc = z0 + D; for (const [ima, vis] of e.lista ? e.lista.map(x => [true, x.visina]) : [[e.rerna, NISA], [e.mikrotalasna, e.nisaMikro || NISA_MIKRO]]) if (ima) { zc += vis; dodaj(naziv, "korpus", D, W - D, y0, y0 + b, zc, zc + D, kn); zc += D; } }
-                else if (/^pregrada niše/.test(naziv)) for (let i = 0; i < n; i++) { const zz = vrh - 60 * (i + 1) - D * i; dodaj(naziv, "korpus", D, W - D, y0, y0 + b, zz - D, zz, kn); }
+                else if (/^pregrada niše/.test(naziv)) for (let i = 0; i < n; i++) { const zz = vrh - 60 * (i + 1) - D * i; dodaj(naziv, "korpus", D, W - D, yP, yP + b, zz - D, zz, kn); }
                 else if (/^rasponka ugla/.test(naziv)) { /* crta se u spoju ugla na drugom zidu (razmak 50 mm) */ }
                 else if (/^ploča ugla/.test(naziv)) { /* zamenjena deko maskom gornjeg ugla (na drugom zidu) */ }
                 else if (/^fioka/.test(naziv)) {                                // kutije fioka: složene odozgo, prema visinama frontova
@@ -328,7 +333,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
             const zo = NOG + STANDARD.donjiVisina + STANDARD.radnaDebljina;
             for (const [a, b] of oblogaZida(z, plan.opcije)) {
                 const n = Math.max(1, Math.ceil((b - a) / OBLOGA_KOMAD - 1e-9)), k = (b - a) / n;
-                for (let i = 0; i < n; i++) dod("obloga zida", "obloga", [a + i * k, i === n - 1 ? b : a + (i + 1) * k, 0, OBLOGA_DEB, zo, zo + STANDARD.razmak], { d1: KANTOVI.abs, s1: KANTOVI.abs, s2: KANTOVI.abs });
+                for (let i = 0; i < n; i++) dod("obloga zida", "obloga", [a + i * k, i === n - 1 ? b : a + (i + 1) * k, 0, OBLOGA_DEB, zo, zo + STANDARD.razmak], { d1: KANTOVI.abs, d2: KANTOVI.abs, s1: KANTOVI.abs, s2: KANTOVI.abs });
             }
         }
         if (L.length) elementi.push({ naziv: `Radna ploča, cokla i deko lajsne – ${z.naziv}`, zid: z.kljuc, x: 0, sirina: z.duzina, delovi: L });
@@ -339,13 +344,20 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
     const kZad = Object.keys(uloge).find(k => uloge[k] === "nazad"), Wz = kZad ? duz(kZad) : 300, kLevo = Object.keys(uloge).find(k => uloge[k] === "levo");
     const zidovi = plan.zidovi.map(z => { const u = uloge[z.kljuc] || "nazad";
         return { kljuc: z.kljuc, naziv: z.naziv, uloga: u, duzina: z.duzina, pocetak: u === "levo" ? [0, z.duzina] : u === "desno" ? [Wz, 0] : [0, 0], pravac: u === "levo" ? [0, -1] : u === "desno" ? [0, 1] : [1, 0], normala: u === "levo" ? [1, 0] : u === "desno" ? [-1, 0] : [0, 1] }; });
+    const zubovi = (plan.opcije || {}).zubovi || [], porukeUseka = [];         // zubić u zidu: mere idu od dublje strane, na plićoj se pozadi useca (25.12.)
+    if (zubovi.length) for (const el of elementi) { const P = zubovi.filter(q => q.zid === el.zid); if (!P.length) continue;
+        const T = plociceIzaZida(el.zid), pom = T > 0 && el.delovi.length && el.delovi.every(d => !d.box || d.box[2] >= T - 0.01) && Math.min(...el.delovi.filter(d => d.box).map(d => d.box[4])) < 100 ? T : 0;
+        if (el.kljuc) { if (el.delovi.some(d => d.mat === "korpus")) porukeUseka.push(...useciElement(el.delovi, P, el.x, el.sirina, { pomak: pom, naziv: el.naziv })); else el.delovi.filter(d => /maska/.test(d.naziv) && d.box[1] - d.box[0] < D + 0.1).forEach(d => { const b = d.box; d.box = [b[0] + el.x, b[1] + el.x, ...b.slice(2)]; useciPlocu(d, P, pom); d.box = [r2z(d.box[0] - el.x), r2z(d.box[1] - el.x), ...d.box.slice(2)]; }); }
+        else { pomeriOblogu(el, P, /^obloga zida$/); for (const d of el.delovi) if (/^radna ploča|^deko maska ispod bokseva|^bočna deko maska|^deko maska/.test(d.naziv)) useciPlocu(d, P, d.mat === "radna" ? T : 0); } }
     if (mat.slobodni) elementi.push(...napraviSlobodne(mat.slobodni, zidovi, { gornji: !!mat.gornji }));   // ⬜ elementi po meri
+    if (mat.niskiZidovi) elementi.push(...napraviNiske(mat.niskiZidovi, zidovi, (plan.opcije || {}).visinaProstora || 260));   // zid niži od ostalih: ploča i letvice do plafona
     if (mat.oblogeZida) {                                                    // 🧱 obloge zida (24.12.): samo slobodan deo zida; prazna mesta (frižider, šporet) se preskaču
         const nise = Object.fromEntries(plan.zidovi.map(z => [z.kljuc, (z.donjiRed || []).filter(e => e.prazno && !e.maska).map(e => ({ x0: e.x, x1: e.x + e.sirina, z0: 0, z1: e.frizRam || e.frizider || /friž/i.test(e.naziv || "") ? (Number(e.frizVisina) || 186) + 5 : 86 }))]));
         elementi.push(...napraviOblogu({ ...mat.oblogeZida, razmakRadne: STANDARD.razmak, nise }, zidovi, elementi));
+        for (const el of elementi) if (el.obloga) pomeriOblogu(el, zubovi.filter(q => q.zid === el.zid));
     }
     const { materijali, kantovi } = materijaliIKantovi(elementi, mat, ceneKanta);
-    return { format: "mist-kuhinja-model", verzija: 2, jedinica: "cm", zidovi, elementi, materijali, kantovi, ...(mat.frontKomad ? { frontKomad: true } : {}) };
+    return { format: "mist-kuhinja-model", verzija: 2, jedinica: "cm", ...(porukeUseka.length ? { porukeUseka } : {}), zidovi, elementi, materijali, kantovi, ...(mat.frontKomad ? { frontKomad: true } : {}) };
 }
 // Materijali (dezeni) i kant trake modela: svaka ploča dobija kant u dezenu svog materijala (front, deko: PVC u dezenu), korpus PVC, radna ABS 2/42.
 // Zajedničko za kuhinju i garderober (menja d.kant u imena kant traka).
@@ -355,7 +367,7 @@ export function materijaliIKantovi(elementi, mat, ceneKanta = {}) {
     const ocl = d => d && d.tabla ? { tabla: d.tabla, gustina: d.gust || 0, opis: d.opis || "", url: d.u || "" } : {};
     const m = (k, d, deb, tip) => d ? { sifra: d.s, naziv: nazivDezena(d), debljina: deb ?? (d.d || 18) / 10, cena: d.c, jedinica: d.j, slika: slikaD(d), tip: tip || "ploca", vrstaDezena: d.v || "", grain: imaPravac(d) ? 1 : 0, ...ocl(d) } : null;
     const materijali = { korpus: m("korpus", mat.korpus, 1.8), front: m("front", mat.front, 1.8), frontGornji: m("frontGornji", mat.gornji || mat.front, 1.8), deko: m("deko", mat.deko || mat.front, 1.8),
-        dekoGornji: m("dekoGornji", mat.dekoGornji || mat.gornji || mat.front, 1.8), radna: m("radna", mat.radna, STANDARD.radnaDebljina), hdf: m("hdf", mat.hdf, 0.3), alu: { sifra: "ALU", naziv: "Gola profil aluminijum", debljina: 0.2, cena: 0, jedinica: "m", slika: null, tip: "alu", boja: "#c4c8cb", vrstaDezena: "", grain: 0 }, aluCrna: { sifra: "ALU-C", naziv: "Gola profil crni", debljina: 0.2, cena: 0, jedinica: "m", slika: null, tip: "alu", boja: "#1e2022", vrstaDezena: "", grain: 0 }, staklo: { sifra: "STAKLO", naziv: "Alu ram sa staklom", debljina: 1.8, cena: 0, jedinica: "m²", slika: null, tip: "staklo", vrstaDezena: "", grain: 0 }, ...(mat.obloga ? { obloga: m("obloga", mat.obloga, 1.8) } : {}),
+        dekoGornji: m("dekoGornji", mat.dekoGornji || mat.gornji || mat.front, 1.8), radna: m("radna", mat.radna, STANDARD.radnaDebljina), hdf: m("hdf", mat.hdf, 0.3), alu: { sifra: "ALU", naziv: "Gola profil aluminijum", debljina: 0.2, cena: 0, jedinica: "m", slika: null, tip: "alu", boja: "#c4c8cb", vrstaDezena: "", grain: 0 }, aluCrna: { sifra: "ALU-C", naziv: "Gola profil crni", debljina: 0.2, cena: 0, jedinica: "m", slika: null, tip: "alu", boja: "#1e2022", vrstaDezena: "", grain: 0 }, ogledalo: { sifra: "OGLEDALO", naziv: "Ogledalo 4 mm", debljina: 0.4, cena: 0, jedinica: "m²", slika: null, tip: "staklo", boja: "#dfe9ee", vrstaDezena: "", grain: 0 }, staklo: { sifra: "STAKLO", naziv: "Alu ram sa staklom", debljina: 1.8, cena: 0, jedinica: "m²", slika: null, tip: "staklo", vrstaDezena: "", grain: 0 }, ...(mat.obloga ? { obloga: m("obloga", mat.obloga, 1.8) } : {}),
         ...Object.fromEntries(Object.entries(mat.dz || {}).map(([s, d]) => ["dz:" + s, m("dz", d, 1.8)])),
         ...Object.fromEntries(Object.entries(mat.oz || {}).map(([s, d]) => ["oz:" + s, m("oz", d, 1.8)])) };   // dezen izabran za pojedinačni element (klik u nacrtu)
     // kantovi u dezenu: svaka ploča dobija kant u dezenu svog materijala (front, gornji front, deko), korpus PVC, radna ploča ABS 2/42
@@ -377,7 +389,7 @@ export function materijaliIKantovi(elementi, mat, ceneKanta = {}) {
     primeniKant(elementi, KANTOVI.pvc, KANTOVI.abs);                          // način kantovanja iz 🔧 Podešavanja majstora
     for (const el of elementi) for (const d of el.delovi) for (const s of ["d1", "d2", "s1", "s2"]) {
         const v = d.kant && d.kant[s]; if (!v) continue;
-        d.kant[s] = v === KANTOVI.pvc ? (el.kantMat && !d.fioka ? pvcZa(el.kantMat) : mat.kantPoFrontu && el.kf ? pvcZa(el.kf) : pvc) : v === KANTOVI.absRadna ? absRadna() : v === KANTOVI.abs ? (jeDeko(d) ? pvcZa(d.mat) : absZa(d.mat)) : v;
+        d.kant[s] = v === KANTOVI.pvc ? (el.kantMat && !d.fioka ? pvcZa(el.kantMat) : mat.kantPoFrontu && el.kf ? pvcZa(el.kf) : pvc) : v === KANTOVI.absRadna ? (/^oz:niz/.test(d.mat) ? kantU(dezenZa(d.mat), "ABS", 42, cK.abs242, "ABS 2/42") : absRadna()) : v === KANTOVI.abs ? (jeDeko(d) ? pvcZa(d.mat) : absZa(d.mat)) : v;
     }
     const koriscen = new Set(elementi.flatMap(el => el.delovi.map(d => d.mat)));      // u SketchUp idu samo dezeni koji su stvarno u modelu
     for (const k of Object.keys(materijali)) if (!materijali[k] || !koriscen.has(k)) delete materijali[k];

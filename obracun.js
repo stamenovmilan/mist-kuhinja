@@ -5,6 +5,7 @@ import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 // Pravila korisnika: korpus W908 18 mm + PVC kant samo na vidnim ivicama (100 din/m); frontovi izabrani dezen + ABS (200 din/m);
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
+import { mestaRasponki, RASPONKA_LEDJA } from "./usek.js";
 import { merilaObloge, NAZIV_OZ } from "./obloga.js";
 import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, primeniLed, postaviNajRadnu, BEZ_CENE, golaUOkov, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
 import { STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, vfMere, plociceIzaZida } from "./plan.js";
@@ -40,7 +41,7 @@ export function pushKlizaci(okov) {
     const p = okov.get("Push sistem za vrata"); if (p && fioka) { p.kol = Math.max(0, p.kol - fioka); if (!p.kol) okov.delete("Push sistem za vrata"); }
 }
 export const KLIZACI = [500, 450, 400, 350, 300, 250];   // mm; klizač od 550 ne postoji u ponudi, najduži je 500 (24.12.)
-export const klizacFioke = e => { const slobodno = ((Number(e.dubina) || 56) - (Number(e.uvucenFront) || 0) - 1) * 10; return KLIZACI.find(k => k <= slobodno + 1e-6) || 250; };
+export const klizacFioke = e => { const slobodno = Math.min(e.klizacMax ?? 9999, ((Number(e.dubina) || 56) - (Number(e.uvucenFront) || 0) - 1 - (/^(puna|rasponke)$/.test(e.ledjaVrsta || "") ? D : 0)) * 10); return KLIZACI.find(k => k <= slobodno + 1e-6) || 250; };
 let KLIZAC_ZAZOR = 2.6;          // kutija fioke je uža od unutrašnjosti korpusa za klizače (2 × 13 mm)
 // Podešavanja izrade (zupčanik → Podešavanja izrade): način sklapanja i zazori; važe za sve projekte (kuhinja i garderober)
 // korpus: "naPodnici" (bočne stoje na podnici cele širine) | "saStrane" (bočne do dna, podnica između njih)
@@ -87,7 +88,19 @@ export function visineFrontovaFioka(e) {                        // cm, odozgo na
 }
 // niša rerne od vrha korpusa: 595 mm, a kad gola lajsna prelazi iznad rerne još i visina lajsne
 export const nisaRerneE = e => (e.nisaRerne || NISA_RERNE) + (e.nadRernom || 0);
-function delovi(e) {
+function delovi(e) { const r = osnovniDelovi(e); return e.ledjaVrsta && imaLedja(e) ? saLedjima(r, e) : r; }
+// korpus kome se leđa biraju (kružni meni „Leđa“, 25.12.)
+export const imaLedja = e => !!e && !e.deko && !e.masina && !e.maska && !(e.prazno && !e.stub) && !e.vertFioka && !e.bojler && !e.otvoren && e.tip !== "NISE" && ["DONJI", "GORNJI", "PLAKAR"].includes(e.tip);
+function saLedjima(r, e) {
+    const L = e.ledjaVrsta, unutra = e.sirina - 2 * D, uspravna = r.korpus.some(q => /^rasponka \(vertikalna/.test(q[0])), h = e.visina - (e.tip === "GORNJI" || !uspravna ? 2 * D : D + RASPONKA);   // svetla visina iza: do plafona ili do gornje rasponke
+    r.korpus = r.korpus.filter(q => !/^rasponka dole pozadi/.test(q[0])).map(q => /^(puna|rasponke)$/.test(L) && /^(polica|pregrada niše|gornja podnica)/.test(q[0]) ? [q[0], q[1], q[2] - D, q[3]] : q);
+    r.ledja = r.ledja.filter(q => !/^leđa/.test(q[0]));
+    if (L === "lesonit") r.ledja.unshift(["leđa", e.sirina - 2 * KONSTR.lesonitManji, e.visina - 2 * KONSTR.lesonitManji, 1]);
+    else if (L === "puna") r.korpus.push(["leđa pune (18 mm)", unutra, h, 1]);
+    else if (L === "rasponke") r.korpus.push(["rasponka na leđima", unutra, RASPONKA_LEDJA, mestaRasponki(h, { gore: !uspravna }).length]);
+    return r;
+}
+function osnovniDelovi(e) {
     const W = e.sirina, H = e.visina, Dub = e.dubina, unutra = W - 2 * D;
     if (e.masina || e.deko) return { korpus: [], ledja: [] };
     if (e.vertFioka) {                                                // vertikalna fioka: korpus + fioka (police, ogradice), sve u dezenu korpusa
@@ -285,7 +298,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
         const n = Math.max(1, Math.ceil((b - a) / OBLOGA_KOMAD - 1e-9));
         oblogaM2 += (b - a) * STANDARD.razmak / 10000; dekoKant += ((b - a) + 2 * n * STANDARD.razmak) / 100;
     }
-    const oz = {}; if (mat.oblogeZida && o.oblogaKuhinje) try { Object.assign(oz, merilaObloge(o.oblogaKuhinje(plan, mat))); } catch (e) { console.error(e); }   // 🧱 obloge zida (24.12.)
+    const oz = {}; if ((mat.oblogeZida || mat.niskiZidovi) && o.oblogaKuhinje) try { Object.assign(oz, merilaObloge(o.oblogaKuhinje(plan, mat))); } catch (e) { console.error(e); }   // 🧱 obloge zida (24.12.)
     let slob = []; if (mat.slobodni && o.slobodniKuhinje) try { slob = o.slobodniKuhinje(plan, mat); } catch (e) { console.error(e); }   // ⬜ elementi po meri
     { const q = merilaSlobodnih(slob), v = (k, s) => (q[k] || {})[s] || 0; korpusM2 += v("korpus", "m2"); ledjaM2 += v("hdf", "m2"); frontDonjiM2 += v("front", "m2"); if (q.frontGornji) frontGornjiM2 += q.frontGornji.m2; dekoM2 += v("cokla", "m2");
         korpusKant += v("korpus", "pvc"); frontKant += v("front", "abs") + v("frontGornji", "abs"); dekoKant += v("cokla", "pvc") + v("cokla", "abs"); }
@@ -317,7 +330,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     dodaj("Kant", "PVC kant korpusa (vidne ivice)", korpusKant, "m", KN.pvc, { sifra: mat.korpus.s });
     dodaj("Kant", "ABS kant frontova 2 mm (u dezenu)", frontKant, "m", KN.abs, { sifra: mat.front.s });
     dodaj("Kant", "PVC kant deko obloga 0,5 mm (deko maske, deko lajsne, cokla)", dekoKant, "m", KN.pvc, { sifra: mat.front.s });
-    for (const [k, q] of Object.entries(oz)) { const d = (mat.oz || {})[k.slice(3)]; if (d) dodaj("Kant", `PVC kant: ${NAZIV_OZ[k].toLowerCase()} (u dezenu)`, q.kant, "m", KN.pvc, { sifra: d.s }); }
+    for (const [k, q] of Object.entries(oz)) { const d = (mat.oz || {})[k.slice(3)]; if (d) dodaj("Kant", `PVC kant: ${NAZIV_OZ[k].toLowerCase()} (u dezenu)`, q.kant, "m", KN.pvc, { sifra: d.s }); if (d && q.kant242) dodaj("Kant", `ABS 2/42: ${NAZIV_OZ[k].toLowerCase()} (u dezenu)`, q.kant242, "m", KN.abs242 || 400, { sifra: d.s }); }
     if (a242) dodaj("Kant", "ABS 2/42 (po dizajnu)", a242, "m", KN.abs242);
 
     // Radna ploča: dužina donjeg reda (bez visokara), zaokruženo na 10 cm

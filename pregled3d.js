@@ -2,6 +2,7 @@
 // Podaci su ploče u prostoru (cm): iz skice aplikacije po SketchUp modelu (tačke ploča iz modela) ili iz modela aplikacije (kuhinja, garderober).
 // Srednji (ili levi) taster miša i jedan prst: okretanje · točkić i dva prsta: zum · desni taster ili Shift: pomeranje · dupli klik: početak.
 // x desno, y unazad (od posmatrača), z gore.
+import { obrisIzreza } from "./usek.js";
 import { tamnaBoja } from "./linije.js";
 import { brojSarki } from "./okov.js";
 import { nogiceElementa } from "./spoljni.js";
@@ -55,7 +56,8 @@ export function podaciModela(model, vrstaPloce) {
         if (!ima.length) return;
         grupe.push({ id: g, naziv: el.naziv, rod: null, el, front: [no[0], -no[1]] });
         const fioke = new Set();                                             // fioka = podgrupa korpusa (kao „Fioka N“ u SketchUp-u)
-        for (const d of ima) {
+        const T0 = T;
+        for (const d of ima) { const ro = d.rot, co = ro ? Math.cos(ro.u * Math.PI / 180) : 1, si = ro ? Math.sin(ro.u * Math.PI / 180) : 0, T = ro ? (x, y, zz) => T0(ro.cx + (x - ro.cx) * co - (y - ro.cy) * si, ro.cy + (x - ro.cx) * si + (y - ro.cy) * co, zz) : T0;   // letvica pod uglom
             if (d.fioka && !fioke.has(d.fioka)) { fioke.add(d.fioka); grupe.push({ id: g + ":" + d.fioka, naziv: "Fioka " + d.fioka, rod: g, el, front: [no[0], -no[1]] }); }
             const b = d.box, dim = d.mera || [b[1] - b[0], b[3] - b[2], b[5] - b[4]], deb = dim.indexOf(Math.min(...dim)), vert = /front|vrata|maska|deko| obloge$/.test(d.naziv) && deb !== 2, ost = [0, 1, 2].filter(q => q !== deb);
             const duz = vert ? 2 : dim[ost[0]] >= dim[ost[1]] ? ost[0] : ost[1], sir = ost.find(q => q !== duz);
@@ -71,6 +73,12 @@ export function podaciModela(model, vrstaPloce) {
             const kos = d.kosina && deb === 1 && d.kosinaMera ? d.kosinaMera : 0, G = d.kosina === "gore", zk = G ? b[5] : b[4], zz = G ? zk - kos : zk + kos, ym = b[2] + kos, Q = (...t) => t.map(q => T(...q)), bok = x => G ? Q([x, b[2], b[4]], [x, b[3], b[4]], [x, b[3], zk], [x, ym, zk], [x, b[2], zz]) : Q([x, b[2], b[5]], [x, b[3], b[5]], [x, b[3], zk], [x, ym, zk], [x, b[2], zz]);
             if (kos && duz === 2) { const zad = Q([b[0], b[2], G ? b[4] : zz], [b[1], b[2], G ? b[4] : zz], [b[1], b[2], G ? zz : b[5]], [b[0], b[2], G ? zz : b[5]]), rav = Q([b[0], ym, zk], [b[1], ym, zk], [b[1], b[3], zk], [b[0], b[3], zk]), nak = Q([b[0], b[2], zz], [b[1], b[2], zz], [b[1], ym, zk], [b[0], ym, zk]);
                 ploce.push({ g: d.fioka ? g + ":" + d.fioka : g, p: [strana(1, true), zad], iv: { d1: bok(b[1]), d2: bok(b[0]), s1: G ? rav : strana(2, true), s2: G ? strana(2, false) : rav, koso: nak }, naziv: d.naziv, kant: d.kant || {}, mere: [dim[duz], dim[sir], dim[deb]], vrsta: vrstaPloce(d), src: d }); continue; }
+            // usek pozadi (stub, zubić u zidu): obris podnice, plafona, police ili radne ploče; ivica useka je bez trake
+            const saIzrezom = d.izrezi && d.izrezi.length && deb === 2 && !d.kos, zadnja = () => { let x = b[0], naj = [b[0], b[0]]; for (const q of d.izrezi) { if (q.x0 - x > naj[1] - naj[0]) naj = [x, q.x0]; x = q.x1; } if (b[1] - x > naj[1] - naj[0]) naj = [x, b[1]]; return naj; };
+            if (saIzrezom) { const ob = obrisIzreza(b, d.izrezi), n = ob.length, [za, zb] = zadnja(), yL = d.izrezi[0].x0 <= b[0] + 0.01 ? b[2] + d.izrezi[0].dub : b[2], qk = d.izrezi[d.izrezi.length - 1], yD = qk.x1 >= b[1] - 0.01 ? b[2] + qk.dub : b[2];
+                const iv = (os, plus) => os === 1 ? (plus ? strana(1, true) : [[za, b[4]], [zb, b[4]], [zb, b[5]], [za, b[5]]].map(([x, zz]) => T(x, b[2], zz))) : [[plus ? yD : yL, b[4]], [b[3], b[4]], [b[3], b[5]], [plus ? yD : yL, b[5]]].map(([y, zz]) => T(plus ? b[1] : b[0], y, zz));
+                const usek = {}; for (let i = 0; i < n; i++) { const A = ob[i], B = ob[(i + 1) % n]; if (Math.max(A[1], B[1]) < b[3] - 0.01 && (Math.min(A[1], B[1]) > b[2] + 0.01 || Math.abs(A[1] - B[1]) > 0.01) && !(Math.abs(A[0] - B[0]) < 0.01 && (Math.abs(A[0] - b[0]) < 0.01 || Math.abs(A[0] - b[1]) < 0.01))) usek["usek" + i] = [T(A[0], A[1], b[4]), T(B[0], B[1], b[4]), T(B[0], B[1], b[5]), T(A[0], A[1], b[5])]; }
+                ploce.push({ g: d.fioka ? g + ":" + d.fioka : g, p: [ob.map(([x, y]) => T(x, y, b[5])), ob.map(([x, y]) => T(x, y, b[4]))], iv: { d1: iv(sir, true), d2: iv(sir, false), s1: iv(duz, true), s2: iv(duz, false), ...usek }, naziv: d.naziv, kant: d.kant || {}, mere: [dim[duz], dim[sir], dim[deb]], vrsta: vrstaPloce(d), src: d }); continue; }
             ploce.push({ g: d.fioka ? g + ":" + d.fioka : g, p: saUsekom ? [obris(true), obris(false)] : [strana(deb, true), strana(deb, false)], iv: { d1: ivica(sir, true), d2: ivica(sir, false), s1: ivica(duz, true), s2: ivica(duz, false) }, naziv: d.naziv, kant: d.kant || {},
                 mere: [dim[duz], dim[sir], dim[deb]], vrsta: vrstaPloce(d), src: d });
         }

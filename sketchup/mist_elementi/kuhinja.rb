@@ -1546,6 +1546,19 @@ Nova verzija je učitana (restart nije potreban).")
       t.push([dim[1], dim[2]], [dim[1], 0.0])
     end
 
+    # tačke obrisa ploče [x od leve ivice, y od prednje ivice]; zadnja ivica (y = dim[1]) sa usecima
+    def obris_izreza(dim, izrezi)
+      t = [[0.0, 0.0], [dim[0], 0.0]]
+      t.push([dim[0], dim[1]]) if izrezi.last[1] < dim[0] - 0.01
+      izrezi.reverse.each do |a, b, dub|
+        t.push([b, dim[1]]) if b < dim[0] - 0.01
+        t.push([[b, dim[0]].min, dim[1] - dub], [[a, 0.0].max, dim[1] - dub])
+        t.push([a, dim[1]]) if a > 0.01
+      end
+      t.push([0.0, dim[1]]) if izrezi.first[0] > 0.01
+      t.each_with_index.reject { |q, i| i > 0 && (q[0] - t[i - 1][0]).abs < 0.005 && (q[1] - t[i - 1][1]).abs < 0.005 }.map(&:first)
+    end
+
     def ploca(ents, d, ex, z, mats, definicije = {})
       return kosa_ploca(ents, d, ex, z, mats, definicije) if d["kos"].is_a?(Array) && d["kos"].length == 4
       x0, x1, y0, y1, z0, z1 = d["box"].map(&:to_f)
@@ -1557,11 +1570,24 @@ Nova verzija je učitana (restart nije potreban).")
       kljuc = [naziv, dim, d["mat"], (d["kant"] || {}).values_at("d1", "d2", "s1", "s2"), "v3"]
       useci = (d["useci"].is_a?(Array) ? d["useci"] : []).map { |u| [u["z0"].to_f - z0, u["z1"].to_f - z0, u["dub"].to_f].map { |v| v.round(2) } }.sort
       kljuc << useci unless useci.empty?
+      # usek pozadi (stub, zubić u zidu): [x od leve ivice, x do, dubina od zida]
+      izrezi = (d["izrezi"].is_a?(Array) ? d["izrezi"] : []).map { |u| [u["x0"].to_f - x0, u["x1"].to_f - x0, u["dub"].to_f].map { |v| v.round(2) } }.sort
+      kljuc << ["izrezi", izrezi] unless izrezi.empty?
+      if d["rot"].is_a?(Hash)                                  # letvica pod uglom: okreće se oko svoje sredine
+        ug = d["rot"]["u"].to_f * Math::PI / 180.0
+        cx, cy, co, si = d["rot"]["cx"].to_f, d["rot"]["cy"].to_f, Math.cos(ug), Math.sin(ug)
+        px, py = x0 - cx, y1 - cy
+        rx, ry = cx + px * co - py * si, cy + px * si + py * co
+      end
       kljuc = kljuc.to_s
       defn = definicije[kljuc] ||= begin
         model = Sketchup.active_model
         df = model.definitions.add(naziv)
-        if useci.empty?
+        if !izrezi.empty?                                      # obris odozdo (lokalna z = 0) sa usecima na zadnjoj ivici, izvučen za debljinu
+          lice = df.entities.add_face(*obris_izreza(dim, izrezi).map { |x, y| [x.cm, y.cm, 0] })
+          lice.reverse! if lice.normal.z > 0
+          lice.pushpull(-dim[2].cm)
+        elsif useci.empty?
           lice = df.entities.add_face([0, 0, 0], [dim[0].cm, 0, 0], [dim[0].cm, dim[1].cm, 0], [0, dim[1].cm, 0])
           lice.reverse! if lice.normal.z > 0
           lice.pushpull(-dim[2].cm)
@@ -1577,7 +1603,9 @@ Nova verzija je učitana (restart nije potreban).")
         df.set_attribute("mist", "ocl", 1)                    # dezen na komponenti (novi način)
         df
       end
-      pocetak = Geom::Point3d.new((po[0] + pr[0] * (ex + x0) + no[0] * y1).cm, (po[1] + pr[1] * (ex + x0) + no[1] * y1).cm, z0.cm)   # prednji levi donji ugao ploče
+      ax, ay = rx || x0, ry || y1
+      pocetak = Geom::Point3d.new((po[0] + pr[0] * (ex + ax) + no[0] * ay).cm, (po[1] + pr[1] * (ex + ax) + no[1] * ay).cm, z0.cm)   # prednji levi donji ugao ploče
+      pr, no = [pr[0] * co + no[0] * si, pr[1] * co + no[1] * si], [no[0] * co - pr[0] * si, no[1] * co - pr[1] * si] if co
       tr = Geom::Transformation.axes(pocetak, Geom::Vector3d.new(pr[0], pr[1], 0), Geom::Vector3d.new(-no[0], -no[1], 0), Z_AXIS)   # desna orijentacija (bez ogledanja komponente)
       inst = ents.add_instance(defn, tr)
       mat = mats[d["mat"]]
@@ -1597,7 +1625,7 @@ Nova verzija je učitana (restart nije potreban).")
       sir = (ostale - [duz]).first || ostale.first
       g.entities.grep(Sketchup::Face).each do |f|
         n = f.normal
-        if d["useci"].is_a?(Array) && !d["useci"].empty?       # unutrašnjost useka se ne kantuje: samo spoljne ivice ploče
+        if (d["useci"].is_a?(Array) && !d["useci"].empty?) || (d["izrezi"].is_a?(Array) && !d["izrezi"].empty?)       # unutrašnjost useka se ne kantuje: samo spoljne ivice ploče
           i = [0, 1, 2].max_by { |q| (n % ose[q]).abs }
           c = [f.vertices.first.position.x, f.vertices.first.position.y, f.vertices.first.position.z][i]
           next unless c.abs < 0.01.cm || (c - dim[i].cm).abs < 0.01.cm

@@ -138,7 +138,7 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
     const uFiokaru = delovi.some(d => /fiokara/.test(norm(d.naziv)));
     const slepiEl = new Set([...naziviEl].filter(([, l]) => l.some(d => /^slepi/.test(norm(d.naziv)))).map(([k]) => k));
     for (const d of delovi) {
-        const n = norm(d.naziv), el = norm(d.element), kol = d.kol, zica = /\bzic/.test(el), bezSarki = zica || /fiok|slepi|masin|^vf /.test(n);   // front fioke, slepi (fiksni), mašine, vertikalne fioke, žičani element: bez šarki
+        const n = norm(d.naziv), el = norm(d.element), kol = d.kol, zica = /\bzic/.test(el), bezSarki = zica || /fiok|slepi|masin|^vf |preklop|izvlacnog/.test(n);   // front fioke, slepi (fiksni), mašine, vertikalne fioke, žičani element: bez šarki
         const otvorena = /otvoren/.test(el) && !/^(vrata|front|klapn)/.test(n), jeF = !otvorena && ima("front", n.replace(/\(?(u )?dezenu? fronta\)?/g, "")) && !/^le(đ|dj)a/.test(n);   // „(dezen fronta)“ je boja ploče, a ne vrata: otvorena polica nema vrata, ručice ni šarke
         const naDole = !otvorena && /front|vrata|klapn/.test(n) && !/fiok/.test(n) && /obara|obaraj|na ?dole|barsk|\bbar\b|\btv (vrata|front|klapn)|(vrata|front|klapna) tv\b/.test(n + " " + el.replace(/\btv\b|\bbar\b/g, ""));   // vrata koja se obaraju na dole: 2 barska amortizera
         if (jeF && !/^slepi|rasponk|mask|lajsn|cokl/.test(n)) { if (/fiok/.test(n)) frontFioke = true; if (!(uFiokaru && /fiok/.test(n) && !/vidljiv/.test(n) && !/po meri/.test(el))) { r.front += kol; (r.frontovi = r.frontovi || []).push(d); if (/masin/.test(n)) r.masina = (r.masina || 0) + kol; }   // fioke u fiokaru garderobera su iza vrata: bez ručica (hvat u razmaku)
@@ -178,6 +178,9 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
     dodaj("Šraf 4x50", C(r.korpusa * OP.s450 + r.vertikala * OP.s450vertikala + r.fioka * OP.s450fioka)); dodaj("Šraf 4x30", C(r.korpusa * OP.s430 + r.fioka * OP.s430fioka)); dodaj("Šraf 3,5x16", C((r.sarke + r.slepe) * OP.s164sarka + r.fioka * OP.s164klizac)); dodaj("Šraf 4x18", C(r.nog * OP.s418nogica));
     if (r.led > 0) { const m = Math.round(r.led) / 100; dodaj("LED traka (po m)", m, "m"); dodaj("LED profil (po m)", m, "m"); }
     for (const x of okovMontaze(delovi)) dodaj(x.artikal, x.kol, x.jed);   // vinkle, TV na zid, obloga, maske, radna ploča
+    for (const [el, l] of naziviEl) if (/^cipelar/.test(norm(el))) { const e = norm(el), kom = f => l.filter(d => f.test(norm(d.naziv))).reduce((a, d) => a + d.kol, 0);   // 👟 mehanizmi cipelara
+        for (const [t, a] of [["1 red", "Preklopni mehanizam cipelara, 1 red"], ["2 reda", "Preklopni mehanizam cipelara, 2 reda"], ["3 reda", "Preklopni mehanizam cipelara, 3 reda"]]) if (e.includes("preklopni") && e.includes(t)) dodaj(a, kom(/^front preklopa/));
+        if (/izvlacni/.test(e)) dodaj("Izvlačni mehanizam cipelara", kom(/^front izvlacnog/)); if (/rotirajuci/.test(e)) dodaj("Rotirajući mehanizam cipelara 360°", kom(/^podnica/)); }
     if (radna > 0) dodaj("Ugaona lajsna za radnu ploču 4m", dihtKom(delovi));   // zadnja ivica + bočne strane
     if (asp) { dodaj("Crevo za aspirator", 1); dodaj("Reducir za crevo aspiratora", 1); }
     // pravila po šifri dela: { code: tekst u nazivu, stavke: [{ artikal, mult }] }

@@ -84,9 +84,10 @@ function oblogaZidaEl(st, o) {
     // celine po dužini (delovi koji se nastavljaju jedan na drugi): letvice se raspoređuju preko cele celine
     const cel = spoj(st.delovi.map(q => [q.x0, q.x1])).map(([a, b]) => ({ a, b, uL: st.ugaoL && a < 0.1, uD: st.ugaoD && b > W - 0.1 }));
     const kosiDeo = (d, x0, x1, dole, kos) => { const [hl, hd] = kos; if (Math.abs(hl - hd) < 0.05) { d.box[5] = r2(hl); return d; } d.box = [0, x1 - x0, d.box[2], d.box[3], dole, Math.max(hl, hd)]; zakosi([d], { kos: { l: hl - dole, d: hd - dole }, sirina: x1 - x0 }, dole); d.box[0] = r2(x0); d.box[1] = r2(x1); return d; };
-    const dodaj = (naziv, mat, x0, x1, y, z0, z1, strane, kos) => {                 // duže od table: nastavlja se iznad
+    const dodaj = (naziv, mat, x0, x1, y, z0, z1, strane, kos) => {                 // duže od table: nastavlja se iznad; sve obloge se kantuju u krug, traka se kasnije menja po ploči (traženo 25.12.)
+        strane = { levo: 1, desno: 1, gore: 1, dole: 1 };
         if (x1 - x0 < 0.5 || z1 - z0 < 0.5) return; const vis = kos ? Math.max(...kos) - z0 : z1 - z0, niz = [];
-        if (vis > NAJ_VIS + 0.01) { const pr = Math.min(NAJ_VIS, vis - 30); niz.push([z0, z0 + pr, null, { ...strane, gore: mat === "oz:podloga" ? false : true }], [z0 + pr, z1, kos, { ...strane, dole: mat === "oz:podloga" ? false : true }]); if (!poruke.some(t => /nastavljaju/.test(t))) poruke.push(`Viši delovi od ${mm(NAJ_VIS)} mm se nastavljaju (tabla je 2800 mm).`); }
+        if (vis > NAJ_VIS + 0.01) { const pr = Math.min(NAJ_VIS, vis - 30); niz.push([z0, z0 + pr, null, { ...strane, gore: true }], [z0 + pr, z1, kos, { ...strane, dole: true }]); if (!poruke.some(t => /nastavljaju/.test(t))) poruke.push(`Viši delovi od ${mm(NAJ_VIS)} mm se nastavljaju (tabla je 2800 mm).`); }
         else niz.push([z0, z1, kos, strane]);
         for (const [a, b, k, sv] of niz) { const d = { naziv, mat, box: [x0, x1, y, y + D, a, b].map(r2), kant: kantPravougaonika(x1 - x0, b - a, sv) }; L.push(k ? kosiDeo(d, x0, x1, a, k) : d); }
     };
@@ -156,8 +157,8 @@ export function crtajOblogu(el, { boje = {}, naDeo = null } = {}) {
 }
 // površina (m²) i traka (m) obloge po materijalu, za obračun kuhinje (garderober, TV set i uvučeni računaju iz ploča)
 export function merilaObloge(elementi) {
-    const o = {}; for (const e of elementi.filter(x => x.obloga)) for (const d of e.delovi) { const q = [...(d.mera || [d.box[1] - d.box[0], d.box[3] - d.box[2], d.box[5] - d.box[4]])].sort((a, b) => b - a), r = o[d.mat] = o[d.mat] || { m2: 0, kant: 0 };
-        r.m2 += q[0] * q[1] / 10000; for (const [s, v] of Object.entries(d.kant || {})) if (v) r.kant += (s[0] === "d" ? q[0] : q[1]) / 100; }
+    const o = {}; for (const e of elementi.filter(x => x.obloga || x.nizak)) for (const d of e.delovi) { const q = [...(d.mera || [d.box[1] - d.box[0], d.box[3] - d.box[2], d.box[5] - d.box[4]])].sort((a, b) => b - a), r = o[d.mat] = o[d.mat] || { m2: 0, kant: 0, kant242: 0 };
+        r.m2 += q[0] * q[1] / 10000; for (const [s, v] of Object.entries(d.kant || {})) if (v) r[/42\b/.test(v) ? "kant242" : "kant"] += (s[0] === "d" ? q[0] : q[1]) / 100; }
     return o;
 }
-export const NAZIV_OZ = { "oz:letvice": "Obloga zida, letvice", "oz:podloga": "Obloga zida, podloga", "oz:maskica": "Obloga zida, maskice", "oz:ploce": "Obloga zida, ploče" };
+export const NAZIV_OZ = { "oz:letvice": "Obloga zida, letvice", "oz:podloga": "Obloga zida, podloga", "oz:maskica": "Obloga zida, maskice", "oz:ploce": "Obloga zida, ploče", ...Object.fromEntries([..."ABC"].flatMap(z => [["oz:nizL_" + z, `Letvice do plafona, zid ${z}`], ["oz:nizP_" + z, `Ploča na niskom zidu ${z}`]])) };

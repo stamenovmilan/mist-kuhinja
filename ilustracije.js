@@ -51,6 +51,7 @@ const ringle = (n, ind) => (n === 4 ? [[22, 13], [34, 13], [22, 25], [34, 25]] :
 const korpusGarderobera = (x, w, vrsta) => {
     let s = r(x, 3, w, 36, BELO);
     if (vrsta === "sipka" || vrsta === "sipka-fioke") s += l(x + 2, 12, x + w - 2, 12, "#777", 1.6) + p(`M${x + w / 2 - 4} 14 l4 -2 l4 2 v10 h-8 z`, "#9fc6d9", "#5b8aa3", .7);
+    if (vrsta === "dveSipke") s += [[9, 11], [27, 29]].map(([a, b]) => l(x + 2, a, x + w - 2, a, "#777", 1.6) + p(`M${x + w / 2 - 4} ${b} l4 -2 l4 2 v8 h-8 z`, "#9fc6d9", "#5b8aa3", .7)).join("") + l(x + 1, 21, x + w - 1, 21, IVICA, 1.4);
     if (vrsta === "police" || vrsta === "sipka") [26, 32].forEach(y => (s += l(x + 1, y, x + w - 1, y, IVICA, 1)));
     if (vrsta === "police") [10, 16, 21].forEach(y => (s += l(x + 1, y, x + w - 1, y, IVICA, 1)));
     if (vrsta === "sipka-fioke" || vrsta === "fioke-police") [27, 31, 35].forEach(y => (s += r(x + 1, y, w - 2, 3.6, DRVO)));
