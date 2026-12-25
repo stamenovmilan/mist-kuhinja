@@ -1762,13 +1762,13 @@ async function ekranKupac(id) {
         karticaMerenja(k),
         h("section", { class: "karta" }, h("h2", {}, "Šta radimo"),
             h("div", { class: "red" },
-                h("button", { class: "glavno", "data-prostor": "", onclick: async () => { await projekti.sacuvaj(k); ekranProstor.odmah = k.merenjeStana ? null : k.id; location.hash = `#/prostor/${k.id}`; } }, "＋ Ceo prostor"),
-                h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviProjekat(k); } }, "＋ Kuhinja"),
-                h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviGarderober(k); } }, "＋ Garderober"),
-                h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviTvSet(k); } }, "＋ TV set"),   // TV set kao poseban projekat (21.12.)
-                h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); novaObloga(k); } }, "＋ Obloga zida"),   // obloga kao posebna stavka (24.12.)
-                h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviJedanKorpus(k); } }, "＋ Jedan korpus"),   // isti ekran kao „Jedan korpus“ iz trake u SketchUp-u (25.12.)
-                h("button", { class: "glavno", onclick: () => dodajDrugo(k) }, "＋ Drugo (iz SketchUp-a)"),
+                h("button", { class: "glavno", "data-prostor": "", onclick: async () => { await projekti.sacuvaj(k); ekranProstor.odmah = k.merenjeStana ? null : k.id; location.hash = `#/prostor/${k.id}`; } }, "＋ Ceo prostor 🏠"),
+                h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviProjekat(k); } }, "＋ Kuhinja 🍳"),
+                h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviGarderober(k); } }, "＋ Garderober 🚪"),
+                h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviTvSet(k); } }, "＋ TV set 📺"),   // TV set kao poseban projekat (21.12.)
+                h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); novaObloga(k); } }, "＋ Obloga zida 🧱"),   // obloga kao posebna stavka (24.12.)
+                h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviJedanKorpus(k); } }, "＋ Jedan korpus 📦"),   // isti ekran kao „Jedan korpus“ iz trake u SketchUp-u (25.12.)
+                h("button", { class: "glavno", onclick: () => dodajDrugo(k) }, "＋ Drugo (iz SketchUp-a) 📐"),
                 dugmeBrzo(k)),
             h("p", { class: "opis" }, "„Ceo prostor“: izmerite prostoriju, pa na zidovima birate šta gde ide i dokle. Za jedan komad dodirnite šta pravite."),
             stavke.length ? null : h("p", { class: "opis" }, "Dodajte kuhinju, garderober, jedan korpus po ručno upisanim merama ili nešto drugo iz SketchUp-a (može više puta, npr. dva garderobera i kuhinja).")),
@@ -1782,7 +1782,7 @@ async function ekranKupac(id) {
 // ⚡ brzo krojenje kod kupca (25.12.): samo delovi za sečenje, bez projekta i cene (brzo.js)
 function dugmeBrzo(k) {
     const n = ((k.brzo || {}).delovi || []).reduce((a, x) => a + x.kom, 0);
-    return h("button", { class: "glavno", "data-brzo": "", onclick: async e => { const b = e.currentTarget; b.disabled = true; try { await otvoriBrzoKrojenje(k); } catch (er) { console.error(er); poruka("Nije uspelo: " + er.message); } b.disabled = false; } }, "＋ Brzo krojenje" + (n ? ` (${n} kom)` : ""));
+    return h("button", { class: "glavno", "data-brzo": "", onclick: async e => { const b = e.currentTarget; b.disabled = true; try { await otvoriBrzoKrojenje(k); } catch (er) { console.error(er); poruka("Nije uspelo: " + er.message); } b.disabled = false; } }, "＋ Brzo krojenje 🪚" + (n ? ` (${n} kom)` : ""));
 }
 async function otvoriBrzoKrojenje(k) {
     const [{ otvoriBrzo }, baza] = await Promise.all([import("./brzo.js"), dezeni()]), cene = obracunIzPodesavanja().kant;
