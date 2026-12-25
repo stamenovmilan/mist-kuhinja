@@ -1710,6 +1710,7 @@ async function ekranKupac(id) {
             h("div", { class: "red" }, dugmeLok), lok),
         karticaIsporuke(k, sacuvaj),
         karticaMerenja(k),
+        karticaBrzo(k),
         h("section", { class: "karta" }, h("h2", {}, "Šta radimo"),
             h("div", { class: "red" },
                 h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviProjekat(k); } }, "＋ Kuhinja"),
@@ -1718,8 +1719,9 @@ async function ekranKupac(id) {
                 h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); novaObloga(k); } }, "＋ Obloga zida"),   // obloga kao posebna stavka (24.12.)
                 h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviJedanKorpus(k); } }, "＋ Jedan korpus"),   // isti ekran kao „Jedan korpus“ iz trake u SketchUp-u (25.12.)
                 h("button", { class: "glavno", onclick: () => dodajDrugo(k) }, "＋ Drugo (iz SketchUp-a)")),
-            stavke.length ? listaEl : h("p", { class: "opis" }, "Dodajte kuhinju, garderober, jedan korpus po ručno upisanim merama ili nešto drugo iz SketchUp-a (može više puta, npr. dva garderobera i kuhinja).")),
-        karticaBrzo(k),
+            stavke.length ? null : h("p", { class: "opis" }, "Dodajte kuhinju, garderober, jedan korpus po ručno upisanim merama ili nešto drugo iz SketchUp-a (može više puta, npr. dva garderobera i kuhinja).")),
+        h("section", { class: "karta", "data-sekcija": "projekti" }, h("h2", {}, "Projekti" + (stavke.length ? ` (${stavke.length})` : "")),   // svi projekti ovog kupca u svojoj sekciji (traženo 25.12.)
+            stavke.length ? listaEl : h("p", { class: "opis" }, "Ovaj kupac još nema projekata.")),
         cenaEl),
         h("div", { class: "dno-omot" }, h("div", { class: "donji-red" }, h("a", { class: "dugme", href: "#/" }, "‹ Projekti"), h("span"))));
     if (stavke.length) crtajCenu();
