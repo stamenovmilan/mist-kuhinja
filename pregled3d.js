@@ -171,6 +171,13 @@ export function stablo({ ploce, grupe }) {
 // ---------- vrata: gde su šarke i kako se otvaraju (isto pravilo za prikaz ploča i prikaz za kupca) ----------
 const kosV = o => o.x.src && o.x.src.kos;
 // frontovi elementa u njegovim osama: a = po širini, b = po dubini (b1 lice), z = visina
+// L ugaoni ima vrata na dve strane: druga strana je ista grupa gledana sa drugog zida
+export function straneGrupe(g) {
+    if (!/L ugaoni/.test(g.naziv || "") || g.drugaStrana) return [g];
+    const F = frontoviGrupe(g); if (!F.length) return [g];
+    const z = (F[0].a0 + F[0].a1) / 2 < (g.ok[0] + g.ok[1]) / 2 ? -1 : 1, f = g.u.map(v => v * z), u = g.f.map(v => v * -z), t = tackePloca(g.ploce), op = v => { const q = t.map(p => pl(p, v)); return [Math.min(...q), Math.max(...q)]; };
+    return [g, { ...g, f, u, ok: [...op(u), ...op(f), g.ok[4], g.ok[5]], drugaStrana: true }];
+}
 export function frontoviGrupe(g) {
     const otvorena = /otvoren/i.test(g.naziv || "");                  // otvorena polica: ceo korpus je u dezenu fronta, ali vrata nema
     return g.ploce.filter(x => x.vrsta === "front" && (!otvorena || /^(vrata|front|klapn)/i.test(x.naziv)) && x.p && x.p[0] && !/fiksn|slepi|mask|lajsn|cokl|rasponk|pregrad|leđ|ledj/i.test(x.naziv) && Math.abs(normala(x.p[0])[2]) < 0.3).map(x => {
@@ -181,6 +188,7 @@ export function frontoviGrupe(g) {
 // "klizno" | "fioka" | "masina" (šarke dole) | "klapna" (šarke gore) | "levo" / "desno" = strana na kojoj su šarke, gledano spreda
 export function otvaranjeFronta(q, F, g) {
     if (/klizn/i.test(q.x.naziv)) return "klizno";
+    if (/L ugaoni/.test(g.naziv || "")) return (q.a0 + q.a1) / 2 < (g.ok[0] + g.ok[1]) / 2 ? "levo" : "desno";   // šarke na spoljnoj strani, vrata se otvaraju od ugla
     if (!/fiok/i.test(q.x.naziv)) { if (/na ?dole|obara/i.test(q.x.naziv)) return "masina"; if (/^klapn/i.test(q.x.naziv)) return "klapna"; }   // piše u nazivu: klapna TV boksa na dole, klapna boksa na gore
     const kv = kosV(q), W = q.a1 - q.a0, H = kv ? Math.min(kv[1] - kv[0], kv[3] - kv[2]) : q.z1 - q.z0, n = `${q.x.naziv} ${g.naziv}`, gore = g.ok[4] > 110, sr = (q.a0 + q.a1) / 2;
     if (/\bVF\b|vertikalna fioka|fiok/i.test(q.x.naziv) || !gore && H < 45 && W > H * 1.15 && !/mašin/i.test(n)) return "fioka";
@@ -196,7 +204,7 @@ export function linijaOtvaranja(q, o) {
 }
 // sve linije otvaranja jednog prikaza, kao tačke u prostoru: [{ g, q, o, T }] – za skice spreda, bočno i PDF
 export function linijeOtvaranja(vrhovi) {
-    return vrhovi.flatMap(g => { const F = frontoviGrupe(g); return F.map(q => { const o = otvaranjeFronta(q, F, g), l = linijaOtvaranja(q, o); return l && { g, q, o, T: l.map(([a, z]) => [g.u[0] * a + g.f[0] * q.b1, g.u[1] * a + g.f[1] * q.b1, z]) }; }).filter(Boolean); });
+    return vrhovi.flatMap(straneGrupe).flatMap(g => { const F = frontoviGrupe(g); return F.map(q => { const o = otvaranjeFronta(q, F, g), l = linijaOtvaranja(q, o); return l && { g, q, o, T: l.map(([a, z]) => [g.u[0] * a + g.f[0] * q.b1, g.u[1] * a + g.f[1] * q.b1, z]) }; }).filter(Boolean); });
 }
 // broj šarki kao u okovu (okov.js: po visini vrata); mesta od donje ivice (cm), 100 mm od krajeva
 export { brojSarki };
@@ -211,6 +219,13 @@ export function nogiceModela(ploce, grupe, vrhovi, pravila) {
         const x = l[i], g = vrhovi.find(v => v.ploce.includes(x)); if (!g) continue;
         const t = x.p.flat(), op = v => { const q = t.map(p => pl(p, v)); return [Math.min(...q), Math.max(...q)]; }, [a0, a1] = op(g.u), [b0, b1] = op(g.f), z1 = zP(x)[0], svoj = Math.min(...g.ploce.map(q => zP(q)[0]));
         const h = [z1 - svoj, z1 - pod].find(v => v >= 3 && v <= 30) || 10, ua = Math.min(6, (a1 - a0) / 4), uz = Math.min(5, (b1 - b0) / 4), up = Math.min(10, (b1 - b0) / 3);   // napred iza cokle
+        const usek = x.src && (x.src.izrezi || []).find(q => q.napred) || /L ugaoni/.test(g.naziv || "") && x.p[0].length === 6;
+        if (usek) {                                                      // L ugaoni: nogica u svakom od 6 uglova, nijedna ispod useka
+            const T = x.p[0].map(p => [pl(p, g.u), pl(p, g.f)]), P2 = T.reduce((s, p, i) => { const r = T[(i + 1) % T.length]; return s + p[0] * r[1] - r[0] * p[1]; }, 0);
+            T.forEach((p, i) => { const A = T[(i + T.length - 1) % T.length], B = T[(i + 1) % T.length], n1 = v => { const d = Math.hypot(...v) || 1; return [v[0] / d, v[1] / d]; }, k = P2 > 0 ? 1 : -1, d1 = n1([p[0] - A[0], p[1] - A[1]]), d2 = n1([B[0] - p[0], B[1] - p[1]]);
+                out.push({ dno: x, g, a: p[0] + k * -(d1[1] + d2[1]) * 6, b: p[1] + k * (d1[0] + d2[0]) * 6, z0: z1 - h, z1 }); });
+            continue;
+        }
         const red = [Math.ceil(n / 2), Math.floor(n / 2)];
         red.forEach((k, r) => { for (let j = 0; j < k; j++) out.push({ dno: x, g, a: k === 1 ? (a0 + a1) / 2 : a0 + ua + (a1 - a0 - 2 * ua) * j / (k - 1), b: r ? b0 + uz : b1 - up, z0: z1 - h, z1 }); });
     }

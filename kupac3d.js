@@ -2,7 +2,7 @@
 // Samo za gledanje – ništa ne menja u projektu, krojnoj listi ni ceni.
 // Bez spoljnih biblioteka (radi i bez interneta). Ploče su iste kao u 3D pregledu (cm: x desno, y unazad, z gore).
 import { godS } from "./spoljni.js";
-import { normala, trouglovi, stranePloce, stablo, linijeOtvaranja, frontoviGrupe, otvaranjeFronta, brojSarki, mestaSarki } from "./pregled3d.js";
+import { straneGrupe, normala, trouglovi, stranePloce, stablo, linijeOtvaranja, frontoviGrupe, otvaranjeFronta, brojSarki, mestaSarki } from "./pregled3d.js";
 
 const sk = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const zb = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -171,7 +171,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
     // ---------- vrata i fioke koje se otvaraju ----------
     const poPloci = new Map(), fiokaG = g => g && /fiok/i.test(g.naziv || "") && g.nivo > 0;
     const pokretFioke = new Map(); for (const g of lista) if (fiokaG(g)) { const p = { vrsta: "fioka", smer: g.f, duz: 40, t: 0, cilj: 0 }; pokreti.push(p); pokretFioke.set(g, p); for (const x of g.ploce) poPloci.set(x, p); }
-    for (const g of vrhovi) {
+    for (const g of vrhovi.flatMap(straneGrupe)) {
         const F = frontoviGrupe(g);
         const P = okvirG(g), gore = g.ok[4] > 110, spojene = new Map();
         for (const q of F) {

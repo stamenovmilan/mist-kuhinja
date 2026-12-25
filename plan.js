@@ -801,7 +801,7 @@ function spojiL(zidovi, o) {
         const cuvaj = x => ({ naziv: x.naziv, frontCount: x.frontCount, shelfCount: x.shelfCount, drawerCount: x.drawerCount });
         e.ugaoLPre = cuvaj(e); k.ugaoLPre = cuvaj(k);
         e.ugaoL = l; e.naziv = `${red === "g" ? "Gornji L" : "L"} ugaoni ${Math.round(e.sirina * 10)} × ${Math.round(l.b * 10)}`; e.frontCount = 1;
-        k.ugaoLKrak = { zid: O.kljuc, b: l.b, dub: e.dubina }; k.naziv = `Krak L ugaonog ${Math.round(k.sirina * 10)}`; k.frontCount = 1; k.shelfCount = 0; }
+        k.ugaoLKrak = { zid: O.kljuc, b: l.b, dub: e.dubina, levo: N === u.s }; k.naziv = `Krak L ugaonog ${Math.round(k.sirina * 10)}`; k.frontCount = 1; k.shelfCount = 0; }
     return por;
 }
 function zavrsi(zidovi, o, rucno) {

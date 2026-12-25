@@ -1,6 +1,6 @@
 // MiSt Enterijer – nameštaj po meri (probna verzija, korak 1)
 // Projekti, slike, visina prostora, lokacija i izbor dezena. Sve ostaje u telefonu.
-import { parUgla } from "./ugaol.js";
+import { parUgla, vrataL } from "./ugaol.js";
 import { projekti, slike, noviId, smanji } from "./baza.js";
 import { ugloviPlana, radnaDoZida, dubinaVisecih, porukePoMerenju, napraviPlan, MONTAZA_GORE, PROZOR_RAZMAK, NISE_STD, boksRedZida, izmeniBokseve, kljucBoksa, preklapanjaProzora, postaviMasinu, planIzRasporeda, rasporedIzPlana, pomicanGornji, promeniSirinu, uskladiZid, promeniVrstu, vrstaKorpusa, policeGornjih, uzSlepiUgao, STANDARD, korisnoZida, vrhKuhinje, IZNAD_FRIZIDERA, DEKO_MASKA_DUB, menjaSirinuGornjeg, GORNJI_MIN, GORNJI_MAX, BOKS_MIN, BOKS_MAX, jedanKorpus, mereJednog, VRSTE_JEDNOG, granicaSlepog, mozePodelaGornjeg } from "./plan.js";
 import { NA_ZID, zumSlike, crtez3D, crtezPlana, crtezProstora, motorZapisa, najboljiUgao, slikaZapisa } from "./merac-crtez.js";
@@ -46,7 +46,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.52.0";
+const VERZIJA = "2.53.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -4710,7 +4710,8 @@ async function korakPredlog(p, sl, deo = "raspored") {
         if (q.razlog) { poruka("🔗 " + q.razlog); return false; }
         po.ugaoL = [...new Set([...(po.ugaoL || []), q.kljuc])]; preracunaj.izabran = preracunaj.izabranGornji = null; sacuvaj(); preracunaj();
         const pl = planProjekta(p), ok = pl.zidovi.some(z => z.kljuc === q.O.kljuc && (q.kljuc[0] === "d" ? z.donjiRed : z.gornjiRed).some(e => e.ugaoL)); if (!ok) { po.ugaoL = po.ugaoL.filter(x => x !== q.kljuc); sacuvaj(); preracunaj(); poruka("🔗 Ne može L ugaoni: vrata bi bila uža od 150 mm."); return false; }
-        poruka("🔗 Spojeno u jedan L ugaoni sa dvoja vrata."); return true;
+        const kr = pl.zidovi.flatMap(z => [...z.donjiRed, ...z.gornjiRed]).filter(e => e.ugaoL && e.ugaoL.b), sir = Math.max(...kr.map(e => vrataL(e)[1][0]), ...kr.map(e => vrataL(e)[0][0]));
+        poruka(sir > 60.05 ? `🔗 Spojeno u L ugaoni. ⚠ Jedna vrata su široka ${mmTxt(Math.round(sir * 10) / 10)}, preporuka je do 600 mm.` : "🔗 Spojeno u jedan L ugaoni sa dvoja vrata."); return true;
     }
     const uUgluL = (plan, red, e) => ugloviPlana(plan.zidovi).map(u => parUgla(u, red, plan.opcije || {})).find(q => q.ugao === e || q.krak === e && !q.razlog);
     function komandaL(plan, red, e) { const q = uUgluL(plan, red, e); if (!q) return null;

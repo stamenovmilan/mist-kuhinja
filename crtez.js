@@ -84,6 +84,8 @@ function visinePolica(e) {
 const ruciceDa = plan => !plan.opcije || plan.opcije.rucice !== false;
 
 // Leđa jednog korpusa sa otvorima za utičnice i cevi (korak 5): mere od donjeg levog ugla korpusa, gledano spreda
+// strana ručice kod jednih vrata; L ugaoni: šarke su spolja, a ručica do ugla
+const ruckaLevo = (e, slepoDesno) => e.ugaoL ? !e.ugaoL.desno : e.ugaoLKrak ? !!e.ugaoLKrak.levo : slepoDesno;
 export function crtajOtvore(e, ime) {
     const W = e.sirina, H = e.visina, S = Math.min(230 / W, 190 / H), sir = Math.max(W * S + 92, 270), x0 = (sir - W * S) / 2, y0 = 26, s = svg(sir, H * S + 40 + e.otvori.length * 16), X = v => x0 + v * S, Y = v => y0 + (H - v) * S, m = v => String(Math.round(v * 10));
     const T = (x, yy, t, a = {}) => s.el("text", { x, y: yy, "font-size": 10, "text-anchor": "middle", fill: B.kota, "font-family": "system-ui, sans-serif", ...a }, t);
@@ -234,6 +236,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             const vH = e.tip === "PLAKAR" ? e.visina + STANDARD.nogice : RADNA_VIS;
             // slepi korpus: slepi front (fiksan) je 50 mm širi od slepog dela, a vrata za toliko uža (otvaranje)
             const slepo = e.ugaoL ? e.ugaoL.krak * S : e.slepoCm ? (e.slepoCm + (e.tip === "DONJI" ? 5 : 0)) * S : 0, ugaoDesno = !!slepo && (e.slepoDesno ?? e.zid === "A");   // jedna vrata: šarke levo; pored slepog ugla do zida – kao u 3D
+            const ruckaL = ruckaLevo(e, ugaoDesno);
             if (slepo) s.el("rect", { x: ugaoDesno ? x + w - slepo : x, y: y(vH), width: slepo, height: (vH - STANDARD.nogice) * S, fill: bezV ? B.unutra : e.tip === "DONJI" ? fE(e, front, fD) : B.korpus, stroke: B.linija, "stroke-width": 1.4 });
             const fx = ugaoDesno ? x : x + slepo, fw = w - slepo, fy = y(vH), fh = (vH - STANDARD.nogice) * S;
             s.el("rect", { x: fx, y: fy, width: fw, height: fh, fill: bezV ? B.unutra : fE(e, front, fD), stroke: B.linija, "stroke-width": 1.4 });
@@ -290,12 +293,12 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             } else {
                 const n = Math.max(1, e.frontCount || 1);
                 for (let i = 1; i < n; i++) s.el("line", { ...(bezV ? { class: "otvaranje" } : {}), x1: fx + fw * i / n, x2: fx + fw * i / n, y1: fy, y2: fy + fh, stroke: B.linija, "stroke-width": 1.2 });
-                if (e.masina) otvara(fx, fy, fw, fh, "gore", ""); else if (!e.zica && !e.maska) for (let i = 0; i < n; i++) otvara(fx + fw * i / n, fy, fw / n, fh, n === 1 ? (ugaoDesno ? "levo" : "desno") : i % 2 === 0 ? "desno" : "levo", e.naziv || e.tip);
+                if (e.masina) otvara(fx, fy, fw, fh, "gore", ""); else if (!e.zica && !e.maska) for (let i = 0; i < n; i++) otvara(fx + fw * i / n, fy, fw / n, fh, n === 1 ? (ruckaL ? "levo" : "desno") : i % 2 === 0 ? "desno" : "levo", e.naziv || e.tip);
                 if (e.rucMas && !bezV) { const w = Math.min(60, fw * .5), a = fx + fw / 2 - w / 2;                 // push: samo mašina ima ručicu
                     if (e.rucMas === "preko") s.el("rect", { x: a, y: fy - 1, width: w, height: 4, fill: B.linija });
                     else s.el("rect", { x: a, y: fy + 7, width: w, height: 7, rx: 1.5, fill: "none", stroke: B.linija, "stroke-width": 1.4 }); }
                 else if (e.masina || e.zica) rucica(fx + fw / 2, fy + 10, Math.min(60, fw * .5), 0, true);       // mašina i žica: ručica na sredini fronta
-                else for (let i = 0; i < n; i++) { const xr = n === 1 ? (ugaoDesno ? fx + 8 : fx + fw - 8) : (i === 0 ? fx + fw / n - 8 : fx + fw * i / n + 8); rucica(xr, fy + 22, 0, 26, false); }
+                else for (let i = 0; i < n; i++) { const xr = n === 1 ? (ruckaL ? fx + 8 : fx + fw - 8) : (i === 0 ? fx + fw / n - 8 : fx + fw * i / n + 8); rucica(xr, fy + 22, 0, 26, false); }
             }
         }
         for (const e of z.gornjiRed) {
@@ -317,7 +320,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             const top = (e.zOd ?? GORNJI_DNO) + e.visina;
             s.el("rect", { x: X(e.x), y: y(top + 1.8), width: e.sirina * S, height: 1.8 * S, fill: fKG, stroke: B.linija, "stroke-width": .8 });   // deko lajsna (položena, u ravni fronta)
             const x = X(e.x), w = e.sirina * S, slepo = (e.ugaoL ? e.ugaoL.krak : e.slepoCm || 0) * S, ugaoDesno = !!slepo && (e.slepoDesno ?? e.zid === "A");
-            const fy = y((e.zOd ?? GORNJI_DNO) + e.visina), fh0 = e.visina * S, fh = fh0 + ispodDna(e) * S;   // gola: vrata 10 mm ispod korpusa
+            const ruckaL = ruckaLevo(e, ugaoDesno), fy = y((e.zOd ?? GORNJI_DNO) + e.visina), fh0 = e.visina * S, fh = fh0 + ispodDna(e) * S;   // gola: vrata 10 mm ispod korpusa
             const sf = slepo ? slepo + 2 * S : 0;                       // gornji slepi: fiksni front 20 mm širi od slepog dela (u dezenu gornjih)
             if (sf) s.el("rect", { x: ugaoDesno ? x + w - sf : x, y: fy, width: sf, height: fh, fill: bezV ? B.unutra : e.boksDonji ? fE(e, front, fD) : fE(e, gornji || front, fG), stroke: B.linija, "stroke-width": 1.4 });
             const fx = ugaoDesno ? x : x + sf, fw = w - sf;
@@ -330,9 +333,9 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             if (fw > 20) natpis(fx + fw / 2, fy + fh * .45, gornji || front);
             const n = e.aspirator ? 1 : Math.max(1, e.frontCount || 1);
             for (let i = 1; i < n; i++) s.el("line", { ...(bezV ? { class: "otvaranje" } : {}), x1: fx + fw * i / n, x2: fx + fw * i / n, y1: fy, y2: fy + fh, stroke: B.linija, "stroke-width": 1.2 });
-            if (!e.otvoren) { if (e.boks) otvara(fx, fy, fw, fh, "dole", ""); else for (let i = 0; i < n; i++) otvara(fx + fw * i / n, fy, fw / n, fh, n === 1 ? (ugaoDesno ? "levo" : "desno") : i % 2 === 0 ? "desno" : "levo", e.naziv || e.tip); }
+            if (!e.otvoren) { if (e.boks) otvara(fx, fy, fw, fh, "dole", ""); else for (let i = 0; i < n; i++) otvara(fx + fw * i / n, fy, fw / n, fh, n === 1 ? (ruckaL ? "levo" : "desno") : i % 2 === 0 ? "desno" : "levo", e.naziv || e.tip); }
             if (e.otvoren) { } else if (e.boks) rucica(fx + fw / 2, fy + fh - 8, Math.min(60, fw * .45), 0, true);           // boks: klapna nagore, ručica vodoravno dole
-            else for (let i = 0; i < n; i++) { const xr = n === 1 ? (ugaoDesno ? fx + 8 : fx + fw - 8) : (i === 0 ? fx + fw / n - 8 : fx + fw * i / n + 8); rucica(xr, fy + fh - Math.min(22, fh / 2), 0, Math.min(26, fh * .5), false); }
+            else for (let i = 0; i < n; i++) { const xr = n === 1 ? (ruckaL ? fx + 8 : fx + fw - 8) : (i === 0 ? fx + fw / n - 8 : fx + fw * i / n + 8); rucica(xr, fy + fh - Math.min(22, fh / 2), 0, Math.min(26, fh * .5), false); }
             if (e.led) s.el("rect", { x: x + 4, y: y(GORNJI_DNO), width: Math.max(0, w - 8), height: 3, fill: B.led });
             visinePolica(e).forEach(cm => { const yy = fy + fh0 - cm * S; s.el("line", { x1: fx + 3, x2: fx + fw - 3, y1: yy, y2: yy, stroke: B.linija, "stroke-width": bezV || e.otvoren ? 2 : 1, "stroke-dasharray": bezV || e.otvoren || e.staklo ? "none" : "5 4", opacity: bezV || e.otvoren ? 1 : .75, "pointer-events": "none" }); });   // police (isprekidano; bez vrata, u otvorenoj polici i iza stakla pune)
             if (e.aspirator && e.maskaAsp) s.el("rect", { x: fx + 1, y: y(e.zOd), width: fw - 2, height: e.maskaAsp * S, fill: B.celik, stroke: B.linija, "stroke-width": 1 });   // maska aspiratora
@@ -809,11 +812,11 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         if (e.boks && b.gore) { lomi(b, [[0, b.z1], [.5, b.z0], [1, b.z1]]); ruc(b, .4, b.z0 + 6, .6, b.z0 + 6); return; }        // boks: klapna nagore, ručica vodoravno dole
         const n = e.aspirator && b.gore ? 1 : Math.max(1, e.frontCount || 1);
         for (let i = 1; i < n; i++) linija(naFrontu(b, i / n, b.z0), naFrontu(b, i / n, b.z1));
-        const slepoD = !!e.slepoCm && (e.slepoDesno ?? e.zid === "A"), ks = e.slepoCm ? Math.min(.8, rel(e.ugaoL ? e.ugaoL.krak : e.slepoCm)) : 0;   // jedna vrata: šarke levo; pored slepog ugla do njega (kao spreda i u 3D)
-        for (let i = 0; i < n; i++) { const [ua, ub] = n === 1 ? (slepoD ? [0, 1 - ks] : [ks, 1]) : [i / n, (i + 1) / n]; otvara(b, ua, ub, b.z0, b.z1, n === 1 ? slepoD : i % 2 === 1); }
+        const slepoD = !!e.slepoCm && (e.slepoDesno ?? e.zid === "A"), ks = e.slepoCm ? Math.min(.8, rel(e.ugaoL ? e.ugaoL.krak : e.slepoCm)) : 0, ruckaL = ruckaLevo(e, slepoD);   // jedna vrata: šarke levo; pored slepog ugla do njega (kao spreda i u 3D)
+        for (let i = 0; i < n; i++) { const [ua, ub] = n === 1 ? (slepoD ? [0, 1 - ks] : [ks, 1]) : [i / n, (i + 1) / n]; otvara(b, ua, ub, b.z0, b.z1, n === 1 ? ruckaL : i % 2 === 1); }
         const zr1 = b.gore ? b.z0 + 6 : b.z1 - 30, zr2 = b.gore ? b.z0 + 26 : b.z1 - 8;
         for (let i = 0; i < n; i++) {
-            const u = n === 1 ? (slepoD ? rel(6) : 1 - rel(6)) : (i === 0 ? 1 / n - rel(6) : i / n + rel(6));
+            const u = n === 1 ? (e.ugaoL ? (ruckaL ? ks + rel(6) : 1 - ks - rel(6)) : ruckaL ? rel(6) : 1 - rel(6)) : (i === 0 ? 1 / n - rel(6) : i / n + rel(6));
             ruc(b, u, zr1, u, zr2);
         }
         if (e.aspirator && b.gore) {                                                // aspirator: prednja maska (vizir) u 4 cm ispod skraćenog korpusa

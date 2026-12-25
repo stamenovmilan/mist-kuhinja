@@ -116,7 +116,8 @@ function okovOsnovni(e) {
     dodaj("pinovi", po * OP.pinovi * k);
     if (nacin === "rucica") { dodaj("rucice", (fr + fioke) * k); dodaj("srucica", (fr + fioke) * OP.srucica * k); }
     else if (nacin === "push") dodaj("push", (fr + fioke) * k);
-    if (e.tip === "DONJI" || e.tip === "KUHINJA") { const ng = OP.nogice + (Number(e.slepiUgao) && Number(e.sirina) > 60 ? OP.nogiceSrednje : 0); dodaj("nogice", ng * k); dodaj("s418", ng * OP.s418nogica * k); } // slepi korpus širi od 60 cm: + 2 srednje nogice // 4 nogice, po 4 šrafa 4×18
+    if (e.ugaoLKrak) { dodaj("s164", sarki * OP.s164sarka * k); if (e.led) { const m = (Number(e.ledM) || 0) * k; dodaj("ledM", m, false); dodaj("ledProfil", m, false); } return L; }   // drugi krak L ugaonog: samo okov vrata, korpus je već uračunat
+    if (e.tip === "DONJI" || e.tip === "KUHINJA") { const ng = OP.nogice + (e.ugaoL ? 2 : Number(e.slepiUgao) && Number(e.sirina) > 60 ? OP.nogiceSrednje : 0); dodaj("nogice", ng * k); dodaj("s418", ng * OP.s418nogica * k); } // slepi korpus širi od 60 cm: + 2 srednje nogice // 4 nogice, po 4 šrafa 4×18
     if (e.tip === "PLAKAR" && !e.uStubu && !e.deko) { dodaj("nogice", OP.nogice * k); dodaj("s418", OP.nogice * OP.s418nogica * k); }   // visokar i ugradni frižider stoje na nogicama
     if ((e.tip === "GORNJI" && !e.uStubu) || e.aspirator) { for (const q of ["nosaci", "tipl1080", "s680"]) dodaj(q, OP.nosaci * k); }
     if (e.aspirator) { dodaj("aspirator", k); dodaj("crevo", k); dodaj("reducir", k); }
