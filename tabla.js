@@ -40,16 +40,16 @@ export function slozi(delovi, tabla = [280, 207], opc = {}) {
         if (!d.grain && a > D && a <= S && b <= D) [a, b] = [b, a];
         if (a > D || b > S) { nemaMesta.push(d);
             if (opc.uracunaj) { let l = [d]; for (let n = 0; n < 5 && l.some(x => !staje(x, D, S)); n++) l = l.flatMap(x => staje(x, D, S) ? [x] : prepolovi(x));   // u ceni je kao da je već podeljen na jednake delove (izbor majstora, 23.12.)
-                for (const x of l) { let [p, q] = [x.duzina, x.sirina]; if (!x.grain && (p > D || q > S || q > p && p <= S && q <= D)) [p, q] = [q, p]; if (p <= D && q <= S) komadi.push({ a: p, b: q, okret: !x.grain, naziv: x.naziv, zamena: !!x.zamena }); } }
+                for (const x of l) { let [p, q] = [x.duzina, x.sirina]; if (!x.grain && (p > D || q > S || q > p && p <= S && q <= D)) [p, q] = [q, p]; if (p <= D && q <= S) komadi.push({ a: p, b: q, okret: !x.grain, naziv: x.naziv, zamena: !!x.zamena, dodata: x.dodata }); } }
             continue; }
-        komadi.push({ a, b, okret: !d.grain, naziv: d.naziv, zamena: !!d.zamena });
+        komadi.push({ a, b, okret: !d.grain, naziv: d.naziv, zamena: !!d.zamena, dodata: d.dodata });
     }
     komadi.sort((x, y) => y.b - x.b || y.a - x.a);                       // najviši delovi prvi (traka dobija njihovu visinu)
     const table = [];                                                    // tabla: { trake: [{ y, visina, zauzeto, kolone: [{ x, sirina, slobodno }] }], visinaZauzeta, povrsina, delovi: [{ x, y, a, b }] }
     const stavi = k0 => {
         const ops = k0.okret && k0.a !== k0.b ? [k0, { a: k0.b, b: k0.a }].filter(o => o.a <= D && o.b <= S) : [k0];
         const probaj = fn => { for (const k of ops) if (fn(k)) return true; return false; };
-        const deo = (t, x, y, k) => t.delovi.push({ x: x + OKRAJAK, y: y + OKRAJAK, a: k.a, b: k.b, naziv: k0.naziv, zamena: k0.zamena });   // položaj dela na tabli (za crtež rasporeda)
+        const deo = (t, x, y, k) => t.delovi.push({ x: x + OKRAJAK, y: y + OKRAJAK, a: k.a, b: k.b, naziv: k0.naziv, zamena: k0.zamena, ...(k0.dodata ? { dodata: k0.dodata } : {}) });   // položaj dela na tabli (za crtež rasporeda)
         const P1 = k => { for (const t of table) for (const tr of t.trake) { const c = tr.kolone.find(c => k.a <= c.sirina && k.b + REZ <= c.slobodno); if (c) { deo(t, c.x, tr.y + tr.visina - c.slobodno + REZ, k); c.slobodno -= k.b + REZ; t.povrsina += k.a * k.b; return true; } } return false; };
         const P2 = k => { for (const t of table) for (const tr of t.trake) if (k.b <= tr.visina && tr.zauzeto + k.a <= D) { deo(t, tr.zauzeto, tr.y, k); tr.kolone.push({ x: tr.zauzeto, sirina: k.a, slobodno: tr.visina - k.b }); tr.zauzeto += k.a + REZ; t.povrsina += k.a * k.b; return true; } return false; };
         const P3 = k => { for (const t of table) if (t.visinaZauzeta + k.b <= S) { deo(t, 0, t.visinaZauzeta, k); t.trake.push({ y: t.visinaZauzeta, visina: k.b, zauzeto: k.a + REZ, kolone: [{ x: 0, sirina: k.a, slobodno: 0 }] }); t.visinaZauzeta += k.b + REZ; t.povrsina += k.a * k.b; return true; } return false; };
@@ -72,7 +72,7 @@ export function slozi(delovi, tabla = [280, 207], opc = {}) {
     });
     const jeKoristan = o => o.a >= MIN_VISAK[0] && o.b >= MIN_VISAK[1], korM2 = l => l.filter(jeKoristan).reduce((s, o) => s + o.a * o.b, 0);
     if (n && !opc.bezAlt) {                                              // poslednja tabla: vodoravni rez ide celom dužinom table (traženo 24.12.); poprečni kroj samo kad vodoravnim ne ostaje korisni višak
-        const z = table[n - 1], alt = slozi(z.delovi.map(d => ({ duzina: d.b, sirina: d.a, kom: 1, grain: true, naziv: d.naziv, zamena: d.zamena })), [tabla[1], tabla[0]], { bezAlt: true });
+        const z = table[n - 1], alt = slozi(z.delovi.map(d => ({ duzina: d.b, sirina: d.a, kom: 1, grain: true, naziv: d.naziv, zamena: d.zamena, dodata: d.dodata })), [tabla[1], tabla[0]], { bezAlt: true });
         if (alt.table === 1) {
             const altO = [...alt.korisni, ...alt.nekorisni].map(o => ({ tabla: n - 1, a: o.b, b: o.a, x: o.y, y: o.x })), sad = ostaci.filter(o => o.tabla === n - 1);
             if (!sad.some(jeKoristan) && altO.some(jeKoristan)) { ostaci.splice(0, ostaci.length, ...ostaci.filter(o => o.tabla !== n - 1), ...altO); z.delovi = alt.raspored[0].map(d => ({ ...d, x: d.y, y: d.x, a: d.b, b: d.a })); }

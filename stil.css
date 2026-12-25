@@ -1395,3 +1395,21 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
     .ed-levo { position: static; min-height: 0; display: flex; } .p3-ed { flex: 1; min-height: 0; } .p3-ed .p3-sredina { flex: 1 1 0; } .p3-ed .p3-okvir { height: 100%; min-height: 0; }
     .ed-desno { min-height: 0; overflow-y: auto; padding-right: 4px; } .ed-desno > * { flex: none; }
 }
+/* ⚡ brzo krojenje */
+.brzo-telo { display: flex; flex-direction: column; gap: 14px; }
+.brzo-unos { scroll-margin-top: 8px; }
+.brzo-dezen { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; justify-content: flex-start; margin-bottom: 10px; }
+.brzo-dezen img { width: 44px; height: 32px; object-fit: cover; border-radius: 6px; flex: none; }
+.brzo-dezen span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.brzo-mere { display: grid; grid-template-columns: 1fr 1fr .7fr; gap: 0 10px; align-items: end; }
+.brzo-ivice { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.brzo-ivice .cipovi { flex: 1; flex-wrap: wrap; }
+.brzo-ivice .cip { display: flex; flex-direction: column; align-items: center; min-height: 44px; justify-content: center; }
+.brzo-zbir { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.brzo-zbir b { font-size: 1.3rem; } .brzo-zbir small { flex-basis: 100%; opacity: .8; }
+.brzo-red { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--ivica); }
+.brzo-red > div { flex: 1; min-width: 0; } .brzo-red small { display: block; opacity: .85; overflow-wrap: anywhere; }
+.brzo-red button { min-width: 44px; min-height: 44px; padding: 0; flex: none; }
+.brzo-broj { min-width: 26px; text-align: center; font-weight: 700; color: var(--zlato); }
+.brzo-izvoz { width: 100%; display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; margin-bottom: 8px; }
+.brzo-izvoz small { opacity: .85; font-weight: 400; }

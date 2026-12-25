@@ -42,7 +42,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.26.3";
+const VERZIJA = "2.27.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -1699,9 +1699,24 @@ async function ekranKupac(id) {
                 h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); novaObloga(k); } }, "＋ Obloga zida"),   // obloga kao posebna stavka (24.12.)
                 h("button", { class: "glavno", onclick: () => dodajDrugo(k) }, "＋ Drugo (iz SketchUp-a)")),
             stavke.length ? listaEl : h("p", { class: "opis" }, "Dodajte kuhinju, garderober ili nešto drugo iz SketchUp-a (može više puta, npr. dva garderobera i kuhinja).")),
+        karticaBrzo(k),
         cenaEl),
         h("div", { class: "dno-omot" }, h("div", { class: "donji-red" }, h("a", { class: "dugme", href: "#/" }, "‹ Projekti"), h("span"))));
     if (stavke.length) crtajCenu();
+}
+// ⚡ brzo krojenje kod kupca (25.12.): samo delovi za sečenje, bez projekta i cene (brzo.js)
+function karticaBrzo(k) {
+    const n = ((k.brzo || {}).delovi || []).reduce((a, x) => a + x.kom, 0);
+    return h("section", { class: "karta" }, h("h2", {}, "⚡ Brzo krojenje"),
+        h("p", { class: "opis" }, "Za sečenje ploča bez crtanja nameštaja. Upišete dezen, mere, komade i kant trake, a aplikacija složi delove na table i pokaže korisni višak. Listu šaljete na mašinu (Wintable, Selco SK4) ili je sačuvate kao PDF, Excel i nalepnice."),
+        h("button", { class: "glavno", onclick: async e => { const b = e.currentTarget; b.disabled = true; try { await otvoriBrzoKrojenje(k); } catch (er) { console.error(er); poruka("Nije uspelo: " + er.message); } b.disabled = false; } }, n ? `Otvori listu (${n} kom)` : "Počni krojenje"));
+}
+async function otvoriBrzoKrojenje(k) {
+    const [{ otvoriBrzo }, baza] = await Promise.all([import("./brzo.js"), dezeni()]), cene = obracunIzPodesavanja().kant;
+    otvoriBrzo(k, { h, poruka, otvoriList, otvoriPodList, biracDezena, svi: baza.dezeni, trakeDezena: d => trakeDezena(d, cene), skicaPloce, imaPravac: imaPravacD, imeDezena: imeDezenaKroja, noviId,
+        redovi: l => saDodatim([], { dodatePloce: l }, nazivDezena), table: (l, m) => tableIzKrojne(l, [], m), vanTable: deloviVanTable, karticaVan: karticaVanTable, jeOkret: fn => fn === okreniDeoP,
+        sacuvaj: x => projekti.sacuvaj(x), pdf: () => import("./izvestaj.js"), svgSlika: svgUSliku2, logo: ucitajLogo, sacuvajBlob, ime: (nast, dok) => imeFajla(k, nast, dok), osvezi: prikazi,
+        wintable: (lista, mere) => izveziZaMasinu({ ...k, kupacNaziv: null }, { lista, poEl: lista, kantovi: {}, krojnaTable: mere, format: "wintable", dokument: "Brzo krojenje (Wintable)" }) });
 }
 async function stampaZbirne(k, stavke, rezultati, prevoz, saPrikazom = false) {   // saPrikazom: i 3D slika, dezeni i cena po stavkama za svaki projekat (traženo 24.12.)
     rezultati = await Promise.all(stavke.map(x => obracunStavke(x, true).catch(() => null))); prevoz = prevozKupca(k, true);   // štampa za kupca: sa ručnim iznosima
@@ -8781,7 +8796,7 @@ async function izveziZaMasinu(p, zb = null) {   // zb: zbirna lista svih projeka
     const pk = zb || p.vrsta === "spoljni" ? null : await paketProjekta(p, { saSlikama: false });
     const lista = zb ? zb.lista : primeniIzmeneKroja(p.vrsta === "spoljni" ? saRucnim(await krojnaSpoljnogApp(deloviZaKroj(p), { zaMasinu: true }), p) : pk.krojnaLista, p.krojnaIzmene, p.krojnaTrake, podelaDelova(p));
     if (!lista || !lista.length) { poruka("Prvo izaberite raspored i dezene."); return; }
-    const f = podesavanja().formatMasine || "wintable", ime = (FORMATI_MASINE.find(([k]) => k === f) || ["", ""])[1];
+    const f = (zb && zb.format) || podesavanja().formatMasine || "wintable", ime = (FORMATI_MASINE.find(([k]) => k === f) || ["", ""])[1];
     if (f === "wintable") {
         const poEl = zb ? zb.poEl : pk && pk.model ? primeniIzmeneKroja(saRucnim(krojnaLista(pk.model, { poElementu: true }), p), p.krojnaIzmene, p.krojnaTrake, podelaDelova(p)) : lista;
         const svi = (await dezeni()).dezeni, dezen = (s, deb) => { const l = svi.filter(d => d.s === s); return l.find(d => Math.abs((d.d || 18) - deb) < 1) || l[0] || null; };
@@ -8804,7 +8819,7 @@ async function izveziZaMasinu(p, zb = null) {   // zb: zbirna lista svih projeka
         });
         if (!zaSecenje.length) { poruka("Nema ploča za sečenje."); return; }
         const w = wintableProjekat(zaSecenje, { projekat: [p.kupacNaziv, p.naziv].filter(Boolean).join(" ") || "MiSt", kantovi: zb ? zb.kantovi : (pk && pk.model && pk.model.kantovi) || {}, dezen, dezenZa: r => r._dz || dezenZa(r), meraTable: r => ((zb ? zb.krojnaTable : p.krojnaTable) || {})[r.materijal] || null });
-        sacuvajBlob(new Blob([w.podatak], { type: "application/octet-stream" }), imeFajla(p, "TAB", "Wintable"));
+        sacuvajBlob(new Blob([w.podatak], { type: "application/octet-stream" }), imeFajla(p, "TAB", (zb && zb.dokument) || "Wintable"));
         const kriv = zaSecenje.filter(r => r.godPoSirini && imaPravacD(r._dz || dezenZa(r)));   // god iz SketchUp-a ide po kraćoj strani (traženo 21.12.: napomena)
         if (kriv.length) setTimeout(() => otvoriList("⚠ God po kraćoj strani", h("p", { class: "opis" }, `U SketchUp modelu ${kriv.length === 1 ? "ovaj komad ima" : "ovi komadi imaju"} god (crvena osa komada) po kraćoj strani. Wintable ih seče tako, kako je u modelu. Ako god treba da ide po dužoj strani, okrenite komad u SketchUp-u, pa „⬇ Osveži iz SketchUp-a“.`),
             ...kriv.map(r => { const k = r.kant || {}, n = {}; for (const [a, b] of [["d1", "s1"], ["d2", "s2"], ["s1", "d1"], ["s2", "d2"]]) if (k[b]) n[a] = k[b]; const dz = r._dz || dezenZa(r);
