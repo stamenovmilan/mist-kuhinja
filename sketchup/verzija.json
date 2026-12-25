@@ -1,5 +1,5 @@
 {
-    "verzija": "2.5.1",
+    "verzija": "2.5.2",
     "objavljeno": "2026-12-25",
     "fajlovi": [ "mist_elementi.rb", "mist_elementi/merenje.rb", "mist_elementi/kuhinja.rb", "mist_elementi/main.rb", "mist_elementi/ikone/kuhinja.svg", "mist_elementi/ikone/korpus.svg", "mist_elementi/ikone/dezen.svg", "mist_elementi/ikone/mere.svg", "mist_elementi/ikone/verzija.svg", "mist_elementi/ikone/podaci.svg", "mist_elementi/teksture/laminat.png", "mist_elementi/teksture/plocice.png" ]
 }
