@@ -46,6 +46,31 @@ export function najblize(zabranjeno, v, debljina, od, doKraja) {
     return mesta.length ? mesta.sort((a, b) => Math.abs(a - v) - Math.abs(b - v) || b - a)[0] : null;
 }
 
+// --- deo zida (25.12.): isti zapis, ali zid ide samo od – do; delovi = { A: [od, do | null] } u mm od levog ugla ---
+// Odsečen kraj više nije u uglu (slobodan je, bez susednog zida i bočnih pločica), a sve na zidu se pomera i odseca na taj deo.
+export function isecak(p, delovi) {
+    const d = Object.fromEntries(Object.entries(delovi || {}).filter(([k, q]) => p.zidovi[k] && q && (q[0] > 0.5 || (q[1] != null && q[1] < p.zidovi[k].sirina_goli_zid - 0.5))));
+    if (!Object.keys(d).length) return p;
+    const zidovi = { ...p.zidovi }, r = {}, stegni = (v, W) => Math.max(0, Math.min(W, v)), linija = (a, b, x) => b[0] === a[0] ? a[1] : a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
+    for (const [k, q] of Object.entries(d)) {
+        const z = p.zidovi[k], G = z.sirina_goli_zid, a = broj(q[0]), b = Math.min(G, q[1] == null ? G : q[1]), W = b - a, L = a > 0.5, D = b < G - 0.5;
+        if (W < 100) { delete zidovi[k]; continue; }                              // u novom merenju zid je kraći od ovog dela: zid se bira ponovo
+        r[k] = [a, b, W];
+        const pl = z.plocice_levo, pd = z.plocice_desno, visak = Math.max(0, G - z.slobodna_sirina - broj(pl) - broj(pd)), pi = v => v == null ? v : v - a, t = z.plocice, visinaPl = (x, l, de) => linija([t.x1, l], [t.x2, de], x);
+        let plocice = null; if (t) { const x1 = Math.max(a, t.x1), x2 = Math.min(b, t.x2); if (x2 - x1 > 1) plocice = { ...t, x1: pi(x1), x2: pi(x2), p1_levo: visinaPl(x1, t.p1_levo, t.p1_desno), p1_desno: visinaPl(x2, t.p1_levo, t.p1_desno), p2_levo: visinaPl(x1, t.p2_levo, t.p2_desno), p2_desno: visinaPl(x2, t.p2_levo, t.p2_desno) }; }
+        const ug = s => (p.uglovi || {})[s], ostar = v => v != null && v < 90 ? Math.tan((90 - v) * Math.PI / 180) : 0, oL = ostar(ug(z.levo_zid + k)), oD = ostar(ug(k + z.desno_zid)), udeo = oL + oD > 0 ? oL / (oL + oD) : 0.5, vis = visak * ((L ? 0 : udeo) + (D ? 0 : 1 - udeo));
+        const iznadManjak = Math.max(0, G - broj(z.sirina_iznad_plocica || G));
+        zidovi[k] = { ...z, pocetak: [z.pocetak[0] + z.pravac[0] * a, z.pocetak[1] + z.pravac[1] * a, ...z.pocetak.slice(2)], sirina_goli_zid: W, plocice, plocice_levo: L ? 0 : pl, plocice_desno: D ? 0 : pd,
+            slobodna_sirina: W - vis - (L ? 0 : broj(pl)) - (D ? 0 : broj(pd)), sirina_iznad_plocica: L && D ? W : W - iznadManjak * (L || D ? 0.5 : 1), levo_zid: L ? null : z.levo_zid, desno_zid: D ? null : z.desno_zid, levi_kraj: L ? "slobodan" : z.levi_kraj, desni_kraj: D ? "slobodan" : z.desni_kraj };
+    }
+    const elementi = p.elementi.flatMap(e => { const q = r[e.zid]; if (!q) return [e]; const [a, b, W] = q, X = v => stegni(v - a, W), sx = e.sredina ? e.sredina[0] : (e.x1 + e.x2) / 2;
+        if (e.grupa === "voda_gas" || e.grupa === "struja" ? sx < a || sx > b : e.x2 <= a || e.x1 >= b) return [];   // priključak pripada delu u kome mu je sredina
+        const zo = e.zona && { ...e.zona, x1: X(e.zona.x1), x2: X(e.zona.x2) };
+        if (zo && zo.tacke) { const [m, n] = zo.tacke, x1 = Math.max(a, m[0]), x2 = Math.min(b, n[0]); zo.tacke = [[x1 - a, linija(m, n, x1)], [x2 - a, linija(m, n, x2)], ...zo.tacke.slice(2).map(t => [X(t[0]), t[1]])]; }
+        return [{ ...e, x1: X(e.x1), x2: X(e.x2), ...(e.sredina ? { sredina: [sx - a, e.sredina[1]] } : {}), zona: zo }]; });
+    return { ...p, zidovi, elementi, delovi: Object.fromEntries(Object.entries(d).map(([k, q]) => [k, [broj(q[0]), q[1] == null || q[1] >= p.zidovi[k].sirina_goli_zid - 0.5 ? null : q[1]]])) };
+}
+
 // --- promene: zidovi pogođeni od prethodne revizije ---
 
 // --- prevod u mere aplikacije (p.mere, u cm; x od golog levog ugla, kao u merenju) ---

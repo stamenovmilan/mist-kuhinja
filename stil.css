@@ -392,6 +392,8 @@ nav.koraci, .dno-omot, .donji-red { flex-shrink: 0; }
     .ekran-telo[data-korak] > :last-child:not(.rasiri) { align-self: start; }
     /* Projekat: dve karte jedna pored druge */
     /* Kupac: podaci, stavke i zbirna ponuda u tri kolone */
+    .ekran-telo[data-korak="prostor"] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: max-content; overflow-y: auto; align-items: start; }
+    .ekran-telo[data-korak="prostor"] > * { grid-column: auto; }
     .ekran-telo[data-korak="kupac"] { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: max-content; overflow-y: auto; align-items: start; }
     .ekran-telo[data-korak="kupac"] > * { grid-column: auto; }
     .ekran-telo[data-korak="kupac"] .lista-projekata { grid-template-columns: minmax(0, 1fr); overflow: visible; }
@@ -1417,3 +1419,8 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 /* sekcija Projekti kod kupca: žuti okvir i žuta oznaka umesto naslova – nije dugme (25.12.) */
 .ekran-telo .karta.karta-projekti { border: 3px solid var(--hrast); }
 .karta-projekti h2.naslov-zut { width: max-content; max-width: 100%; margin: 0 0 10px; padding: 7px 16px; border-radius: 8px; background: var(--hrast); color: var(--na-hrastu); cursor: default; }
+/* 🏠 Ceo prostor: tlocrt, polja od – do, šta je gde (25.12.) */
+.plan-prostora { background: #10295f; border-radius: 14px; padding: 6px; } .plan-prostora svg { display: block; width: 100%; max-height: 60vh; }
+.deo-zida { margin-top: 8px; }
+.prostor-red { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--linija, rgba(255,255,255,.15)); } .prostor-red > div { flex: 1; min-width: 0; } .prostor-red .sitno { display: block; }
+.prostor-boja { flex: 0 0 14px; height: 34px; border-radius: 5px; background: rgba(255,255,255,.2); }
