@@ -1131,9 +1131,10 @@ function napraviGornji(z, o) {
     }
     // maska u donjem redu ne pravi rupu između visećih: susedni običan viseći se produži do sledećeg (korisnik 25.12.)
     for (const d of z.donjiRed.filter(e => e.maska && !e.stub && e.sirina > 0.3)) { const r = z.gornjiRed.filter(g => !g.deko).sort((p, q) => p.x - q.x), L = r.filter(g => g.x + g.sirina <= d.x + 0.3).pop(), D = r.find(g => g.x >= d.x + d.sirina - 0.3); if (!L || !D) continue;
-        const rupa = Math.round((D.x - L.x - L.sirina) * 10) / 10; if (rupa < 0.3 || Math.abs(rupa - d.sirina) > 0.3) continue;
-        const sire = [L, D].find(g => pomicanGornji(g) && !g.aspirator && g.sirina + rupa <= GORNJI_MAX); if (!sire) continue;
-        const n = gornjiEl(o, Math.round((sire.sirina + rupa) * 10) / 10, sire === L ? L.x : Math.round((D.x - rupa) * 10) / 10, false); n.zid = z.kljuc; if (sire.uzUgao) n.uzUgao = true; z.gornjiRed.splice(z.gornjiRed.indexOf(sire), 1, n); }
+        const uzF = [L, D].filter(g => g.iznadFrizidera).length * DEKO, rupa = Math.round((D.x - L.x - L.sirina - uzF) * 10) / 10; if (rupa < 0.3 || Math.abs(rupa - d.sirina) > 0.3) continue;   // uz frižider ostaje mesto za njegovu masku 18 mm
+        const sire = [L, D].find(g => pomicanGornji(g) && !g.aspirator && g.sirina + rupa <= GORNJI_MAX) || [L, D].find(g => g.ugao && !g.stub) || [L, D].find(g => pomicanGornji(g)); if (!sire) continue;
+        const sir = Math.round((sire.sirina + rupa) * 10) / 10, xN = sire === L ? L.x : Math.round((D.x - rupa) * 10) / 10; if (sire.ugao) { sire.naziv = sire.naziv.replace(/[\d.]+$/, String(sir)); Object.assign(sire, { sirina: sir, x: xN, ...(sire.led ? { ledM: (sire.ledM || 0) + rupa / 100 } : {}) }); continue; }
+        const n = gornjiEl(o, sir, xN, !!sire.aspirator); if (sire.aspirator) n.aspSiri = true; n.zid = z.kljuc; if (sire.uzUgao) n.uzUgao = true; z.gornjiRed.splice(z.gornjiRed.indexOf(sire), 1, n); }
     if (o.gornji !== false) { visecDoZida(z); okoProzora(z, o); }
     aspirator600(z, o);
     spojiUskeGornje(z, o);
