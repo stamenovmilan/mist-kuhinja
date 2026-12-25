@@ -2,7 +2,7 @@
 // Projekti, slike, visina prostora, lokacija i izbor dezena. Sve ostaje u telefonu.
 import { projekti, slike, noviId, smanji } from "./baza.js";
 import { porukePoMerenju, napraviPlan, MONTAZA_GORE, PROZOR_RAZMAK, NISE_STD, boksRedZida, izmeniBokseve, kljucBoksa, preklapanjaProzora, postaviMasinu, planIzRasporeda, rasporedIzPlana, pomicanGornji, promeniSirinu, uskladiZid, promeniVrstu, vrstaKorpusa, policeGornjih, uzSlepiUgao, STANDARD, korisnoZida, vrhKuhinje, IZNAD_FRIZIDERA, DEKO_MASKA_DUB, menjaSirinuGornjeg, GORNJI_MIN, GORNJI_MAX, BOKS_MIN, BOKS_MAX, jedanKorpus, mereJednog, VRSTE_JEDNOG, granicaSlepog, mozePodelaGornjeg } from "./plan.js";
-import { crtezProstora } from "./merac-crtez.js";
+import { crtezProstora, slikaZapisa } from "./merac-crtez.js";
 import { crtajSpreda, crtajOtvore, crtajKosi, crtajBocno, crtajPerspektiva, crtajProstor, crtajProstor3D, razmestiKote } from "./crtez.js";
 import { saDodatim, postaviRadnuDuz, obracunaj, okovKorpusa, imaGola, imaLedja, kmPutem, BARSKI, OTPAD, PROCENTI_ZARADE } from "./obracun.js";
 import { engleski } from "./ai-besplatno.js";
@@ -45,7 +45,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.33.0";
+const VERZIJA = "2.33.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -1761,7 +1761,7 @@ async function ekranKupac(id) {
             h("div", { class: "dve" }, unos("Telefon kupca", "telefon", { type: "tel", placeholder: "npr. 064 123 4567" }), unos("Rok isporuke (piše u izveštajima)", "rok", { placeholder: ROK_TEKST })),
             blokLok),
         karticaIsporuke(k, sacuvaj),
-        karticaMerenja(k),
+        h("div", { class: "merenje-kupca" }, ...bez(karticaMerenja(k), izvrsenoMerenje(k))),
         saOpisom(h("section", { class: "karta" }, h("h2", {}, "Šta radimo"),
             h("div", { class: "red" },
                 h("button", { class: "glavno", "data-prostor": "", onclick: async () => { await projekti.sacuvaj(k); ekranProstor.odmah = k.merenjeStana ? null : k.id; location.hash = `#/prostor/${k.id}`; } }, "＋ Ceo prostor 🏠"),
@@ -2437,6 +2437,15 @@ function otvoriMerenje(k) {
         ...sviZidovi(z).map(q => h("div", {}, crtezZida(z, q), me.slike && me.slike[q] ? h("img", { src: me.slike[q], alt: "Slika zida " + q, style: "width:100%;border-radius:10px" }) : null)),
         h("p", { class: "sitno" }, "Mere se ispravljaju dugmetom „Dopuni merenje“."),
         h("button", { class: "opasno", onclick: async () => { if (!confirm("Ukloniti merenje kod ovog kupca? Projekti zadržavaju mere koje su već preuzeli.")) return; delete k.merenjeStana; await projekti.sacuvaj(k); document.querySelectorAll(".list").forEach(l => l.remove()); prikazi(); } }, "🗑 Ukloni merenje"));
+}
+// ispod „Merenje prostora“ kod kupca (25.12.): urađeno merenje sa slikom prostora; klik otvara pregled
+function izvrsenoMerenje(k) {
+    if (!k.merenjeStana) return null;
+    const z = k.merenjeStana.zapis, slika = h("span", { class: "slika-merenja" }), l = (z.redosled_zidova || Object.keys(z.zidovi)).filter(w => z.zidovi[w]);
+    try { slika.innerHTML = slikaZapisa(z); } catch (e) { console.error(e); }
+    return h("section", { class: "karta", "data-sekcija": "izmereno" }, h("h2", {}, "✓ Izvršeno merenje"),
+        h("button", { class: "izmereno", "aria-label": "Otvori pregled merenja", onclick: () => otvoriMerenje(k) }, slika),
+        h("p", { class: "opis" }, `${datum(k.merenjeStana.ucitano)} · ` + l.map(w => `${z.zidovi[w].vrsta === "zidic" ? "parapet" : "zid"} ${w} ${Math.round(z.zidovi[w].sirina_goli_zid)}`).join(", ") + ` mm · visina ${Math.round(Math.max(...l.map(w => z.zidovi[w].visina)))} mm`));
 }
 const karticaMerenja = k => h("section", { class: "karta" }, h("h2", {}, "📐 Merenje prostora"),
     h("p", { class: "opis" }, k.merenjeStana ? opisMerenja(k.merenjeStana) + `. Učitano ${datum(k.merenjeStana.ucitano)} (${k.merenjeStana.izvor}).` : "Jedno merenje važi za ceo stan. Svaki projekat iz njega bira svoje zidove."),

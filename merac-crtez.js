@@ -153,6 +153,12 @@ export function crtez3D(M, z, a) {
         const c = E(na(p, W / 2, lice ? H * .5 : Math.min(H, 500) / 2)); h += `<circle cx="${c[0]}" cy="${c[1]}" r="9" fill="${TAMNO}"/>` + tx(c[0], c[1] + 4.5, w, { "font-size": 13, fill: ZUTA }) + "</g>"; }
     return `<svg viewBox="0 0 350 250" role="img" aria-label="Prostor u 3D, dodirnite zid">${h}</svg>`;
 }
+// ista slika iz sačuvanog zapisa (kod kupca), bez motora merenja
+export function slikaZapisa(z) {
+    const l = (z.redosled_zidova || Object.keys(z.zidovi)).filter(w => z.zidovi[w]), pl = Object.fromEntries(l.map(w => { const q = z.zidovi[w]; return [w, { O: q.pocetak, u: q.pravac, n: q.normala, r: { W0: q.sirina_goli_zid, H: q.visina } }]; }));
+    const M = { plan: () => pl, lz: () => l, prostorije: () => (z.prostorije || []).filter(q => (q.tacke || []).length > 2) };
+    return crtez3D(M, z, najboljiUgao(M)).replace("Prostor u 3D, dodirnite zid", "Izmereni prostor");
+}
 // mali plan pored naslova: koji zid se sada meri
 export function maliPlan(M, w) {
     const pl = M.plan(), l = M.lz().filter(q => pl[q]); if (l.length < 2 || !pl[w]) return "";

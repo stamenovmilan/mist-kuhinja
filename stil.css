@@ -395,6 +395,7 @@ nav.koraci, .dno-omot, .donji-red { flex-shrink: 0; }
     .ekran-telo[data-korak="prostor"] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: max-content; overflow-y: auto; align-items: start; }
     .ekran-telo[data-korak="prostor"] > * { grid-column: auto; }
     .ekran-telo[data-korak="kupac"] { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: max-content; overflow-y: auto; align-items: start; }
+    .ekran-telo[data-korak="kupac"] > .merenje-kupca { grid-row: span 2; }
     .ekran-telo[data-korak="kupac"] > * { grid-column: auto; }
     .ekran-telo[data-korak="kupac"] .lista-projekata { grid-template-columns: minmax(0, 1fr); overflow: visible; }
     /* Garderober: crtež levo preko cele visine, kontrole desno */
@@ -1469,3 +1470,5 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .merac-3d { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; } .merac-3d svg { display: block; width: 100%; }
 .opis-dela { min-height: 3em; } .opis-dela.svetli { color: var(--tx); }
 .merac-3d:active { cursor: grabbing; } .merac-3d svg { pointer-events: auto; }
+.merenje-kupca { display: flex; flex-direction: column; gap: 12px; min-width: 0; } .merenje-kupca > .karta { margin: 0; }
+.izmereno { display: block; width: 100%; padding: 6px; background: #0b1c44; border: 1px solid var(--ivica); border-radius: 14px; } .slika-merenja, .slika-merenja svg { display: block; width: 100%; } .slika-merenja svg { max-height: 260px; pointer-events: none; }
