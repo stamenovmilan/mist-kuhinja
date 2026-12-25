@@ -1,6 +1,6 @@
 // Model kuhinje po pločama (svaka ploča = kvadar sa materijalom i kantom po ivicama) – za SketchUp (OpenCutList) i krojnu listu.
 // Jedinice: cm. Koordinate ploče su u okviru zida: x duž zida (od levog kraja), y od zida ka prostoriji, z od poda.
-import { zubZida, zubPre, zubPosle, STANDARD, BOKS_OD_ZIDA, DEKO_LAJSNA_DEB, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, deloviStuba, NISA_MIKRO, RAZMAK_UGLA, odmakDoMaske, oblogaZida, OBLOGA_DEB, OBLOGA_KOMAD, vrhKuhinje, MASKA_BOKSA, pocetakBokseva, krajBokseva, vfMere, korpusDubinaZida, radnaZida, plociceIzaZida, plociceFrizZida, visinaPolica } from "./plan.js";
+import { zazorZida, zubZida, zubPre, zubPosle, STANDARD, BOKS_OD_ZIDA, DEKO_LAJSNA_DEB, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, deloviStuba, NISA_MIKRO, RAZMAK_UGLA, odmakDoMaske, oblogaZida, OBLOGA_DEB, OBLOGA_KOMAD, vrhKuhinje, MASKA_BOKSA, pocetakBokseva, krajBokseva, vfMere, korpusDubinaZida, radnaZida, radnaDoZida, ugloviPlana, plociceIzaZida, plociceFrizZida, visinaPolica } from "./plan.js";
 import { napraviOblogu } from "./obloga.js";
 import { napraviNiske } from "./nizizid.js";
 import { napraviSlobodne } from "./slobodan.js";
@@ -233,8 +233,11 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 if (p && !p.kraj && Math.abs(p[1] - e.x) < 0.5) p[1] = e.x + e.sirina; else delRadne.push([e.x, e.x + e.sirina]);
             }
             const zr0 = plan.zidovi.indexOf(z), zPre = plan.zidovi[zr0 - 1], zPos = plan.zidovi[zr0 + 1];   // radne ploče u uglu se dodiruju (osnovno pravilo): do ivice ploče susednog zida
-            if (delRadne.length && zPre && (z.pocetak || 0) > 0 && Math.abs(delRadne[0][0] - z.pocetak) < 0.5) delRadne[0][0] = radnaZida(zPre.kljuc) + plociceIzaZida(zPre.kljuc);
-            if (delRadne.length && zPos && (z.krajUgla || 0) > 0 && Math.abs(delRadne[delRadne.length - 1][1] - (z.duzina - z.krajUgla)) < 0.5) delRadne[delRadne.length - 1][1] = z.duzina - radnaZida(zPos.kljuc) - plociceIzaZida(zPos.kljuc);
+            const ugl = ugloviPlana(plan.zidovi), uL = zPre && ugl.find(u => u.s === z), uD = zPos && ugl.find(u => u.z === z), r1c = v => Math.round(v * 100) / 100, prviU = z.donjiRed[0], zadU = z.donjiRed[z.donjiRed.length - 1];
+            if (delRadne.length && uL && ((z.pocetak || 0) > 0 ? Math.abs(delRadne[0][0] - z.pocetak) < 0.5 : prviU.ugao && Math.abs(delRadne[0][0] - prviU.x) < 0.5)) {
+                if (radnaDoZida(plan.opcije, uL) !== z.kljuc) delRadne[0][0] = radnaZida(zPre.kljuc) + plociceIzaZida(zPre.kljuc); else if ((z.pocetak || 0) > 0) delRadne[0][0] = r1c(zazorZida() + (z.uzL || 0)); }
+            if (delRadne.length && uD) { const d = delRadne[delRadne.length - 1]; if ((z.krajUgla || 0) > 0 ? Math.abs(d[1] - (z.duzina - z.krajUgla)) < 0.5 : zadU.ugao && Math.abs(d[1] - zadU.x - zadU.sirina) < 0.5) {
+                if (radnaDoZida(plan.opcije, uD) !== z.kljuc) d[1] = z.duzina - radnaZida(zPos.kljuc) - plociceIzaZida(zPos.kljuc); else if ((z.krajUgla || 0) > 0) d[1] = r1c(z.duzina - zazorZida() - (z.uzD || 0)); } }
             for (const [xa, xb] of delRadne) dod("radna ploča", "radna", [xa, xb, T, radnaZida(z.kljuc) + T, zr, zr + STANDARD.radnaDebljina], { d1: KANTOVI.absRadna });   // uz lice pločica (pločice od poda)
             const delCokle = []; let tek = null;
             for (const e of z.donjiRed) {

@@ -44,7 +44,7 @@ export async function otvoriKrug(izvor, x, y, dole = () => false) {
     zatvoriKrug();
     const s = (v, M) => M < 2 * POLUPRECNIK ? M / 2 : Math.max(POLUPRECNIK, Math.min(M - POLUPRECNIK, v));
     const svg = E("svg", { class: "krug", role: "menu", "aria-label": izvor.naslov }), koren = document.createElement("div");
-    koren.className = "krug-omot" + (matchMedia("(hover: hover) and (pointer: fine)").matches ? " ikonice" : "");   // miš: samo ikonice, naziv ispod ikonice kad se pređe mišem (traženo 25.12.); prst: nazivi se uvek vide
+    koren.className = "krug-omot";   // uz ikonicu uvek piše i šta je (traženo 25.12.)
     const vrh = document.createElement("div"); vrh.className = "krug-vrh"; koren.append(svg, vrh); document.body.append(koren);
     O = { koren, svg, vrh, izvor, lista, x: s(x, innerWidth), y: s(y, innerHeight), put: [], drzi: dole() ? [x, y] : null, vuce: false, radi: false };
     nacrtaj(true); requestAnimationFrame(() => koren.classList.add("vid"));
@@ -68,7 +68,7 @@ function uklopi([d, r1, r2, c, pola, cx, cy]) {
 function nacrtaj(nov) {
     const n = nivoi(), g = E("g", { transform: `translate(${O.x} ${O.y})` }), ime = [], staju = []; let r = n[0].length > 8 ? 48 : 40, ugao = -Math.PI / 2;
     n.forEach((l, nn) => {
-        const zad = nn === n.length - 1, r1 = r + 3, r2 = r1 + (zad ? nn || l.length <= 8 ? 80 : 102 : n.length > 3 ? 20 : 27), rs = (r1 + r2) / 2, kor = nn ? Math.min(2 * Math.PI / l.length, Math.max(76 / rs, .5)) : 2 * Math.PI / l.length;
+        const zad = nn === n.length - 1, r1 = r + 3, r2 = r1 + (zad ? nn || l.length <= 8 ? 80 : innerWidth > 700 ? 122 : 102 : n.length > 3 ? 20 : 27), rs = (r1 + r2) / 2, kor = nn ? Math.min(2 * Math.PI / l.length, Math.max(76 / rs, .5)) : 2 * Math.PI / l.length;
         const od = nn ? ugao - kor * l.length / 2 : -Math.PI / 2 - kor / 2, pr = E("g", { class: "prsten" + (zad && nov ? "" : " vid") }); let sled = 0;
         l.forEach((o, i) => {
             const a = od + i * kor, c = a + kor / 2, cx = rs * Math.cos(c), cy = rs * Math.sin(c), put = O.put[nn] === i; if (put) { sled = c; ime.push(o.t); }

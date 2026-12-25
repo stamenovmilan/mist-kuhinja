@@ -15,6 +15,7 @@ export function opcijeSlaganja(o, stavke) {
     if (n("stub")) { po.stubZid = n("stub").zid; if (kuv && kuv.v !== "ploca") { po.rerna = kuv.v === "sporet" ? "sporet" : "donji"; po.mikrotalasna = "ugradna"; } else po.rerna = "stub"; }
     else if (kuv) { po.rerna = kuv.v === "sporet" ? "sporet" : kuv.v === "rerna" ? "donji" : po.rerna === "stub" ? "stub" : "ne"; }
     if (n("masina")) po.masina = n("masina").s || 60;
+    if (n("masina") && n("sudopera") && n("masina").zid === n("sudopera").zid) po.masinaStrana = n("masina").x + (n("masina").s || 60) / 2 < n("sudopera").x + (n("sudopera").s || 80) / 2 ? "levo" : "desno";   // redosled kako je korisnik poređao
     if (n("zica")) { po.zica = true; po.zicaSirina = n("zica").s || 30; }
     if (n("visokar")) po.visokar = true;
     if (n("sudopera")) po.sudoperaZid = n("sudopera").zid;
@@ -52,12 +53,19 @@ export function slozi(auto, stavke) {
     slob.forEach(poravnaj);
     const rupe = d => { const r = []; let p = d.a; for (const q of d.st) { r.push([p, q.x]); p = q.x + q.w; } r.push([p, d.b]); return r; };
     const gde = v => { for (const d of slob) for (const q of d.st) if (vrstaElementa(q.e) === v) return { zid: d.zid, x: q.x, w: q.w }; return null; };
+    // mašina levo ili desno od sudopere: po izboru, a bez izbora kao u osnovnom rasporedu (korisnik 25.12.)
+    const mS = (auto.opcije || {}).masinaStrana, mStrana = ["levo", "desno"].includes(mS) ? mS : uzorak.masina && uzorak.sudopera && uzorak.masina.e.x < uzorak.sudopera.e.x ? "levo" : "desno", dodjiDo = (a, b, w, x) => { const l = x - a, d = b - x - w; return Math.min(l, d) < 30 ? (l <= d ? a : b - w) : x; };
+    const poStrani = v => mS && (v === "masina" || v === "sudopera");
+    if (uzorak.sudopera && uzorak.masina && !ima.has("sudopera") && !ima.has("masina")) {                      // obe slaže aplikacija: idu zajedno, da za mašinu ostane mesto na pravoj strani
+        for (const sir of [...new Set([uzorak.sudopera.e.sirina, 60])]) { const es = kopija(uzorak.sudopera.e), em = kopija(uzorak.masina.e); if (sir !== es.sirina) promeniSirinu(es, sir); const ws = siroko(es), wm = siroko(em), off = mStrana === "levo" ? wm : 0, c = uzorak.sudopera.e.x + uzorak.sudopera.e.sirina / 2; let naj = null;
+            for (const d of slob) { if (d.zid !== uzorak.sudopera.zid) continue; for (const [a, b] of rupe(d)) { if (b - a < ws + wm - 0.05) continue; const x = dodjiDo(a, b, ws + wm, Math.min(Math.max(c - ws / 2 - off, a), b - ws - wm)), k = Math.abs(x + off + ws / 2 - c); if (!naj || k < naj.k) naj = { d, x, k }; } }
+            if (naj) { stavi(naj.d, { e: es, w: ws, x: r1(naj.x + off) }); stavi(naj.d, { e: em, w: wm, x: r1(naj.x + (mStrana === "levo" ? 0 : ws)) }); ima.add("sudopera"); ima.add("masina"); break; } } }
     // uređaji koje korisnik nije postavio: najbliže mestu gde bi ih aplikacija stavila, mašina uz sudoperu, žica uz ploču
     for (const v of ["friz", "frizVisokar", "stub", "visokar", "sudopera", "sporet", "rerna", "ploca", "masina", "zica"]) { const u = uzorak[v]; if (!u || ima.has(DEF[v][3])) continue;
         const uz = v === "masina" ? gde("sudopera") : v === "sudopera" ? gde("masina") : v === "zica" ? gde("sporet") || gde("rerna") || gde("ploca") : null, zid = uz ? uz.zid : u.zid, c = uz ? uz.x + uz.w / 2 : u.e.x + u.e.sirina / 2;
         for (const sir of v === "sudopera" && u.e.sirina > 60 ? [u.e.sirina, 60] : [u.e.sirina]) { const e = kopija(u.e); if (sir !== e.sirina) promeniSirinu(e, sir); const w = siroko(e); let naj = null;
-            for (const d of slob) for (const [a, b] of rupe(d)) { if (b - a < w - 0.05 || (v === "zica" && uz && d.zid !== zid)) continue; let x = Math.min(Math.max(c - w / 2, a), b - w); const lev = x - a, des = b - x - w; if (Math.min(lev, des) < 30) x = lev <= des ? a : b - w; const k = Math.abs(x + w / 2 - c) + (d.zid === zid ? 0 : 1000); if (!naj || k < naj.k) naj = { d, x, k }; }
-            if (naj) { stavi(naj.d, { e, w, x: r1(naj.x) }); ima.add(DEF[v][3]); break; } }
+            for (const d of slob) for (const [a, b] of rupe(d)) { if (b - a < w - 0.05 || (v === "zica" && uz && d.zid !== zid)) continue; let x = Math.min(Math.max(c - w / 2, a), b - w); x = dodjiDo(a, b, w, x); const kriva = uz && poStrani(v) && d.zid === zid && (v === "masina") !== ((x + w / 2 < c) === (mStrana === "levo")), k = Math.abs(x + w / 2 - c) + (kriva ? 500 : 0) + (d.zid === zid ? 0 : 1000); if (!naj || k < naj.k) naj = { d, x, k, kriva }; }
+            if (naj) { if (naj.kriva) poruke.push(`Mašina nije ${mStrana} od sudopere, jer na toj strani nema mesta. Pomerite ${v === "masina" ? "sudoperu" : "mašinu"}.`); stavi(naj.d, { e, w, x: r1(naj.x) }); ima.add(DEF[v][3]); break; } }
         if (!ima.has(DEF[v][3])) poruke.push(v === "zica" && uz ? "Žica: nema mesta uz rernu ili šporet, pa nije postavljena." : `${DEF[v][1]}: nije ostalo mesta, pa nije postavljeno.`); }
     let trebaFiokar = !stavke.some(s => s.v === "fiokar") && auto.zidovi.some(z => z.donjiRed.some(e => e.vrsta === "Fiokar" && !e.ploca && !e.stub));
     for (const z of ras.zidovi) { const red = [];

@@ -4,7 +4,7 @@
 //  • crtajPerspektiva(…, "skica")  – perspektiva kao tehnički crtež: svetla pozadina, crvene kote, bez uređaja
 //  • crtajPerspektiva(…, "render") – 3D render: senčenje, uređaji (sudopera, ploča, rerna, aspirator, frižider), pločice, bela pozadina
 import { imaPod, jeNizak, napraviNiske } from "./nizizid.js";
-import { STANDARD, MONTAZA_GORE, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, maskaDubina, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba, vrstaPlocica, plociceIzaZida, plociceFrizZida, zoneZida, kosineZida, visinaPolica } from "./plan.js";
+import { ugloviPlana, radnaDoZida, STANDARD, MONTAZA_GORE, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, maskaDubina, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba, vrstaPlocica, plociceIzaZida, plociceFrizZida, zoneZida, kosineZida, visinaPolica } from "./plan.js";
 const imaOblogu = (plan, opts) => !!(opts && opts.obloga && plan.opcije && plan.opcije.obloga);   // nema pločica: obloga zida od iverice
 import { mestaSarki, brojSarki } from "./pregled3d.js";
 import { visineFrontovaFioka, vrataFrizidera } from "./obracun.js";
@@ -378,6 +378,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
                 r.addEventListener("click", ev => opts.naKlik(z.kljuc, i, ev));
             }
         });
+        if (opts.naKlik) for (const e of z.donjiRed.filter(q => q.tip === "DONJI" && !q.prazno || q.maska)) s.el("rect", { x: X(e.x), y: y(RADNA_VRH) - 3, width: e.sirina * S, height: STANDARD.radnaDebljina * S + 6, fill: "transparent", "data-krug": `${z.kljuc}:r` });   // radna ploča: svoj kružni meni
         // dodir na gornji element: izbor (vrata 1 ili 2)
         z.gornjiRed.forEach((e, i) => {
             if (e.deko) return;                                              // i boks: dodir otvara širinu boksa
@@ -600,14 +601,14 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         kutije.push({ e: { maskaPloca: true }, x0: Bd - D, x1: Bd - D + 2, y0: D, y1: DEKO_MASKA_DUB, z0: STANDARD.nogice, z1: RADNA_VIS, frontXm: true, gore: false });
         if (plan.gornjiRed.length) kutije.push({ e: { maskaPloca: true }, x0: Bd - GD, x1: Bd - GD + 2, y0: GD - 2, y1: GD, z0: GORNJI_DNO, z1: GORNJI_DNO + STANDARD.gornjiVisina, frontXm: true, gore: true });
     }
-    const radne = [];
+    const radne = [], doZ = i => { const u = ugloviPlana(plan.zidovi)[i]; return u ? radnaDoZida(plan.opcije, u) : null; };   // radna u uglu: koja ide do zida
     for (const z of plan.zidovi) {
         const d = z.donjiRed.filter(e => (!e.prazno && e.tip !== "PLAKAR" && !e.visoki) || e.maska);
         if (!d.length) continue;
         const od = Math.min(...d.map(e => e.x)), do_ = Math.max(...d.map(e => e.x + e.sirina));
-        if (L && z === zidA) radne.push({ x0: TPz(z), x1: 60 + TPz(z), y0: zidN && z.duzina - do_ < 75 ? 60 + TPz(zidN) : z.duzina - do_, y1: z.duzina - od, z0: RADNA_VIS, z1: RADNA_VRH, radna: true, zid: z });
-        else if (z === zidC) radne.push({ x0: Bd - 60 - TPz(z), x1: Bd - TPz(z), y0: zidN && od < 75 ? 60 + TPz(zidN) : od, y1: do_, z0: RADNA_VIS, z1: RADNA_VRH, radna: true, zid: z });
-        else radne.push({ x0: L && od < 75 ? TPz(zidA) : od, x1: U && do_ > Bd - 75 ? Bd - TPz(zidC) : do_, y0: TPz(z), y1: 60 + TPz(z), z0: RADNA_VIS, z1: RADNA_VRH, radna: true, zid: z });
+        if (L && z === zidA) radne.push({ x0: TPz(z), x1: 60 + TPz(z), y0: zidN && z.duzina - do_ < 75 ? (doZ(0) === z.kljuc ? TPz(zidN) : 60 + TPz(zidN)) : z.duzina - do_, y1: z.duzina - od, z0: RADNA_VIS, z1: RADNA_VRH, radna: true, zid: z });
+        else if (z === zidC) radne.push({ x0: Bd - 60 - TPz(z), x1: Bd - TPz(z), y0: zidN && od < 75 ? (doZ(1) === z.kljuc ? TPz(zidN) : 60 + TPz(zidN)) : od, y1: do_, z0: RADNA_VIS, z1: RADNA_VRH, radna: true, zid: z });
+        else radne.push({ x0: L && od < 75 ? TPz(zidA) + (doZ(0) === z.kljuc ? 0 : 60) : od, x1: U && do_ > Bd - 75 ? Bd - TPz(zidC) - (doZ(1) === z.kljuc ? 0 : 60) : do_, y0: TPz(z), y1: 60 + TPz(z), z0: RADNA_VIS, z1: RADNA_VRH, radna: true, zid: z });
     }
 
     // Projekcija: ravna i L – kosa projekcija (spreda-desno); П – prava perspektiva sa kamerom spreda (vide se oba bočna zida iznutra)

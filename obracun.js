@@ -8,7 +8,7 @@ import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 import { mestaRasponki, RASPONKA_LEDJA } from "./usek.js";
 import { merilaObloge, NAZIV_OZ } from "./obloga.js";
 import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, primeniLed, postaviNajRadnu, BEZ_CENE, golaUOkov, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
-import { STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, vfMere, plociceIzaZida } from "./plan.js";
+import { STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, radnaDoZida, vfMere, plociceIzaZida } from "./plan.js";
 
 import { HVAT, mereGole, kutijaGole, aluBoja, spustFronta, visinaVrata, razmaciFioka, gornjeLajsne, sirinaKomada, ispodDna, geroZid, GEROVANJE } from "./hvat.js";
 
@@ -336,7 +336,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     // Radna ploča: dužina donjeg reda (bez visokara), zaokruženo na 10 cm
     const donjaDuz = plan.elementi.filter(e => e.tip === "DONJI" || (e.deko && !e.visoki)).reduce((a, e) => a + e.sirina * e.kol, 0)
         + (plan.praznine || []).filter(p => p.maska || (p.stub && !p.prekidRadne)).reduce((a, p) => a + p.sirina, 0)
-        + ugloviPlana(plan.zidovi || []).reduce((a, u) => a + Math.max(0, (u.drugi ? u.z.krajUgla - radnaZida(u.s.kljuc) : (u.s.pocetak || 0) - radnaZida(u.z.kljuc)) - plociceIzaZida((u.drugi ? u.s : u.z).kljuc)), 0);   // do ploče susednog zida; radna ploča ide i preko stuba (useca se oko njega)
+        + ugloviPlana(plan.zidovi || []).reduce((a, u) => a + Math.max(0, (u.drugi ? u.z.krajUgla - radnaZida(u.s.kljuc) : (u.s.pocetak || 0) - radnaZida(u.z.kljuc)) - plociceIzaZida((u.drugi ? u.s : u.z).kljuc)) + (k => k === (u.drugi ? u.s : u.z).kljuc ? 0 : radnaZida((u.drugi ? u.s : u.z).kljuc) - radnaZida(k))(radnaDoZida(plan.opcije, u)), 0);   // do ploče susednog zida; radna ploča ide i preko stuba (useca se oko njega)
     const radnaM = Math.max(0, Math.ceil((donjaDuz + (pd.radna || 0) * 100) / 10) / 10);   // pd.radna: izbačena radna ploča (m)
     if (mat.radna) {
         let slaz = null;                                                   // komadi radne iz krojne liste (isti kao u nacrtu); bez nje zbir dužina

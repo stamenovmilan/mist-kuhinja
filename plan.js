@@ -134,6 +134,8 @@ function postaviUglove(zidovi, o) {
 }
 // uglovi nacrta: z i s su susedni zidovi; drugi = slepi korpus je na zidu s
 export const ugloviPlana = zidovi => zidovi.slice(0, -1).map((z, i) => ({ z, s: zidovi[i + 1], drugi: (z.krajUgla || 0) > 0 }));
+// Radna ploča u uglu: koja ide do zida, a koja staje uz nju. Bez izbora do zida ide ona na zidu slepog korpusa; izbor korisnika 25.12.: o.radnaUgao = { AB: "A" | "B", BC: … }
+export const radnaDoZida = (o, u) => { const k = (((o || {}).radnaUgao) || {})[u.z.kljuc + u.s.kljuc]; return k === u.z.kljuc || k === u.s.kljuc ? k : (u.drugi ? u.s : u.z).kljuc; };
 // ugaoni (slepi) element: slepi deo prati dubinu susednog zida – uži susedni zid (npr. 450) → slepo 450, ugaoni kraći za razliku
 function ugaoniEl(sused, desno, zub = 0) {                                 // zub: susedni zid izlazi iz ravni, pa je slepi deo za toliko uži
     const sl = Math.min(UGAO.donjiSlepo, radnaZida(sused)) - zub, w = Math.round((UGAO.donjiSirina - (UGAO.donjiSlepo - sl)) * 10) / 10;
