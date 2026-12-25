@@ -7,7 +7,7 @@ require File.join(File.dirname(__FILE__), 'kuhinja')
 
 module MiSt
   module Elementi
-    VERZIJA = "2.5.0".freeze
+    VERZIJA = "2.5.1".freeze
     FASCIKLA = File.dirname(__FILE__)
     FAJLOVI_KODA = %w[merenje kuhinja main].freeze
 
@@ -79,25 +79,7 @@ module MiSt
         @traka_kuhinja = traka
         @traka_nova = true
       end
-      # dugme „Ubaci dezen“: dezen sa svim njegovim trakama u materijale modela (OpenCutList ih prepoznaje)
-      unless @dugme_dezen
-        dz = UI::Command.new("Ubaci dezen") { MiSt::Kuhinja.otvori_dezene }
-        ikona_d = File.join(FASCIKLA, "ikone", "dezen.svg")
-        dz.small_icon = ikona_d
-        dz.large_icon = ikona_d
-        dz.tooltip = "Ubaci dezen"
-        dz.status_bar_text = "Izaberite dezen (pretraga, slike, debljina) – ulazi u model sa svim svojim trakama, spreman za OpenCutList."
-        @traka_kuhinja.add_item(dz)
-        @dugme_dezen = dz
-        begin
-          if !@traka_nova && @traka_kuhinja.visible?
-            @traka_kuhinja.hide
-            @traka_kuhinja.show
-          end
-        rescue StandardError
-          nil
-        end
-      end
+      # redosled na traci: otvori aplikaciju, jedan korpus, promeni mere korpusa, ubaci dezen, pa ostalo (25.12.); posle ažuriranja važi od sledećeg pokretanja SketchUp-a
       # dugme „Jedan korpus“ (dodaje se i posle ažuriranja dodatka, bez restarta SketchUp-a)
       unless @dugme_korpus
         k = UI::Command.new("Jedan korpus") { MiSt::Kuhinja.otvori_jedan_korpus }
@@ -119,17 +101,16 @@ module MiSt
           end
         end
       end
-      # dugme „Dezen i trake ploče“: alat – klik na ploču pokazuje njen dezen i trake na ivicama (ništa ne menja)
-      unless @dugme_podaci
-        pd = UI::Command.new("Dezen i trake ploče") { MiSt::Kuhinja.pokazi_podatke_ploce }
-        ikona_p = File.join(FASCIKLA, "ikone", "podaci.svg")
-        pd.small_icon = ikona_p
-        pd.large_icon = ikona_p
-        pd.tooltip = "Dezen i trake ploče"
-        pd.status_bar_text = "Uključite, pa kliknite na ploču: piše koji je dezen i koje su trake na kojoj ivici. Ništa se ne menja u modelu."
-        pd.set_validation_proc { MiSt::Kuhinja.alat_podaci ? MF_CHECKED : MF_ENABLED }
-        @traka_kuhinja.add_item(pd)
-        @dugme_podaci = pd
+      # dugme „Promeni mere korpusa“: izabran korpus → nova širina / visina / dubina (debljine, kantovi i mesto ostaju)
+      unless @dugme_mere
+        mr = UI::Command.new("Promeni mere korpusa") { MiSt::Kuhinja.otvori_promenu_mera }
+        ikona_m = File.join(FASCIKLA, "ikone", "mere.svg")
+        mr.small_icon = ikona_m
+        mr.large_icon = ikona_m
+        mr.tooltip = "Promeni mere korpusa"
+        mr.status_bar_text = "Kliknite na korpus, pa na ovo dugme: nova širina, visina ili dubina – ploče, front i leđa se prilagode, debljine i kantovi ostaju."
+        @traka_kuhinja.add_item(mr)
+        @dugme_mere = mr
         unless @traka_nova
           begin
             if @traka_kuhinja.visible?
@@ -141,16 +122,36 @@ module MiSt
           end
         end
       end
-      # dugme „Promeni mere korpusa“: izabran korpus → nova širina / visina / dubina (debljine, kantovi i mesto ostaju)
-      unless @dugme_mere
-        mr = UI::Command.new("Promeni mere korpusa") { MiSt::Kuhinja.otvori_promenu_mera }
-        ikona_m = File.join(FASCIKLA, "ikone", "mere.svg")
-        mr.small_icon = ikona_m
-        mr.large_icon = ikona_m
-        mr.tooltip = "Promeni mere korpusa"
-        mr.status_bar_text = "Kliknite na korpus, pa na ovo dugme: nova širina, visina ili dubina – ploče, front i leđa se prilagode, debljine i kantovi ostaju."
-        @traka_kuhinja.add_item(mr)
-        @dugme_mere = mr
+      # dugme „Ubaci dezen“: dezen sa svim njegovim trakama u materijale modela (OpenCutList ih prepoznaje)
+      unless @dugme_dezen
+        dz = UI::Command.new("Ubaci dezen") { MiSt::Kuhinja.otvori_dezene }
+        ikona_d = File.join(FASCIKLA, "ikone", "dezen.svg")
+        dz.small_icon = ikona_d
+        dz.large_icon = ikona_d
+        dz.tooltip = "Ubaci dezen"
+        dz.status_bar_text = "Izaberite dezen (pretraga, slike, debljina) – ulazi u model sa svim svojim trakama, spreman za OpenCutList."
+        @traka_kuhinja.add_item(dz)
+        @dugme_dezen = dz
+        begin
+          if !@traka_nova && @traka_kuhinja.visible?
+            @traka_kuhinja.hide
+            @traka_kuhinja.show
+          end
+        rescue StandardError
+          nil
+        end
+      end
+      # dugme „Dezen i trake ploče“: alat – klik na ploču pokazuje njen dezen i trake na ivicama (ništa ne menja)
+      unless @dugme_podaci
+        pd = UI::Command.new("Dezen i trake ploče") { MiSt::Kuhinja.pokazi_podatke_ploce }
+        ikona_p = File.join(FASCIKLA, "ikone", "podaci.svg")
+        pd.small_icon = ikona_p
+        pd.large_icon = ikona_p
+        pd.tooltip = "Dezen i trake ploče"
+        pd.status_bar_text = "Uključite, pa kliknite na ploču: piše koji je dezen i koje su trake na kojoj ivici. Ništa se ne menja u modelu."
+        pd.set_validation_proc { MiSt::Kuhinja.alat_podaci ? MF_CHECKED : MF_ENABLED }
+        @traka_kuhinja.add_item(pd)
+        @dugme_podaci = pd
         unless @traka_nova
           begin
             if @traka_kuhinja.visible?
