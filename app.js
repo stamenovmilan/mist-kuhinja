@@ -1708,7 +1708,7 @@ async function ekranKupac(id) {
 function karticaBrzo(k) {
     const n = ((k.brzo || {}).delovi || []).reduce((a, x) => a + x.kom, 0);
     return h("section", { class: "karta" }, h("h2", {}, "⚡ Brzo krojenje"),
-        h("p", { class: "opis" }, "Za sečenje ploča bez crtanja nameštaja. Upišete dezen, mere, komade i kant trake, a aplikacija složi delove na table i pokaže korisni višak. Listu šaljete na mašinu (Wintable, Selco SK4) ili je sačuvate kao PDF, Excel i nalepnice."),
+        h("p", { class: "opis" }, "Za sečenje ploča bez crtanja nameštaja. Upišete dezen, mere, komade i kant trake, a aplikacija složi delove na table i pokaže korisni višak. Listu šaljete na mašinu (Wintable, Selco SK4, sa nalepnicama) ili je sačuvate kao PDF i Excel."),
         h("button", { class: "glavno", onclick: async e => { const b = e.currentTarget; b.disabled = true; try { await otvoriBrzoKrojenje(k); } catch (er) { console.error(er); poruka("Nije uspelo: " + er.message); } b.disabled = false; } }, n ? `Otvori listu (${n} kom)` : "Počni krojenje"));
 }
 async function otvoriBrzoKrojenje(k) {

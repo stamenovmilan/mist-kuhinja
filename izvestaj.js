@@ -15,7 +15,7 @@ export async function pdfIzStranica(platna) {
     obj(1, () => dodaj("<< /Type /Catalog /Pages 2 0 R >>"));
     obj(2, () => dodaj(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`));
     for (let i = 0; i < n; i++) {
-        const c = typeof platna[i] === "function" ? platna[i]() : platna[i], jpg = new Uint8Array(await (await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.86))).arrayBuffer());
+        const c = platna[i], jpg = new Uint8Array(await (await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.86))).arrayBuffer());
         const pg = 3 + i * 3, sad = pg + 1, sl = pg + 2, crt = `q 595.28 0 0 841.89 0 0 cm /Im0 Do Q`;
         obj(pg, () => dodaj(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ${sl} 0 R >> >> /Contents ${sad} 0 R >>`));
         obj(sad, () => { dodaj(`<< /Length ${crt.length} >>\nstream\n`); dodaj(crt); dodaj("\nendstream"); });
