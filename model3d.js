@@ -4,9 +4,9 @@ import { FRIZ_KRACE, zazorZida, zubZida, zubPre, zubPosle, STANDARD, BOKS_OD_ZID
 import { napraviOblogu } from "./obloga.js";
 import { napraviNiske } from "./nizizid.js";
 import { napraviSlobodne } from "./slobodan.js";
-import { useciElement, useciPlocu, pomeriOblogu, mestaRasponki } from "./usek.js";
+import { opisiIzrez, useciElement, useciPlocu, pomeriOblogu, mestaRasponki } from "./usek.js";
 import { primeniKant } from "./kant.js";
-import { iznadNise, delovi, frontovi, visineFrontovaFioka, klizacFioke, nisaRerneE, COKLA, RASPONKA_UGLA, KONSTR } from "./obracun.js";
+import { deloviUgaoL, iznadNise, delovi, frontovi, visineFrontovaFioka, klizacFioke, nisaRerneE, COKLA, RASPONKA_UGLA, KONSTR } from "./obracun.js";
 import { komadModela } from "./komad.js";
 import { HVAT, mereGole, kutijaGole, aluBoja, dubinaUseka, sirinaKomada, spustFronta, ispodDna, visinaVrata, razmaciFioka, useciStranice, gornjeLajsne, komadFronta, LAJSNA_TOP, LAJSNA_FIOKE, GERO_TOP, GERO_FIOKE, OPIS_KOSINE, kosinaGera, geroZid } from "./hvat.js";
 
@@ -94,7 +94,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         const svi = [...z.donjiRed.map((x, i) => [x, `${z.kljuc}:d:${i}`]), ...z.gornjiRed.map((x, i) => [x, `${z.kljuc}:g:${i}`])]
             .flatMap(([x, kl]) => (x.kolona ? deloviStuba(x) : [x]).map(y => { y.__kljuc = kl; return y; }));
         for (const e of svi) {
-            if (e.prazno && !e.maska) continue;
+            if (e.prazno && !e.maska || e.ugaoLKrak) continue;                 // krak L ugaonog je deo ugaonog
             const L = [], gornji = e.tip === "GORNJI" && !e.uStubu, dekoMat = (gornji && !e.boksDonji) || e.gornjiDeko ? "dekoGornji" : "deko", frontMat = e.staklo ? "staklo" : gornji && mat.gornji && !e.boksDonji ? "frontGornji" : "front";
             // fioka: delovi jedne fioke (kutija + dno + front) nose oznaku fioke → u SketchUp-u jedna grupa „Fioka N“ u grupi korpusa
             const oznakaFioke = naziv => { if (/^fioka ispod rerne/.test(naziv)) return "ispod rerne"; const m = String(naziv).match(/^fioka (\d+)/); return m ? m[1] : null; };
@@ -141,6 +141,12 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 dodaj("VF front", frontMat, kx + FUGA / 2, kx + v.W - FUGA / 2, yK, yK + D, z0 + FUGA / 2, vrh - FUGA / 2, svi4(KANTOVI.abs), FI);   // front naležući, ide sa fiokom
                 const dm = (x) => dodaj("VF deko maska", dekoMat, x, x + D, 0, DEKO_MASKA_DUB, z0, vrh, svi4(KANTOVI.abs));
                 if (e.vfMaskaL) dm(0); if (e.vfMaskaD) dm(e.sirina - D);
+                ploce(e, L); continue;
+            }
+            if (e.ugaoL) {                                                     // L ugaoni: korpus na oba zida, dvoja vrata
+                const zL = gornji ? (e.zOd ?? GDNO) : NOG;
+                for (const d of deloviUgaoL(e)) { const b = d.box; dodaj(d.naziv, d.vrsta === "front" ? frontMat : d.vrsta, b[0], b[1], b[2], b[3], zL + b[4], zL + b[5], d.vrsta === "front" ? svi4(KANTOVI.abs) : vidne(...(d.strane || []))); const q = L[L.length - 1];
+                    if (d.izrezi) { q.izrezi = d.izrezi.map(x => ({ ...x })); opisiIzrez(q); } if (d.front) q.front = d.front; }
                 ploce(e, L); continue;
             }
             if (e.masina && e.samostojeca) continue;                          // samostojeća mašina: nema delova (samo mesto ispod radne ploče)
@@ -320,6 +326,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         // gornji ugao: deko maska 18 mm između gornjeg slepog (susedni zid) i prvog gornjeg ovog zida – dubina korpusa + 20, visina gornjeg + lajsna
         for (const [xb, podB] of [(z.pocetakGornji || 0) > 0 ? [z.pocetakGornji, z.podBoksomPocetak] : null, (z.krajGornji || 0) > 0 ? [z.duzina - z.krajGornji + D, z.podBoksomKraj] : null].filter(Boolean)) {
             if (!z.gornjiRed.some(g => !g.deko)) break;
+            if (z.gornjiRed.some(g => g.ugaoLKrak && Math.min(Math.abs(g.x - xb), Math.abs(g.x + g.sirina - xb + D)) < 1)) continue;   // L ugaoni: bez maske
             const gh = STANDARD.gornjiVisina + (z.bezBokseva && !z.viseciNizi && !podB ? MASKA_BOKSA + STANDARD.boksVisina : 0);                // do vrha korpusa – deko lajsna ide preko maske
             elementi.push({ naziv: `Deko maska gornjeg ugla (${z.naziv})`, zid: z.kljuc, x: 0, sirina: D, delovi: [
                 { naziv: "deko maska gornjeg ugla", mat: "dekoGornji", box: [xb - D, xb, 0, LES + STANDARD.gornjiDubina + zubO + D, GDNO, GDNO + gh].map(v => Math.round(v * 100) / 100), kant: svi4(KANTOVI.abs) }] });
@@ -327,6 +334,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         // spoj sa slepim uglom (zid koji počinje od ugla): razmak 50 mm, napred maska u dezenu fronta (ABS), iza maska u boji korpusa (PVC)
         for (const xb of [(z.pocetak || 0) > 0 ? z.pocetak : 0, (z.krajUgla || 0) > 0 ? z.duzina - z.krajUgla + RAZMAK_UGLA : 0].filter(x => x > 0)) {
             if (!z.donjiRed.some(e => !e.prazno)) break;
+            if (z.donjiRed.some(e => e.ugaoLKrak && Math.min(Math.abs(e.x - xb), Math.abs(e.x + e.sirina - xb + RAZMAK_UGLA)) < 1)) continue;   // L ugaoni: bez spoja
             const yF = LES + DZ + T, xa = xb - RAZMAK_UGLA, gl = z.donjiRed.some(e => e.hvat), zz = [NOG, NOG + STANDARD.donjiVisina - (gl ? HVAT.zazor : 0)], zzP = [NOG, NOG + STANDARD.donjiVisina - (gl ? mereGole(z.donjiRed.find(e => e.hvat)).L : 0)];
             elementi.push({ naziv: `Spoj ugla – razmak ${RAZMAK_UGLA * 10} mm (${z.naziv})`, zid: z.kljuc, x: 0, sirina: RAZMAK_UGLA, delovi: [
                 { naziv: "rasponka ugla – prednja (dezen fronta)", mat: "front", box: [xa, xb, yF, yF + D, ...zz].map(v => Math.round(v * 100) / 100), kant: svi4(KANTOVI.abs) },

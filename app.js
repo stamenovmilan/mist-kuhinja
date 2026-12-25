@@ -1,5 +1,6 @@
 // MiSt Enterijer – nameštaj po meri (probna verzija, korak 1)
 // Projekti, slike, visina prostora, lokacija i izbor dezena. Sve ostaje u telefonu.
+import { parUgla } from "./ugaol.js";
 import { projekti, slike, noviId, smanji } from "./baza.js";
 import { ugloviPlana, radnaDoZida, dubinaVisecih, porukePoMerenju, napraviPlan, MONTAZA_GORE, PROZOR_RAZMAK, NISE_STD, boksRedZida, izmeniBokseve, kljucBoksa, preklapanjaProzora, postaviMasinu, planIzRasporeda, rasporedIzPlana, pomicanGornji, promeniSirinu, uskladiZid, promeniVrstu, vrstaKorpusa, policeGornjih, uzSlepiUgao, STANDARD, korisnoZida, vrhKuhinje, IZNAD_FRIZIDERA, DEKO_MASKA_DUB, menjaSirinuGornjeg, GORNJI_MIN, GORNJI_MAX, BOKS_MIN, BOKS_MAX, jedanKorpus, mereJednog, VRSTE_JEDNOG, granicaSlepog, mozePodelaGornjeg } from "./plan.js";
 import { NA_ZID, zumSlike, crtez3D, crtezPlana, crtezProstora, motorZapisa, najboljiUgao, slikaZapisa } from "./merac-crtez.js";
@@ -45,7 +46,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.51.0";
+const VERZIJA = "2.52.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -4701,8 +4702,22 @@ async function korakPredlog(p, sl, deo = "raspored") {
         preracunaj.izabran = ni >= 0 ? z.kljuc + ":" + ni : null; preracunaj.izabranGornji = null; sacuvaj(); preracunaj();
         poruka(v ? `▮ Deko maska ${s === "L" ? "levo" : "desno"}: ${{ cela: "cela visina", donja: "ispod radne ploče do poda", gornja: "uz viseći", gornjaBoks: "uz viseći i boks" }[v]}` : "Deko maska uklonjena.");
     }
+    // L ugaoni: Ctrl na ugaoni i na prvi korpus do njega na drugom zidu (korisnik 25.12.)
+    const parL = (plan, red, a, b) => { const [ka, ia] = a.split(":"), [kb, ib] = b.split(":"), l = z => red === "d" ? z.donjiRed : z.gornjiRed, uz = k => plan.zidovi.find(z => z.kljuc === k);
+        for (const u of ugloviPlana(plan.zidovi)) { if (![u.z.kljuc, u.s.kljuc].includes(ka) || ![u.z.kljuc, u.s.kljuc].includes(kb) || ka === kb) continue; const q = parUgla(u, red, plan.opcije || {}), izb = [l(uz(ka))[+ia], l(uz(kb))[+ib]]; return izb.includes(q.ugao) && izb.includes(q.krak) ? q : { ...q, razlog: "Izaberite ugaoni korpus i prvi korpus do njega na drugom zidu." }; } return null; };
+    function spojiUL(q, bezPitanja) {
+        if (!q) { poruka("Ova dva korpusa nisu u istom uglu."); return false; }
+        if (q.razlog) { poruka("🔗 " + q.razlog); return false; }
+        po.ugaoL = [...new Set([...(po.ugaoL || []), q.kljuc])]; preracunaj.izabran = preracunaj.izabranGornji = null; sacuvaj(); preracunaj();
+        const pl = planProjekta(p), ok = pl.zidovi.some(z => z.kljuc === q.O.kljuc && (q.kljuc[0] === "d" ? z.donjiRed : z.gornjiRed).some(e => e.ugaoL)); if (!ok) { po.ugaoL = po.ugaoL.filter(x => x !== q.kljuc); sacuvaj(); preracunaj(); poruka("🔗 Ne može L ugaoni: vrata bi bila uža od 150 mm."); return false; }
+        poruka("🔗 Spojeno u jedan L ugaoni sa dvoja vrata."); return true;
+    }
+    const uUgluL = (plan, red, e) => ugloviPlana(plan.zidovi).map(u => parUgla(u, red, plan.opcije || {})).find(q => q.ugao === e || q.krak === e && !q.razlog);
+    function komandaL(plan, red, e) { const q = uUgluL(plan, red, e); if (!q) return null;
+        return e.ugaoL || e.ugaoLKrak ? { t: "Razdvoji", z: "L ugaoni", i: "podeli", kraj: true, uradi: () => { po.ugaoL = (po.ugaoL || []).filter(x => x !== q.kljuc); preracunaj.izabran = preracunaj.izabranGornji = null; sacuvaj(); preracunaj(); poruka("✂ L ugaoni je razdvojen na dva korpusa."); } } : { t: "L ugaoni", z: "spoji ugao", i: "spoji", kraj: true, uradi: () => spojiUL(q) }; }
     function spojiDonje(plan, a, b) {
         const [ka, ia] = a.split(":"), [kb, ib] = b.split(":");
+        if (ka !== kb) { spojiUL(parL(plan, "d", a, b)); return; }
         if (ka !== kb || Math.abs(+ia - +ib) !== 1) { poruka("🔗 Spajaju se samo dva susedna korpusa na istom zidu."); return; }
         const zi = plan.zidovi.findIndex(z => z.kljuc === ka), i = Math.min(+ia, +ib), red0 = plan.zidovi[zi].donjiRed, x = red0[i], y = red0[i + 1];
         if (!x || !y) { poruka("Sa te strane nema korpusa."); return; }                     // pravila su samo napomena (traka komandi) – spaja se bez obzira
@@ -4719,6 +4734,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
     }
     function spojiGornje(plan, a, b) {
         const [ka, ia] = a.split(":"), [kb, ib] = b.split(":"), z = plan.zidovi.find(q => q.kljuc === ka);
+        if (ka !== kb) { spojiUL(parL(plan, "g", a, b)); return; }
         if (ka !== kb || !z) { poruka("🔗 Spajaju se samo dva susedna gornja na istom zidu."); return; }
         const g1 = z.gornjiRed[Math.min(+ia, +ib)], g2 = z.gornjiRed[Math.max(+ia, +ib)];
         if (!g1 || !g2 || Math.abs(g1.x + g1.sirina - g2.x) > 0.5) { poruka("🔗 Spajaju se samo dva susedna gornja (jedan pored drugog)."); return; }
@@ -5045,7 +5061,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
             if (ed && red === "g" && !e.boks) { const vr2 = [(po.gornjiRucno || {})[k] ? S("↺ Viseći ponovo prate donje", false, () => { const { [k]: _, ...ost } = po.gornjiRucno; po.gornjiRucno = ost; }) : null,
                     Object.keys(po.gornjiSirine || {}).some(x => x.startsWith(k + ":")) ? S("↺ Svi viseći kao donji", false, () => { po.gornjiSirine = Object.fromEntries(Object.entries(po.gornjiSirine).filter(([x]) => !x.startsWith(k + ":"))); }) : null,
                     (po.bezUgaonogGornjeg || []).some(q => q.split("|").includes(k)) ? S("↺ Vrati ugaoni viseći", false, () => { po.bezUgaonogGornjeg = po.bezUgaonogGornjeg.filter(q => !q.split("|").includes(k)); }) : null].filter(Boolean); if (vr2.length) vise.push(kPrsten("Vrati", "jos", vr2)); }
-            const komande = [ed && c.pomeriL.fn ? kPrsten("Pomeri", "pomeri", [kraj("Pomeri", "levo", c.pomeriL), kraj("Pomeri", "desno", c.pomeriD)]) : null, kPrsten("Spoji", "spoji", [kraj("Spoji", "levo", c.spojiL), kraj("Spoji", "desno", c.spojiD)]), kPrsten("Podeli", "podeli", [kraj("Podeli", "na 2", c.podeli2), kraj("Podeli", "na 3", c.podeli3), kraj("Razdvoji", "spojene", c.razdvoji)]), dodaj, deko, kPrsten("Ukloni", "ukloni", [kraj("Ukloni", "korpus", c.ukloni)]), ed ? null : gotovo].filter(q => q && (!q.deca || q.deca.length));
+            const komande = [ed && c.pomeriL.fn ? kPrsten("Pomeri", "pomeri", [kraj("Pomeri", "levo", c.pomeriL), kraj("Pomeri", "desno", c.pomeriD)]) : null, kPrsten("Spoji", "spoji", [kraj("Spoji", "levo", c.spojiL), kraj("Spoji", "desno", c.spojiD)]), komandaL(plan, red, e), kPrsten("Podeli", "podeli", [kraj("Podeli", "na 2", c.podeli2), kraj("Podeli", "na 3", c.podeli3), kraj("Razdvoji", "spojene", c.razdvoji)]), dodaj, deko, kPrsten("Ukloni", "ukloni", [kraj("Ukloni", "korpus", c.ukloni)]), ed ? null : gotovo].filter(q => q && (!q.deca || q.deca.length));
             // u krugu su dezen, kant i okov korpusa pod „Ostalo“, ručice (cela kuhinja) samo u Editoru (traženo 25.12.)
             const dezenP = kPrsten("Dezen", "dezen", dezen), ruciceP = kPrsten(ed ? "Ručica" : "Ručice", "rucica", OTVARANJA.map(([v]) => S(KRATKO_OTV[v][0], otvaranje(po) === v, () => { postaviOtvaranje(po, v); }, { z: KRATKO_OTV[v][1], sl: () => ilu("otvaranje", v) })), { z: ed ? "cela kuhinja" : "za sve" });
             const okovP = !ed ? null : kPrsten("Okov korpusa", "okov", [{ t: "Okov", cvor: () => karticaOkovaKorpusa(e, { gola: imaGola(plan), rucice: po.rucice }, fn => cuvaj(() => {
@@ -5255,7 +5271,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
             alat("🚪", "Ručice / push", () => { listRaspored.otvorena = 6; listRaspored(); }),   // promena otvaranja u toku izrade: ručice, okov i cena idu za izborom
             alat("↺", "Resetuj raspored", () => {   // briše sve ručne izmene rasporeda; mere i izbori iz ⚙ Raspored ostaju (traženo 21.12.)
                 if (!confirm("Resetovati raspored? Ostaje sve uneto pitanjima (Mere prostora i ⚙ Raspored) i mere niša za ugradne uređaje. Briše se sve ostalo: spajanja, deljenja, širine, zamene visećih, boksevi, visine pojedinačnih korpusa i dezeni izabrani po elementu.")) return;
-                p.rucniRaspored = null; for (const k of RUCNO_GORNJI) delete po[k];   // ostaju: p.mere (pitanja), izbori iz ⚙ Raspored i po.nise (mere niša) – pravilo korisnika 21.12.
+                p.rucniRaspored = null; delete po.ugaoL; for (const k of RUCNO_GORNJI) delete po[k];   // ostaju: p.mere (pitanja), izbori iz ⚙ Raspored i po.nise (mere niša) – pravilo korisnika 21.12.
                 preracunaj.izabran = preracunaj.izabranGornji = null; sacuvaj(); prikazi(); poruka("↺ Raspored je vraćen na osnovni."); }),
             alat("🔌", "Uređaji i niše", () => { const el = h("div"), crtaj = () => el.replaceChildren(karticaNisa(p, po, crtaj), karticaUredjaja(p, po, () => { p.rucniRaspored = null; sacuvaj(); prikazi(); }));
                 crtaj(); const l = otvoriList("🔌 Uređaji i niše", el); l.zatvori = prikazi; }),

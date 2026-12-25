@@ -1518,15 +1518,19 @@ Nova verzija je učitana (restart nije potreban).")
     end
 
     # tačke obrisa ploče [x od leve ivice, y od prednje ivice]; zadnja ivica (y = dim[1]) sa usecima
-    def obris_izreza(dim, izrezi)
-      t = [[0.0, 0.0], [dim[0], 0.0]]
-      t.push([dim[0], dim[1]]) if izrezi.last[1] < dim[0] - 0.01
+    # napred = [od, do, dubina]: usek u prednjem uglu ploče (L ugaoni)
+    def obris_izreza(dim, izrezi, napred = nil)
+      t = if napred.nil? then [[0.0, 0.0], [dim[0], 0.0]]
+          elsif napred[0] <= 0.01 then [[0.0, napred[2]], [napred[1], napred[2]], [napred[1], 0.0], [dim[0], 0.0]]
+          else [[0.0, 0.0], [napred[0], 0.0], [napred[0], napred[2]], [dim[0], napred[2]]]
+          end
+      t.push([dim[0], dim[1]]) if izrezi.empty? || izrezi.last[1] < dim[0] - 0.01
       izrezi.reverse.each do |a, b, dub|
         t.push([b, dim[1]]) if b < dim[0] - 0.01
         t.push([[b, dim[0]].min, dim[1] - dub], [[a, 0.0].max, dim[1] - dub])
         t.push([a, dim[1]]) if a > 0.01
       end
-      t.push([0.0, dim[1]]) if izrezi.first[0] > 0.01
+      t.push([0.0, dim[1]]) if izrezi.empty? || izrezi.first[0] > 0.01
       t.each_with_index.reject { |q, i| i > 0 && (q[0] - t[i - 1][0]).abs < 0.005 && (q[1] - t[i - 1][1]).abs < 0.005 }.map(&:first)
     end
 
@@ -1542,8 +1546,11 @@ Nova verzija je učitana (restart nije potreban).")
       useci = (d["useci"].is_a?(Array) ? d["useci"] : []).map { |u| [u["z0"].to_f - z0, u["z1"].to_f - z0, u["dub"].to_f].map { |v| v.round(2) } }.sort
       kljuc << useci unless useci.empty?
       # usek pozadi (stub, zubić u zidu): [x od leve ivice, x do, dubina od zida]
-      izrezi = (d["izrezi"].is_a?(Array) ? d["izrezi"] : []).map { |u| [u["x0"].to_f - x0, u["x1"].to_f - x0, u["dub"].to_f].map { |v| v.round(2) } }.sort
+      napred, pozadi = (d["izrezi"].is_a?(Array) ? d["izrezi"] : []).partition { |u| u["napred"] }
+      napred = napred.first && [napred.first["x0"].to_f - x0, napred.first["x1"].to_f - x0, napred.first["dub"].to_f].map { |v| v.round(2) }
+      izrezi = pozadi.map { |u| [u["x0"].to_f - x0, u["x1"].to_f - x0, u["dub"].to_f].map { |v| v.round(2) } }.sort
       kljuc << ["izrezi", izrezi] unless izrezi.empty?
+      kljuc << ["napred", napred] if napred
       if d["rot"].is_a?(Hash)                                  # letvica pod uglom: okreće se oko svoje sredine
         ug = d["rot"]["u"].to_f * Math::PI / 180.0
         cx, cy, co, si = d["rot"]["cx"].to_f, d["rot"]["cy"].to_f, Math.cos(ug), Math.sin(ug)
@@ -1554,8 +1561,8 @@ Nova verzija je učitana (restart nije potreban).")
       defn = definicije[kljuc] ||= begin
         model = Sketchup.active_model
         df = model.definitions.add(naziv)
-        if !izrezi.empty?                                      # obris odozdo (lokalna z = 0) sa usecima na zadnjoj ivici, izvučen za debljinu
-          lice = df.entities.add_face(*obris_izreza(dim, izrezi).map { |x, y| [x.cm, y.cm, 0] })
+        if napred || !izrezi.empty?                            # obris odozdo (lokalna z = 0) sa usecima na zadnjoj ivici, izvučen za debljinu
+          lice = df.entities.add_face(*obris_izreza(dim, izrezi, napred).map { |x, y| [x.cm, y.cm, 0] })
           lice.reverse! if lice.normal.z > 0
           lice.pushpull(-dim[2].cm)
         elsif useci.empty?

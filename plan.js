@@ -1,6 +1,7 @@
 // Plan ravne kuhinje po dužini zida: raspored elemenata (isti format kao elementi iz SketchUp dodatka).
 // Kasnije ga AI pravi iz slika (položaj vode, struje, prozora); ovo su pravila za raspored.
 
+import { parUgla } from "./ugaol.js";
 import { spoji, najblize } from "./merenje.js";
 import { klizacFioke } from "./obracun.js";
 import { oznaciHvat, povisenje } from "./hvat.js";
@@ -789,7 +790,22 @@ function primeniZone(zidovi, o) {
     for (const z of zidovi) for (const q of zoneZida(o, z.kljuc).filter(q => q.tip === "bojler" && q.y2 > gornjiDno() + 0.05)) if (o.gornji !== false && !z.gornjiRed.some(g => g.bojler === q.o)) out.push(`${z.naziv}: oko bojlera ${q.o} ne može ormarić u ovom rasporedu.`);
     return [...new Set(out)];
 }
+// L ugaoni (o.ugaoL = ["d:A|B", "g:A|B", …]): ugaoni korpus dobija ceo L, a korpus na drugom zidu ostaje u redu kao njegov krak (iste mere na oba zida)
+function spojiL(zidovi, o) {
+    const por = [];
+    for (const u of ugloviPlana(zidovi)) for (const red of ["d", "g"]) { if (!(o.ugaoL || []).includes(`${red}:${u.z.kljuc}|${u.s.kljuc}`)) continue;
+        const q = parUgla(u, red, o); if (q.razlog) { por.push(`L ugaoni (${u.z.naziv} / ${u.s.naziv}) nije spojen: ${q.razlog}`); continue; }
+        const { O, N, desno, ugao: e, krak: k, kraj } = q, T = z => red === "d" ? plociceIzaZida(z.kljuc) : 0, g = desno ? O.duzina - e.x - e.sirina : e.x;
+        const l = { desno, b: r1(kraj - T(O)), krak: r1(0.3 + (k.dubina || (red === "d" ? STANDARD.donjiDubina : STANDARD.gornjiDubina)) + T(N) - g) };
+        if (e.sirina - l.krak < 15 || l.b - e.dubina - 2.6 < 15) { por.push(`L ugaoni (${u.z.naziv} / ${u.s.naziv}) nije spojen: vrata bi bila uža od 150 mm.`); continue; }
+        const cuvaj = x => ({ naziv: x.naziv, frontCount: x.frontCount, shelfCount: x.shelfCount, drawerCount: x.drawerCount });
+        e.ugaoLPre = cuvaj(e); k.ugaoLPre = cuvaj(k);
+        e.ugaoL = l; e.naziv = `${red === "g" ? "Gornji L" : "L"} ugaoni ${Math.round(e.sirina * 10)} × ${Math.round(l.b * 10)}`; e.frontCount = 1;
+        k.ugaoLKrak = { zid: O.kljuc, b: l.b, dub: e.dubina }; k.naziv = `Krak L ugaonog ${Math.round(k.sirina * 10)}`; k.frontCount = 1; k.shelfCount = 0; }
+    return por;
+}
 function zavrsi(zidovi, o, rucno) {
+    for (const z of zidovi) for (const e of [...z.donjiRed, ...(z.gornjiRed || [])]) { if (e.ugaoLPre) { Object.assign(e, e.ugaoLPre); delete e.ugaoLPre; } delete e.ugaoL; delete e.ugaoLKrak; }   // L ugaoni se svaki put slaže iznova (spojiL)
     for (const z of zidovi) z.donjiRed.forEach(e => { if (e.tip === "DONJI" || e.tip === "PLAKAR") e.kanta = !!(o.kanta && e.hasSink); });   // ugradna kanta za đubre (izbor korisnika): u korpusu sudopere → okov
     for (const z of zidovi) { const dk = korpusDubinaZida(z.kljuc); if (dk < STANDARD.donjiDubina) z.donjiRed.forEach(e => { if (!e.kolona && e.tip !== "PLAKAR" && !e.visoki && !e.vertFioka && (e.dubina || STANDARD.donjiDubina) > dk) e.dubina = dk; }); }   // uža strana: plići korpusi tog zida
     for (const z of zidovi) for (const e of z.donjiRed) { delete e.umanjen; if (!(STANDARD.umanjenje > 0) || e.tip !== "DONJI" || e.kolona || e.stub || e.masina || e.prazno || e.deko || e.vertFioka) continue;
@@ -853,9 +869,10 @@ function zavrsi(zidovi, o, rucno) {
         zakosiGornje(z, o, imaBoks(z));
         if (niskiUgao.has(z.kljuc + "P")) z.pocetakGornji = null; if (niskiUgao.has(z.kljuc + "K")) z.krajGornji = null;
     }
+    const lUgaoni = () => spojiL(zidovi, o);
     dodajVertFioku(zidovi, o);                                         // vertikalna fioka na radnoj ploči (uz visokar ili samostalno)
     oznaciHvat(zidovi, o);                                               // „Ručice“: način otvaranja po elementu
-    const porukeZona = [...primeniZone(zidovi, o), ...zidovi.flatMap(z => z.porukeKosine || [])];
+    const porukeZona = [...lUgaoni(), ...primeniZone(zidovi, o), ...zidovi.flatMap(z => z.porukeKosine || [])];
     const sve = zidovi.flatMap(z => z.donjiRed), gornjiSvi = zidovi.flatMap(z => z.gornjiRed);
     return {
         uloge: Array.isArray(o.ulogeZidova) && o.ulogeZidova.length === zidovi.length ? Object.fromEntries(zidovi.map((z, i) => [z.kljuc, o.ulogeZidova[i]])) : null,

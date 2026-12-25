@@ -81,10 +81,12 @@ export function useciPlocu(d, P, pomak = 0) {
         if (a <= b[0] + 0.01 && c >= b[1] - 0.01) saBoxom(d, [b[0], b[1], y, b[3], b[4], b[5]]); else (d.izrezi = d.izrezi || []).push({ x0: r2(a), x1: r2(c), dub: r2(y - b[2]), oko: p.vrsta }); }
     if (d.izrezi) opisiIzrez(d);
 }
-function opisiIzrez(d) { d.izrezi.sort((a, b) => a.x0 - b.x0); d.koso = "izrez pozadi " + d.izrezi.map(q => `${mm(q.x1 - q.x0)} × ${mm(q.dub)} mm, od leve ivice ${mm(q.x0 - d.box[0])} mm`).join("; "); }
+export function opisiIzrez(d) { d.izrezi.sort((a, b) => a.x0 - b.x0); const n = d.izrezi.find(q => q.napred), zad = d.izrezi.filter(q => !q.napred);
+    d.koso = [n ? `usek napred ${n.x0 <= d.box[0] + 0.01 ? "levo" : "desno"} ${mm(n.x1 - n.x0)} × ${mm(n.dub)} mm (L ugaoni), kant na useku` : "", zad.length ? "izrez pozadi " + zad.map(q => `${mm(q.x1 - q.x0)} × ${mm(q.dub)} mm, od leve ivice ${mm(q.x0 - d.box[0])} mm`).join("; ") : ""].filter(Boolean).join("; "); }
 // obris ploče u ravni [x, y]: prednja ivica levo → desno, pa zadnja ivica sa usecima nazad
-export function obrisIzreza(b, izrezi) {
-    const t = [[b[0], b[3]], [b[1], b[3]]], l = [...izrezi].sort((p, q) => q.x1 - p.x1), kraj = l[0] && l[0].x1 >= b[1] - 0.01, poc = l.length && l[l.length - 1].x0 <= b[0] + 0.01;
+export function obrisIzreza(b, svi) {
+    const n = svi.find(q => q.napred), izrezi = svi.filter(q => !q.napred), yn = n && r2(b[3] - n.dub);   // n: usek napred u uglu ploče (L ugaoni)
+    const t = !n ? [[b[0], b[3]], [b[1], b[3]]] : n.x0 <= b[0] + 0.01 ? [[b[0], yn], [n.x1, yn], [n.x1, b[3]], [b[1], b[3]]] : [[b[0], b[3]], [n.x0, b[3]], [n.x0, yn], [b[1], yn]], l = [...izrezi].sort((p, q) => q.x1 - p.x1), kraj = l[0] && l[0].x1 >= b[1] - 0.01, poc = l.length && l[l.length - 1].x0 <= b[0] + 0.01;
     if (!kraj) t.push([b[1], b[2]]);
     l.forEach((q, i) => { const y = r2(b[2] + q.dub); if (!(i === 0 && kraj)) t.push([q.x1, b[2]]); t.push([q.x1, y], [q.x0, y]); if (!(i === l.length - 1 && poc)) t.push([q.x0, b[2]]); });
     if (!poc) t.push([b[0], b[2]]);

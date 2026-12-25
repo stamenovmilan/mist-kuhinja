@@ -1,3 +1,4 @@
+import { deloviL, vrataL } from "./ugaol.js";
 import { merilaSlobodnih } from "./slobodan.js";
 import { okovSlobodnih } from "./spoljni.js";
 import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
@@ -88,7 +89,11 @@ export function visineFrontovaFioka(e) {                        // cm, odozgo na
 }
 // niša rerne od vrha korpusa: 595 mm, a kad gola lajsna prelazi iznad rerne još i visina lajsne
 export const nisaRerneE = e => (e.nisaRerne || NISA_RERNE) + (e.nadRernom || 0);
-function delovi(e) { const r = osnovniDelovi(e), q = e.ledjaVrsta && imaLedja(e) ? saLedjima(r, e) : r; return iznadNise(e) ? kraceIznadFrizidera(q, e) : q; }
+const parL = () => ({ fuga: FUGA, les: LESONIT, manji: KONSTR.lesonitManji, policaUza: POLICA_SIRE, policaKraca: POLICA_DUB });
+export const deloviUgaoL = e => deloviL(e, parL());
+function delovi(e) { if (e.ugaoLKrak) return { korpus: [], ledja: [] };   // krak L ugaonog: sve ploče su u ugaonom
+    if (e.ugaoL) { const mera = d => [d.box[1] - d.box[0], d.box[3] - d.box[2], d.box[5] - d.box[4]].map(v => Math.round(v * 100) / 100).sort((a, b) => b - a), l = v => deloviUgaoL(e).filter(d => d.vrsta === v).map(d => [d.naziv, mera(d)[0], mera(d)[1], 1]); return { korpus: l("korpus"), ledja: l("hdf") }; }
+    const r = osnovniDelovi(e), q = e.ledjaVrsta && imaLedja(e) ? saLedjima(r, e) : r; return iznadNise(e) ? kraceIznadFrizidera(q, e) : q; }
 // ugradni frižider: pregrada, police i leđa iznad niše su od pozadi kraći 50 mm, da vazduh ide uz zid (korisnik 25.12.)
 export const iznadNise = e => !!e && e.tip === "PLAKAR" && !!e.vrataPoVisini && !e.otvoren && !!e.shelfCount && !!e.nisaFrizV && e.visina - e.nisaFrizV - 2 * 1.8 >= 10;
 function kraceIznadFrizidera(r, e) {
@@ -170,6 +175,8 @@ export function vrataFrizidera(e) {
     return [nf, gore];
 }
 function frontovi(e) {
+    if (e.ugaoL) return [[...vrataL(e, FUGA, LESONIT)[0], 1]];
+    if (e.ugaoLKrak) return [[...vrataL({ ...e, dubina: e.ugaoLKrak.dub, ugaoL: { b: e.ugaoLKrak.b, krak: 0 } }, FUGA, LESONIT)[1], 1]];   // druga vrata L ugaonog
     // bočna deko maska: u dezenu fronta, visina korpusa + cokla, širina bočne stranice + 3 mm lesonit + 20 mm vrata
     if (e.vertFioka) { const v = vfMere(e), nm = (e.vfMaskaL ? 1 : 0) + (e.vfMaskaD ? 1 : 0);   // front (fuga 1,5 mm u krug) + vertikalne deko maske (visina H, do ravni fronta)
         return [[v.W - FUGA, v.H - FUGA, 1], ...(nm ? [[DEKO_MASKA_DUB, v.H, nm]] : [])]; }
@@ -191,7 +198,7 @@ function frontovi(e) {
 }// ukupno šarki za element, po visini svakog fronta (slepi front je fiksan)
 export function sarkiElementa(e) {
     const fr = Math.round(Number(e.frontCount) || 0); if (!fr || e.deko || e.vertFioka || e.masina) return undefined;
-    let l = frontovi(e); if (e.slepoCm) l = l.slice(1, 2);
+    let l = frontovi(e); if (e.slepoCm && !e.ugaoL) l = l.slice(1, 2);
     const n = l.reduce((a, q) => a + q[2], 0); return n ? l.reduce((a, [, h, k]) => a + k * brojSarki(h), 0) / n * fr : undefined;
 }
 const m2 = l => l.reduce((a, [, x, y, n]) => a + x * y * n, 0) / 10000;
@@ -234,14 +241,14 @@ export function obracunaj(plan, mat, cene, o = {}) {
         if (e.kos && !e.deko) { const n = Math.hypot(1, (e.kos.d - e.kos.l) / e.sirina);   // kosi viseći: stranice različite visine, vrh duži za nagib
             d.korpus = d.korpus.flatMap(([a, x, y, k]) => a === "stranica" ? [[a, e.kos.l, y, 1], [a, e.kos.d, y, 1]] : a === "dno i vrh" ? [["dno", x, y, 1], ["vrh", x * n, y, 1]] : a === "vrh" ? [[a, x * n, y, k]] : [[a, x, y, k]]); }
         if (e.otvoren) { const om2 = (m2(d.korpus) + m2(d.ledja)) * e.kol; if (e.tip === "GORNJI" && mat.gornji) frontGornjiM2 += om2; else frontDonjiM2 += om2; frontKant += kantDelova(d.korpus, e) * e.kol; }   // otvorena polica: korpus u dezenu fronta, ABS kant
-        else { korpusM2 += m2(d.korpus) * e.kol; ledjaM2 += m2(d.ledja) * e.kol; korpusKant += kantDelova(d.korpus, e) * e.kol; }
+        else { korpusM2 += m2(d.korpus) * e.kol; ledjaM2 += m2(d.ledja) * e.kol; korpusKant += (kantDelova(d.korpus, e) + (e.ugaoL ? deloviUgaoL(e).reduce((a, q) => a + (q.kantUseka || 0), 0) / 100 : 0)) * e.kol; }
         const fm2 = m2f(f) * e.kol;
         if (e.staklo) stakloM2 += fm2;                                  // staklena vrata (alu ram + staklo): bez ploče za front
         else if (e.dezenLica) { const k = e.dezenLica.s; (poElementu[k] = poElementu[k] || { d: e.dezenLica, m2: 0 }).m2 += fm2; }   // dezen izabran klikom na element: posebna stavka
         else if (e.deko && e.gornjiDeko) dekoGornjiM2 += fm2;            // gornje bočne maske
         else if (e.deko) dekoM2 += fm2;                              // donje i visoke bočne maske
         else if (e.tip === "GORNJI" && mat.gornji && !e.uStubu && !e.boksDonji) frontGornjiM2 += fm2; else frontDonjiM2 += fm2;   // stub je u dezenu donjih frontova
-        if (e.ugao && e.tip === "GORNJI") {                            // deko maska između gornjeg slepog i prvog gornjeg na drugom zidu: 18 mm, dubina + 20, visina + lajsna
+        if (e.ugao && !e.ugaoL && e.tip === "GORNJI") {                            // deko maska između gornjeg slepog i prvog gornjeg na drugom zidu: 18 mm, dubina + 20, visina + lajsna
             const mD = (e.dubina || STANDARD.gornjiDubina) + 0.3 + 1.8, mH = e.visina;   // maska do vrha korpusa, deko lajsna ide preko nje
             dekoGornjiM2 += mD * mH / 10000 * e.kol; dekoKant += 2 * (mD + mH) / 100 * e.kol;
         }

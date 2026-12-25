@@ -233,7 +233,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             }
             const vH = e.tip === "PLAKAR" ? e.visina + STANDARD.nogice : RADNA_VIS;
             // slepi korpus: slepi front (fiksan) je 50 mm širi od slepog dela, a vrata za toliko uža (otvaranje)
-            const slepo = e.slepoCm ? (e.slepoCm + (e.tip === "DONJI" ? 5 : 0)) * S : 0, ugaoDesno = !!slepo && (e.slepoDesno ?? e.zid === "A");   // jedna vrata: šarke levo; pored slepog ugla do zida – kao u 3D
+            const slepo = e.ugaoL ? e.ugaoL.krak * S : e.slepoCm ? (e.slepoCm + (e.tip === "DONJI" ? 5 : 0)) * S : 0, ugaoDesno = !!slepo && (e.slepoDesno ?? e.zid === "A");   // jedna vrata: šarke levo; pored slepog ugla do zida – kao u 3D
             if (slepo) s.el("rect", { x: ugaoDesno ? x + w - slepo : x, y: y(vH), width: slepo, height: (vH - STANDARD.nogice) * S, fill: bezV ? B.unutra : e.tip === "DONJI" ? fE(e, front, fD) : B.korpus, stroke: B.linija, "stroke-width": 1.4 });
             const fx = ugaoDesno ? x : x + slepo, fw = w - slepo, fy = y(vH), fh = (vH - STANDARD.nogice) * S;
             s.el("rect", { x: fx, y: fy, width: fw, height: fh, fill: bezV ? B.unutra : fE(e, front, fD), stroke: B.linija, "stroke-width": 1.4 });
@@ -316,7 +316,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             if (e.deko) { s.el("rect", { x: X(e.x), y: y(e.zOd + e.visina), width: Math.max(2, e.sirina * S), height: e.visina * S, fill: fE(e, opts.dekoGornji || opts.deko || front, fKG), stroke: B.linija, "stroke-width": 1 }); continue; }
             const top = (e.zOd ?? GORNJI_DNO) + e.visina;
             s.el("rect", { x: X(e.x), y: y(top + 1.8), width: e.sirina * S, height: 1.8 * S, fill: fKG, stroke: B.linija, "stroke-width": .8 });   // deko lajsna (položena, u ravni fronta)
-            const x = X(e.x), w = e.sirina * S, slepo = (e.slepoCm || 0) * S, ugaoDesno = !!slepo && (e.slepoDesno ?? e.zid === "A");
+            const x = X(e.x), w = e.sirina * S, slepo = (e.ugaoL ? e.ugaoL.krak : e.slepoCm || 0) * S, ugaoDesno = !!slepo && (e.slepoDesno ?? e.zid === "A");
             const fy = y((e.zOd ?? GORNJI_DNO) + e.visina), fh0 = e.visina * S, fh = fh0 + ispodDna(e) * S;   // gola: vrata 10 mm ispod korpusa
             const sf = slepo ? slepo + 2 * S : 0;                       // gornji slepi: fiksni front 20 mm širi od slepog dela (u dezenu gornjih)
             if (sf) s.el("rect", { x: ugaoDesno ? x + w - sf : x, y: fy, width: sf, height: fh, fill: bezV ? B.unutra : e.boksDonji ? fE(e, front, fD) : fE(e, gornji || front, fG), stroke: B.linija, "stroke-width": 1.4 });
@@ -809,7 +809,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         if (e.boks && b.gore) { lomi(b, [[0, b.z1], [.5, b.z0], [1, b.z1]]); ruc(b, .4, b.z0 + 6, .6, b.z0 + 6); return; }        // boks: klapna nagore, ručica vodoravno dole
         const n = e.aspirator && b.gore ? 1 : Math.max(1, e.frontCount || 1);
         for (let i = 1; i < n; i++) linija(naFrontu(b, i / n, b.z0), naFrontu(b, i / n, b.z1));
-        const slepoD = !!e.slepoCm && (e.slepoDesno ?? e.zid === "A"), ks = e.slepoCm ? Math.min(.8, rel(e.slepoCm)) : 0;   // jedna vrata: šarke levo; pored slepog ugla do njega (kao spreda i u 3D)
+        const slepoD = !!e.slepoCm && (e.slepoDesno ?? e.zid === "A"), ks = e.slepoCm ? Math.min(.8, rel(e.ugaoL ? e.ugaoL.krak : e.slepoCm)) : 0;   // jedna vrata: šarke levo; pored slepog ugla do njega (kao spreda i u 3D)
         for (let i = 0; i < n; i++) { const [ua, ub] = n === 1 ? (slepoD ? [0, 1 - ks] : [ks, 1]) : [i / n, (i + 1) / n]; otvara(b, ua, ub, b.z0, b.z1, n === 1 ? slepoD : i % 2 === 1); }
         const zr1 = b.gore ? b.z0 + 6 : b.z1 - 30, zr2 = b.gore ? b.z0 + 26 : b.z1 - 8;
         for (let i = 0; i < n; i++) {

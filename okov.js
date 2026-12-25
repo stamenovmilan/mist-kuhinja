@@ -107,7 +107,7 @@ function okovOsnovni(e) {
     // Element sa žicom, i donji element sa rernom, nema šarke.
     let sarki = 0; // ukupno šarki (ravne + slepi ugao) za 1 element
     if (!e.zica && !rernaSaFiokom(e)) {
-        const n = fr ? (e.sarki ?? fr * brojSarki(Number(e.visina) || 0)) / fr : 0, sl = Math.min(fr, Math.round(Number(e.slepiUgao) || 0));
+        const n = fr ? (e.sarki ?? fr * brojSarki(Number(e.visina) || 0)) / fr : 0, sl = e.ugaoL ? 0 : Math.min(fr, Math.round(Number(e.slepiUgao) || 0));   // L ugaoni: obična vrata
         dodaj("sarke", (fr - sl) * n * k);
         dodaj("slepi", sl * n * k);
         sarki = fr * n;

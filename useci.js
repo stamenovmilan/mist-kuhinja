@@ -93,8 +93,8 @@ export function dxfStranica(lista) {
 export function plocePoIzrezu(model) {
     const m = new Map(), r1 = v => Math.round(v * 10) / 10;
     for (const el of model.elementi || []) for (const d of el.delovi || []) { if (!(d.izrezi || []).length || !d.box) continue;
-        const b = d.box, S = mm(b[1] - b[0]), V = mm(b[3] - b[2]), useci = d.izrezi.map(q => ({ od: mm(q.x0 - b[0]), do: mm(q.x1 - b[0]), dub: mm(q.dub) })), mt = (model.materijali || {})[d.mat] || {}, k = d.kant || {}, kljuc = JSON.stringify([d.naziv, S, V, useci, d.mat, k]);
-        const q = m.get(kljuc) || { naziv: d.naziv, S, V, izrezi: useci, obris: obrisIzreza([0, S, 0, V], useci.map(q => ({ x0: q.od, x1: q.do, dub: q.dub }))).map(([x, y]) => [r1(x), r1(V - y)]), dezen: mt.sifra ? `${mt.sifra} ${mt.naziv || ""}`.trim() : d.mat, kant: k, kom: 0, el: new Map() };
+        const b = d.box, S = mm(b[1] - b[0]), V = mm(b[3] - b[2]), useci = d.izrezi.map(q => ({ od: mm(q.x0 - b[0]), do: mm(q.x1 - b[0]), dub: mm(q.dub), ...(q.napred ? { napred: true } : {}) })), mt = (model.materijali || {})[d.mat] || {}, k = d.kant || {}, kljuc = JSON.stringify([d.naziv, S, V, useci, d.mat, k]);
+        const q = m.get(kljuc) || { naziv: d.naziv, S, V, izrezi: useci, obris: obrisIzreza([0, S, 0, V], useci.map(q => ({ x0: q.od, x1: q.do, dub: q.dub, napred: q.napred }))).map(([x, y]) => [r1(x), r1(V - y)]), dezen: mt.sifra ? `${mt.sifra} ${mt.naziv || ""}`.trim() : d.mat, kant: k, kom: 0, el: new Map() };
         q.kom++; q.el.set(el.naziv, (q.el.get(el.naziv) || 0) + 1); m.set(kljuc, q); }
     const red = q => (/^podnica|^dno/.test(q.naziv) ? 0 : /^plafon|^vrh/.test(q.naziv) ? 1 : /^radna/.test(q.naziv) ? 2 : 3);
     return [...m.values()].sort((a, b) => red(a) - red(b)).map((q, i) => ({ ...q, oznaka: "U" + (i + 1) }));
@@ -108,8 +108,10 @@ export function crtezIzreza(q) {
     el("rect", { x: 0, y: 0, width: W, height: H, fill: "#fff" });
     el("polygon", { points: q.obris.map(([x, y]) => `${X(x)},${Y(y)}`).join(" "), fill: "#fff", stroke: C, "stroke-width": 3 });
     T(X(q.S / 2), 30, "ZADNJA IVICA (uz zid)", { "font-size": 22 }); T(X(q.S / 2), Y(0) + 32, "PREDNJA IVICA", { "font-weight": 700 });
-    let od = 0; for (const u of q.izrezi) { kH(od, u.od, G - 45); kH(u.od, u.do, G - 45); od = u.do;
+    const nap = q.izrezi.find(u => u.napred), zadI = q.izrezi.filter(u => !u.napred);
+    if (nap) { const lev = nap.od < 0.05, xi = lev ? nap.do : nap.od; kH(nap.od, nap.do, Y(0) + 60); kH(lev ? nap.do : 0, lev ? q.S : nap.od, Y(0) + 60); if (lev) kV(X(0) - 95, 0, nap.dub); else kV(X(q.S) + 40, 0, nap.dub, true); T(X((nap.od + nap.do) / 2), Y(nap.dub / 2), "usek", { "font-size": 22 }); T(X((nap.od + nap.do) / 2), Y(nap.dub) - 12, "kant", { "font-size": 18 }); li(X(xi), Y(0), X(xi), Y(0) + 60, { "stroke-width": .6 }); }
+    let od = 0; for (const u of zadI) { kH(od, u.od, G - 45); kH(u.od, u.do, G - 45); od = u.do;
         const sred = X((u.od + u.do) / 2); li(sred, Y(q.V), sred, Y(q.V - u.dub), { "stroke-width": 1 }); T(sred + 8, (Y(q.V) + Y(q.V - u.dub)) / 2 + 8, t1(u.dub), { "text-anchor": "start", ...(u.dub * k < 30 ? { "font-size": 19 } : {}) }); T(sred, Y(q.V - u.dub) + 26, "usek", { "font-size": 20 }); }
-    kH(od, q.S, G - 45); kH(0, q.S, Y(0) + 85); kV(X(0) - 45, 0, q.V); const zad = q.izrezi[q.izrezi.length - 1]; if (zad && zad.do >= q.S - 0.05) kV(X(q.S) + 40, 0, q.V - zad.dub, true);
+    kH(od, q.S, G - 45); kH(0, q.S, Y(0) + 85); kV(X(0) - 45, 0, q.V); const zad = zadI[zadI.length - 1]; if (zad && zad.do >= q.S - 0.05) kV(X(q.S) + 40, 0, q.V - zad.dub, true);
     return s;
 }
