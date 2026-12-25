@@ -6,7 +6,7 @@ import { crtezProstora } from "./merac-crtez.js";
 import { crtajSpreda, crtajOtvore, crtajKosi, crtajBocno, crtajPerspektiva, crtajProstor, crtajProstor3D, razmestiKote } from "./crtez.js";
 import { saDodatim, postaviRadnuDuz, obracunaj, kmPutem, BARSKI, OTPAD, PROCENTI_ZARADE } from "./obracun.js";
 import { engleski } from "./ai-besplatno.js";
-import { ai, planIzAnalize, proveriKljuc } from "./ai.js";
+import { ai, planIzAnalize } from "./ai.js";
 import { podesavanja, sacuvajPodesavanja, osveziKurs, procitajKurs, nazivKursa } from "./podesavanja.js";
 import { primeniIzradu, NACINI_IZRADE, ZAZORI_IZRADE, IZRADA_PODRAZUMEVANO } from "./izrada.js";
 import * as Mer from "./merenje.js";
@@ -42,7 +42,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.28.1";
+const VERZIJA = "2.29.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -917,12 +917,12 @@ async function ekranProjekti() {
     const rokZa = p => p.vrsta === "kupac" ? (imaMontazu(p) ? p.montaza.datum : rokKupca(p)) || "9999" : "9999";
     const lista = svi.filter(p => p.vrsta === "kupac" || !p.kupacId || !svi.some(k => k.id === p.kupacId))   // kupci (stavke su u kupcu)
         .map((p, i) => ({ p, i })).sort((a, b) => (a.p.zavrsen ? 1 : 0) - (b.p.zavrsen ? 1 : 0) || rokZa(a.p).localeCompare(rokZa(b.p)) || a.i - b.i).map(x => x.p);   // prvo najbliža montaža / rok, završeni na kraju
-    const kupci = lista.filter(p => p.vrsta === "kupac"), opisStavki = k => svi.filter(x => x.kupacId === k.id).map(x => x.naziv || ikonaStavke(x)).join(", ");
+    const kupci = lista.filter(p => p.vrsta === "kupac"), opisStavki = k => [...svi.filter(x => x.kupacId === k.id).map(x => x.naziv || ikonaStavke(x)), ...imaBrzo(k)].join(", ");
     const kartice = await Promise.all(lista.map(async p => {
         const stavke = p.vrsta === "kupac" ? svi.filter(x => x.kupacId === p.id) : [p];
         let s = null; for (const x of stavke) { s = (await slike.zaProjekat(x.id))[0]; if (s) break; }
         const sl = s ? h("img", { src: URL.createObjectURL(s.blob), alt: "" }) : h("div", { class: "bez-slike" }, p.vrsta === "kupac" ? "👤" : "📷");
-        const opis = p.vrsta === "kupac" ? (stavke.length ? stavke.map(x => x.naziv || ikonaStavke(x)).join(", ") : "još nema stavki") : (p.visina ? "visina " + Math.round(p.visina * 10) + "mm" : "");
+        const opis = p.vrsta === "kupac" ? [...stavke.map(x => x.naziv || ikonaStavke(x)), ...imaBrzo(p)].join(", ") || "još nema stavki" : (p.visina ? "visina " + Math.round(p.visina * 10) + "mm" : "");
         return h("a", { class: "projekat", href: p.vrsta === "kupac" ? `#/k/${p.id}` : `#/p/${p.id}` }, sl,
             h("div", {}, h("b", {}, p.naziv || "Bez naziva"),
                 h("span", { class: "sitno" }, (opis ? opis + " · " : "") + (p.napravljen && p.vrsta !== "kupac" ? "kreiran " + datum(p.napravljen) + " · " : "") + "izmenjen " + datum(p.izmenjen)), p.vrsta === "kupac" ? null : dugmadSketchup(p, { malo: true }),
@@ -987,36 +987,22 @@ function uvuciIzSketchupa() {
         h("label", { class: "dugme glavno" }, "📂 Izaberi fajl iz SketchUp-a (.json)", fajl),
         h("p", { class: "opis" }, "Aplikacija pravi projekat sa krojnom listom, okovom, ponudom i skicom (3D, spreda, odozgo sa merama). Kupca birate sa liste ili upišete novog."));
 }
-// ⚙ Podešavanja aplikacije (pre pokretanja projekta): Gemini ključ, uvećanje cene, cene, ergonomija, kurs evra
+// ⚙ Podešavanja aplikacije: podešavanja majstora, pa GitHub, Poveži uređaje i kurs kao padajući meniji (Gemini nalog je izbačen 25.12.; ranije upisan ključ i dalje radi)
 function otvoriPodesavanja() {
     const s = podesavanja();
-    const sacuvaj = () => sacuvajPodesavanja(s);
-    const izbor = (naslov, kljuc, vrednosti) => { const sl = iluMesto(kljuc, s[kljuc]);
-        return saIlu(h("label", { class: "polje" }, naslov, h("select", { onchange: e => { const v = e.target.value; s[kljuc] = isNaN(Number(v)) ? v : Number(v); if (sl) sl.osvezi(s[kljuc]); sacuvaj(); } },
-            ...vrednosti.map(([v, t]) => h("option", { value: String(v), selected: String(s[kljuc]) === String(v) }, t)))), sl); };
-    const broj = (naslov, kljuc, attrs = {}) => h("label", { class: "polje" }, naslov, h("input", { type: "number", inputmode: "decimal", value: s[kljuc] ?? "", ...attrs,
-        onchange: e => { s[kljuc] = e.target.value === "" ? null : Number(e.target.value); sacuvaj(); } }));
-    const status = h("p", { class: "opis" }, s.geminiKljuc ? "✓ Ključ je upisan (čuva se samo u ovom telefonu)." : "Ključ nije upisan – koristi se besplatni AI (Pollinations, bez naloga). Gemini ključ je opcija za tačniju analizu.");
-    const kljuc = h("input", { type: "password", value: s.geminiKljuc || "", placeholder: "nalepite ključ (počinje sa AIza…)", autocomplete: "off",
-        onchange: e => { s.geminiKljuc = e.target.value.trim(); sacuvaj(); status.textContent = s.geminiKljuc ? "✓ Ključ je upisan." : "Ključ nije upisan."; } });
+    const sacuvaj = () => { const q = podesavanja(); for (const k of ["githubRepo", "githubToken", "kursEur", "kursRucno", "kursDatum", "kursVreme"]) if (s[k] !== undefined) q[k] = s[k]; sacuvajPodesavanja(q); };   // samo svoja polja: podešavanja majstora na istom listu čuvaju se zasebno
     const kursTxt = h("p", { class: "opis" }, s.kursEur ? `${s.kursRucno ? "Kurs evra" : "Prodajni kurs evra (NBS)"}: ${String(s.kursEur).replace(".", ",")} – ${s.kursDatum || ""}${s.kursRucno ? " (ručno)" : ""}` : "Kurs još nije preuzet.");
-    const pre = JSON.stringify(podesavanja()), prozor = otvoriList("⚙ Podešavanja",
-        h("h2", {}, "🔧 Podešavanja majstora"),
-        h("p", { class: "opis" }, "Način izrade, kantovanje, ručice, deko maske, zazori, šarke, mere, uređaji, garderober i sečenje ploča. Isti list je i u koraku 1 svakog projekta."),
-        h("button", { class: "glavno", onclick: () => otvoriPodesavanjaMajstora() }, "🔧 Otvori podešavanja majstora"),
-        h("h2", {}, "🤖 AI (Gemini) – vaš Google nalog"),
-        h("p", { class: "opis" }, "1) Dodirnite „Napravi besplatni ključ“ i prijavite se svojim Google nalogom. 2) Na stranici Google AI Studio dodirnite „Create API key“. 3) Kopirajte ključ i nalepite ga ovde. Aplikacija tada koristi vašu besplatnu Gemini kvotu."),
-        h("button", { onclick: () => window.open("https://aistudio.google.com/apikey", "_blank", "noopener") }, "🔑 Napravi besplatni ključ (Google)"),
-        h("label", { class: "polje" }, "Gemini ključ", kljuc),
-        h("button", { onclick: async e => { e.target.disabled = true; status.textContent = "Proveravam…"; try { const m = await proveriKljuc(s.geminiKljuc); status.textContent = "✓ Ključ radi – model " + m; } catch (er) { status.textContent = "Ključ ne radi: " + er.message; } e.target.disabled = false; } }, "Proveri ključ"),
-        status,
-        h("h2", {}, "☁ GitHub – projekti svuda (telefon, SketchUp, web)"),
+    const pre = JSON.stringify(podesavanja()), levo = crtezLevo(), bileOtvorene = [...otvoreneGrupe]; if (!levo) otvoreneGrupe.clear();   // telefon: sve skupljeno, da se vidi cela lista
+    // 25.12.: prvo lista podešavanja majstora, a ispod GitHub, Poveži uređaje i kurs, svako kao svoj padajući meni
+    const tema = (kljuc, naslov, kratko, ...sta) => h("details", { class: "karta majstor-grupa", "data-tema": kljuc }, h("summary", {}, h("b", {}, naslov), h("span", { class: "sitno" }, kratko)), ...sta.flat().filter(x => x != null));
+    const maj = podesavanjaMajstora(levo), ostalo = h("div", { class: "ostala-podesavanja" }, h("h2", {}, "⚙ Ostala podešavanja"),
+        tema("github", "☁ GitHub", s.githubToken ? "povezano" : "nije povezano",
         h("p", { class: "opis" }, "Napravite PRIVATNI repozitorijum na GitHub-u (npr. mist-projekti) i token: GitHub → Settings → Developer settings → Fine-grained tokens → samo taj repozitorijum, Contents: Read and write. Token upisujete vi – čuva se samo u ovom uređaju."),
         h("button", { onclick: () => window.open("https://github.com/settings/personal-access-tokens/new", "_blank", "noopener") }, "🔑 Napravi GitHub token"),
         h("label", { class: "polje" }, "Repozitorijum (vlasnik/ime)", h("input", { type: "text", value: s.githubRepo || "", placeholder: "npr. stamenovmilan/mist-projekti", autocomplete: "off", onchange: e => { s.githubRepo = e.target.value.trim(); sacuvaj(); javiSketchupu(true); } })),
         h("label", { class: "polje" }, "GitHub token", h("input", { type: "password", value: s.githubToken || "", placeholder: "github_pat_…", autocomplete: "off", onchange: e => { s.githubToken = e.target.value.trim(); sacuvaj(); javiSketchupu(true); } })),
-        (() => { const st = h("p", { class: "opis" }); return [h("button", { onclick: async e => { e.target.disabled = true; st.textContent = "Proveravam…"; try { const g = await import("./github.js"); st.textContent = "✓ Povezano: " + await g.proveriGithub(); } catch (er) { st.textContent = "Ne radi: " + er.message; } e.target.disabled = false; } }, "Proveri vezu"), st]; })(),
-        h("h2", {}, "🔗 Poveži uređaje"),
+        (() => { const st = h("p", { class: "opis" }); return [h("button", { onclick: async e => { e.target.disabled = true; st.textContent = "Proveravam…"; try { const g = await import("./github.js"); st.textContent = "✓ Povezano: " + await g.proveriGithub(); } catch (er) { st.textContent = "Ne radi: " + er.message; } e.target.disabled = false; } }, "Proveri vezu"), st]; })()),
+        tema("uredjaji-veza", "🔗 Poveži uređaje", "telefon, računar, SketchUp",
         h("p", { class: "opis" }, "Telefon, laptop, Windows aplikacija i SketchUp na isti GitHub – bez kucanja tokena. Na povezanom uređaju prikažite kod, na novom ga nalepite."),
         ...(() => {
             const mesto = h("div");
@@ -1044,33 +1030,8 @@ function otvoriPodesavanja() {
                 polje.focus();
             } }, "🔗 Poveži sa postojećim uređajem (nalepi kod)");
             return [daj, primi, mesto];
-        })(),
-        h("h2", {}, "🪚 Formatizer (Selco SK4) – krojna lista"),
-        izbor("Format izvoza krojne liste za mašinu", "formatMasine", [["wintable", "Maretta Wintable – Selco SK4 (jedan .TAB za projekat)"], ["bnest", "Biesse B_Nest / bSolid (CSV)"], ["optiplanning", "Biesse OptiPlanning (CSV)"], ["opsti", "Opšti CSV za CNC (mm)"]]),
-        h("p", { class: "opis" }, "Wintable: jedan .TAB fajl za ceo projekat, isti kao iz programa za sečenje (verzija 3.30) – svi dezeni kao table, svaki deo vezan za svoju tablu, gotove mere (sa kantom), količine, smer dezena i kant po ivicama (trake programa: 1234 PVC 22/05, 2223 ABS 22/2, 42/2 ABS 42/2 U BOJI; ABS 1/22 se računa kao 2/22); na nalepnici prava traka za taj deo, pa dezen trake koliko stane (npr. „ABS1/22 539 bela visoki sjaj“). Tabla je upisana u fajl (mera table iz kataloga dezena, inače 2800 × 2070, radna 4100 × 650), pa magacin u Wintable-u nije potreban. Wintable sam optimizuje i šalje na Selco. CSV formati: mere u mm, kolone se jednom upare pri prvom uvozu."),
-        h("h2", {}, "💲 Cenovnik okova i dodataka"),
-        h("p", { class: "opis" }, "Cene i nazivi artikala (okov, LED, dodaci). Izmene važe za sve projekte; sa GitHub vezom isti cenovnik je na svim uređajima."),
-        h("button", { onclick: () => otvoriCenovnik() }, "💲 Otvori cenovnik"),
-        h("h2", {}, "🧾 Ponuda i PDF"),
-        h("label", { class: "polje" }, "Podaci firme u ponudi (adresa, PIB, matični broj, tekući račun, e-pošta)", h("textarea", { rows: 4, style: "width:100%", onchange: e => { s.firmaPDF = e.target.value; sacuvaj(); } }, s.firmaPDF || "")),
-        h("label", { class: "polje" }, "Kontakt broj u PDF-u", h("input", { type: "tel", value: s.kontaktPDF || "", autocomplete: "off", onchange: e => { s.kontaktPDF = e.target.value.trim(); sacuvaj(); } })),
-        h("label", { class: "polje" }, "Napomena za PDF (štampa se u ponudi i internom obračunu)", h("textarea", { rows: 7, style: "width:100%", onchange: e => { s.napomenaPDF = e.target.value; sacuvaj(); } }, s.napomenaPDF || "")),
-        h("h2", {}, "💰 Cena"),
-        h("div", { class: "dve" },
-            izbor("Uvećanje cene", "uvecanje", [[0, "bez uvećanja"], ...Array.from({ length: 20 }, (_, i) => [(i + 1) * 5, `+${(i + 1) * 5}%`])]),
-            izbor("Uvećanje se primenjuje na", "uvecanjeNa", [["ukupno", "ukupnu cenu"], ["materijal", "samo materijal"]]),
-            izbor("Izrada i montaža (svi projekti, osim ručno promenjenih)", "procenat", Array.from({ length: 17 }, (_, i) => [20 + i * 5, `${20 + i * 5}% od materijala`])),
-            broj("Prevoz (din po km, ×2)", "prevozDinKm", { min: "0", step: "1" }),
-            broj("Korisni višak – najmanja dužina duž table (cm, ne naplaćuje se)", "visakMinDuz", { min: "1", step: "1", placeholder: "60" }),
-            broj("Korisni višak – najmanja širina preko table (cm)", "visakMinSir", { min: "1", step: "1", placeholder: "100" }),
-            broj("Ogledalo – cena po m² (€, materijal „Mirror“ iz SketchUp-a)", "cenaOgledalaEur", { min: "0", step: "1", placeholder: "56" }),
-            broj("Staklena vrata visećih – alu ram + staklo, cena po m² (€)", "cenaStaklaEur", { min: "0", step: "1", placeholder: "upišite cenu" }),
-            broj("Cena po spratu bez lifta (din)", "spratCena", { min: "0", step: "100" }),
-            broj("PVC kant korpusa (din/m)", "kantPVC", { min: "0", step: "10" }),
-            broj("ABS kant frontova (din/m)", "kantABS", { min: "0", step: "10" }),
-            broj("ABS 2/42 (din/m)", "kantABS242", { min: "0", step: "10" }),
-            broj("ABS 1/22 (din/m)", "kantABS122", { min: "0", step: "10" })),
-        h("h2", {}, "💶 Kurs evra (NBS, prodajni)"),
+        })()),
+        h("section", { class: "karta", "data-tema": "kurs" }, h("h2", {}, "💶 Kurs evra (NBS, prodajni)"),
         kursTxt,
         h("div", { class: "red" },
             h("button", { onclick: async e => { const rucni = e.target.parentNode.querySelector("input"); if (rucni.value.trim() && !confirm(`Obrisati ručni kurs ${rucni.value.trim()} i računati po kursu NBS?`)) return; rucni.value = ""; s.kursRucno = false; s.kursVreme = Date.now(); sacuvaj(); kursTxt.textContent = "Preuzimam kurs…"; const k = await osveziKurs(true); Object.assign(s, podesavanja()); kursTxt.textContent = k ? `Prodajni kurs evra (NBS): ${String(k).replace(".", ",")} – ${s.kursDatum}` : "Kurs nije preuzet (nema interneta)."; uskladiKurs(); } }, "↻ Vrati kurs NBS"),
@@ -1079,9 +1040,10 @@ function otvoriPodesavanja() {
                 onchange: async e => { const t = e.target.value.trim(), v = procitajKurs(t);
                     if (t && !v) { kursTxt.textContent = `⚠ „${t}“ nije ispravan kurs. Upišite npr. 117,2. Važi i dalje: ${String(s.kursEur || "–").replace(".", ",")}`; return; }
                     if (v) { s.kursEur = v; s.kursRucno = true; s.kursDatum = new Date().toISOString().slice(0, 10); s.kursVreme = Date.now(); sacuvaj(); uskladiKurs(); kursTxt.textContent = `✓ Ručno upisan kurs: ${String(v).replace(".", ",")} – važi u svim obračunima`; return; }
-                    if (!s.kursRucno) return; s.kursRucno = false; s.kursVreme = Date.now(); sacuvaj(); uskladiKurs(); kursTxt.textContent = "Ručni kurs obrisan, preuzimam kurs NBS…"; const k = await osveziKurs(true); Object.assign(s, podesavanja()); kursTxt.textContent = `Prodajni kurs evra (NBS): ${String(k || "–").replace(".", ",")}`; } }))),
-        h("p", { class: "opis" }, "Podešavanja se čuvaju samo u ovom uređaju, osim kursa evra: on je isti na svim povezanim uređajima."));
-    prozor.zatvori = () => { if (JSON.stringify(podesavanja()) !== pre) prikazi(); };   // promenjen kurs ili cena: otvoren ekran (npr. kupac) odmah računa novo
+                    if (!s.kursRucno) return; s.kursRucno = false; s.kursVreme = Date.now(); sacuvaj(); uskladiKurs(); kursTxt.textContent = "Ručni kurs obrisan, preuzimam kurs NBS…"; const k = await osveziKurs(true); Object.assign(s, podesavanja()); kursTxt.textContent = `Prodajni kurs evra (NBS): ${String(k || "–").replace(".", ",")}`; } })))),
+        h("p", { class: "sitno" }, "Podešavanja se čuvaju samo u ovom uređaju, osim kursa evra: on je isti na svim povezanim uređajima."));
+    const prozor = otvoriList("⚙ Podešavanja", levo ? h("div", { class: "list-dve" }, levo, h("div", {}, maj, ostalo)) : h("div", {}, maj, ostalo)); if (levo) prozor.classList.add("list-siroka");
+    prozor.zatvori = () => { if (!levo) { otvoreneGrupe.clear(); bileOtvorene.forEach(g => otvoreneGrupe.add(g)); } if (JSON.stringify(podesavanja()) !== pre) prikazi(); };   // promenjen kurs ili cena: otvoren ekran (npr. kupac) odmah računa novo
 }
 // kurs evra isti na svim uređajima povezanim sa GitHub-om (telefon, računar, SketchUp prozor): važi poslednji upisan
 let kursUToku = false;
@@ -1200,10 +1162,45 @@ function podesavanjaMajstora(levo = null) {
         const brS = (naziv, k, pod) => mm(naziv, k, s[k] ?? pod, pod, v => uS(k, v));
         grupa("secenje", "🪚 Sečenje ploča", `testera ${String(s.testera ?? 4).replace(".", ",")} mm`, "sve", h("div", { class: "dve ps-polja" }, brS("Širina testere", "testera", 4), brS("Krajcovanje table ukrug", "krajcovanje", 10)), jos("secenje", h("div", { class: "dve ps-polja" }, brS("Radna ploča – dužina (naplata pola ili cela)", "radnaDuz", 4100), brS("MDF tabla – dužina", "mdfDuz", 2800), brS("MDF tabla – širina", "mdfSir", 1220)),
             h("p", { class: "sitno" }, "Po ovome se slažu delovi na table i računa cena ploča. Krajcovanje važi i za radnu ploču, sa oba kraja. Mera MDF table ide i u fajl za Wintable. Krajcovanje i širina testere ne postoje u .TAB fajlu, pa iste vrednosti upišite i u samom Wintable-u.")));
+        const kratko = { formatizer: () => ({ wintable: "Wintable (.TAB)", bnest: "B_Nest / bSolid", optiplanning: "OptiPlanning", opsti: "opšti CSV" })[s.formatMasine || "wintable"] || "", ponuda: () => s.kontaktPDF || "nije upisan", cena: () => `${Number(s.uvecanje) ? `+${s.uvecanje}%` : "bez uvećanja"} · izrada ${s.procenat}%`, visak: () => `od ${s.visakMinDuz || 60} × ${s.visakMinSir || 100} cm`, cene2: () => `prevoz ${s.prevozDinKm} din/km` };
+        // formatizer, cenovnik, podaci za ponudu i cene (prebačeno iz ⚙ 25.12.); čuva se samo to polje, bez ponovnog crtanja, da kursor ostane gde jeste
+        const cuvaj = k => { const q = podesavanja(); q[k] = s[k]; sacuvajPodesavanja(q); for (const [g, f] of Object.entries(kratko)) { const e = koren.querySelector(`[data-grupa="${g}"] > summary > .sitno`); if (e) e.textContent = f(); } };
+        const izbor = (naslov, kljuc, vrednosti) => { const sl = iluMesto(kljuc, s[kljuc]);
+            return saIlu(h("label", { class: "polje" }, naslov, h("select", { onchange: e => { const v = e.target.value; s[kljuc] = isNaN(Number(v)) ? v : Number(v); if (sl) sl.osvezi(s[kljuc]); cuvaj(kljuc); } },
+                ...vrednosti.map(([v, t]) => h("option", { value: String(v), selected: String(s[kljuc]) === String(v) }, t)))), sl); };
+        const broj = (naslov, kljuc, attrs = {}) => h("label", { class: "polje" }, naslov, h("input", { type: "number", inputmode: "decimal", value: s[kljuc] ?? "", ...attrs,
+            onchange: e => { s[kljuc] = e.target.value === "" ? null : Number(e.target.value); cuvaj(kljuc); } }));
+        grupa("formatizer", "🪚 Formatizer", kratko.formatizer(), "sve",
+            izbor("Format izvoza krojne liste za mašinu", "formatMasine", [["wintable", "Maretta Wintable – Selco SK4 (jedan .TAB za projekat)"], ["bnest", "Biesse B_Nest / bSolid (CSV)"], ["optiplanning", "Biesse OptiPlanning (CSV)"], ["opsti", "Opšti CSV za CNC (mm)"]]),
+            h("p", { class: "opis" }, "Wintable: jedan .TAB fajl za ceo projekat, isti kao iz programa za sečenje (verzija 3.30) – svi dezeni kao table, svaki deo vezan za svoju tablu, gotove mere (sa kantom), količine, smer dezena i kant po ivicama (trake programa: 1234 PVC 22/05, 2223 ABS 22/2, 42/2 ABS 42/2 U BOJI; ABS 1/22 se računa kao 2/22); na nalepnici prava traka za taj deo, pa dezen trake koliko stane (npr. „ABS1/22 539 bela visoki sjaj“). Tabla je upisana u fajl (mera table iz kataloga dezena, inače 2800 × 2070, radna 4100 × 650), pa magacin u Wintable-u nije potreban. Wintable sam optimizuje i šalje na Selco. CSV formati: mere u mm, kolone se jednom upare pri prvom uvozu."));
+        grupa("cenovnik", "💲 Cenovnik okova", "cene i nazivi", "sve",
+            h("p", { class: "opis" }, "Cene i nazivi artikala (okov, LED, dodaci). Izmene važe za sve projekte; sa GitHub vezom isti cenovnik je na svim uređajima."),
+            h("button", { onclick: () => otvoriCenovnik() }, "💲 Otvori cenovnik"));
+        grupa("ponuda", "📞 Kontakt telefon i ponuda", kratko.ponuda(), "Piše u ponudi i PDF-u",
+            h("label", { class: "polje" }, "Podaci firme u ponudi (adresa, PIB, matični broj, tekući račun, e-pošta)", h("textarea", { rows: 4, style: "width:100%", onchange: e => { s.firmaPDF = e.target.value; cuvaj("firmaPDF"); } }, s.firmaPDF || "")),
+            h("label", { class: "polje" }, "Kontakt broj u PDF-u", h("input", { type: "tel", value: s.kontaktPDF || "", autocomplete: "off", onchange: e => { s.kontaktPDF = e.target.value.trim(); cuvaj("kontaktPDF"); } })),
+            h("label", { class: "polje" }, "Napomena za PDF (štampa se u ponudi i internom obračunu)", h("textarea", { rows: 7, style: "width:100%", onchange: e => { s.napomenaPDF = e.target.value; cuvaj("napomenaPDF"); } }, s.napomenaPDF || "")));
+        grupa("cena", "💰 Uvećanje i procenat", kratko.cena(), "sve", h("div", {},
+            izbor("Uvećanje cene", "uvecanje", [[0, "bez uvećanja"], ...Array.from({ length: 20 }, (_, i) => [(i + 1) * 5, `+${(i + 1) * 5}%`])]),
+            izbor("Uvećanje se primenjuje na", "uvecanjeNa", [["ukupno", "ukupnu cenu"], ["materijal", "samo materijal"]]),
+            izbor("Izrada i montaža (svi projekti, osim ručno promenjenih)", "procenat", Array.from({ length: 17 }, (_, i) => [20 + i * 5, `${20 + i * 5}% od materijala`]))));
+        grupa("visak", "♻ Korisni višak", kratko.visak(), "sve", h("p", { class: "opis" }, "Ostatak table koji je bar ovoliki ne naplaćuje se kupcu."), h("div", { class: "dve" },
+            broj("Korisni višak – najmanja dužina duž table (cm, ne naplaćuje se)", "visakMinDuz", { min: "1", step: "1", placeholder: "60" }),
+            broj("Korisni višak – najmanja širina preko table (cm)", "visakMinSir", { min: "1", step: "1", placeholder: "100" })));
+        grupa("trake", "🎞 Cene kant traka", "din po metru", "sve", h("div", { class: "dve" },
+            broj("PVC kant korpusa (din/m)", "kantPVC", { min: "0", step: "10" }),
+            broj("ABS kant frontova (din/m)", "kantABS", { min: "0", step: "10" }),
+            broj("ABS 2/42 (din/m)", "kantABS242", { min: "0", step: "10" }),
+            broj("ABS 1/22 (din/m)", "kantABS122", { min: "0", step: "10" })));
+        grupa("cene2", "🚚 Prevoz, ogledalo i staklo", kratko.cene2(), "sve", h("div", { class: "dve" },
+            broj("Prevoz (din po km, ×2)", "prevozDinKm", { min: "0", step: "1" }),
+            broj("Cena po spratu bez lifta (din)", "spratCena", { min: "0", step: "100" }),
+            broj("Ogledalo – cena po m² (€, materijal „Mirror“ iz SketchUp-a)", "cenaOgledalaEur", { min: "0", step: "1", placeholder: "56" }),
+            broj("Staklena vrata visećih – alu ram + staklo, cena po m² (€)", "cenaStaklaEur", { min: "0", step: "1", placeholder: "upišite cenu" })));
         const ostali = ZAZORI_IZRADE.map(z => z[0]).filter(k => !prikazani.has(k)); if (ostali.length) grupa("ostalo", "Ostale mere", "", "sve", zazori(...ostali));   // nov zazor u spisku ne može da se izgubi
         if (levo) levo.replaceChildren(h("div", { class: "red kant-naslov" }, ...bez(plocaKant ? h("button", { "data-mk": "kantNazad", onclick: () => otvoriPlocu(null) }, "‹ Korpus") : null, h("b", {}, plocaKant ? kratkoIme(plocaKant) : (KANT_CRTEZI.find(([v]) => v === crtezKant) || ["", ""])[1]), h("span", { class: "opis" }, plocaKant ? "Dodirnite ivicu: žuto = kantovano." : "Dodirnite ploču, pa njenu ivicu."))), crt);
         koren.replaceChildren(h("h2", {}, "🔧 Podešavanja majstora"), h("p", { class: "opis" }, "Podesite jednom, važi za svaki nov projekat."), ...danas,
-            h("div", { class: "red" }, h("button", { onclick: () => otvoriCenovnik() }, "💲 Cenovnik okova"), h("button", { class: "opasno", onclick: () => { if (!confirm("Vratiti sva podešavanja majstora na standard (način izrade, kantovanje, zazori, ručice, uređaji, garderober)? Pravila okova, sečenje i cene ostaju.")) return; izmeni(q => { delete q.izrada; delete q.majstor; Object.assign(q, { radnaVisina: 85, razmak: 60, gornjiVisina: "plafon", policeGornji: "auto" }); }); } }, "↺ Vrati standard")));
+            h("div", { class: "red" }, h("button", { class: "opasno", onclick: () => { if (!confirm("Vratiti sva podešavanja majstora na standard (način izrade, kantovanje, zazori, ručice, uređaji, garderober)? Pravila okova, sečenje i cene ostaju.")) return; izmeni(q => { delete q.izrada; delete q.majstor; Object.assign(q, { radnaVisina: 85, razmak: 60, gornjiVisina: "plafon", policeGornji: "auto" }); }); } }, "↺ Vrati standard")));
     };
     crtaj(); return koren;
 }
@@ -1700,6 +1697,7 @@ async function ekranKupac(id) {
     const blokLok = h("div", { class: "blok-lokacije" }, h("div", { class: "dve" }, poljeAdr("Grad", "grad", "npr. Čačak"), poljeAdr("Ulica i broj", "ulica", "npr. Cara Lazara 12")), h("label", { class: "polje jedinica" }, "Kilometara u jednom pravcu (može i ručno)", kmPolje, h("span", {}, "km")), h("div", { class: "red" }, dugmeLok, dugmeKm), lok);
     pisiLok();
     await postaviNosiocaPrevoza(k.id);   // prvi projekat kupca nosi prevoz (izbor A, 21.12.)
+    await prebaciStaroBrzo(k);
     const stavke = await stavkeKupca(k.id), nosilac = stavke.find(x => x.nosiPrevoz) || null;
     if (stavke.length === 1 && Number(k.avansIznos) > 0 && !(Number(stavke[0].avansIznos) > 0)) {   // avans upisan kod kupca dok je avans bio samo zajednički: kupac ima jednu stavku, pa pripada njoj
         for (const f of ["avansIznos", "avansValuta", "avansKurs"]) { stavke[0][f] = k[f]; delete k[f]; }
@@ -1716,8 +1714,8 @@ async function ekranKupac(id) {
                 await obrisiProjekat(x.id); prikazi(); } }, "🗑"));
         return { el, iznos };
     };
-    const kartice = await Promise.all(stavke.map(kartica));
-    listaEl.replaceChildren(...kartice.map(x => x.el));
+    const kartice = await Promise.all(stavke.map(kartica)), brzih = brzoListe(k);
+    listaEl.replaceChildren(...kartice.map(x => x.el), ...brzih.map(B => karticaBrzo(k, B)));
     // prevoz se računa dok se kuca (traženo 21.12.): iznos odmah u redu „Prevoz“ i u UKUPNO; meni ostaje otvoren
     const uzivo = {}, prevozOtvoren = { v: false };
     const pisiPrevoz = () => { const pr = prevozKupca(k), rn = nosilac ? rezultati[stavke.indexOf(nosilac)] : null, zbir = rezultati.reduce((a, r) => a + (r ? r.ukupno : 0), 0) - (rn ? rn.prevoz || 0 : 0), kurs = podesavanja().kursEur;   // prevoz je u UKUPNO projekta koji ga nosi
@@ -1772,24 +1770,33 @@ async function ekranKupac(id) {
                 dugmeBrzo(k)),
             h("p", { class: "opis" }, "„Ceo prostor“: izmerite prostoriju, pa na zidovima birate šta gde ide i dokle. Za jedan komad dodirnite šta pravite."),
             stavke.length ? null : h("p", { class: "opis" }, "Dodajte kuhinju, garderober, jedan korpus po ručno upisanim merama ili nešto drugo iz SketchUp-a (može više puta, npr. dva garderobera i kuhinja).")),
-        h("section", { class: "karta karta-projekti", "data-sekcija": "projekti" }, h("h2", { class: "naslov-zut" }, "Projekti" + (stavke.length ? ` (${stavke.length})` : "")),   // svi projekti ovog kupca u svojoj sekciji (traženo 25.12.)
-            stavke.length ? listaEl : h("p", { class: "opis" }, "Ovaj kupac još nema projekata.")),
+        h("section", { class: "karta karta-projekti", "data-sekcija": "projekti" }, h("h2", { class: "naslov-zut" }, "Projekti" + (stavke.length + brzih.length ? ` (${stavke.length + brzih.length})` : "")),   // svi projekti ovog kupca u svojoj sekciji (traženo 25.12.)
+            stavke.length + brzih.length ? listaEl : h("p", { class: "opis" }, "Ovaj kupac još nema projekata.")),
         cenaEl),
         h("div", { class: "dno-omot" }, h("div", { class: "donji-red" }, h("a", { class: "dugme", href: "#/" }, "‹ Projekti"), h("span"))));
     if (stavke.length) crtajCenu();
     if (!co.kmRucno && co.km == null && navigator.onLine !== false) { if (k.lokacija) upisiKm(++redPuta); else if (adr.grad.trim() && adr.ulica.trim() && !adr.nema) poAdresi(); }   // upisano bez interneta: računa se kad se kupac otvori
 }
-// ⚡ brzo krojenje kod kupca (25.12.): samo delovi za sečenje, bez projekta i cene (brzo.js)
-function dugmeBrzo(k) {
-    const n = ((k.brzo || {}).delovi || []).reduce((a, x) => a + x.kom, 0);
-    return h("button", { class: "glavno", "data-brzo": "", onclick: async e => { const b = e.currentTarget; b.disabled = true; try { await otvoriBrzoKrojenje(k); } catch (er) { console.error(er); poruka("Nije uspelo: " + er.message); } b.disabled = false; } }, "＋ Brzo krojenje 🪚" + (n ? ` (${n} kom)` : ""));
+// 🪚 brzo krojenje kod kupca (25.12.): samo delovi za sečenje, bez cene (brzo.js). Svako je svoj red u „Projekti“: k.brzoListe = [{ id, naziv, napravljen, delovi, mere }]
+const brzoListe = k => k.brzoListe || [];
+const imaBrzo = k => brzoListe(k).map(b => b.naziv || "Brzo krojenje");
+async function prebaciStaroBrzo(k) { if (!k.brzo) return; if ((k.brzo.delovi || []).length) k.brzoListe = [...brzoListe(k), { id: noviId(), naziv: "Brzo krojenje", napravljen: Date.now(), delovi: k.brzo.delovi, mere: k.brzo.mere || {} }]; delete k.brzo; await projekti.sacuvaj(k); }   // do 2.28.1 kupac je imao samo jednu listu
+function novoBrzo(k) { const im = new Set(imaBrzo(k)); let n = 1; while (im.has(n > 1 ? `Brzo krojenje ${n}` : "Brzo krojenje")) n++; return { id: noviId(), naziv: n > 1 ? `Brzo krojenje ${n}` : "Brzo krojenje", napravljen: Date.now(), delovi: [], mere: {} }; }
+const pokreniBrzo = (k, B) => async e => { e.preventDefault(); const b = e.currentTarget; b.disabled = true; try { await otvoriBrzoKrojenje(k, B || novoBrzo(k)); } catch (er) { console.error(er); poruka("Nije uspelo: " + er.message); } b.disabled = false; };
+const dugmeBrzo = k => h("button", { class: "glavno", "data-brzo": "", onclick: pokreniBrzo(k) }, "＋ Brzo krojenje 🪚");
+function karticaBrzo(k, B) {
+    const kom = B.delovi.reduce((a, x) => a + x.kom, 0);
+    return h("a", { class: "projekat", href: "#", "data-brzo-red": B.id, onclick: pokreniBrzo(k, B) }, h("div", { class: "bez-slike" }, "🪚"),
+        h("div", {}, h("b", {}, B.naziv || "Brzo krojenje"), h("span", { class: "sitno", style: "display:block" }, "📅 kreiran " + (B.napravljen ? datum(B.napravljen) : "–")), h("span", { class: "sitno" }, `Brzo krojenje · ${kom} kom · bez cene`)),
+        h("button", { class: "obrisi-projekat", "aria-label": "Obriši brzo krojenje", onclick: async e => { e.preventDefault(); e.stopPropagation(); if (!confirm(`Obrisati „${B.naziv || "Brzo krojenje"}“ (${kom} kom)? Ovo ne može da se vrati.`)) return;
+            k.brzoListe = brzoListe(k).filter(x => x.id !== B.id); await projekti.sacuvaj(k); prikazi(); } }, "🗑"));
 }
-async function otvoriBrzoKrojenje(k) {
+async function otvoriBrzoKrojenje(k, B) {
     const [{ otvoriBrzo }, baza] = await Promise.all([import("./brzo.js"), dezeni()]), cene = obracunIzPodesavanja().kant;
-    otvoriBrzo(k, { h, poruka, otvoriList, otvoriPodList, biracDezena, svi: baza.dezeni, trakeDezena: d => trakeDezena(d, cene), skicaPloce, imaPravac: imaPravacD, imeDezena: imeDezenaKroja, noviId,
+    otvoriBrzo(k, B, { h, poruka, otvoriList, otvoriPodList, biracDezena, svi: baza.dezeni, trakeDezena: d => trakeDezena(d, cene), skicaPloce, imaPravac: imaPravacD, imeDezena: imeDezenaKroja, noviId,
         redovi: l => saDodatim([], { dodatePloce: l }, nazivDezena), table: (l, m) => tableIzKrojne(l, [], m), vanTable: deloviVanTable, karticaVan: karticaVanTable, jeOkret: fn => fn === okreniDeoP,
-        sacuvaj: x => projekti.sacuvaj(x), pdf: () => import("./izvestaj.js"), svgSlika: svgUSliku2, logo: ucitajLogo, sacuvajBlob, ime: (nast, dok) => imeFajla(k, nast, dok), osvezi: prikazi,
-        wintable: (lista, mere) => izveziZaMasinu({ ...k, kupacNaziv: null }, { lista, poEl: lista, kantovi: {}, krojnaTable: mere, format: "wintable", dokument: "Brzo krojenje (Wintable)" }) });
+        sacuvaj: x => { const ostale = brzoListe(x), ima = ostale.some(q => q.id === B.id); x.brzoListe = !B.delovi.length ? ostale.filter(q => q.id !== B.id) : ima ? ostale : [...ostale, B]; return projekti.sacuvaj(x); }, pdf: () => import("./izvestaj.js"), svgSlika: svgUSliku2, logo: ucitajLogo, sacuvajBlob, ime: (nast, dok) => imeFajla(k, nast, dok), osvezi: prikazi,
+        wintable: (lista, mere) => izveziZaMasinu({ ...k, kupacNaziv: null }, { lista, poEl: lista, kantovi: {}, krojnaTable: mere, format: "wintable", dokument: `${B.naziv || "Brzo krojenje"} (Wintable)` }) });
 }
 async function stampaZbirne(k, stavke, rezultati, prevoz, saPrikazom = false) {   // saPrikazom: i 3D slika, dezeni i cena po stavkama za svaki projekat (traženo 24.12.)
     rezultati = await Promise.all(stavke.map(x => obracunStavke(x, true).catch(() => null))); prevoz = prevozKupca(k, true);   // štampa za kupca: sa ručnim iznosima
@@ -3856,17 +3863,17 @@ function listaPlocaModela(model, { svi, izmene = {}, izmeni, naSkici = null, kup
         const opis = h("div", { class: "deo-trake-tekst" },
             h("div", {}, h("span", {}, `${d.naziv} · ${x.el.naziv}`), h("span", { class: "sitno" }, `  ${mereG(deoM(d))}mm`)),
             h("div", { class: "deo-dezen" }, "🎨 " + nazivMat(d)),
-            h("div", { class: "deo-trake-iv" }, ...IV.map(s => h("span", { class: k[s] ? "traka-crvena-l" : "sitno" }, `${NZ[s]}: ${k[s] || "–"}`)), izm ? h("span", { class: "sitno" }, "✎ promenjeno") : null));
+            h("div", { class: "deo-trake-iv" }, h("span", { class: "sitno" }, "Kant trake:"), ...IV.map(s => h("span", { class: k[s] ? "traka-crvena-l" : "sitno" }, `${NZ[s]}: ${k[s] || "–"}`)), izm ? h("span", { class: "sitno" }, "✎ promenjeno") : null));
         const uredi = h("button", { class: "kroj-dugme", onclick: () => {
-            const iv = h("div", { class: "kroj-ivice" }, ...IV.map(s => h("label", { class: "kroj-ivica" }, h("span", { class: "sitno" }, NZ[s] + (NZ[s][0] === "D" ? " (dužina)" : " (širina)")),
+            const iv = h("div", { class: "kroj-ivice" }, ...IV.map(s => h("label", { class: "kroj-ivica" }, h("span", { class: "sitno" }, imeTrake(NZ[s])),
                 h("select", { onchange: async e => {
                     const nk = { ...(d.kant || {}) }; if (e.target.value) nk[s] = e.target.value; else delete nk[s];
                     const kv = {}; for (const t of Object.values(nk)) if (opisi[t]) kv[t] = opisi[t];
                     d.kant = nk; await izmeni(x.kljuc, { kant: nk, kantovi: kv });
-                    poruka(`🎗 ${d.naziv}: ${NZ[s]} ${e.target.value || "bez kanta"}`); omot.replaceWith(red(x)); } },
-                    h("option", { value: "" }, "– bez kanta –"), ...sveTrake.map(t => h("option", { value: t, selected: k[s] === t }, t))))),
+                    poruka(`🎗 ${d.naziv}: ${NZ[s]} ${e.target.value || "bez kant trake"}`); omot.replaceWith(red(x)); } },
+                    h("option", { value: "" }, "– bez kant trake –"), ...sveTrake.map(t => h("option", { value: t, selected: k[s] === t }, t))))),
                 izm ? h("button", { class: "kroj-dugme", onclick: async () => { await izmeni(x.kljuc, null); poruka("↺ Kant vraćen kako je u nacrtu – osvežavam…"); } }, "↺ Kao u nacrtu") : null);
-            omot.append(iv); uredi.remove(); } }, "✎ Trake");
+            omot.append(iv); uredi.remove(); } }, "✎ Kant trake");
         omot.append(h("div", { class: "deo-trake-red" }, skica(d), opis, h("div", { class: "deo-dugmad" }, uredi, h("button", { class: "kroj-dugme", title: "Ceo element u 3D, ova ploča istaknuta", onclick: () => otvori3d(izvor3dModela(model, svi), { ploca: q => q.src === d }) }, "🧊 3D"))));
         return omot;
     };
@@ -5772,6 +5779,7 @@ function oznaciRed(r) {
     if (prvi && prvi.isConnected && !bio) prvi.scrollIntoView({ block: "center", behavior: "smooth" });
 }
 const mereG = (d, z = "×") => { const v = poGodu(d); return [v.duzina, v.sirina, v.debljina].map(mm1).join(z); };   // mere kao u krojnoj listi: prva je dužina, u pravcu goda
+const imeTrake = o => `Kant traka ${o} – ${o[0] === "D" ? "dužina" : "širina"}`;   // uz svaki izbor piše šta se bira (25.12.)
 const NAZ_IVICA = d => godS(d) ? { d1: "Š1", d2: "Š2", s1: "D1", s2: "D2" } : { d1: "D1", d2: "D2", s1: "Š1", s2: "Š2" };   // oznake ivica prate dužinu (god)
 // sličica ploče u listi (raspored, dezeni, jedan korpus): d = deo, god = dezen ima pravac (jednobojni nema linije), boja(traka)
 function skicaPloce(d, god, boja) {
@@ -5797,9 +5805,9 @@ function sadrzajPloce(o) {
     return [h("b", {}, o.naziv + (o.element ? " · " + o.element : "")),
         h("div", { class: "si-dezen" }, "🎨 Iverica: " + (o.dezen || "(bez materijala)")),
         h("div", { class: "sitno" }, o.mere + (o.god ? " · god " + o.god : "")),
-        h("div", { class: "si-naslov" }, "🎗 Kantovi:"),
+        h("div", { class: "si-naslov" }, "🎗 Kant trake:"),
         ...["d1", "d2", "s1", "s2"].map(s => { const t = k[s], c = t ? bojaKanta(t, o.sifra) : null;
-            return h("div", { class: "si-kant" }, h("span", { class: "si-boja", style: c ? `background:${c};border-color:${c}` : "" }), `${NZ[s]}: ${t || "bez kanta"}`); }),
+            return h("div", { class: "si-kant" }, h("span", { class: "si-boja", style: c ? `background:${c};border-color:${c}` : "" }), `${NZ[s]}: ${t || "bez kant trake"}`); }),
         h("div", { class: "si-legenda" }, h("i", { style: `background:${BOJA_IST.korpus};border-color:${BOJA_IST.korpusL}` }), "korpus ", h("i", { style: `background:${BOJA_IST.ploca};border-color:${BOJA_IST.plocaL}` }), "ploča ",
             h("i", { style: `background:${BOJA_IST.kantDezen}` }), "kant u dezenu ", h("i", { style: `background:${BOJA_IST.kantDrugi}` }), "druga boja PVC ", h("i", { style: `background:${BOJA_IST.kantAbs}` }), "druga boja ABS")];
 }
@@ -7394,7 +7402,7 @@ async function korakDezeniSpoljni(p, deo = "dezeni") {
             jeSpojen(d) ? h("small", { class: "sitno" }, donjaPloca(d) ? `🔗 spojiti 2 × 18 mm: ovo je gornja ploča, donja je ${imeMat(donjaPloca(d))} (u listi tog dezena)` : "🔗 spojiti 2 × 18 mm") : null,
             jeSpojen(d) ? h("button", { class: "kroj-dugme donja-dugme", onclick: () => zameniDonjuPlocu(p, svi, d, glavniDezen("korpus"), prikazi) }, donjaPloca(d) ? "⬇ Promeni donju ploču" : "⬇ Donja ploča u drugom dezenu") : null,
             d.mat2 && d.mat2 !== d.materijal && dezenPoImenu(d.mat2, svi) !== dezenPoImenu(d.materijal || "", svi) ? h("small", { class: "upozorenje" }, `⚠ u SketchUp-u je druga strana ploče „${d.mat2}“ – uzeta je spoljna strana`) : null,
-            h("div", { class: "deo-trake-iv" }, ...[...IV.reduce((m, s) => m.set(k[s] || "", [...(m.get(k[s] || "") || []), NAZ_IVICA(d)[s]].sort()), new Map())].map(([t, l]) => h("span", { class: t ? (drugaBoja(t, d.materijal) ? "traka-druga" : "traka-ista") : "sitno" }, `${l.join(" ")}: ${t || "–"}`))));
+            h("div", { class: "deo-trake-iv" }, h("span", { class: "sitno" }, "Kant trake:"), ...[...IV.reduce((m, s) => m.set(k[s] || "", [...(m.get(k[s] || "") || []), NAZ_IVICA(d)[s]].sort()), new Map())].map(([t, l]) => h("span", { class: t ? (drugaBoja(t, d.materijal) ? "traka-druga" : "traka-ista") : "sitno" }, `${l.join(" ")}: ${t || "–"}`))));
         // ✎ trake po ivicama: izbor se samo priprema, čuva se (i šalje u SketchUp) tek na „✓ U redu“; „Otkaži“ ne menja ništa
         const uredi = h("button", { class: "kroj-dugme ikona-dugme", title: "Trake po ivicama", "aria-label": "Trake po ivicama", onclick: () => {
             if (omot.querySelector(".kroj-ivice")) { omot.querySelector(".kroj-ivice").remove(); return; }
@@ -7405,12 +7413,12 @@ async function korakDezeniSpoljni(p, deo = "dezeni") {
                 if (window.sketchup && window.sketchup.promeni_kant && !p.__kuhinja) window.sketchup.promeni_kant(JSON.stringify({ delovi: stari, kant: nk, kantovi: dzK ? kantoviDezena(dzK) : {} }));
                 poruka(`🎗 ${d.naziv}: trake sačuvane` + (window.sketchup ? " (i u SketchUp modelu)" : "")); omot.replaceWith(redDela(i)); osveziGreske(); } }, "✓ U redu");
             const promenjeno = () => { ok.disabled = IV.every(s => (nacrt[s] || "") === (k[s] || "")); };
-            const sveIvice = h("label", { class: "kroj-ivica sve-ivice" }, h("span", { class: "sitno" }, "Sve 4 ivice odjednom"), h("select", { onchange: e => {
+            const sveIvice = h("label", { class: "kroj-ivica sve-ivice" }, h("span", { class: "sitno" }, "Kant traka na sve 4 ivice"), h("select", { onchange: e => {
                 const v = e.target.value; if (v === "?") return; for (const s of IV) { nacrt[s] = v; polja[s].value = v; } promenjeno(); } },
-                h("option", { value: "?" }, "– izaberi traku –"), h("option", { value: "" }, "bez trake"), ...ponuda.map(o => h("option", { value: o }, o))));
-            omot.append(h("div", { class: "kroj-ivice" }, sveIvice, ...IV.map(s => h("label", { class: "kroj-ivica" }, h("span", { class: "sitno" }, NAZ_IVICA(d)[s] + (NAZ_IVICA(d)[s][0] === "D" ? " (dužina)" : " (širina)")),
+                h("option", { value: "?" }, "– izaberi traku –"), h("option", { value: "" }, "bez kant trake"), ...ponuda.map(o => h("option", { value: o }, o))));
+            omot.append(h("div", { class: "kroj-ivice" }, sveIvice, ...IV.map(s => h("label", { class: "kroj-ivica" }, h("span", { class: "sitno" }, imeTrake(NAZ_IVICA(d)[s])),
                 polja[s] = h("select", { onchange: e => { nacrt[s] = e.target.value; promenjeno(); } },
-                    h("option", { value: "" }, "– bez trake –"), ...ponuda.map(o => h("option", { value: o, selected: o === (k[s] || "") }, o))))),
+                    h("option", { value: "" }, "– bez kant trake –"), ...ponuda.map(o => h("option", { value: o, selected: o === (k[s] || "") }, o))))),
                 h("div", { class: "kroj-ok-red" }, h("button", { class: "kroj-dugme", onclick: () => omot.querySelector(".kroj-ivice").remove() }, "Otkaži"), ok)));
         } }, "✎");
         // 🎨 samo ovaj deo: nude se samo dezeni koji su već u nacrtu (i dodati u paletu u koraku Dezeni) – traženo 21.12.
@@ -8527,7 +8535,7 @@ async function pregledKrojne(p, dugme = "", grupa = null) {
         };
         const traka = (k, r) => {
             const p = r._p, orig = r.kant || {}, kant = { ...orig, ...((p.krojnaTrake || {})[k] || {}) };
-            const ime = { d1: "D1 (dužina)", d2: "D2 (dužina)", s1: "Š1 (širina)", s2: "Š2 (širina)" };
+            const ime = { d1: imeTrake("D1"), d2: imeTrake("D2"), s1: imeTrake("Š1"), s2: imeTrake("Š2") };
             const opcije = [...new Set([...trakeProj, ...IVICE.map(s => kant[s]).filter(Boolean)])];
             const izbor = s => h("label", { class: "kroj-ivica" }, h("span", { class: "sitno" }, ime[s]),
                 h("select", { onchange: e => {
@@ -8536,7 +8544,7 @@ async function pregledKrojne(p, dugme = "", grupa = null) {
                     if (isto) { if (p.krojnaTrake) { delete p.krojnaTrake[k]; if (!Object.keys(p.krojnaTrake).length) delete p.krojnaTrake; } }
                     else (p.krojnaTrake ||= {})[k] = n;
                     projekti.sacuvaj(p); crtaj(); } },
-                    h("option", { value: "" }, "– bez trake –"), ...opcije.map(o => h("option", { value: o, selected: o === (kant[s] || "") }, o))));
+                    h("option", { value: "" }, "– bez kant trake –"), ...opcije.map(o => h("option", { value: o, selected: o === (kant[s] || "") }, o))));
             const izm2 = !!(p.krojnaTrake || {})[k];
             return h("div", { class: "kroj-trake" + (izm2 ? " izmenjen" : "") }, skicaTraka(r, kant), h("div", { class: "kroj-ivice" }, ...IVICE.map(izbor)));
         };
@@ -8662,11 +8670,11 @@ function unosPloce({ p, svi, uProjektu, trakeProj, osnovna, stara, skicaTraka })
             provera(); setTimeout(() => D.focus(), 50);
         };
         const korakTrake = () => {
-            const svoje = trakeDezena(x.dz, obracunIzPodesavanja().kant).map(t => t.ime), ostale = trakeProj.filter(t => !svoje.includes(t)), opc = sel => [h("option", { value: "" }, "– bez trake –"), ...[...new Set([...svoje, ...IVICE.map(s => x.kant[s]).filter(Boolean), ...ostale])].map(t => h("option", { value: t, selected: t === sel }, t))];
-            const ime = { d1: "D1 – gore (dužina)", d2: "D2 – dole (dužina)", s1: "Š1 – levo (širina)", s2: "Š2 – desno (širina)" }, iste = IVICE.every(s => (x.kant[s] || "") === (x.kant.d1 || "")) ? x.kant.d1 || "" : null;
+            const svoje = trakeDezena(x.dz, obracunIzPodesavanja().kant).map(t => t.ime), ostale = trakeProj.filter(t => !svoje.includes(t)), opc = sel => [h("option", { value: "" }, "– bez kant trake –"), ...[...new Set([...svoje, ...IVICE.map(s => x.kant[s]).filter(Boolean), ...ostale])].map(t => h("option", { value: t, selected: t === sel }, t))];
+            const ime = { d1: "Kant traka – dužina gore (D1)", d2: "Kant traka – dužina dole (D2)", s1: "Kant traka – širina levo (Š1)", s2: "Kant traka – širina desno (Š2)" }, iste = IVICE.every(s => (x.kant[s] || "") === (x.kant.d1 || "")) ? x.kant.d1 || "" : null;
             const postavi = (s, v) => { if (v) x.kant[s] = v; else delete x.kant[s]; };
             pokazi(vrh(2), opisDz(), h("p", { class: "opis" }, `${x.naziv}: ${mm(x.duzina)} × ${mm(x.sirina)} mm · ${x.kom} kom`), svoje.length ? null : h("p", { class: "sitno" }, "Ovaj dezen (leđa) nema svoje trake."),
-                h("label", { class: "polje" }, "Sve 4 strane isto", h("select", { onchange: e => { if (e.target.value === "*") return; for (const s of IVICE) postavi(s, e.target.value); korakTrake(); } }, iste === null ? h("option", { value: "*", selected: true }, "– različito –") : null, ...opc(iste))),
+                h("label", { class: "polje" }, "Kant traka na sve 4 strane", h("select", { onchange: e => { if (e.target.value === "*") return; for (const s of IVICE) postavi(s, e.target.value); korakTrake(); } }, iste === null ? h("option", { value: "*", selected: true }, "– različito –") : null, ...opc(iste))),
                 h("div", { class: "kroj-trake" }, skicaTraka({ duzina: x.duzina, sirina: x.sirina, materijal: x.dz.s }, x.kant), h("div", { class: "kroj-ivice" }, ...IVICE.map(s => h("label", { class: "kroj-ivica" }, h("span", { class: "sitno" }, ime[s]), h("select", { onchange: e => { postavi(s, e.target.value); korakTrake(); } }, ...opc(x.kant[s] || "")))))),
                 h("div", { class: "red unos-dugmad" }, h("button", { onclick: korakMere }, "‹ Mere"), h("button", { class: "glavno", onclick: () => kraj(x) }, stara ? "OK – sačuvaj izmenu" : "OK – dodaj u krojnu listu")));
         };

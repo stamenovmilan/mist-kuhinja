@@ -1,5 +1,5 @@
 // ⚡ Brzo krojenje (25.12.2026.): kod kupca se upišu samo dezen, mere, komadi i kant trake; odmah se vidi raspored po tablama.
-// Čuva se kod kupca: k.brzo = { delovi: [{ id, dz, naziv, duzina, sirina, kom, kant, napomena }] (cm), mere: { materijal: [duž, šir] mm } }. Ne ulazi u cenu ni u zbirnu krojnu listu.
+// Čuva se kod kupca: k.brzoListe = [{ id, naziv, napravljen, delovi: [{ id, dz, naziv, duzina, sirina, kom, kant, napomena }] (cm), mere: { materijal: [duž, šir] mm } }]. Ne ulazi u cenu ni u zbirnu krojnu listu.
 // Slaganje, Wintable i PDF su isti kao za projekte (tabla.js, model3d.js, izvestaj.js); aplikacija ih daje kroz „o“.
 import { opisTable, opisNeStaje, prepolovi, REZ, OKRAJAK } from "./tabla.js";
 
@@ -7,7 +7,6 @@ const IVICE = ["d1", "d2", "s1", "s2"], IME = { d1: "Dužina gore", d2: "Dužina
 const mm = v => String(Math.round(v * 100) / 10).replace(".", ","), mmB = v => Math.round(v * 100) / 10, esc = t => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const vrstaTrake = t => (String(t || "").match(/(PVC|ABS)\s*[\d.,]+\/\d+/i) || [t || ""])[0], bojaTrake = t => /2\/42/.test(t) ? "#2e7d3c" : /ABS/i.test(t) ? "#c0392b" : "#1f5fbf";
 export const brTabli = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "tabla" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "table" : "tabli"}`;
-export const komada = k => ((k.brzo || {}).delovi || []).reduce((a, x) => a + x.kom, 0);
 const opisTraka = kant => { const m = new Map(); for (const s of IVICE) if (kant && kant[s]) m.set(kant[s], [...(m.get(kant[s]) || []), IME[s].toLowerCase()]); return [...m].map(([t, l]) => l.length === 4 ? `${t}: ukrug` : `${t}: ${l.join(", ")}`).join(" · ") || "bez trake"; };
 
 // cela tabla: okrajak i otpad šrafirani, korisni višak zelen, na svakom delu broj, mere i trake na pravim ivicama
@@ -26,8 +25,8 @@ export function crtezTable(t, i, red) {
 }
 
 // o: { h, poruka, otvoriList, otvoriPodList, biracDezena, svi, trakeDezena, skicaPloce, imaPravac, imeDezena, redovi(delovi), table(lista, mere), vanTable(lista, mere), karticaVan, jeOkret(fn), noviId, sacuvaj, pdf, svgSlika, sacuvajBlob, ime(nastavak, dok), wintable(lista, mere), osvezi, podnaslov, logo }
-export function otvoriBrzo(k, o) {
-    const { h, poruka } = o, B = k.brzo ||= { delovi: [], mere: {} }; B.mere ||= {};
+export function otvoriBrzo(k, B, o) {   // B: lista iz k.brzoListe; nova ulazi u „Projekti“ kad dobije prvi deo
+    const { h, poruka } = o; B.mere ||= {}; const imeB = () => B.naziv || "Brzo krojenje";
     const poslednji = B.delovi[B.delovi.length - 1], prazan = () => ({ naziv: "", duzina: 0, sirina: 0, kom: 1, napomena: "" });
     let x = { dz: poslednji ? poslednji.dz : null, kant: poslednji ? { ...poslednji.kant } : {}, ...prazan() }, menjam = null, traka = "", promena = false;
     const sacuvaj = () => { promena = true; return o.sacuvaj(k); }, bez = (...a) => a.filter(q => q != null && q !== false), unosEl = h("section", { class: "karta brzo-unos" }), telo = h("div", { class: "brzo-telo" });
@@ -46,14 +45,14 @@ export function otvoriBrzo(k, o) {
         polja = { D: ulaz(x.duzina ? mm(x.duzina) : ""), S: ulaz(x.sirina ? mm(x.sirina) : ""), K: ulaz(x.kom, { inputmode: "numeric" }), N: h("input", { type: "text", maxlength: 60, value: x.naziv, placeholder: "npr. polica" }) };
         const red = [polja.D, polja.S, polja.K, polja.N]; red.forEach((e, i) => e.addEventListener("keydown", ev => { if (ev.key !== "Enter") return; ev.preventDefault(); if (i < 2) red[i + 1].focus(); else dodaj(); }));
         const skica = h("div"), crtajSkicu = () => skica.replaceChildren(o.skicaPloce({ duzina: broj(polja.D) || 60, sirina: broj(polja.S) || 40, kant: x.kant }, o.imaPravac(x.dz), bojaTrake)); polja.D.addEventListener("input", crtajSkicu); polja.S.addEventListener("input", crtajSkicu); crtajSkicu();
-        const ivica = s => h("button", { class: "cip" + (x.kant[s] ? " aktivan" : ""), "aria-pressed": x.kant[s] ? "true" : "false", onclick: () => { procitaj(); if (x.kant[s] === traka) delete x.kant[s]; else x.kant[s] = traka; crtajUnos(); } }, IME[s], h("small", {}, x.kant[s] ? vrstaTrake(x.kant[s]) : "bez"));
+        const ivica = s => h("button", { class: "cip" + (x.kant[s] ? " aktivan" : ""), "aria-pressed": x.kant[s] ? "true" : "false", onclick: () => { procitaj(); if (x.kant[s] === traka) delete x.kant[s]; else x.kant[s] = traka; crtajUnos(); } }, h("span", {}, "Kant traka: ", h("b", {}, IME[s].toLowerCase())), h("small", {}, x.kant[s] ? vrstaTrake(x.kant[s]) : "bez trake"));
         unosEl.replaceChildren(...bez(h("h2", {}, menjam ? "✎ Izmena dela" : "＋ Dodaj deo"),
             h("button", { class: "brzo-dezen" + (x.dz ? "" : " glavno"), onclick: izaberiDezen }, x.dz && x.dz.slika ? h("img", { src: x.dz.img || x.dz.slika, alt: "" }) : null, h("span", {}, x.dz ? o.imeDezena(x.dz) : "Izaberite dezen ploče"), x.dz ? h("small", {}, "promeni ›") : null),
             !x.dz ? null : h("div", { class: "brzo-mere" }, h("label", { class: "polje" }, "Dužina, mm", polja.D), h("label", { class: "polje" }, "Širina, mm", polja.S), h("label", { class: "polje" }, "Komada", polja.K)),
             !x.dz ? null : h("p", { class: "sitno" }, `Upišite gotove mere, sa trakom.${o.imaPravac(x.dz) ? " Dužina ide u pravcu goda." : ""}`),
             !x.dz ? null : h("label", { class: "polje" }, "Naziv dela (nije obavezno)", polja.N),
-            !x.dz || !svoje.length ? null : h("div", { class: "brzo-trake" }, h("label", { class: "polje" }, "Kant traka: izaberite, pa dodirnite ivice", h("select", { onchange: e => { traka = e.target.value; } }, ...svoje.map(t => h("option", { value: t, selected: t === traka }, t)))),
-                h("div", { class: "brzo-ivice" }, skica, h("div", { class: "cipovi" }, ...IVICE.map(ivica), h("button", { class: "cip", onclick: () => { procitaj(); const sve = IVICE.every(s => x.kant[s] === traka); x.kant = sve ? {} : Object.fromEntries(IVICE.map(s => [s, traka])); crtajUnos(); } }, IVICE.every(s => x.kant[s] === traka) ? "✕ Bez trake" : "Sve 4 ivice")))),
+            !x.dz || !svoje.length ? null : h("div", { class: "brzo-trake" }, h("label", { class: "polje" }, "Vrsta kant trake: izaberite, pa dodirnite ivice na koje ide", h("select", { onchange: e => { traka = e.target.value; } }, ...svoje.map(t => h("option", { value: t, selected: t === traka }, t)))),
+                h("div", { class: "brzo-ivice" }, skica, h("div", { class: "cipovi" }, ...IVICE.map(ivica), h("button", { class: "cip", onclick: () => { procitaj(); const sve = IVICE.every(s => x.kant[s] === traka); x.kant = sve ? {} : Object.fromEntries(IVICE.map(s => [s, traka])); crtajUnos(); } }, IVICE.every(s => x.kant[s] === traka) ? "✕ Skini kant traku sa svih ivica" : "Kant traka na sve 4 ivice")))),
             !x.dz ? null : h("div", { class: "red" }, menjam ? h("button", { onclick: () => { menjam = null; x = { ...x, ...prazan() }; crtajUnos(); } }, "Odustani") : null, h("button", { class: "glavno", onclick: dodaj }, menjam ? "✓ Sačuvaj izmenu" : "＋ Dodaj u listu"))));
     }
     async function dodaj() {
@@ -80,13 +79,13 @@ export function otvoriBrzo(k, o) {
             h("section", { class: "karta" }, h("h2", {}, "Delovi"), ...lista.map((r, i) => h("div", { class: "brzo-red" }, h("span", { class: "brzo-broj" }, r.broj), h("div", {}, h("b", {}, `${mm(r.duzina)} × ${mm(r.sirina)} · ${r.kom} kom`), h("small", {}, `${r.naziv} · ${r.materijal}`), h("small", {}, opisTraka(r.kant) + (r.napomena ? ` · ${r.napomena}` : ""))),
                 h("button", { "aria-label": `Izmeni deo ${r.broj}`, onclick: () => { const q = B.delovi[i]; menjam = q.id; x = { ...q, kant: { ...q.kant } }; crtajUnos(); unosEl.scrollIntoView({ block: "start" }); } }, "✎"),
                 h("button", { "aria-label": `Obriši deo ${r.broj}`, onclick: async () => { if (!confirm(`Obrisati deo ${mm(r.duzina)} × ${mm(r.sirina)}, ${r.kom} kom?`)) return; B.delovi = B.delovi.filter(q => q.id !== r.dodata); if (menjam === r.dodata) { menjam = null; x = { ...x, ...prazan() }; crtajUnos(); } await sacuvaj(); crtaj(); } }, "🗑")))),
-            h("section", { class: "karta" }, h("h2", {}, "Izvoz"), dok("🪚", "Za mašinu: Wintable (.TAB)", "Selco SK4, sa nalepnicama kao i do sada: traka, dezen i broj dela. Wintable sam ponovo složi delove na table, pa raspored može malo da se razlikuje od crteža ovde.", () => o.wintable(lista, B.mere), "glavno"),
-                pola.length ? h("p", { class: "opis upozorenje" }, `⚠ Wintable prima samo cele milimetre, pa će se zaokružiti: ${pola.map(r => `deo ${r.broj} (${mm(r.duzina)} × ${mm(r.sirina)} → ${Math.round(mmB(r.duzina))} × ${Math.round(mmB(r.sirina))})`).join(", ")}.`) : null,
-                dok("📄", "PDF za štampu", "krojna lista, trake i crtež svake table", () => pdf(stanje())), dok("📊", "Excel (.xlsx)", "delovi, table i korisni viškovi", () => excel(stanje()))),
             h("div", { class: "kroj-legenda" }, ...[["deo", "deo"], ["ostatak", "otpad i okrajak"], ["visak", "korisni višak"]].map(([c, t]) => h("span", {}, h("i", { class: c }), t)), ...trake.map(t => h("span", {}, h("i", { style: `background:${bojaTrake(t)};height:5px;border:0;vertical-align:3px` }), t))),
             ...table.map(t => h("section", { class: "karta" }, h("h2", {}, t.materijal), h("p", { class: "sitno" }, `${brTabli(t.table)} ${mm(t.tabla[0])} × ${mm(t.tabla[1])} mm, iskorišćeno ${Math.round(t.iskoriscenost * 100)} %`), t.nemaMesta ? h("p", { class: "opis upozorenje" }, opisNeStaje(t)) : null, meraTable(t),
                 ...t.raspored.map((_, i) => h("div", {}, h("p", { class: "sitno" }, `Tabla ${i + 1} od ${t.table}`), slika(t, i))))),
-            h("button", { class: "opasno", onclick: async () => { if (!confirm("Obrisati sve delove iz brzog krojenja ovog kupca?")) return; B.delovi = []; B.mere = {}; menjam = null; x = { ...x, ...prazan() }; await sacuvaj(); crtajUnos(); crtaj(); } }, "🗑 Počni novu listu")));
+            h("section", { class: "karta", "data-izvoz": "" }, h("h2", {}, "🖨 Štampa i izvoz"), dok("🪚", "Za mašinu: Wintable (.TAB)", "Selco SK4, sa nalepnicama kao i do sada: traka, dezen i broj dela. Wintable sam ponovo složi delove na table, pa raspored može malo da se razlikuje od crteža ovde.", () => o.wintable(lista, B.mere), "glavno"),
+                pola.length ? h("p", { class: "opis upozorenje" }, `⚠ Wintable prima samo cele milimetre, pa će se zaokružiti: ${pola.map(r => `deo ${r.broj} (${mm(r.duzina)} × ${mm(r.sirina)} → ${Math.round(mmB(r.duzina))} × ${Math.round(mmB(r.sirina))})`).join(", ")}.`) : null,
+                dok("📄", "PDF za štampu", "krojna lista, trake i crtež svake table", () => pdf(stanje())), dok("📊", "Excel (.xlsx)", "delovi, table i korisni viškovi", () => excel(stanje()))),
+            h("button", { class: "opasno", onclick: async () => { if (!confirm("Obrisati sve delove iz ove liste?")) return; B.delovi = []; B.mere = {}; menjam = null; x = { ...x, ...prazan() }; await sacuvaj(); crtajUnos(); crtaj(); } }, "🗑 Obriši sve delove")));
     }
 
     // ---------- izvoz ----------
@@ -98,16 +97,17 @@ export function otvoriBrzo(k, o) {
             b.push({ naslov: `${t.materijal} (${d.reduce((a, r) => a + r.kom, 0)} kom)`, uzTabelu: true }, { tekst: opisTable(t), vel: 18 }, { tabela: { vel: 19, zaglavlje: ["Br.", "Naziv", "Dužina", "Širina", "Kom", "Duž. gore", "Duž. dole", "Šir. levo", "Š. desno"], kolone: [[60, false], [320, false], [110, true], [110, true], [70, true], [102, true], [102, true], [102, true], [104, true]], redovi: d.map(r => [r.broj, r.naziv + (r.napomena ? ` (${r.napomena})` : ""), mm(r.duzina), mm(r.sirina), r.kom, ...IVICE.map(s => oz(r.kant[s]))]) } });
             for (let i = 0; i < t.table; i++) { const e = document.createElement("div"); e.innerHTML = crtezTable(t, i, red); b.push({ naslov: `Tabla ${i + 1} od ${t.table} · ${t.materijal}`, slika: await o.svgSlika(e.firstChild, 1600), maxH: 640 }); } }
         b.push({ tekst: "Zeleno je korisni višak, šrafirano je otpad. Obojena ivica dela je kant traka.", vel: 18, boja: "#555" });
-        o.sacuvajBlob(await (await o.pdf()).pdfDokument({ naslov: "Brzo krojenje", podnaslov: k.naziv || "", logo: await o.logo(), blokovi: b }), o.ime("pdf", "Brzo krojenje"), () => o.wintable(lista, B.mere), "🪚 Za formatizer, sa nalepnicama");
+        o.sacuvajBlob(await (await o.pdf()).pdfDokument({ naslov: imeB(), podnaslov: k.naziv || "", logo: await o.logo(), blokovi: b }), o.ime("pdf", imeB()), () => o.wintable(lista, B.mere), "🪚 Za formatizer, sa nalepnicama");
     }
     async function excel({ lista, table }) {
         const { xlsx } = await import("./excel.js");
         o.sacuvajBlob(xlsx([{ ime: "Delovi", sirine: [6, 26, 42, 10, 10, 10, 8, 22, 22, 22, 22, 24], redovi: [["Br.", "Naziv", "Dezen", "Debljina", "Dužina", "Širina", "Komada", ...IVICE.map(s => "Kant: " + IME[s].toLowerCase()), "Napomena"], ...lista.map(r => [r.broj, r.naziv, r.materijal, mmB(r.debljina), mmB(r.duzina), mmB(r.sirina), r.kom, ...IVICE.map(s => r.kant[s] || ""), r.napomena || ""])] },
             { ime: "Table", sirine: [42, 10, 14, 14, 14, 16, 18, 14], redovi: [["Dezen", "Tabli", "Dužina table", "Širina table", "Delovi m²", "Iskorišćeno %", "Korisni višak m²", "Otpad m²"], ...table.map(t => [t.materijal, t.table, mmB(t.tabla[0]), mmB(t.tabla[1]), t.povrsinaDelova, Math.round(t.iskoriscenost * 100), t.korisniM2, t.otpadM2])] },
-            { ime: "Korisni viškovi", sirine: [42, 10, 12, 12], redovi: [["Dezen", "Tabla", "Dužina", "Širina"], ...table.flatMap(t => t.korisni.map(v => [t.materijal, v.tabla + 1, mmB(v.a), mmB(v.b)]))] }]), o.ime("xlsx", "Brzo krojenje"));
+            { ime: "Korisni viškovi", sirine: [42, 10, 12, 12], redovi: [["Dezen", "Tabla", "Dužina", "Širina"], ...table.flatMap(t => t.korisni.map(v => [t.materijal, v.tabla + 1, mmB(v.a), mmB(v.b)]))] }]), o.ime("xlsx", imeB()));
         poruka("📊 Excel je sačuvan (Preuzimanja).");
     }
-    const l = o.otvoriList("⚡ Brzo krojenje", h("p", { class: "opis" }, "Izaberite dezen, upišite mere i dodirnite ivice koje se kantuju. Raspored po tablama se računa sam."), unosEl, telo);
+    const l = o.otvoriList("⚡ Brzo krojenje", h("p", { class: "opis" }, "Izaberite dezen, upišite mere i dodirnite ivice koje se kantuju. Raspored po tablama se računa sam. Lista se čuva u „Projekti“ kod ovog kupca."),
+        h("label", { class: "polje" }, "Naziv u projektima", h("input", { type: "text", maxlength: 60, "data-naziv-brzo": "", value: B.naziv || "", placeholder: "Brzo krojenje", onchange: async e => { B.naziv = e.target.value.trim() || "Brzo krojenje"; if (B.delovi.length) await sacuvaj(); } })), unosEl, telo);
     l.zatvori = () => { if (promena) o.osvezi(); };
     crtajUnos(); crtaj();
 }
