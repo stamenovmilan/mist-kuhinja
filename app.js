@@ -45,7 +45,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.41.0";
+const VERZIJA = "2.42.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -2564,10 +2564,12 @@ function otvoriIzborMerenja(p, k, { zidovi: pocetni = null, delovi: pocDelovi = 
     crtaj(); otvoriList("📐 Zidovi za kuhinju – " + (p.naziv || "projekat"), telo).classList.add("sirok-pregled", "izbor-za-projekat"); document.querySelector(".izbor-za-projekat .list-vrh button").textContent = "✕ Zatvori";
 }
 // ranije urađena merenja posle ažuriranja: nova pravila se jednom primene i na projekte koji su mere već preuzeli. Kad se doda pravilo koje menja projekat, povećati broj.
-const PRAVILA_MERENJA = 1;
-async function novaPravilaMerenja(p, k) { if (p.zakljucano || (p.merenje.pravila || 0) >= PRAVILA_MERENJA || !k || !k.merenjeStana || k.merenjeStana.zapis.id !== p.merenje.id) return; const z = zapisZa(p, k); if (!(p.merenje.zidovi || []).every(w => z.zidovi[w])) return; niskiIzMerenja(p, z, p.merenje.zidovi); p.merenje.pravila = PRAVILA_MERENJA; await projekti.sacuvaj(p); }
+const PRAVILA_MERENJA = 2;
+async function novaPravilaMerenja(p, k) { if (p.zakljucano || (p.merenje.pravila || 0) >= PRAVILA_MERENJA || !k || !k.merenjeStana || k.merenjeStana.zapis.id !== p.merenje.id) return; const z = zapisZa(p, k); if (!(p.merenje.zidovi || []).every(w => z.zidovi[w])) return;
+    const najm = Math.min(...p.merenje.zidovi.map(w => z.zidovi[w].visina)) / 10, H = Mer.visinaProstora(z, p.merenje.zidovi) / 10; if (p.vrsta !== "spoljni" && H > najm + 1 && Math.abs((p.visina || 0) - najm) < 1) { p.visina = Math.round(H * 10) / 10; if (p.mere) p.mere.visina = p.visina; }   // nizak zid je bio uzet kao plafon
+    niskiIzMerenja(p, z, p.merenje.zidovi); p.merenje.pravila = PRAVILA_MERENJA; await projekti.sacuvaj(p); }
 // parapet iz merenja je niži zid u projektu; izabrana ploča i letvice ostaju
-function niskiIzMerenja(p, z, niz) { const n = { ...(p.niskiZidovi || {}) }; niz.forEach((w, i) => { const q = z.zidovi[w], k = "ABC"[i]; if (!q) return; if (q.vrsta === "zidic") n[k] = { ...NIZAK_PODRAZ, ...(n[k] || {}), visina: q.visina / 10, debljina: (q.debljina || 100) / 10 }; else if (n[k] && n[k].visina) { const { visina, ...o } = n[k]; if (o.pod) n[k] = o; else delete n[k]; } }); if (Object.keys(n).length) p.niskiZidovi = n; else delete p.niskiZidovi; }
+function niskiIzMerenja(p, z, niz) { const n = { ...(p.niskiZidovi || {}) }; niz.forEach((w, i) => { const q = z.zidovi[w], k = "ABC"[i]; if (!q) return; if (q.vrsta === "zidic" || Mer.nizakZid(z, niz, w)) n[k] = { ...NIZAK_PODRAZ, ...(n[k] || {}), visina: q.visina / 10, debljina: (q.debljina || 100) / 10 }; else if (n[k] && n[k].visina) { const { visina, ...o } = n[k]; if (o.pod) n[k] = o; else delete n[k]; } }); if (Object.keys(n).length) p.niskiZidovi = n; else delete p.niskiZidovi; }
 function upisiMerenje(p, z, niz, odg) {                                         // mere iz merenja → p.mere, p.merenje (bez čuvanja)
     const r = Mer.uMere(z, niz, odg), unete = imaUneteMere(p), m = p.mere || (p.mere = noveMere(p));
     if (m.radnaVisina != null && m.radnaVisina === m.plocice) m.radnaVisina = null;   // visina radne je pratila stare pločice: predlaže se nova
@@ -3364,6 +3366,7 @@ async function upisiMerenjeDrugo(p, z, niz) {
         for (const l of [m.vrata, m.radijatori]) for (const v of l || []) pom(v, "od", v.zid);
         for (const g of [iz.zone, iz.kosine]) for (const [k, l] of Object.entries(g || {})) for (const q of l) { q.x1 -= L[k] || 0; q.x2 -= L[k] || 0; }
     }
+    if (p.vrsta === "spoljni") m.visina = r1(Math.min(...niz.map(k => z.zidovi[k].visina)) / 10); else niskiIzMerenja(p, z, niz);
     p.visina = m.visina; delete m.izMerenja;
     if (p.vrsta === "garderober") {
         const g = p.garderober = { ...JSON.parse(JSON.stringify(OPCIJE_GARDEROBERA)), ...(p.garderober || {}) }, oblik = niz.length > 1 ? "L" : "prav", slobodan = v => v === "slobodan" || v === "spoljni_ugao" || v === "nastavak";
@@ -3477,7 +3480,7 @@ function porukeMerenja(p) {
     const nz = porukeNiskih(p); if (!(p.mere && p.mere.potvrdjeno && p.mere.izMerenja)) return nz;
     try { const plan = planProjekta(p); return plan.opcije.poMerenju ? [...porukePoMerenju(plan), ...(plan.porukeZona || []), ...p.mere.izMerenja.upozorenja, ...((p.mere.izMerenja.nepotvrdjeno || []).length ? [`Nije potvrđeno u merenju: ${tekstNepotvrdjenog(p.mere.izMerenja.nepotvrdjeno)}. Krojna lista čeka potvrdu.`] : []), ...porukeProlaza(p, plan), ...nz] : nz; } catch (e) { console.error(e); return []; }
 }
-function porukeNiskih(p) { try { const plan = planProjekta(p), H = p.visina || 260, out = []; for (const z of plan.zidovi) if (jeNizak((p.niskiZidovi || {})[z.kljuc], H) && z.gornjiRed.some(e => !e.deko)) out.push(`Zid ${z.kljuc} je visok samo ${Math.round(p.niskiZidovi[z.kljuc].visina * 10)} mm, a na njemu su viseći korpusi. Uklonite ih ili ih pomerite.`);
+function porukeNiskih(p) { try { const plan = planProjekta(p), H = p.visina || 260, out = []; for (const z of plan.zidovi) if (jeNizak((p.niskiZidovi || {})[z.kljuc], H) && z.gornjiRed.some(e => !e.deko && !e.iznadFrizidera)) out.push(`Zid ${z.kljuc} je visok samo ${Math.round(p.niskiZidovi[z.kljuc].visina * 10)} mm, a na njemu su viseći korpusi. Uklonite ih ili ih pomerite.`);
     if ((plan.opcije.zubovi || []).length) out.push(...(modelKuhinjeT(plan, { korpus: { s: "" }, front: { s: "" }, radna: { s: "" } }, {}).porukeUseka || [])); return out; } catch (e) { console.error(e); return []; } }
 function karticaPoMerenju(p) {
     const l = porukeMerenja(p); if (!l.length) return null;

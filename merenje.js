@@ -183,16 +183,24 @@ export function pitanjaMerenja(p, niz, odg = {}) {
     return { vode, struje, led, bezPlocica, fali };
 }
 // mere za p.mere + upozorenja; polja koja merenje pokriva uvek se postavljaju (i na prazno), ostala se ne diraju
+// visina prostora: nizak zid (parapet, zidić ili zid niži od 2 m, a bar 300 mm niži od ostalih) nije plafon (25.12.)
+const nizak = (z, H) => z.vrsta === "zidic" || (z.visina < 2000 && z.visina < H - 300);
+export function visinaProstora(p, niz) {                                    // mm
+    const Z = niz.map(k => p.zidovi[k]).filter(Boolean), sve = Object.values(p.zidovi).map(z => z.visina).filter(v => v > 0), na = Math.max(...Z.map(z => z.visina)), H = na < 2000 ? Math.max(na, ...sve) : na, puni = Z.filter(z => !nizak(z, H));
+    return puni.length ? Math.min(...puni.map(z => z.visina)) : H;
+}
+export const nizakZid = (p, niz, k) => nizak(p.zidovi[k], visinaProstora(p, niz));
 export function uMere(p, niz, odg = {}) {
     const upozorenja = [], slovo = k => "ABC"[niz.indexOf(k)], Z = niz.map(k => p.zidovi[k]), els = naZidovima(p, niz);
     const X = (e, v) => cm(v), sr = e => e ? X(e, e.sredina[0]) : null, po = s => els.find(e => e.sifra === s) || null;
     // vidljivi deo elementa na slobodnom zidu
     const deo = e => { const z = p.zidovi[e.zid], a = Math.max(e.x1, 0), b = Math.min(e.x2, z.sirina_goli_zid); return { zid: slovo(e.zid), od: X(e, a), sirina: cm(b - a) }; };
     const tip = (...t) => els.filter(e => t.includes(e.tip)).filter(e => deo(e).sirina > 0);
-    const visine = Z.map(z => z.visina), m = { visina: cm(Math.min(...visine)), oblik: ["ravna", "L", "U"][niz.length - 1], duzina: cm(Z[0].sirina_goli_zid) };
+    const visine = Z.map(z => z.visina), niski = niz.filter(k => nizakZid(p, niz, k)), pune = niz.filter(k => !niski.includes(k)).map(k => p.zidovi[k].visina), m = { visina: cm(visinaProstora(p, niz)), oblik: ["ravna", "L", "U"][niz.length - 1], duzina: cm(Z[0].sirina_goli_zid) };
     if (Z[1]) m.duzina2 = cm(Z[1].sirina_goli_zid);
     if (Z[2]) m.duzina3 = cm(Z[2].sirina_goli_zid);
-    if (Math.max(...visine) - Math.min(...visine) > 0.5) upozorenja.push(`Zidovi nisu iste visine (${visine.map(Math.round).join(" / ")} mm) – računa se najmanja.`);
+    for (const k of niski) upozorenja.push(`Zid ${k} je visok samo ${Math.round(p.zidovi[k].visina)} mm. Visina prostora je uzeta sa ostalih zidova, a na tom zidu nema visećih.`);
+    if (pune.length && Math.max(...pune) - Math.min(...pune) > 0.5) upozorenja.push(`Zidovi nisu iste visine (${pune.map(Math.round).join(" / ")} mm) – računa se najmanja.`);
     for (let i = 1; i < niz.length; i++) { const u = (p.uglovi || {})[niz[i - 1] + niz[i]]; if (u != null && Math.abs(u - 90) >= 0.1) upozorenja.push(`Ugao ${niz[i - 1]}-${niz[i]} je ${String(u).replace(".", ",")}° – na dubini 600 mm ${u < 90 ? "nedostaje" : "ostaje"} oko ${Math.round(Math.abs(600 * Math.tan((90 - u) * Math.PI / 180)))} mm. Ormarići ostaju pravi.`); }
     // zubić: jedan prelaz ide u polja „Zubić u zidu“ (ista obrada kao u ručnom unosu), a sve preko toga u izMerenja.zubovi
     const zubovi = []; m.zubDubina = 0;
