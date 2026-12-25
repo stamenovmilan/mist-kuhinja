@@ -219,6 +219,30 @@ function osnove3(M, pl, l, puna, z) {
     for (const q of o) { const P = q.p; if (P.reduce((s, a, i) => { const b = P[(i + 1) % P.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) < 0) { q.p = [P[1], P[0], ...P.slice(2).reverse()]; } }   // uvek isti smer; prva ivica ostaje lice
     return o;
 }
+// sve što je uneto na zidu, u 3D (korisnik 25.12.): pločice sa fugama, pa sličice elemenata; t(x, v) = tačka zida na slici
+function naZidu3(z, w, W, H, t) {
+    const S = (x, v) => t(Math.max(0, Math.min(W, x)), Math.max(0, Math.min(H, v))), pol = (l, f, o) => pg(l.map(q => S(q[0], q[1])), f, o), cet = (a, b, c, d, f, o = {}) => pol([[a, c], [b, c], [b, d], [a, d]], f, { stroke: TAMNO, "stroke-width": .8, ...o }), lin = (a, b, c, d, boja, sir) => { const p = S(a, b), q = S(c, d); return ln(p[0], p[1], q[0], q[1], boja, sir); };
+    const krug = (x, v, r, f) => pol(Array.from({ length: 12 }, (_, i) => [x + r * Math.cos(i * Math.PI / 6), v + r * Math.sin(i * Math.PI / 6)]), f);
+    const pl = ((z.zidovi || {})[w] || {}).plocice; let h = "";
+    if (pl && pl.x2 - pl.x1 > 1) { const D = pl.x2 - pl.x1, g = x => (x - pl.x1) / D, dn = x => pl.p1_levo + (pl.p1_desno - pl.p1_levo) * g(x), gr = x => pl.p2_levo + (pl.p2_desno - pl.p2_levo) * g(x); let m = "";
+        for (let x = pl.x1 + 300; x < pl.x2 - 20; x += 300) m += dn(x) < H ? lin(x, dn(x), x, gr(x), "#5f8f9f", .6) : "";
+        for (let v = 300; v < Math.max(gr(pl.x1), gr(pl.x2)) - dn(pl.x1) - 20; v += 300) if (dn(pl.x1) + v < H) m += lin(pl.x1, dn(pl.x1) + v, pl.x2, dn(pl.x2) + v, "#5f8f9f", .6);
+        if (Math.min(dn(pl.x1), dn(pl.x2)) < H) h += `<g data-na-zidu="plocice">${pol([[pl.x1, dn(pl.x1)], [pl.x2, dn(pl.x2)], [pl.x2, gr(pl.x2)], [pl.x1, gr(pl.x1)]], "#a7ccd8", { stroke: "#5f8f9f", "stroke-width": .8 })}${m}</g>`; }
+    const veliki = e => e.tip === "prozor" || e.tip === "vrata" || e.tip === "otvorz";
+    for (const e of z.elementi.filter(x => x.zid === w && x.tip !== "stub" && x.tip !== "zidic").sort((a, b) => veliki(b) - veliki(a))) {
+        let { x1, x2, y1, y2 } = e; if (y1 >= H) continue; const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2, naj = 130; let s = "";   // sitno se crta malo veće, da se vidi
+        if (x2 - x1 < naj) { x1 = cx - naj / 2; x2 = cx + naj / 2; } if (y2 - y1 < naj) { y1 = cy - naj / 2; y2 = cy + naj / 2; }
+        const b = x2 - x1, v = y2 - y1, m = Math.min(b, v);
+        if (e.tip === "kosina" && e.zona && e.zona.tacke) s = pol(e.zona.tacke, STRANA, { stroke: LIN, "stroke-width": .8 });
+        else if (e.tip === "prozor") s = cet(x1, x2, y1, y2, "#8fc7ee") + lin(cx, y1, cx, y2, "#fff", 1.4) + lin(x1, cy, x2, cy, "#fff", 1.4);
+        else if (e.tip === "vrata") s = cet(x1, x2, y1, y2, "#b98a55") + (H > 1000 ? krug(x2 - b * .12, y1 + v * .5, 35, "#fff") : "");
+        else if (e.tip === "otvorz" || e.tip === "nisa") s = cet(x1, x2, y1, y2, "#5d6b85");
+        else if (/^(uticnica|duo|trofazna|tv|prekidac)$/.test(e.tip)) s = cet(x1, x2, y1, y2, "#fff") + krug(cx, cy, m * .28, e.tip === "trofazna" ? "#c0392b" : TAMNO);
+        else if (e.tip === "voda") s = cet(x1, x2, y1, y2, "#1d8a99") + krug(x1 + b * .25, y1 + v * .65, m * .15, "#ff6a58") + krug(x1 + b * .75, y1 + v * .65, m * .15, "#7cc0ff") + krug(cx, y1 + v * .28, m * .18, "#e6ebf5");
+        else s = cet(x1, x2, y1, y2, { bojler: "#dfe8ef", radijator: "#dfe8ef", gas: "#d08a00", aspirator: "#6b7280" }[e.tip] || ZUTA) + (e.tip === "radijator" ? [.2, .4, .6, .8].map(q => lin(x1 + b * q, y1 + v * .12, x1 + b * q, y2 - v * .12, "#7f8da3", .8)).join("") : "");
+        h += `<g data-na-zidu="${e.tip}">${s}</g>`; }
+    return h;
+}
 export function crtez3D(M, z, a) {
     const pl = M.plan(), l = M.lz().filter(w => pl[w]), si = Math.sin(a), co = Math.cos(a), dub = (x, y) => x * si + y * co, P = (x, y, v) => [x * co - y * si, -(v * .88 + dub(x, y) * .47)], kaNama = n => -(n[0] * si + n[1] * co) > .02;
     const O = osnove3(M, pl, l, (w, n) => kaNama(n || pl[w].n), z), T = O.flatMap(q => q.p.flatMap(t => [P(t[0], t[1], 0), P(t[0], t[1], q.H)])), x0 = Math.min(...T.map(t => t[0])), x1 = Math.max(...T.map(t => t[0])), y0 = Math.min(...T.map(t => t[1])), y1 = Math.max(...T.map(t => t[1])), s = Math.min(316 / Math.max(x1 - x0, 1), 216 / Math.max(y1 - y0, 1)), E = t => [175 + (t[0] - (x0 + x1) / 2) * s, 125 + (t[1] - (y0 + y1) / 2) * s], E3 = (t, v) => E(P(t[0], t[1], v)), na = (p, x, v) => E3([p.O[0] + p.u[0] * x, p.O[1] + p.u[1] * x], v);
@@ -239,13 +263,13 @@ export function crtez3D(M, z, a) {
     for (const i of red) { const q = O[i], F = strane[i].filter(f => kaNama(f.n)); h += `<g ${q.boc ? `data-boc="${q.w}:${q.boc}"` : `data-zid="${q.w}" style="cursor:pointer"`}>`;
         for (const f of F) { const boja = Math.abs(f.n[0] * pl[q.w].n[0] + f.n[1] * pl[q.w].n[1]) > .5 ? ZID : STRANA; h += pg([E3(f.A, f.dole), E3(f.B, f.dole), E3(f.B, f.h), E3(f.A, f.h)], boja, { stroke: boja, "stroke-width": .5 }); }
         const w = q.w, p = pl[w], W = p.r.W0, cet = (b, c, d, e, boja, o) => pg([[b, d], [c, d], [c, e], [b, e]].map(t => na(p, t[0], t[1])), boja, o);
-        if ((q.lice || q.telo) && kaNama(p.n)) for (const e of z.elementi.filter(x => x.zid === w && x.tip !== "stub" && x.tip !== "zidic")) h += cet(Math.max(0, e.x1), Math.min(W, e.x2), Math.max(0, e.y1), Math.min(q.h, e.y2), { prozor: "#8fc7ee", vrata: "#b98a55", otvorz: "#5d6b85" }[e.tip] || ZUTA, { stroke: TAMNO, "stroke-width": .8, "data-na": 1 });
+        if ((q.lice || q.telo) && kaNama(p.n)) h += naZidu3(z, w, W, q.h, (x, v) => na(p, x, v));
         h += pg(q.p.map(t => E3(t, q.h)), VRH, { stroke: VRH, "stroke-width": .5 });
         for (const f of F) { h += crta(E3(f.A, f.dole), E3(f.B, f.dole)); for (const t of [f.A, f.B]) if (!nastavlja(f, t)) h += crta(E3(t, f.dole), E3(t, f.h)); }
         for (const f of strane[i]) h += crta(E3(f.A, f.h), E3(f.B, f.h));
         h += "</g>"; }
     // zid koji bi zaklonio pogled je snižen, a njegova puna visina je isprekidana
-    for (const w of l) if (!kaNama(pl[w].n) && O.some(q => q.w === w && q.lice)) { const p = pl[w]; h += pg([[0, 0], [p.r.W0, 0], [p.r.W0, p.r.H], [0, p.r.H]].map(t => na(p, t[0], t[1])), "none", { stroke: LIN, "stroke-width": .8, "stroke-dasharray": "4 3", opacity: .45, "pointer-events": "none" }); }
+    for (const w of l) if (!kaNama(pl[w].n) && O.some(q => q.w === w && q.lice)) { const p = pl[w]; h += pg([[0, 0], [p.r.W0, 0], [p.r.W0, p.r.H], [0, p.r.H]].map(t => na(p, t[0], t[1])), "none", { stroke: LIN, "stroke-width": .8, "stroke-dasharray": "4 3", opacity: .45, "pointer-events": "none" }) + `<g opacity=".5" pointer-events="none">${naZidu3(z, w, p.r.W0, p.r.H, (x, v) => na(p, x, v))}</g>`; }
     const mesta = [];
     for (const q of O.filter(q => q.lice || q.telo)) { const p = pl[q.w], c4 = q.telo ? [0, 1].map(k => q.p.reduce((v, t) => v + t[k], 0) / q.p.length) : null; let c = q.telo && !kaNama(p.n) ? E3(c4, q.h * .5) : na(p, p.r.W0 / 2, q.h * .5); for (let k = 0; k < 12 && mesta.some(m => Math.hypot(m[0] - c[0], m[1] - c[1]) < 19); k++) c = [c[0], c[1] + 6]; mesta.push(c);
         h += `<g data-zid="${q.w}" style="cursor:pointer"><circle cx="${c[0]}" cy="${c[1]}" r="9" fill="${TAMNO}"/>` + tx(c[0], c[1] + 4.5, q.w, { "font-size": 13, fill: ZUTA }) + "</g>"; }

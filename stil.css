@@ -1006,7 +1006,7 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .merac-tok { height: 7px; margin: 0 14px 4px; border-radius: 4px; background: var(--karta2); overflow: hidden; flex: none; } .merac-tok i { display: block; height: 100%; border-radius: 4px; background: var(--hrast); transition: width .25s; }
 .merac .list-telo { gap: 12px; padding-bottom: 0; } .merac .list-telo > * { width: 100%; max-width: 640px; margin-left: auto; margin-right: auto; flex: none; }
 .merac h2 { margin: 6px 0 0; font-size: 1.45rem; } .merac-glava { display: flex; align-items: center; gap: 10px; } .merac-glava h2 { flex: 1; } .merac-koji { width: 80px; height: 60px; flex: none; }
-.merac svg.zid-merenja { max-height: 31vh; } .merac-opis { margin: 0; font-size: 1.05rem; } .merac-opis b { color: var(--istak); }
+.merac svg.zid-merenja { max-height: 36vh; } .merac-opis { margin: 0; font-size: 1.05rem; } .merac-opis b { color: var(--istak); }
 .merac-crtez { display: block; width: 100%; max-height: 44vh; font-family: var(--slova); } .merac-zasto { margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--blaga-zuta); font-size: .92rem; }
 .merac-crtez .zrak { animation: merac-zrak .7s linear infinite; } .merac-crtez .strelica { animation: merac-strelica 1.6s ease-in-out infinite; } .merac-crtez .strelica ~ .strelica { animation-delay: .5s; }
 @keyframes merac-zrak { to { stroke-dashoffset: -12; } } @keyframes merac-strelica { 50% { opacity: .62; } } @media (prefers-reduced-motion: reduce) { .merac-crtez * { animation: none !important; } }
@@ -1492,7 +1492,7 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .pm-desno .crtez.prima { outline: 3px dashed var(--ivica); outline-offset: 3px; border-radius: 10px; } .pm-desno .crtez.iznad { outline: 3px solid var(--hrast); }
 @media (max-width: 899px) { .na-zid-mreza { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .prostor-pogled { display: flex; flex-direction: column; gap: 10px; min-width: 0; } .izbor-zidova { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
-.bira-zidove .izabran-zid polygon:not([data-na]) { fill: #c8932a; stroke: #c8932a; } .bira-zidove .prostor-slika [data-zid] { cursor: pointer; }
+.bira-zidove .izabran-zid polygon:not([data-na-zidu] *) { fill: #c8932a; stroke: #c8932a; } .bira-zidove .prostor-slika [data-zid] { cursor: pointer; }
 /* zid ostaje vidljiv dok se lista sličica pomera, da ima gde da se pusti */
 .pm-desno .crtez:has(~ .traka-zid) { position: sticky; top: 0; z-index: 3; } @media (max-width: 899px) { .pm-desno .crtez:has(~ .traka-zid) svg { max-height: 34vh; } }
 .izbor-za-projekat .prostor-slika svg { max-height: 44vh; } .izbor-za-projekat .list-telo button.glavno.rasiri { position: sticky; bottom: 0; z-index: 2; margin-top: 10px; width: 100%; }
