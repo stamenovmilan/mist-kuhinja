@@ -4,7 +4,7 @@
 const NS = "http://www.w3.org/2000/svg";
 const E = (t, a = {}, ...d) => { const e = document.createElementNS(NS, t); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); e.append(...d.filter(x => x != null)); return e; };
 const IKONE = { editor: "M-10 10L-8 3L4 -9L9 -4L-3 8ZM1 -6L6 -1", mere: "M-11 5H11M-11 1V9M11 1V9M-6 -9V-1M0 -9V-1M6 -9V-1M-11 -5H11", front: "M-9 -10H9V10H-9ZM0 -10V10M-3 -1V3M3 -1V3", dezen: "M-10 9V-9H10V9ZM-5 -9C-2 -3 -7 3 -4 9M2 -9C5 -3 0 3 3 9",
-    rucica: "M-10 -5H10M-7 -5V1M7 -5V1M-7 1H7", unutra: "M-9 -10H9V10H-9ZM-9 -3H9M-9 4H9", kant: "M-10 7H10V3H-10ZM-10 3L-4 -7H16L10 3", okov: "M-9 0A5 5 0 1 0 1 0A5 5 0 1 0 -9 0M1 0H11M11 -4V4", jos: "M-8 0H-7.9M0 0H.1M8 0H8.1" };
+    rucica: "M-10 -5H10M-7 -5V1M7 -5V1M-7 1H7", unutra: "M-9 -10H9V10H-9ZM-9 -3H9M-9 4H9", kant: "M-10 7H10V3H-10ZM-10 3L-4 -7H16L10 3", okov: "M-9 0A5 5 0 1 0 1 0A5 5 0 1 0 -9 0M1 0H11M11 -4V4", gotovo: "M-9 1L-3 7L10 -7", ukloni: "M-9 -6H9M-3 -6V-9H3V-6M-7 -6L-6 10H6L7 -6M-2 -2V6M2 -2V6", spoji: "M-11 -8H-1V8H-11ZM11 -8H1V8H11ZM-7 0H7M-4 -3L-7 0L-4 3M4 -3L7 0L4 3", podeli: "M-11 -8H11V8H-11ZM0 -11V-6M0 -3V3M0 6V11", pomeri: "M-11 0H11M-7 -4L-11 0L-7 4M7 -4L11 0L7 4", jos: "M-8 0H-7.9M0 0H.1M8 0H8.1" };
 const DRZI = 400, POLUPRECNIK = 186;
 let O = null, proslo = 0;   // otvoren meni; vreme zatvaranja (klik koji stiže posle puštanja prsta se ne računa)
 export const krugOtvoren = () => !!O;
@@ -51,20 +51,20 @@ export async function otvoriKrug(izvor, x, y, dole = () => false) {
 const nivoi = () => { let l = O.lista; const n = [l]; for (const i of O.put) { l = l[i].deca; n.push(l); } return n; };
 function sredina(a, b) { const [t, z] = O.svg.querySelectorAll(".sred text"); t.textContent = a; z.textContent = b || ""; t.setAttribute("y", b ? -2 : 5); }
 function nacrtaj(nov) {
-    const n = nivoi(), g = E("g", { transform: `translate(${O.x} ${O.y})` }), ime = []; let r = 40, ugao = -Math.PI / 2;
+    const n = nivoi(), g = E("g", { transform: `translate(${O.x} ${O.y})` }), ime = []; let r = n[0].length > 10 ? 48 : 40, ugao = -Math.PI / 2;
     n.forEach((l, nn) => {
-        const zad = nn === n.length - 1, r1 = r + 3, r2 = r1 + (zad ? 76 : 27), rs = (r1 + r2) / 2, kor = nn ? Math.min(2 * Math.PI / l.length, Math.max(76 / rs, .5)) : 2 * Math.PI / l.length;
+        const zad = nn === n.length - 1, r1 = r + 3, r2 = r1 + (zad ? nn || l.length <= 10 ? 76 : 90 : 27), rs = (r1 + r2) / 2, kor = nn ? Math.min(2 * Math.PI / l.length, Math.max(76 / rs, .5)) : 2 * Math.PI / l.length;
         const od = nn ? ugao - kor * l.length / 2 : -Math.PI / 2 - kor / 2, pr = E("g", { class: "prsten" + (zad && nov ? "" : " vid") }); let sled = 0;
         l.forEach((o, i) => {
             const a = od + i * kor, c = a + kor / 2, cx = rs * Math.cos(c), cy = rs * Math.sin(c), put = O.put[nn] === i; if (put) { sled = c; ime.push(o.t); }
             const d = E("g", { class: "deo" + (put ? " put" : o.akt ? " akt" : ""), role: "menuitem", "aria-label": o.t + (o.z ? " " + o.z : ""), "data-n": nn, "data-i": i }, E("path", { class: "p", d: isecak(r1, r2, a, a + kor) }));
             if (!zad) { if (o.i) d.append(E("path", { class: "i", d: IKONE[o.i], transform: `translate(${cx} ${cy}) scale(.72)` })); else if (put) d.append(E("circle", { cx, cy, r: 4, class: "tacka" })); }
             else {
-                const red = (o.i || o.boja || o.slika ? 1 : 0) + (o.z ? 1 : 0); let yy = cy + 4 - (red ? 9 : 0);
-                if (o.i) { d.append(E("path", { class: "i", d: IKONE[o.i], transform: `translate(${cx} ${cy - 9})` })); yy = cy + 19; }
+                const red = (o.i || o.boja || o.slika ? 1 : 0) + (o.z ? 1 : 0); let yy = cy + 4 - (red ? 9 : 0); const gust = !nn && l.length > 10, dig = gust && o.z ? 9 : 0, xT = v => gust && Math.abs(Math.sin(c)) > .7 ? cx + Math.max(-9, Math.min(9, v / Math.tan(c) - cx)) : cx;   // gust krug: natpis prati sredinu svog isečka
+                if (o.i) { d.append(E("path", { class: "i", d: IKONE[o.i], transform: `translate(${xT(cy - 9 - dig)} ${cy - 9 - dig})` })); yy = cy + 19 - dig; }
                 else if (o.boja || o.slika) { const id = `kk${nn}-${i}`; d.append(E("circle", { cx, cy: cy - 12, r: 12, fill: o.boja || "#cfc4b2", stroke: "#fff", "stroke-width": 1.5 }));
                     if (o.slika) d.append(E("clipPath", { id }, E("circle", { cx, cy: cy - 12, r: 11 })), E("image", { href: o.slika, x: cx - 12, y: cy - 24, width: 24, height: 24, preserveAspectRatio: "xMidYMid slice", "clip-path": `url(#${id})` })); yy = cy + 15; }
-                d.append(E("text", { x: cx, y: yy }, (o.akt ? "✓ " : "") + o.t)); if (o.z) d.append(E("text", { x: cx, y: yy + 15, class: "z" }, o.z));
+                d.append(E("text", { x: xT(yy - 4), y: yy }, (o.akt ? "✓ " : "") + o.t)); if (o.z) d.append(E("text", { x: xT(yy + 11), y: yy + 15, class: "z" }, o.z));
                 if (o.deca) d.append(E("path", { class: "i", d: "M-3 -5L3 0L-3 5", transform: `translate(${(r2 - 8) * Math.cos(c)} ${(r2 - 8) * Math.sin(c)}) rotate(${c * 180 / Math.PI}) scale(.8)` }));
             }
             pr.append(d);
