@@ -1427,3 +1427,5 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 /* ⚙ Podešavanja: lista majstora, pa GitHub, uređaji i kurs kao padajući meniji (25.12.) */
 .ostala-podesavanja { margin-top: 24px; } .list .majstor > .majstor-grupa, .ostala-podesavanja .majstor-grupa { margin-top: 8px; margin-bottom: 0; padding-bottom: 8px; } .list .majstor > .red { margin-top: 10px; }
 .majstor-grupa[data-tema] > *:not(summary) { margin-top: 10px; }
+.brzo-telo h3 { margin: 10px 0 6px; font-size: .95rem; }
+.brzo-uskoro { opacity: .6; border-style: dashed; }
