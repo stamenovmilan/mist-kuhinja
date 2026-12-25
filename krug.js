@@ -51,16 +51,16 @@ export async function otvoriKrug(izvor, x, y, dole = () => false) {
 const nivoi = () => { let l = O.lista; const n = [l]; for (const i of O.put) { l = l[i].deca; n.push(l); } return n; };
 function sredina(a, b) { const [t, z] = O.svg.querySelectorAll(".sred text"); t.textContent = a; z.textContent = b || ""; t.setAttribute("y", b ? -2 : 5); }
 function nacrtaj(nov) {
-    const n = nivoi(), g = E("g", { transform: `translate(${O.x} ${O.y})` }), ime = []; let r = n[0].length > 10 ? 48 : 40, ugao = -Math.PI / 2;
+    const n = nivoi(), g = E("g", { transform: `translate(${O.x} ${O.y})` }), ime = []; let r = n[0].length > 8 ? 48 : 40, ugao = -Math.PI / 2;
     n.forEach((l, nn) => {
-        const zad = nn === n.length - 1, r1 = r + 3, r2 = r1 + (zad ? nn || l.length <= 10 ? 76 : 90 : 27), rs = (r1 + r2) / 2, kor = nn ? Math.min(2 * Math.PI / l.length, Math.max(76 / rs, .5)) : 2 * Math.PI / l.length;
+        const zad = nn === n.length - 1, r1 = r + 3, r2 = r1 + (zad ? nn || l.length <= 8 ? 76 : 90 : n.length > 3 ? 20 : 27), rs = (r1 + r2) / 2, kor = nn ? Math.min(2 * Math.PI / l.length, Math.max(76 / rs, .5)) : 2 * Math.PI / l.length;
         const od = nn ? ugao - kor * l.length / 2 : -Math.PI / 2 - kor / 2, pr = E("g", { class: "prsten" + (zad && nov ? "" : " vid") }); let sled = 0;
         l.forEach((o, i) => {
             const a = od + i * kor, c = a + kor / 2, cx = rs * Math.cos(c), cy = rs * Math.sin(c), put = O.put[nn] === i; if (put) { sled = c; ime.push(o.t); }
             const d = E("g", { class: "deo" + (put ? " put" : o.akt ? " akt" : ""), role: "menuitem", "aria-label": o.t + (o.z ? " " + o.z : ""), "data-n": nn, "data-i": i }, E("path", { class: "p", d: isecak(r1, r2, a, a + kor) }));
             if (!zad) { if (o.i) d.append(E("path", { class: "i", d: IKONE[o.i], transform: `translate(${cx} ${cy}) scale(.72)` })); else if (put) d.append(E("circle", { cx, cy, r: 4, class: "tacka" })); }
             else {
-                const red = (o.i || o.boja || o.slika ? 1 : 0) + (o.z ? 1 : 0); let yy = cy + 4 - (red ? 9 : 0); const gust = !nn && l.length > 10, dig = gust && o.z ? 9 : 0, xT = v => gust && Math.abs(Math.sin(c)) > .7 ? cx + Math.max(-9, Math.min(9, v / Math.tan(c) - cx)) : cx;   // gust krug: natpis prati sredinu svog isečka
+                const red = (o.i || o.boja || o.slika ? 1 : 0) + (o.z ? 1 : 0); let yy = cy + 4 - (red ? 9 : 0); const gust = !nn && l.length > 8, dig = gust && o.z ? 9 : 0, xT = v => gust && Math.abs(Math.sin(c)) > .7 ? cx + Math.max(-9, Math.min(9, v / Math.tan(c) - cx)) : cx;   // gust krug: natpis prati sredinu svog isečka
                 if (o.i) { d.append(E("path", { class: "i", d: IKONE[o.i], transform: `translate(${xT(cy - 9 - dig)} ${cy - 9 - dig})` })); yy = cy + 19 - dig; }
                 else if (o.boja || o.slika) { const id = `kk${nn}-${i}`; d.append(E("circle", { cx, cy: cy - 12, r: 12, fill: o.boja || "#cfc4b2", stroke: "#fff", "stroke-width": 1.5 }));
                     if (o.slika) d.append(E("clipPath", { id }, E("circle", { cx, cy: cy - 12, r: 11 })), E("image", { href: o.slika, x: cx - 12, y: cy - 24, width: 24, height: 24, preserveAspectRatio: "xMidYMid slice", "clip-path": `url(#${id})` })); yy = cy + 15; }

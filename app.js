@@ -4868,9 +4868,11 @@ async function korakPredlog(p, sl, deo = "raspored") {
             if (ed && red === "g" && !e.boks) { const vr2 = [Object.keys(po.gornjiSirine || {}).some(x => x.startsWith(k + ":")) ? S("↺ Svi viseći kao donji", false, () => { po.gornjiSirine = Object.fromEntries(Object.entries(po.gornjiSirine).filter(([x]) => !x.startsWith(k + ":"))); }) : null,
                     (po.bezUgaonogGornjeg || []).some(q => q.split("|").includes(k)) ? S("↺ Vrati ugaoni viseći", false, () => { po.bezUgaonogGornjeg = po.bezUgaonogGornjeg.filter(q => !q.split("|").includes(k)); }) : null].filter(Boolean); if (vr2.length) vise.push(kPrsten("Vrati", "jos", vr2)); }
             const komande = [ed && c.pomeriL.fn ? kPrsten("Pomeri", "pomeri", [kraj("Pomeri", "levo", c.pomeriL), kraj("Pomeri", "desno", c.pomeriD)]) : null, kPrsten("Spoji", "spoji", [kraj("Spoji", "levo", c.spojiL), kraj("Spoji", "desno", c.spojiD)]), kPrsten("Podeli", "podeli", [kraj("Podeli", "na 2", c.podeli2), kraj("Podeli", "na 3", c.podeli3), kraj("Razdvoji", "spojene", c.razdvoji)]), kPrsten("Ukloni", "ukloni", [kraj("Ukloni", "korpus", c.ukloni)]), ed ? null : { t: "Gotovo", i: "gotovo", kraj: true, uradi: () => { } }].filter(q => q && (!q.deca || q.deca.length));
-            return kSacuvaj([...(ed ? [] : komande), stubK, mere.filter(Boolean).length ? kPrsten("Mere", "mere", mere) : null, fr.length ? kPrsten(ed ? "Vrsta korpusa" : "Vrsta", "front", fr, ed ? {} : { z: "korpusa" }) : null, kPrsten("Dezen", "dezen", dezen),
-                kPrsten("Ručica", "rucica", OTVARANJA.map(([v]) => S(KRATKO_OTV[v][0], otvaranje(po) === v, () => { postaviOtvaranje(po, v); }, { z: KRATKO_OTV[v][1], sl: () => ilu("otvaranje", v) })), { z: "cela kuhinja" }),
-                unutra.length ? kPrsten("Unutra", "unutra", unutra) : null, ...vise, await kKant(p, kljuc), kOkov(p, "okov"), ...(ed ? komande : [])], cuvaj);
+            // u krugu su dezen i ručice pod „Ostalo“, a kant i okov idu po podešavanjima (traženo 25.12.); Editor i dalje ima sve
+            const dezenP = kPrsten("Dezen", "dezen", dezen), ruciceP = kPrsten(ed ? "Ručica" : "Ručice", "rucica", OTVARANJA.map(([v]) => S(KRATKO_OTV[v][0], otvaranje(po) === v, () => { postaviOtvaranje(po, v); }, { z: KRATKO_OTV[v][1], sl: () => ilu("otvaranje", v) })), { z: "cela kuhinja" });
+            return kSacuvaj([...(ed ? [] : komande), stubK, mere.filter(Boolean).length ? kPrsten("Mere", "mere", mere) : null, fr.length ? kPrsten(ed ? "Vrsta korpusa" : "Vrsta", "front", fr, ed ? {} : { z: "korpusa" }) : null, ed ? dezenP : null,
+                ed ? ruciceP : null,
+                unutra.length ? kPrsten("Unutra", "unutra", unutra) : null, ...vise, ...(ed ? [await kKant(p, kljuc), kOkov(p, "okov"), ...komande] : [kPrsten("Ostalo", "jos", [dezenP, ruciceP])])], cuvaj);
         } };
     }
     // Polje ispod nacrta za izabrani korpus: vrsta, − / širina / +
