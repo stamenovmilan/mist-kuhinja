@@ -1444,3 +1444,22 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .ikonice .deo.ima-sl:not(.nad) .sl { transform: translate(0, var(--sy, 0)); } .ikonice .deo.ima-sl:not(.nad) text { opacity: 0; }
 .okov-korpusa { display: grid; gap: 10px; } .okov-red.obrisan .okov-ime b { text-decoration: line-through; opacity: .6; }
 .okov-korpusa .okov-red { grid-template-columns: 1fr auto auto; } .okov-korpusa .okov-ime { grid-column: 1 / -1; } .okov-korpusa .okov-red.obrisan .okov-ime { grid-column: auto; } .okov-korpusa .okov-brisi { justify-self: end; min-width: 46px; }
+
+/* 🧩 Slaganje odozgo (25.12.) */
+.sl-ekran { display: flex; flex-direction: column; gap: 10px; max-width: 1200px; margin-inline: auto; width: 100%; }
+.sl-ekran h2 { margin: 0; }
+.sl-okvir { background: var(--karta2); border-radius: 14px; padding: 6px; }
+.sl-tlocrt { display: block; width: 100%; height: clamp(230px, 46vh, 560px); touch-action: pan-y; user-select: none; -webkit-user-select: none; font-family: var(--slova); }
+.sl-zid { fill: var(--mu); } .sl-prozor { fill: #6fc3ff; } .sl-mera { fill: var(--tx); font-weight: 600; }
+.sl-el polygon { fill: #2f5fc4; stroke: #dfe8ff; stroke-width: .8; } .sl-el text { fill: #fff; font-weight: 600; pointer-events: none; } .sl-el .sl-sir { font-weight: 400; }
+.sl-el.prepreka polygon { fill: #6b7486; } .sl-el.moj { cursor: grab; touch-action: none; } .sl-el.moj polygon { fill: #FFC629; stroke: #17202E; } .sl-el.moj text { fill: #17202E; }
+.sl-el.izabran polygon { stroke-width: 3; } .sl-el.moj:focus-visible { outline: none; } .sl-el.moj:focus-visible polygon { stroke-width: 3; }
+.sl-info { min-height: 44px; } .sl-info p { margin: 0; } .sl-red { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 44px; } .sl-poruka { color: var(--crveno); }
+.sl-paleta { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+.sl-plocica { position: relative; flex: 0 0 92px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 12px; font-size: 13px; line-height: 1.15; touch-action: pan-x; user-select: none; -webkit-user-select: none; cursor: grab; }
+.sl-plocica svg { width: 48px; height: 48px; } .sl-plocica i { position: absolute; top: 4px; right: 6px; font-style: normal; font-weight: 700; color: var(--zeleno); }
+.sl-plocica.aktivan { background: var(--hrast); color: var(--na-hrastu); }
+.sl-senka { position: fixed; left: 0; top: 0; z-index: 9999; margin: -34px 0 0 -46px; width: 92px; pointer-events: none; display: flex; flex-direction: column; align-items: center; padding: 6px; border-radius: 12px; background: #6b7486; color: #fff; font-size: 12px; text-align: center; opacity: .93; }
+.sl-senka.moze { background: #FFC629; color: #17202E; } .sl-senka svg { width: 40px; height: 40px; }
+.sl-dugmad { display: flex; justify-content: space-between; gap: 10px; }
+@media (min-width: 900px) { .sl-paleta { flex-wrap: wrap; overflow: visible; justify-content: center; } }
