@@ -98,7 +98,7 @@ export function otvoriBrzo(k, o) {
             b.push({ naslov: `${t.materijal} (${d.reduce((a, r) => a + r.kom, 0)} kom)`, uzTabelu: true }, { tekst: opisTable(t), vel: 18 }, { tabela: { vel: 19, zaglavlje: ["Br.", "Naziv", "Dužina", "Širina", "Kom", "Duž. gore", "Duž. dole", "Šir. levo", "Š. desno"], kolone: [[60, false], [320, false], [110, true], [110, true], [70, true], [102, true], [102, true], [102, true], [104, true]], redovi: d.map(r => [r.broj, r.naziv + (r.napomena ? ` (${r.napomena})` : ""), mm(r.duzina), mm(r.sirina), r.kom, ...IVICE.map(s => oz(r.kant[s]))]) } });
             for (let i = 0; i < t.table; i++) { const e = document.createElement("div"); e.innerHTML = crtezTable(t, i, red); b.push({ naslov: `Tabla ${i + 1} od ${t.table} · ${t.materijal}`, slika: await o.svgSlika(e.firstChild, 1600), maxH: 640 }); } }
         b.push({ tekst: "Zeleno je korisni višak, šrafirano je otpad. Obojena ivica dela je kant traka.", vel: 18, boja: "#555" });
-        o.sacuvajBlob(await (await o.pdf()).pdfDokument({ naslov: "Brzo krojenje", podnaslov: k.naziv || "", logo: await o.logo(), blokovi: b }), o.ime("pdf", "Brzo krojenje"));
+        o.sacuvajBlob(await (await o.pdf()).pdfDokument({ naslov: "Brzo krojenje", podnaslov: k.naziv || "", logo: await o.logo(), blokovi: b }), o.ime("pdf", "Brzo krojenje"), () => o.wintable(lista, B.mere), "🪚 Za formatizer, sa nalepnicama");
     }
     async function excel({ lista, table }) {
         const { xlsx } = await import("./excel.js");

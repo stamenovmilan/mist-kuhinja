@@ -42,7 +42,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.27.0";
+const VERZIJA = "2.28.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -1783,9 +1783,9 @@ function karticaZbirneStampe(k, stavke, rez, prevoz) {
         dok("🔗", "Link za investitora", "jedan link: 3D prikaz svih projekata, bez cena", () => otvoriLinkInvestitora(k, stavke), false),
         h("h2", {}, "Interno i radionica"),
         dok("📊", "Zbirni obračun i nabavka", "materijal i okov iz svih projekata zajedno, obračun po projektima, ukupno, podsetnik", () => stampaZbirnogObracuna(k, stavke)),
-        dok("📋", "Pregled zbirne krojne liste i raspored tabli", "delovi po dezenu, dodavanje ploče, deo na drugu ploču, crtež svake table", () => pregledKrojne(null, "", { stavke }), false),
+        dok("📋", "Pregled zbirne krojne liste i raspored tabli", "delovi po dezenu, dodavanje ploče, deo na drugu ploču, crtež svake table", () => pregledKrojne(null, "", { stavke, kupac: k }), false),
         dok("📐", "Zbirna krojna lista (PDF)", "ploče po materijalu sa merama i kant trakama, sa nazivom projekta", () => stampaZbirneKrojne(k, stavke), false),
-        dok("🪚", "Zbirna krojna lista za formatizer", "jedan fajl za sve projekte (format se menja u ⚙)", () => zbirnaZaMasinu(k, stavke), false),
+        dok("🪚", "Zbirna krojna lista za formatizer", "jedan fajl za sve projekte, sa tekstom za nalepnice (format se menja u ⚙)", () => zbirnaZaMasinu(k, stavke), false),
         dok("🔩", "Zbirna štampa okova za poručivanje (PDF)", "sve stavke sa merama i opisom, količine po projektu, bez cena", () => stampaOkova(k, stavke)),
         ...dugmadCnc(dok, k, stavke),
         dok("🛠", "Zbirna montaža", "nacrti sa merama, elementi redom i napomene, za svaki projekat", () => stampaZbirneMontaze(k, stavke)),
@@ -1843,10 +1843,10 @@ async function stampaZbirneKrojne(k, stavke) {
                 return [++rb, x.naziv + (x.napomena ? " ⚠ " + x.napomena : "") + (x.koso ? ` (${x.koso})` : ""), x._pr, mm(x.duzina), q.dBr, kr(q.dKant), mm(x.sirina), q.sBr, kr(q.sKant), x.kom]; }) } });
     }
     b.push({ tekst: "Mere u mm. „kom“ = broj kantovanih ivica po dužini / širini (0, 1 ili 2), „Kant“ = vrsta kant trake (puni nazivi u tabeli Kant trake). Kolona Projekat = iz kog projekta kupca je deo.", vel: 18, boja: "#555" });
-    sacuvajBlob(await pdfDokument({ naslov: "Krojna lista – zbirno", podnaslov: podnaslovPdf(k, "ZBIRNA KROJNA LISTA"), logo: await ucitajLogo(), blokovi: b }), imeFajla(k, "pdf", "Zbirna krojna lista"));
+    sacuvajBlob(await pdfDokument({ naslov: "Krojna lista – zbirno", podnaslov: podnaslovPdf(k, "ZBIRNA KROJNA LISTA"), logo: await ucitajLogo(), blokovi: b }), imeFajla(k, "pdf", "Zbirna krojna lista"), () => zbirnaZaMasinu(k, stavke, true));
 }
-async function zbirnaZaMasinu(k, stavke) {
-    if (!await zbirniPregled(stavke, "Sačuvaj krojnu listu za formatizer")) return;
+async function zbirnaZaMasinu(k, stavke, pregledano = false) {   // pregledano: lista je upravo pregledana (iz pregleda ili posle PDF-a)
+    if (!pregledano && !await zbirniPregled(stavke, "Sačuvaj krojnu listu za formatizer")) return;
     poruka("🪚 Pripremam zbirnu krojnu listu za formatizer…");
     const sve = await sveKrojne(stavke, true), tag = (s, r) => ({ ...r, naziv: `${s.ime} · ${r.naziv}` });
     const zb = { lista: sve.flatMap(s => s.lista.map(r => tag(s, r))), poEl: sve.flatMap(s => s.poEl.map(r => tag(s, r))), kantovi: Object.assign({}, ...sve.map(s => s.kantovi)), krojnaTable: spojiMereTabli(sve.map(s => s.x), sve.kan) };
@@ -5233,16 +5233,20 @@ function preuzmiBlob(blob, ime) {
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
 }
 // PDF: izbor – sačuvaj, štampaj (sistemski dijalog štampe: Wi-Fi štampač telefona/računara) ili pošalji; ostali fajlovi se odmah čuvaju
-function sacuvajBlob(blob, ime) {
+// masina = slanje iste krojne liste na formatizer: dugme stoji uz „🖨 Štampaj“ (traženo 25.12.)
+const zaFormatizer = () => (podesavanja().formatMasine || "wintable") === "wintable" ? "🪚 Za formatizer, sa nalepnicama" : "🪚 Za formatizer";
+const dugmeMasine = (uradi, tekst = zaFormatizer()) => h("button", { class: "glavno", onclick: async e => { const d = e.currentTarget; d.disabled = true; try { await uradi(); } catch (er) { console.error(er); poruka("Nije uspelo: " + er.message); } d.disabled = false; } }, tekst);
+function sacuvajBlob(blob, ime, masina = null, tekstMasine) {
     if (!/\.pdf$/i.test(ime)) return preuzmiBlob(blob, ime);
     const fajl = new File([blob], ime, { type: "application/pdf" });
     const moze = !!(navigator.canShare && navigator.canShare({ files: [fajl] }));
     const l = otvoriList("📄 PDF je spreman",
         h("p", { class: "opis" }, ime),
         h("div", { class: "pdf-izbor" },
-            h("button", { class: "glavno", onclick: async () => { l.remove(); try { await prikaziPdf(blob, ime); } catch (er) { poruka("Pregled nije uspeo: " + er.message); } } }, "👁 Prikaži"),
+            h("button", { class: "glavno", onclick: async () => { l.remove(); try { await prikaziPdf(blob, ime, masina, tekstMasine); } catch (er) { poruka("Pregled nije uspeo: " + er.message); } } }, "👁 Prikaži"),
             h("button", { class: "glavno", onclick: () => { preuzmiBlob(blob, ime); poruka("📄 PDF je sačuvan (Preuzimanja)."); l.remove(); } }, "💾 Sačuvaj PDF"),
             h("button", { class: "glavno", onclick: async e => { const d = e.currentTarget; d.disabled = true; try { await stampajPdf(blob); } catch (er) { poruka("Štampa nije uspela: " + er.message); } d.disabled = false; } }, "🖨 Štampaj"),
+            masina ? dugmeMasine(masina, tekstMasine) : null,
             moze ? h("button", { onclick: () => navigator.share({ files: [fajl], title: ime }).catch(() => { }) }, "📤 Pošalji (Viber, e-pošta…)") : null),
         h("p", { class: "opis" }, "🖨 Štampaj otvara dijalog štampe uređaja: izaberite štampač na Wi-Fi mreži (na telefonu: Android „Štampanje“ / iPhone AirPrint)."));
 }
@@ -5254,12 +5258,12 @@ async function stranePdf(blob) {
     return strane;
 }
 // 👁 pregled PDF-a pre štampe: sve strane jedna ispod druge, u veličini ekrana
-async function prikaziPdf(blob, ime) {
+async function prikaziPdf(blob, ime, masina = null, tekstMasine) {
     const strane = await stranePdf(blob);
     otvoriList("👁 " + ime, h("p", { class: "opis" }, `${strane.length} ${strane.length === 1 ? "strana" : strane.length < 5 ? "strane" : "strana"} – ovako će izgledati odštampano.`),
         h("div", { class: "pdf-pregled" }, ...strane.map((u, i) => h("figure", {}, h("img", { src: u, alt: `strana ${i + 1}` }), h("figcaption", { class: "sitno" }, `strana ${i + 1} / ${strane.length}`)))),
         h("div", { class: "pdf-izbor" }, h("button", { class: "glavno", onclick: async () => { try { await stampajPdf(blob); } catch (er) { poruka("Štampa nije uspela: " + er.message); } } }, "🖨 Štampaj"),
-            h("button", { class: "glavno", onclick: () => { preuzmiBlob(blob, ime); poruka("📄 PDF je sačuvan (Preuzimanja)."); } }, "💾 Sačuvaj PDF")));
+            h("button", { class: "glavno", onclick: () => { preuzmiBlob(blob, ime); poruka("📄 PDF je sačuvan (Preuzimanja)."); } }, "💾 Sačuvaj PDF"), ...(masina ? [dugmeMasine(masina, tekstMasine)] : [])));
 }
 async function stampajPdf(blob) {
     const strane = await stranePdf(blob);
@@ -7972,7 +7976,7 @@ function karticaStampe(p, m, zadnji) {
         dok("🔩", "Okov za poručivanje", "sve stavke sa merama i detaljnim opisom, bez cena", () => stampaOkova(p, [p])),
         h("button", { style: "justify-content:flex-start;text-align:left", onclick: () => pregledKrojne(p) }, h("span", {}, "📋 Pregled krojne liste i raspored tabli"), h("small", { class: "sitno", style: "display:block" }, "delovi po dezenu, deo na drugu ploču (npr. jeftinija iverica), crtež svake table")),
         dok("📐", "Krojna lista", "ploče po materijalu sa merama i kant trakama (uvek na posebnom papiru)", () => stampaKrojne(p, m)),
-        dok("🪚", "Krojna lista za formatizer", `za uvoz u program mašine – format: ${({ wintable: "Maretta Wintable – Selco SK4 (.TAB)", bnest: "Biesse B_Nest / bSolid (CSV)", optiplanning: "Biesse OptiPlanning (CSV)", opsti: "opšti CSV" })[s.formatMasine || "wintable"]} (menja se u ⚙)`, () => izveziZaMasinu(p)),
+        dok("🪚", "Krojna lista za formatizer", `za uvoz u program mašine – format: ${({ wintable: "Maretta Wintable – Selco SK4 (.TAB), sa nalepnicama", bnest: "Biesse B_Nest / bSolid (CSV)", optiplanning: "Biesse OptiPlanning (CSV)", opsti: "opšti CSV" })[s.formatMasine || "wintable"]} (menja se u ⚙)`, () => izveziZaMasinu(p)),
         ...((p.vrsta === "spoljni" ? golaS(opcijeSpoljnog(p)) && imaUseke(p) : p.vrsta === "garderober" ? jeGola(p.garderober) && imaVidljive(p) : jeGola(p.planOpcije)) ? [
             dok("📏", "Stranice sa usecima – nacrt za CNC", "svaka stranica sa merama useka za deko lajsnu ili gola profil" + ((p.vrsta === "spoljni" ? sistemS(opcijeSpoljnog(p)) === "gero" : jeGero(p.vrsta === "garderober" ? p.garderober : p.planOpcije)) ? ", presek i spisak gerovanih frontova" : ""), () => stampaUseka(p, false)),
             dok("💾", "Stranice sa usecima – DXF", "obrisi 1:1 u milimetrima, za CNC program", () => stampaUseka(p, true))] : []),
@@ -8437,7 +8441,11 @@ async function pregledKrojne(p, dugme = "", grupa = null) {
             nep.length ? h("div", { class: "napomena upozorenje" }, "⚠ Nije potvrđeno u merenju: " + tekstNepotvrdjenog(nep) + ".") : null,
             telo,
             h("div", { class: "red", style: "gap:8px;flex-wrap:wrap" },
-                dugme ? h("button", { class: "glavno", onclick: () => { gotovo = true; l.remove(); if (promenaCene) podeljenDeo = true; ok(true); } }, "💾 " + dugme) : null,
+                dugme ? h("button", { class: "glavno", onclick: () => { gotovo = true; l.remove(); if (promenaCene) podeljenDeo = true; ok(true); } }, "💾 " + dugme) : dugmeMasine(async () => {                      // iz samog pregleda pravo na mašinu, uz iste provere kao iz Štampe
+                    gotovo = true; l.remove(); if (promenaCene) podeljenDeo = true;
+                    try { for (const q of svi_p) if (!await proveriNepotvrdjeno(q) || !await resiVelikeDelove(q)) return; }
+                    finally { if (podeljenDeo) { podeljenDeo = false; setTimeout(prikazi, 0); } }
+                    await (grupa ? zbirnaZaMasinu(grupa.kupac, svi_p, true) : izveziZaMasinu(p, null, true)); }),
                 h("button", { onclick: () => { const l = svi_p.filter(q => q.krojnaIzmene || q.krojnaTable); if (!l.length || !confirm("Vratiti sve delove na prvobitne ploče i standardne table?")) return; for (const q of l) { delete q.krojnaIzmene; delete q.krojnaTable; projekti.sacuvaj(q); } crtaj(); } }, "↺ Vrati sve izmene")));
         if (dugme) { const x = l.querySelector(".list-vrh button"); if (x) x.textContent = "✕ Odustani"; }
         l.zatvori = () => { if (gotovo) return; gotovo = true; if (promenaCene) { if (dugme) podeljenDeo = true; else setTimeout(prikazi, 0); } ok(false); };   // nova cena na ekranu
@@ -8588,7 +8596,7 @@ async function stampaKrojne(p, m) {
                 return [++rb, x.naziv + (x.napomena ? " ⚠ " + x.napomena : "") + (x.koso ? ` (${x.koso})` : ""), x.materijal.split(" ").slice(0, 2).join(" "), mm(x.duzina), k.dBr, kr(k.dKant), mm(x.sirina), k.sBr, kr(k.sKant), x.kom]; }) } });
     }
     b.push({ tekst: "Mere u mm. „kom“ = broj kantovanih ivica po dužini / širini (0, 1 ili 2), „Kant“ = vrsta kant trake (puni nazivi u tabeli Kant trake). Dezen (ako ga ima) uvek ide uz prvu meru – dužinu.", vel: 18, boja: "#555" });
-    sacuvajBlob(await pdfDokument({ naslov: "Krojna lista", podnaslov: podnaslovPdf(p), logo, blokovi: b }), imePdf(p, "krojna-lista"));
+    sacuvajBlob(await pdfDokument({ naslov: "Krojna lista", podnaslov: podnaslovPdf(p), logo, blokovi: b }), imePdf(p, "krojna-lista"), () => izveziZaMasinu(p, null, true));
 }
 // Sve mere frižidera za PDF (samostojeći: frižider, niša, ram, deko maske, korpus iznad; ugradni: visoki korpus, niša, maske, lajsna)
 function mereFrizidera(plan) {
@@ -8790,8 +8798,8 @@ function pitajVanKataloga(van, uProjektu) {
     });
 }
 // Krojna lista sa kantovima (CSV za Excel, po principu OpenCutList: kant na ivicama dužine i širine)
-async function izveziZaMasinu(p, zb = null) {   // zb: zbirna lista svih projekata kupca (već spojena)
-    if (!zb && !await pregledSaProverom(p, "Sačuvaj krojnu listu za formatizer")) return;
+async function izveziZaMasinu(p, zb = null, pregledano = false) {   // zb: zbirna lista svih projekata kupca (već spojena)
+    if (!zb && !pregledano && !await pregledSaProverom(p, "Sačuvaj krojnu listu za formatizer")) return;
     const { krojnaZaMasinu, FORMATI_MASINE, krojnaLista, wintableProjekat } = await import("./model3d.js");
     const pk = zb || p.vrsta === "spoljni" ? null : await paketProjekta(p, { saSlikama: false });
     const lista = zb ? zb.lista : primeniIzmeneKroja(p.vrsta === "spoljni" ? saRucnim(await krojnaSpoljnogApp(deloviZaKroj(p), { zaMasinu: true }), p) : pk.krojnaLista, p.krojnaIzmene, p.krojnaTrake, podelaDelova(p));
