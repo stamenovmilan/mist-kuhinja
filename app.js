@@ -1654,13 +1654,17 @@ async function ekranKupac(id) {
     const unos = (naslov, f, attrs = {}) => h("label", { class: "polje" }, naslov, h("input", { type: "text", value: k[f] || "", autocomplete: "off", ...attrs, oninput: e => { k[f] = e.target.value; sacuvaj(); } }));
     // 📍 lokacija telefona ili ručno grad i ulica; km od firme koja seče se računaju sami (25.12.)
     const lok = h("div", { class: "lokacija opis" }), kmTekst = () => co.km == null ? "" : ` · put ${String(co.km).replace(".", ",")} km${co.kmRucno ? " (upisano ručno)" : ` od: ${co.kmOdNaziv || "Kragujevac"}`}`;
-    const pisiLok = (dodatak = "") => { const stara = co.km != null && !co.kmRucno && (co.kmOd || kljucLokacije(KRAGUJEVAC)) !== kljucPolaska();
+    const kmPolje = h("input", { type: "number", inputmode: "decimal", min: "0", step: "0.1", "data-km": "", placeholder: "npr. 58", onchange: () => {   // ručno upisani km (25.12.): ne menjaju se sami; prazno = ponovo automatski
+        const v = kmPolje.value === "" ? null : Number(kmPolje.value); if (v != null && !(v >= 0 && v <= 3000)) { poruka("Upišite broj kilometara."); pisiLok(); return; }
+        ++redPuta; co.km = v; co.kmRucno = v != null; sacuvaj(); if (v == null && k.lokacija) { upisiKm(++redPuta); return; } pisiLok(v == null ? "" : "upisano u prevoz"); if (stavke.length) crtajCenu(); } });
+    const pisiLok = (dodatak = "") => { if (document.activeElement !== kmPolje) kmPolje.value = co.km ?? "";
+        const stara = co.km != null && !co.kmRucno && (co.kmOd || kljucLokacije(KRAGUJEVAC)) !== kljucPolaska();
         lok.textContent = opisLokacije(k.lokacija) + kmTekst() + (stara ? `. Firma koja seče je promenjena (${nazivPolaska()}): dodirnite „Izračunaj km“.` : "") + (dodatak ? " · " + dodatak : ""); };
     const adr = k.adresa = k.adresa || { grad: "", ulica: "" }; let redPuta = 0;
     const upisiKm = async rb => {                                       // km od firme koja seče do k.lokacija → prevoz
         const mesto = k.lokacija; lok.textContent = "Računam put…";
         try { const km = await kmPutem(polazakPuta(), mesto); if (rb !== redPuta) return; Object.assign(co, { km, kmLok: kljucLokacije(mesto), kmOd: kljucPolaska(), kmOdNaziv: nazivPolaska(), kmRucno: false }); pisiLok("upisano u prevoz"); }
-        catch (e) { if (rb !== redPuta) return; pisiLok(`Put nije izračunat: ${e.message}. Pokušajte ponovo ili upišite km ručno u „Prevoz“.`); }
+        catch (e) { if (rb !== redPuta) return; pisiLok(`Put nije izračunat: ${e.message}. Pokušajte ponovo ili upišite kilometre ručno.`); }
         sacuvaj(); if (lok.isConnected && stavke.length) crtajCenu();
     };
     const poAdresi = async () => {
@@ -1668,7 +1672,7 @@ async function ekranKupac(id) {
         lok.textContent = "Tražim adresu na mapi…";
         try {
             const m = await (await import("./lokacija.js")).nadjiAdresu(adr.grad, adr.ulica); if (rb !== redPuta) return;
-            if (!m) { adr.nema = true; sacuvaj(); pisiLok("Adresa nije nađena na mapi. Proverite kako je napisana ili upišite km ručno u „Prevoz“."); return; }
+            if (!m) { adr.nema = true; sacuvaj(); pisiLok("Adresa nije nađena na mapi. Proverite kako je napisana ili upišite kilometre ručno."); return; }
             delete adr.nema; k.lokacija = { ...m, izvor: "adresa", datum: new Date().toISOString() }; sacuvaj();
         } catch (e) { if (rb === redPuta) pisiLok(`Adresa je sačuvana, ali ${e.message}. Kad bude interneta, dodirnite „Izračunaj km“.`); return; }
         if (co.kmRucno) pisiLok(); else await upisiKm(rb);
@@ -1692,7 +1696,7 @@ async function ekranKupac(id) {
             dugmeLok.disabled = false; pisiLok(); sacuvaj(); if (!co.kmRucno) await upisiKm(rb);
         }, err => naAdresu("Lokacija nije dobijena" + (err.code === 1 ? " (pristup nije dozvoljen)." : ".")), { enableHighAccuracy: true, timeout: 15000 });
     } }, "📍 Uzmi lokaciju");
-    const blokLok = h("div", { class: "blok-lokacije" }, h("div", { class: "dve" }, poljeAdr("Grad", "grad", "npr. Čačak"), poljeAdr("Ulica i broj", "ulica", "npr. Cara Lazara 12")), h("div", { class: "red" }, dugmeLok, dugmeKm), lok);
+    const blokLok = h("div", { class: "blok-lokacije" }, h("div", { class: "dve" }, poljeAdr("Grad", "grad", "npr. Čačak"), poljeAdr("Ulica i broj", "ulica", "npr. Cara Lazara 12")), h("label", { class: "polje jedinica" }, "Kilometara u jednom pravcu (može i ručno)", kmPolje, h("span", {}, "km")), h("div", { class: "red" }, dugmeLok, dugmeKm), lok);
     pisiLok();
     await postaviNosiocaPrevoza(k.id);   // prvi projekat kupca nosi prevoz (izbor A, 21.12.)
     const stavke = await stavkeKupca(k.id), nosilac = stavke.find(x => x.nosiPrevoz) || null;
@@ -1721,7 +1725,7 @@ async function ekranKupac(id) {
         if (uzivo.pomoc) uzivo.pomoc.textContent = `= ${din(pr)} (${String(co.km || 0).replace(".", ",")} km × 2 × ${podesavanja().prevozDinKm || 60} din${Number(co.sprat) ? ` + ${co.sprat} sprat × ${co.spratCena || 0} din` : ""})`; };
     const broj = (naslov, f, attrs = {}) => h("label", { class: "polje" }, naslov, h("input", { type: "number", inputmode: "numeric", min: "0", value: co[f] ?? "", ...attrs,
         oninput: e => { co[f] = e.target.value === "" ? null : Number(e.target.value); if (f === "km") co.kmRucno = e.target.value !== ""; pisiPrevoz(); },
-        onchange: e => { co[f] = e.target.value === "" ? null : Number(e.target.value); if (f === "km") co.kmRucno = e.target.value !== ""; sacuvaj(); if (nosilac) { const nco = nosilac.ceneOpcije = nosilac.ceneOpcije || {}; for (const q of POLJA_PREVOZA) nco[q] = co[q] ?? null; sacuvajProjekat0(nosilac); rezultati = []; } crtajCenu(); } }));
+        onchange: e => { co[f] = e.target.value === "" ? null : Number(e.target.value); if (f === "km") { co.kmRucno = e.target.value !== ""; pisiLok(); } sacuvaj(); if (nosilac) { const nco = nosilac.ceneOpcije = nosilac.ceneOpcije || {}; for (const q of POLJA_PREVOZA) nco[q] = co[q] ?? null; sacuvajProjekat0(nosilac); rezultati = []; } crtajCenu(); } }));
     let rezultati = [];
     const crtajCenu = async () => {
         if (nosilac) { const nco = nosilac.ceneOpcije = nosilac.ceneOpcije || {}; let r0 = false; for (const q of POLJA_PREVOZA) if ((nco[q] ?? null) !== (co[q] ?? null)) { nco[q] = co[q] ?? null; r0 = true; } if (r0) { await sacuvajProjekat0(nosilac); rezultati = []; } }   // km kupca (i iz lokacije) → projekat koji nosi prevoz
@@ -1755,17 +1759,17 @@ async function ekranKupac(id) {
             blokLok),
         karticaIsporuke(k, sacuvaj),
         karticaMerenja(k),
-        karticaBrzo(k),
         h("section", { class: "karta" }, h("h2", {}, "Šta radimo"),
             h("div", { class: "red" },
                 h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviProjekat(k); } }, "＋ Kuhinja"),
                 h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviGarderober(k); } }, "＋ Garderober"),
                 h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviTvSet(k); } }, "＋ TV set"),   // TV set kao poseban projekat (21.12.)
                 h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); novaObloga(k); } }, "＋ Obloga zida"),   // obloga kao posebna stavka (24.12.)
-                h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviJedanKorpus(k); } }, "＋ Jedan korpus"),   // isti ekran kao „Jedan korpus“ iz trake u SketchUp-u (25.12.)
-                h("button", { class: "glavno", onclick: () => dodajDrugo(k) }, "＋ Drugo (iz SketchUp-a)")),
+                h("button", { class: "glavno", onclick: () => dodajDrugo(k) }, "＋ Drugo (iz SketchUp-a)"),
+                dugmeBrzo(k),
+                h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviJedanKorpus(k); } }, "＋ Jedan korpus")),   // isti ekran kao „Jedan korpus“ iz trake u SketchUp-u (25.12.)
             stavke.length ? null : h("p", { class: "opis" }, "Dodajte kuhinju, garderober, jedan korpus po ručno upisanim merama ili nešto drugo iz SketchUp-a (može više puta, npr. dva garderobera i kuhinja).")),
-        h("section", { class: "karta", "data-sekcija": "projekti" }, h("h2", {}, "Projekti" + (stavke.length ? ` (${stavke.length})` : "")),   // svi projekti ovog kupca u svojoj sekciji (traženo 25.12.)
+        h("section", { class: "karta karta-projekti", "data-sekcija": "projekti" }, h("h2", { class: "naslov-zut" }, "Projekti" + (stavke.length ? ` (${stavke.length})` : "")),   // svi projekti ovog kupca u svojoj sekciji (traženo 25.12.)
             stavke.length ? listaEl : h("p", { class: "opis" }, "Ovaj kupac još nema projekata.")),
         cenaEl),
         h("div", { class: "dno-omot" }, h("div", { class: "donji-red" }, h("a", { class: "dugme", href: "#/" }, "‹ Projekti"), h("span"))));
@@ -1773,11 +1777,9 @@ async function ekranKupac(id) {
     if (!co.kmRucno && co.km == null && navigator.onLine !== false) { if (k.lokacija) upisiKm(++redPuta); else if (adr.grad.trim() && adr.ulica.trim() && !adr.nema) poAdresi(); }   // upisano bez interneta: računa se kad se kupac otvori
 }
 // ⚡ brzo krojenje kod kupca (25.12.): samo delovi za sečenje, bez projekta i cene (brzo.js)
-function karticaBrzo(k) {
+function dugmeBrzo(k) {
     const n = ((k.brzo || {}).delovi || []).reduce((a, x) => a + x.kom, 0);
-    return h("section", { class: "karta" }, h("h2", {}, "⚡ Brzo krojenje"),
-        h("p", { class: "opis" }, "Za sečenje ploča bez crtanja nameštaja. Upišete dezen, mere, komade i kant trake, a aplikacija složi delove na table i pokaže korisni višak. Listu šaljete na mašinu (Wintable, Selco SK4, sa nalepnicama) ili je sačuvate kao PDF i Excel."),
-        h("button", { class: "glavno", onclick: async e => { const b = e.currentTarget; b.disabled = true; try { await otvoriBrzoKrojenje(k); } catch (er) { console.error(er); poruka("Nije uspelo: " + er.message); } b.disabled = false; } }, n ? `Otvori listu (${n} kom)` : "Počni krojenje"));
+    return h("button", { class: "glavno", "data-brzo": "", onclick: async e => { const b = e.currentTarget; b.disabled = true; try { await otvoriBrzoKrojenje(k); } catch (er) { console.error(er); poruka("Nije uspelo: " + er.message); } b.disabled = false; } }, "＋ Brzo krojenje" + (n ? ` (${n} kom)` : ""));
 }
 async function otvoriBrzoKrojenje(k) {
     const [{ otvoriBrzo }, baza] = await Promise.all([import("./brzo.js"), dezeni()]), cene = obracunIzPodesavanja().kant;

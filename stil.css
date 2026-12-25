@@ -1414,3 +1414,6 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .brzo-izvoz { width: 100%; display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; margin-bottom: 8px; }
 .brzo-izvoz small { opacity: .85; font-weight: 400; }
 .pdf-izbor { display: flex; flex-wrap: wrap; gap: 8px; }
+/* sekcija Projekti kod kupca: žuti okvir i žuta oznaka umesto naslova – nije dugme (25.12.) */
+.ekran-telo .karta.karta-projekti { border: 3px solid var(--hrast); }
+.karta-projekti h2.naslov-zut { width: max-content; max-width: 100%; margin: 0 0 10px; padding: 7px 16px; border-radius: 8px; background: var(--hrast); color: var(--na-hrastu); cursor: default; }
