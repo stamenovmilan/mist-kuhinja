@@ -244,8 +244,8 @@ function naZidu3(z, w, W, H, t) {
     return h;
 }
 export function crtez3D(M, z, a) {
-    const pl = M.plan(), l = M.lz().filter(w => pl[w]), si = Math.sin(a), co = Math.cos(a), dub = (x, y) => x * si + y * co, P = (x, y, v) => [x * co - y * si, -(v * .88 + dub(x, y) * .47)], kaNama = n => -(n[0] * si + n[1] * co) > .02;
-    const O = osnove3(M, pl, l, (w, n) => kaNama(n || pl[w].n), z), T = O.flatMap(q => q.p.flatMap(t => [P(t[0], t[1], 0), P(t[0], t[1], q.H)])), x0 = Math.min(...T.map(t => t[0])), x1 = Math.max(...T.map(t => t[0])), y0 = Math.min(...T.map(t => t[1])), y1 = Math.max(...T.map(t => t[1])), s = Math.min(316 / Math.max(x1 - x0, 1), 216 / Math.max(y1 - y0, 1)), E = t => [175 + (t[0] - (x0 + x1) / 2) * s, 125 + (t[1] - (y0 + y1) / 2) * s], E3 = (t, v) => E(P(t[0], t[1], v)), na = (p, x, v) => E3([p.O[0] + p.u[0] * x, p.O[1] + p.u[1] * x], v);
+    const pl = M.plan(), l = M.lz().filter(w => pl[w]), si = Math.sin(a), co = Math.cos(a), dub = (x, y) => x * si + y * co, P = (x, y, v) => [x * co - y * si, -(v * .88 + dub(x, y) * .47)], kaNama = n => -(n[0] * si + n[1] * co) > .02, pun = n => -(n[0] * si + n[1] * co) > -.14;   // zid gledan skoro sa ivice ništa ne zaklanja, pa ostaje pune visine (bez rupe do suseda)
+    const O = osnove3(M, pl, l, (w, n) => pun(n || pl[w].n), z), T = O.flatMap(q => q.p.flatMap(t => [P(t[0], t[1], 0), P(t[0], t[1], q.H)])), x0 = Math.min(...T.map(t => t[0])), x1 = Math.max(...T.map(t => t[0])), y0 = Math.min(...T.map(t => t[1])), y1 = Math.max(...T.map(t => t[1])), s = Math.min(316 / Math.max(x1 - x0, 1), 216 / Math.max(y1 - y0, 1)), E = t => [175 + (t[0] - (x0 + x1) / 2) * s, 125 + (t[1] - (y0 + y1) / 2) * s], E3 = (t, v) => E(P(t[0], t[1], v)), na = (p, x, v) => E3([p.O[0] + p.u[0] * x, p.O[1] + p.u[1] * x], v);
     let h = M.prostorije().filter(q => !q.bezPoda).map(q => pg(q.tacke.map(t => E3(t, 0)), POD, { opacity: .55 })).join("");
     const unutra = (Q, x, y) => Q.every((c, i) => { const d = Q[(i + 1) % Q.length]; return (d[0] - c[0]) * (y - c[1]) - (d[1] - c[1]) * (x - c[0]) > -1e-6 * Math.hypot(d[0] - c[0], d[1] - c[1]); });
     // vidljivi delovi strana: gde je uz stranu drugi zid, tu nema ni lica ni linije, pa su zidovi spojeni kao u pogledu odozgo
@@ -269,7 +269,7 @@ export function crtez3D(M, z, a) {
         for (const f of strane[i]) h += crta(E3(f.A, f.h), E3(f.B, f.h));
         h += "</g>"; }
     // zid koji bi zaklonio pogled je snižen, a njegova puna visina je isprekidana
-    for (const w of l) if (!kaNama(pl[w].n) && O.some(q => q.w === w && q.lice)) { const p = pl[w]; h += pg([[0, 0], [p.r.W0, 0], [p.r.W0, p.r.H], [0, p.r.H]].map(t => na(p, t[0], t[1])), "none", { stroke: LIN, "stroke-width": .8, "stroke-dasharray": "4 3", opacity: .45, "pointer-events": "none" }) + `<g opacity=".5" pointer-events="none">${naZidu3(z, w, p.r.W0, p.r.H, (x, v) => na(p, x, v))}</g>`; }
+    for (const w of l) if (!pun(pl[w].n) && O.some(q => q.w === w && q.lice)) { const p = pl[w]; h += pg([[0, 0], [p.r.W0, 0], [p.r.W0, p.r.H], [0, p.r.H]].map(t => na(p, t[0], t[1])), "none", { stroke: LIN, "stroke-width": .8, "stroke-dasharray": "4 3", opacity: .45, "pointer-events": "none" }) + `<g opacity=".5" pointer-events="none">${naZidu3(z, w, p.r.W0, p.r.H, (x, v) => na(p, x, v))}</g>`; }
     const mesta = [];
     for (const q of O.filter(q => q.lice || q.telo)) { const p = pl[q.w], c4 = q.telo ? [0, 1].map(k => q.p.reduce((v, t) => v + t[k], 0) / q.p.length) : null; let c = q.telo && !kaNama(p.n) ? E3(c4, q.h * .5) : na(p, p.r.W0 / 2, q.h * .5); for (let k = 0; k < 12 && mesta.some(m => Math.hypot(m[0] - c[0], m[1] - c[1]) < 19); k++) c = [c[0], c[1] + 6]; mesta.push(c);
         h += `<g data-zid="${q.w}" style="cursor:pointer"><circle cx="${c[0]}" cy="${c[1]}" r="9" fill="${TAMNO}"/>` + tx(c[0], c[1] + 4.5, q.w, { "font-size": 13, fill: ZUTA }) + "</g>"; }

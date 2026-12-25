@@ -11,7 +11,7 @@ export function crtajZidMerenja(p, kljuc, o = {}) {
     const Y = y => H - y, T = (x, y, t, a = {}, u = s) => el("text", { x, y, "font-size": f, "text-anchor": "middle", fill: "#4a4038", ...a }, t, u);
     s.setAttribute("viewBox", `${-L} ${-f} ${W + L + (K ? Math.max(f, K.desno) : f)} ${H + D + f + (K ? K.dole : 0)}`); s.setAttribute("class", "zid-merenja"); s.setAttribute("role", "img"); s.setAttribute("aria-label", `Zid ${kljuc}, ${Math.round(W)} × ${Math.round(H)} mm`);
     el("rect", { x: 0, y: 0, width: W, height: H, fill: "#f6f1e9", stroke: z.potvrdjeno ? "#5a4e42" : "#d08a00", "stroke-width": f / 8, "stroke-dasharray": z.potvrdjeno ? null : `${f / 2} ${f / 3}` });
-    if (z.plocice) { const t = z.plocice; el("polygon", { points: [[t.x1, t.p1_levo], [t.x2, t.p1_desno], [t.x2, t.p2_desno], [t.x1, t.p2_levo]].map(([x, y]) => `${x},${Y(y)}`).join(" "), fill: "#dfe6e8", stroke: "#9fb0b5", "stroke-width": f / 14 }); }
+    if (z.plocice) { const t = z.plocice, pg = el("polygon", { "data-plocice": o.naPlocice ? 1 : null, style: o.naPlocice ? "cursor:pointer" : null, points: [[t.x1, t.p1_levo], [t.x2, t.p1_desno], [t.x2, t.p2_desno], [t.x1, t.p2_levo]].map(([x, y]) => `${x},${Y(y)}`).join(" "), fill: "#dfe6e8", stroke: "#9fb0b5", "stroke-width": f / 14 }); if (o.naPlocice) pg.addEventListener("click", o.naPlocice); }
     for (const e of elementiZida(p, kljuc)) {
         const bira = (o.biraj || []).includes(e.sifra), natpis = (o.izabran || {})[e.sifra], g = el("g", { "data-sifra": e.sifra, style: bira ? "cursor:pointer" : null, opacity: o.biraj && !bira ? 0.35 : null });
         const w = Math.max(e.x2 - e.x1, f / 2), h = Math.max(e.y2 - e.y1, f / 2), a = { fill: natpis ? "#d2a964" : BOJE[e.grupa] || "#a59d92", "fill-opacity": 0.75, stroke: natpis ? "#7a4a00" : e.potvrdjeno ? "#3d352d" : "#d08a00", "stroke-width": natpis ? f / 5 : f / 10, "stroke-dasharray": e.potvrdjeno || natpis ? null : `${f / 3} ${f / 4}` };
@@ -20,7 +20,7 @@ export function crtajZidMerenja(p, kljuc, o = {}) {
         T(e.x1 + w / 2, h > f * 1.6 ? Y(e.y1 + h / 2) + f * 0.35 : Y(e.y2) - f * 0.3, e.oznaka, { "font-weight": 700 }, g);
         if (natpis) T(e.x1 + w / 2, natpis === "voda" ? Y(e.y2) - f * (h > f * 1.6 ? 0.3 : 1.35) : Y(e.y1) + f * 1.05, natpis, { "font-weight": 700, fill: "#7a4a00" }, g);
         el("title", {}, `${e.ime}: ${Math.round(e.x1)}–${Math.round(e.x2)} mm od levog ugla, ${Math.round(e.y1)}–${Math.round(e.y2)} mm od poda${e.potvrdjeno ? "" : " (nije potvrđeno)"}`, g);
-        if (bira) { el("rect", { x: e.x1 - f, y: Y(e.y2) - f, width: w + 2 * f, height: h + 2 * f, fill: "transparent" }, null, g); g.addEventListener("click", ev => o.naIzbor(najblizi(ev, e.sifra))); }
+        if (bira) { el("rect", { x: e.x1 - f, y: Y(e.y2) - f, width: w + 2 * f, height: h + 2 * f, fill: "transparent" }, null, g); g.addEventListener("click", ev => o.naIzbor(najblizi(ev, e.sifra), ev)); }
     }
     for (const d of o.delovi || []) { const w = Math.max(0, d.do - d.od), i = (o.delovi || []).indexOf(d); el("rect", { x: d.od, y: 0, width: w, height: H, fill: d.boja, "fill-opacity": d.nov ? 0.28 : 0.4, stroke: d.boja, "stroke-width": f / (d.nov ? 3 : 6) }); T(d.od + w / 2, f * (1.5 + 1.3 * (d.nov ? 0 : i + 1)), d.nov ? `${Math.round(w)} mm` : d.ime, { "font-weight": 700, fill: "#fff" }); }   // Ceo prostor: šta već stoji i novi deo
     if (K) K.crtaj(el, T);
