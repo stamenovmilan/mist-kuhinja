@@ -526,7 +526,7 @@ function pascal(b, od, tekst, max) { const x = cp1250(tekst).slice(0, max); b[od
 // zatim 3 trake programa (uvek iste, bajt po bajt kao u programu, da ih prepozna) i table po 120 bajtova (mere, debljina, cena, naziv, šifra).
 const TRAKE_PROGRAMA = "AQAEMTIzNAAAAAAAAAAAAAAAAAAAAAAQUFZDIDIyLzA1IFUgQk9KSQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAh6AaL10lhwAAAABIgwAAAAAguODbAQIABDIyMjMAAAAAAAAAAAAAAAAAAAAAD0FCUyAyMi8yIFUgQk9KSQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAISsHFpke4gAAAAAPoIAAAAAAEDp2wEDAAQ0Mi8yAAAAAAAAAAAAAAAAAAAAAA9BQlMgNDIvMiBVIEJPSkkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACJAAAAAC+CAAAAAAAAAAAA";
 // traka → broj trake u programu: 1 = 1234 PVC 22/05 U BOJI, 2 = 2223 ABS 22/2 U BOJI, 3 = 42/2 ABS 42/2 U BOJI
-function trakaPrograma(ime, kantovi = {}) {
+export function trakaPrograma(ime, kantovi = {}) {
     const k = kantovi[ime] || {}, t = String(ime || "");
     if (Number(k.sirina) >= 40 || /(^|[^\d])2\s*\/\s*42(?!\d)|(^|[^\d])42\s*\/\s*2(?!\d)/.test(t)) return 3;
     if (/ABS/i.test(k.vrsta || "") || /ABS|(^|[^\d.,])[12]\s*\/\s*22/i.test(t)) return 2;   // i ABS 1/22 se u Wintable-u računa kao 2/22 (traženo 23.12.)

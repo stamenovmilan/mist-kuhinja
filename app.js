@@ -42,7 +42,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.29.2";
+const VERZIJA = "2.30.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -1796,6 +1796,7 @@ async function otvoriBrzoKrojenje(k, B) {
     otvoriBrzo(k, B, { h, poruka, otvoriList, otvoriPodList, biracDezena, svi: baza.dezeni, trakeDezena: d => trakeDezena(d, cene), skicaPloce, imaPravac: imaPravacD, imeDezena: imeDezenaKroja, noviId,
         redovi: l => saDodatim([], { dodatePloce: l }, nazivDezena), table: (l, m) => tableIzKrojne(l, [], m), vanTable: deloviVanTable, karticaVan: karticaVanTable, jeOkret: fn => fn === okreniDeoP,
         sacuvaj: x => { const ostale = brzoListe(x), ima = ostale.some(q => q.id === B.id); x.brzoListe = !B.delovi.length ? ostale.filter(q => q.id !== B.id) : ima ? ostale : [...ostale, B]; return projekti.sacuvaj(x); }, pdf: () => import("./izvestaj.js"), svgSlika: svgUSliku2, logo: ucitajLogo, sacuvajBlob, ime: (nast, dok) => imeFajla(k, nast, dok), osvezi: prikazi,
+        kupac: k.naziv || k.ime || "",
         wintable: (lista, mere) => izveziZaMasinu({ ...k, kupacNaziv: null }, { lista, poEl: lista, kantovi: {}, krojnaTable: mere, format: "wintable", dokument: `${B.naziv || "Brzo krojenje"} (Wintable)` }) });
 }
 async function stampaZbirne(k, stavke, rezultati, prevoz, saPrikazom = false) {   // saPrikazom: i 3D slika, dezeni i cena po stavkama za svaki projekat (traženo 24.12.)

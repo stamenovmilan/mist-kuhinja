@@ -33,6 +33,18 @@ export function otvoriBrzo(k, B, o) {   // B: lista iz k.brzoListe; nova ulazi u
     const stanje = () => { const lista = o.redovi(B.delovi).map((r, i) => ({ ...r, broj: i + 1, oznaka: String(i + 1) })), po = new Map(lista.map(r => [r.dodata, r])); return { lista, red: id => po.get(id), table: o.table(lista, B.mere) }; };
     const trakeZa = dz => dz ? o.trakeDezena(dz).map(t => t.ime) : [];
 
+    // Selco SK4: jedan .xml po dezenu; rasporedi bez potvrđenog primera se ne prave (selco.js)
+    async function izveziSelco(lista, table) {
+        const S = await import("./selco.js"), { trakaPrograma, tekstNalepnice } = await import("./model3d.js"), kako = h("div"), ispis = h("div"); let oduzmi = null;
+        const crtajS = () => {
+            kako.replaceChildren(...[[false, "Već bez trake", "seče se tačno ova mera"], [true, "Gotove, sa trakom", "debljina trake se oduzima pre sečenja"]].map(([v, n, d]) => h("button", { class: "brzo-izvoz" + (oduzmi === v ? " glavno" : ""), "aria-pressed": String(oduzmi === v), "data-selco-mere": String(v), onclick: () => { oduzmi = v; crtajS(); } }, h("b", {}, (oduzmi === v ? "✓ " : "") + n), h("small", {}, d))));
+            ispis.replaceChildren(...(oduzmi == null ? [] : table.map(t => { const p = S.selcoProgram(t, lista.filter(r => r.materijal === t.materijal), { oduzmi, broj: trakaPrograma, firma: "MiSt Enterijer", projekat: `${o.kupac || ""} ${imeB()}`.trim(), tekst: r => tekstNalepnice(r.kant, {}, `${r.oznaka} ${r.naziv}`).tekst });
+                return h("section", { class: "karta", "data-selco-dezen": t.materijal }, h("h3", {}, t.materijal), ...(p.razlog ? [h("p", { class: "opis upozorenje" }, `⛔ Još ne može: ${p.razlog}. Za to čekam primer sa mašine; do tada koristite Wintable.`)]
+                    : [h("p", { class: "opis" }, `Prvo pojas od ${String(p.pojas).replace(".", ",")} mm, pa iz njega: ${p.delovi.map(q => `${q.kom} × ${String(q.b).replace(".", ",")}`).join(", ")} mm. Rez 5 mm, krajcovanje 10 mm.`), h("button", { class: "glavno", onclick: () => { o.sacuvajBlob(new Blob([p.xml], { type: "application/xml" }), o.ime("xml", `${imeB()} - ${S.cistASCII(t.materijal).replace(/[^\w .,()-]+/g, " ")}`)); poruka("🪚 Program za Selco SK4 je sačuvan. Prvo sečenje na probnoj ploči."); } }, "⬇ Sačuvaj .xml")])); })));
+        };
+        crtajS(); o.otvoriPodList("🪚 Selco SK4", h("div", { class: "brzo-telo" }, h("p", { class: "opis upozorenje" }, "⚠ Probna verzija, još nije isprobana na mašini. Pre pokretanja uporedite raspored i mere na ekranu mašine, a prvo sečenje uradite na otpadnoj ploči."), h("h3", {}, "Mere koje ste upisali su:"), kako, ispis));
+    }
+
     const izaberiDezen = () => { const l = o.otvoriPodList("Dezen ploče", o.biracDezena({ svi: o.svi, tipovi: ["U", "M", "H"], izabran: x.dz, predlog: [...new Map(B.delovi.map(q => [q.dz.s + "|" + q.dz.n, q.dz])).values()], naslovPredloga: "Već u listi",
         naIzbor: d => { procitaj(); const pre = x.dz, nove = trakeZa(d), prebaci = t => { const n = pre && String(t).startsWith(pre.s + " ") ? d.s + String(t).slice(pre.s.length) : t; return nove.includes(n) ? n : null; };
             for (const s of IVICE) if (x.kant[s]) { const n = prebaci(x.kant[s]); if (n) x.kant[s] = n; else delete x.kant[s]; }
@@ -77,7 +89,7 @@ export function otvoriBrzo(k, B, o) {   // B: lista iz k.brzoListe; nova ulazi u
         // padajući meniji (25.12.): nov program ili uređaj je nov red u spisku; bez „f“ = još nije spreman
         const PROGRAMI = [{ ime: "Wintable (.TAB)", opis: "krojna lista za uvoz u Wintable, sa nalepnicama: traka, dezen i broj dela. Wintable sam ponovo složi delove na table, pa raspored može malo da se razlikuje od crteža ovde.", f: () => o.wintable(lista, B.mere),
             dodatak: pola.length ? h("p", { class: "opis upozorenje" }, `⚠ Wintable prima samo cele milimetre, pa će se zaokružiti: ${pola.map(r => `deo ${r.broj} (${mm(r.duzina)} × ${mm(r.sirina)} → ${Math.round(mmB(r.duzina))} × ${Math.round(mmB(r.sirina))})`).join(", ")}.`) : null }];
-        const FORMATIZERI = [{ ime: "Selco SK4", opis: "uskoro: gotov program za sečenje, bez Wintable-a", ceka: "Selco SK4 još nije spreman: čeka se primer programa za sečenje sa mašine. Do tada koristite Wintable." }];
+        const FORMATIZERI = [{ ime: "Selco SK4 (.xml)", opis: "gotov program za sečenje, poseban fajl za svaki dezen. Za sada samo kad svi delovi jednog dezena imaju istu dužinu i staju u jedan pojas na tabli.", f: () => izveziSelco(lista, table) }];
         const meni = (kljuc, naslov, stavke) => { const d = h("details", { class: "brzo-meni", "data-meni": kljuc, open: otvoreni.has(kljuc) }, h("summary", {}, h("b", {}, naslov), h("small", {}, stavke.map(q => q.ime + (q.f ? "" : " (uskoro)")).join(", "))),
             ...stavke.flatMap(q => bez(q.f ? dok("🪚", q.ime, q.opis, q.f, "glavno") : h("button", { class: "brzo-izvoz brzo-uskoro", onclick: () => poruka(q.ceka) }, h("b", {}, "🪚 " + q.ime), h("small", {}, q.opis)), q.dodatak)));
             d.addEventListener("toggle", () => { if (d.open) otvoreni.add(kljuc); else otvoreni.delete(kljuc); }); return d; };
