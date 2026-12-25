@@ -1472,3 +1472,13 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .merac-3d:active { cursor: grabbing; } .merac-3d svg { pointer-events: auto; }
 .merenje-kupca { display: flex; flex-direction: column; gap: 12px; min-width: 0; } .merenje-kupca > .karta { margin: 0; }
 .izmereno { display: block; width: 100%; padding: 6px; background: #0b1c44; border: 1px solid var(--ivica); border-radius: 14px; } .slika-merenja, .slika-merenja svg { display: block; width: 100%; } .slika-merenja svg { max-height: 260px; pointer-events: none; }
+/* zidovi: ceo ekran je crtež, uputstvo i dugmad su ispod */
+.merac .list-telo.ceo-plan > .merac-slika { max-width: 1100px; } .ceo-plan > .merac-slika > .merac-crtez { max-height: 56vh; } .ceo-plan .merac-glava h2 { text-align: center; } .merac-cipovi.sredina { justify-content: center; }
+.merac-ugao { display: flex; justify-content: center; align-items: center; gap: 12px; } .merac .list-telo > .merac-ugao { width: 100%; } .merac-ugao label { display: flex; align-items: center; gap: 6px; border: 2px solid var(--hrast); border-radius: 16px; padding: 4px 14px; background: var(--polje); font-weight: 700; } .merac-ugao input { width: 74px; border: 0; background: none; font-size: 1.5rem; font-weight: 700; text-align: center; } .strelica-ugla { min-width: 60px; min-height: 54px; font-size: 1.6rem; touch-action: none; }
+.red.dva { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .red.dva > button { min-height: 54px; } @media (hover: hover) { .zrak-zida:hover { filter: brightness(1.2); } }
+.merac-meni { position: fixed; z-index: 60; display: flex; flex-direction: column; gap: 6px; min-width: 220px; max-width: 320px; padding: 10px; background: var(--karta2); border: 2px solid #FFC629; border-radius: 14px; box-shadow: 0 10px 30px #0008; } .merac-meni p { margin: 0; font-size: .9rem; } .merac-meni button { justify-content: flex-start; text-align: left; }
+.merac-slika { -webkit-touch-callout: none; }
+/* pregled merenja: levo prostor, desno izabrani zid */
+.pregled-merenja { display: grid; gap: 14px; } .pm-levo, .pm-desno { display: flex; flex-direction: column; gap: 10px; min-width: 0; } .prostor-slika { background: #0b1c44; border: 1px solid var(--ivica); border-radius: 14px; padding: 4px; } .prostor-slika svg { max-height: 52vh; } .prostor-slika .izabran-zid circle { fill: #FFC629; } .prostor-slika .izabran-zid circle + text { fill: #17202E; }
+@media (min-width: 900px) { .list.sirok-pregled { width: min(1240px, 96vw); max-width: none; } .pregled-merenja { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+.merac .list-telo > .merac-meni { width: auto; max-width: 320px; margin: 0; } .merac .list-telo.ceo-plan > .merac-slika > .merac-crtez { max-height: 46vh; }

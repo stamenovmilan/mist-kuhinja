@@ -1,5 +1,6 @@
 // Crtež zida iz MIST Merenja (pogled spreda, mere u mm). Isprekidano žuto = nije potvrđeno.
 import { elementiZida } from "./merenje.js";
+import { teloZida } from "./merac-crtez.js";
 const NS = "http://www.w3.org/2000/svg";
 const BOJE = { otvor: "#8fb7cf", struja: "#e0b040", voda_gas: "#4fa3b5", prepreka: "#a59d92" };
 // o: { biraj: [šifre koje mogu da se dodirnu], izabran: { šifra: "natpis" }, naIzbor(sifra) }
@@ -39,6 +40,7 @@ export function crtajPlanProstora(p, o) {
     const sve = o.zidovi.flatMap(k => [T(k, 0, 0), T(k, W(k), 0), T(k, 0, 300), T(k, W(k), 300)]), xs = sve.map(q => q[0]), ys = sve.map(q => q[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), B = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0, 1500), f = B / 22, m = f * 2.6;
     s.setAttribute("viewBox", `${x0 - m} ${y0 - m} ${Math.max(...xs) - x0 + 2 * m} ${Math.max(...ys) - y0 + 2 * m}`); s.setAttribute("role", "group"); s.setAttribute("aria-label", "Tlocrt prostora");
     const deo = (k, a, b, d, boja, nov) => el("polygon", { points: tacke([T(k, a, 0), T(k, b, 0), T(k, b, d), T(k, a, d)]), fill: boja, "fill-opacity": nov ? 0.45 : 0.75, stroke: boja, "stroke-width": f / 8, "stroke-dasharray": nov ? `${f / 2} ${f / 3}` : null });
+    for (const k of Object.keys(p.zidovi)) { const n = p.zidovi[k].spojen_sa; if (!n || !p.zidovi[n]) continue; const g = w => { const z = p.zidovi[w]; return { O: z.pocetak, u: z.pravac, n: z.normala, r: { W0: z.sirina_goli_zid, H: z.visina } }; }, t = teloZida({ [k]: g(k), [n]: g(n) }, k, n); if (t) el("polygon", { points: tacke(t.T.map(([x, y]) => [x, -y])), fill: "#e9eefb" }); }   // spojeni zidovi: pun zid
     for (const q of o.zauzeto) deo(q.zid, q.od, q.do, q.dub, q.boja);
     for (const [k, [a, b]] of Object.entries(o.izabrani)) deo(k, a, b, 600, "#ffc629", true);
     for (const k of o.zidovi) {
