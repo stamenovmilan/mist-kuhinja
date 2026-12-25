@@ -12,7 +12,20 @@ export async function imaPages() { try { return (await fetch(`https://${vlasnik(
 // kratak link bez GitHub-a (traženo 24.12.): ceo model je u adresi, a javni servis za skraćivanje čuva samo tu adresu (oblik i dezeni, bez cena i podataka kupca). Bez ključa; ako jedan servis ne radi, ide sledeći.
 export const adresaSaKodom = kod => `${APLIKACIJA}3d/#k=${kod}`;
 export const SKRACIVACI = [["is.gd", u => ["https://is.gd/create.php", { format: "simple", url: u }]], ["v.gd", u => ["https://v.gd/create.php", { format: "simple", url: u }]], ["da.gd", u => ["https://da.gd/s", { url: u }]]];
+// spoo.me (korisnik 25.12., stari servisi odbijaju dugačke adrese): bez ključa, prima do 8192 znaka, slanje u telu zahteva pa dužina ne smeta
+export const NAJDUZA_ADRESA = 8192;
+async function prekoSpoo(dug) {
+    if (dug.length > NAJDUZA_ADRESA) return null;
+    for (const alias of ["mist-" + noviId3d(), undefined]) try {               // lep naziv: spoo.me/mist-…; ako ga ne prihvati, naziv bira servis
+        const r = await fetch("https://spoo.me/api/v1/shorten", { method: "POST", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ long_url: dug, alias }), ...(typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(15000) } : {}) });
+        const j = await r.json().catch(() => ({})), t = String(j.short_url || "");
+        if (r.ok && /^https?:\/\/spoo\.me\/[\w-]+$/.test(t)) return t.replace(/^http:/, "https:");
+        console.warn("skraćivanje spoo.me", r.status, JSON.stringify(j).slice(0, 160)); if (r.status === 429) break;
+    } catch (e) { console.warn("skraćivanje spoo.me", e); break; }
+    return null;
+}
 export async function skrati(dug) {
+    const s = await prekoSpoo(dug); if (s) return s;
     for (const [ime, zahtev] of SKRACIVACI) try {
         const [adresa, polja] = zahtev(dug), r = await fetch(`${adresa}?${new URLSearchParams(polja)}`, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", ...(typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(12000) } : {}) }), t = (await r.text()).trim();
         if (r.ok && t.length < 60 && new RegExp(`^https?://${ime.replace(".", "\\.")}/[\\w-]+$`).test(t)) return t.replace(/^http:/, "https:");

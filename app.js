@@ -46,7 +46,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.53.0";
+const VERZIJA = "2.54.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -3826,11 +3826,16 @@ async function otvoriLinkInvestitora(p, stavke = null) {   // stavke: p je kupac
     // kratak link bez GitHub-a: ne treba ključ; važi 30 dana i ne može ranije da se ugasi
     const bezGithuba = async () => {
         telo.replaceChildren(h("p", { class: "opis" }, "Pravim kratak link…"));
-        const link = await L.skrati(L.adresaSaKodom(kod));
+        let zaLink = kod, bezSlika = false;
+        if (L.adresaSaKodom(kod).length > L.NAJDUZA_ADRESA) try {              // prevelik crtež: isti prikaz bez slika na zidovima, ostaje boja zida
+            const l = []; for (const m of modeli) { const bz = m.r.opcije && m.r.opcije.bojeZidova; l.push(await spakuj(m.r.iz, { ...m.r.opcije, bojeZidova: bz && Object.fromEntries(Object.entries(bz).map(([k, b]) => [k, b && { ...b, slika: undefined }])) }, m.ime || m.n)); }
+            if (l.join(".").length < kod.length) { zaLink = l.join("."); bezSlika = true; }
+        } catch (e) { console.warn(e); }
+        const link = await L.skrati(L.adresaSaKodom(zaLink));
         if (!link) { telo.replaceChildren(h("section", { class: "karta" }, h("p", { class: "opis upozorenje" }, navigator.onLine === false ? "⚠ Nema interneta, pa kratak link ne može da se napravi." : "⚠ Servis za kratke linkove sada ne odgovara ili je crtež prevelik za njega."),
             h("div", { class: "red", style: "flex-wrap:wrap;gap:8px" }, h("button", { class: "glavno", onclick: bezGithuba }, "↻ Pokušaj ponovo"), h("button", { onclick: dugacak }, "Napravi dugačak link")))); return; }
         const vaziDo = (await import("./investitor.js")).rokLinka().toLocaleDateString("sr-RS"), polje = h("input", { type: "text", readonly: true, class: "inv-link", "aria-label": "Link za investitora", value: link });
-        telo.replaceChildren(h("section", { class: "karta" }, h("p", { class: "opis" }, "✓ Link je napravljen. Pogledajte ga, pa pošaljite."), polje, dugmadLinka(link, `Pogledajte vaš nameštaj u 3D (link važi do ${vaziDo}). Okrećite ga prstom i dodirnite vrata da ih otvorite:\n${link}`, polje),
+        telo.replaceChildren(h("section", { class: "karta" }, h("p", { class: "opis" }, "✓ Link je napravljen. Pogledajte ga, pa pošaljite."), bezSlika ? h("p", { class: "sitno" }, "Crtež je velik, pa u ovom linku nema slika na zidovima. Nameštaj je ceo.") : null, polje, dugmadLinka(link, `Pogledajte vaš nameštaj u 3D (link važi do ${vaziDo}). Okrećite ga prstom i dodirnite vrata da ih otvorite:\n${link}`, polje),
             stavke && modeli.length > 1 || bez.length ? h("p", { class: "opis" }, `U linku: ${modeli.map(m => m.ime || m.n).join(", ")}.` + (bez.length ? ` Nije u linku (nema crtež): ${bez.join(", ")}.` : "")) : null,
             h("p", { class: "opis" }, `Važi 30 dana, do ${vaziDo.replace(/\.$/, "")}. Posle izmene projekta napravite nov link: stari i dalje pokazuje staro stanje.`),
             h("p", { class: "opis" }, "🔒 Na linku nema cena, imena kupca ni telefona. Ko ima link može da vidi 3D prikaz.")));
