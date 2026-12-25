@@ -58,7 +58,8 @@ module MiSt
             g = m.entities.add_group
           end
           # prazna grupa bi nestala, zato se u nju odmah crta
-          c["tela"].each { |t| nije << t["ime"].to_s unless telo(m, g.entities, t) }
+          cel = c["celina"].to_a.select { |t| telo(m, g.entities, t) }   # svi zidovi kao jedno telo, bez linija na spojevima (2.5.0)
+          c["tela"].each { |t| nije << t["ime"].to_s unless (t["sloj"] == "Zidovi" && !cel.empty?) || telo(m, g.entities, t) }
           c["tekst"].to_a.each { |t| oznaka(m, g.entities, t) }
           c["kote"].to_a.each { |k| kota(m, g.entities, k) }
           raise "Prostor nije mogao da se nacrta." if g.deleted? || g.entities.length.zero?
@@ -87,7 +88,9 @@ module MiSt
         g.name = t["ime"].to_s
         g.layer = sloj(m, t["sloj"])
         g.set_attribute(RECNIK, "sifra", t["sifra"].to_s)
-        if t["delovi"]
+        if t["lica"]
+          return false unless telo_iz_lica(m, g, t)
+        elsif t["delovi"]
           t["delovi"].each { |d| ploca(m, g.entities.add_group, d) }   # svaki deo u svojoj grupi, da se ivice ne spajaju
           g.entities.grep(Sketchup::Group).each { |x| x.erase! if x.entities.length.zero? }
         else
@@ -100,6 +103,22 @@ module MiSt
         puts "MiSt merenje, #{t['ime']}: #{e.message}"
         g.erase! if g && g.valid?
         false
+      end
+
+      # zatvoreno telo iz gotovih lica (sa otvorima); lica se spajaju po ivicama
+      def telo_iz_lica(m, g, t)
+        e = g.entities
+        t["lica"].each do |l|
+          f = e.add_face(tacke(l["pts"]))
+          raise "lice nije napravljeno" unless f
+          l["rupe"].to_a.each do |r|
+            rupa = e.add_face(tacke(r))
+            rupa.erase! if rupa && rupa != f
+          end
+          f.reverse! if f.valid? && (f.normal % Geom::Vector3d.new(*l["nor"].map(&:to_f))) < 0
+        end
+        g.material = boja(m, t)
+        true
       end
 
       # ravna površina sa rupama, izvučena za vektor
