@@ -37,15 +37,15 @@ export function crtajZidMerenja(p, kljuc, o = {}) {
 // Sve unete mere kao tanke, svetle linije (korisnik 25.12.): vodoravno od bližeg ugla ispod zida, uspravno od poda do elementa, pločice desno pored zida
 function koteZida(p, kljuc, f) {
     const z = p.zidovi[kljuc], W = z.sirina_goli_zid, H = z.visina, t = z.plocice, R = f * 0.95, vod = [], usp = [], n = v => String(Math.round(v)), Y = y => H - y;
-    const stavke = elementiZida(p, kljuc).map(e => ({ x1: Math.max(0, e.x1), x2: Math.min(W, e.x2), y1: Math.max(0, e.y1), y2: Math.min(H, e.y2), kos: e.tip === "kosina" }));
+    const stavke = elementiZida(p, kljuc).map(e => ({ x1: Math.max(0, e.x1), x2: Math.min(W, e.x2), y1: Math.max(0, e.y1), y2: Math.min(H, e.y2), kos: e.tip === "kosina", desno: e.mereno_od === "desni", gore: e.od_plafona }));
     if (t && (t.x1 > 1 || t.x2 < W - 1)) stavke.push({ x1: t.x1, x2: t.x2, y1: 0, y2: H, ploc: true });
     for (const e of stavke) {
-        const w = e.x2 - e.x1, h = e.y2 - e.y1, tacka = w <= 200 && h <= 200, levo = (e.x1 + e.x2) / 2 <= W / 2, cx = (e.x1 + e.x2) / 2, cy = (e.y1 + e.y2) / 2;
+        const w = e.x2 - e.x1, h = e.y2 - e.y1, tacka = w <= 200 && h <= 200, levo = !e.desno && (e.x1 + e.x2) / 2 <= W / 2, cx = (e.x1 + e.x2) / 2, cy = (e.y1 + e.y2) / 2;
         // sitno (utičnica, voda) do sredine, veliko (prozor, vrata, stub) do ivice i svoja širina
         const seg = (tacka ? (levo ? [[0, cx]] : [[cx, W]]) : levo ? [[0, e.x1], [e.x1, e.x2]] : [[e.x1, e.x2], [e.x2, W]]).filter(q => q[1] - q[0] > 1);
         if (seg.length) vod.push({ seg, od: seg[0][0], do: seg[seg.length - 1][1], s: tacka ? [cx] : seg.flat().filter(x => x > 1 && x < W - 1), y: tacka ? cy : e.y1 });
         if (e.ploc || e.kos) continue;
-        if (tacka) usp.push({ x: cx, seg: [[0, cy]] }); else { const s = [[0, e.y1], [e.y1, e.y2]].filter(q => q[1] - q[0] > 1 && q[1] - q[0] < H - 1); if (s.length) usp.push({ x: levo ? e.x2 - f * 0.45 : e.x1 + f * 0.45, seg: s, veliko: true }); }
+        if (tacka) usp.push({ x: cx, seg: [e.gore ? [cy, H] : [0, cy]] }); else { const s = (e.gore ? [[e.y1, e.y2], [e.y2, H]] : [[0, e.y1], [e.y1, e.y2]]).filter(q => q[1] - q[0] > 1 && q[1] - q[0] < H - 1); if (s.length) usp.push({ x: levo ? e.x2 - f * 0.45 : e.x1 + f * 0.45, seg: s, veliko: true }); }
     }
     // redovi ispod zida: kraće bliže zidu, od levog i desnog ugla u isti red kad se ne sudaraju
     const redovi = []; for (const q of vod.sort((a, b) => a.do - a.od - b.do + b.od)) { let i = redovi.findIndex(r => r.every(s => q.od >= s.do + f || q.do <= s.od - f)); if (i < 0) i = redovi.push([]) - 1; redovi[i].push(q); q.red = i; }
@@ -61,7 +61,7 @@ function koteZida(p, kljuc, f) {
             zauz.push({ x, y, sir }); const X = x - v * 0.25; pisi(X, Y(y), s, "#c9d6f2", { transform: `rotate(-90 ${X} ${Y(y)})` }); };
         for (const q of usp) for (const [a, b] of q.seg) { L(q.x, Y(a), q.x, Y(b)); c(q.x, Y(a)); c(q.x, Y(b)); broj(q.x, a, b); }
         if (t) for (const [x, p1, p2, st] of [[W + f * 0.9, t.p1_desno, t.p2_desno, 1], ...(razl ? [[f * 0.9, t.p1_levo, t.p2_levo, 0]] : [])]) { const boja = st ? "#c9d6f2" : "#c9d6f2", kr = st ? W : 0;
-            const s = [[0, p1], [p1, p2]].filter(q => q[1] - q[0] > 1); for (const y of [p1, p2]) L(kr, Y(y), x + f * 0.25, Y(y), { "stroke-opacity": 0.6 }); for (const [a, b] of s) { L(x, Y(a), x, Y(b)); c(x, Y(a)); c(x, Y(b)); const X = x + v * 0.95, m = Y((a + b) / 2); pisi(X, m, n(b - a), boja, { transform: `rotate(-90 ${X} ${m})` }); } }
+            const s = [[0, p1], [p1, p2], [p2, H]].filter(q => q[1] - q[0] > 1); for (const y of [p1, p2]) L(kr, Y(y), x + f * 0.25, Y(y), { "stroke-opacity": 0.6 }); for (const [a, b] of s) { L(x, Y(a), x, Y(b)); c(x, Y(a)); c(x, Y(b)); const X = x + v * 0.95, m = Y((a + b) / 2); pisi(X, m, n(b - a), boja, { transform: `rotate(-90 ${X} ${m})` }); } }
     } };
 }
 // Tlocrt izmerenog prostora: zid se bira dodirom, nameštaj je pravougaonik svoje dubine. o: { zidovi, izabrani: { A: [od, do] }, zauzeto: [{ zid, od, do, dub, boja, ime }], naZid(k) }

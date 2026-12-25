@@ -70,6 +70,12 @@ function uspravno(x, y1, y2, t1, t2, uz) {
     return s + strelica(x + 88 * st, kratko ? y1 + 38 : y1 - 34, t1, x + 9 * st, y1 - (uz ? 8 : 1)) + strelica(x + 86 * st2, kratko ? y2 - 36 : y2 + 40, t2, x + 8 * st2, y2 + (kratko ? -1 : 3));
 }
 
+// mera od plafona nadole
+function nadole(x, y1, y2, t1, t2) {
+    const kratko = y2 - y1 < 70, st = x > 150 ? -1 : 1, st2 = Math.abs(x - 175) < 60 ? -st : st;
+    return mera(x, y1, x, y2) + strelica(x + 88 * st, kratko ? 14 : y1 + 34, t1, x + 9 * st, y1 + 1) + strelica(x + 86 * st2, kratko ? y2 + 38 : y2 - 40, t2, x + 8 * st2, y2 + (kratko ? 1 : -3));
+}
+
 // ---------- pogled odozgo ----------
 const odozgo = s => s + tx(175, 243, "pogled odozgo", { fill: "#B9CCF2", "font-weight": 500 });
 const debeo = d => `<path d="${d}" fill="none" stroke="${LIN}" stroke-width="10" stroke-linejoin="miter"/>`;
@@ -120,6 +126,7 @@ export function crtezMere(M, x) {
     if (z === "viri" || z === "dub") return slika(dubina(e.tip, t.vrsta === "otvor" ? (t.nisa ? "nisa" : e.tip === "prozor" ? "prozor" : "otvor") : null, "1. od zida", t.vrsta === "otvor" ? (t.nisa ? "2. do dna niše" : t.prazan ? "2. druga strana zida" : "2. do rama") : e.tip === "zidic" ? "2. kraj zidića" : "2. prednja strana", M.nazEl(e).split(" ")[0]), x.d.ime);
     if (z === "pre") return slika(osn + strelica(cx < 175 ? 270 : 80, 210, "prečnik cevi", cx, cy + 8), x.d.ime);
     if (z === "L" || z === "R" || z === "X") { const xc = a.X(z === "L" ? b.x1 : z === "R" ? b.x2 : b.cx), y = t.vrsta === "kosina" ? G0 + 60 : u(cy, G0 + 14, P0 - 8); return slika(osn + vodoravno(x0, xc, y, zid, z === "L" ? "2. do leve ivice" : z === "R" ? "2. do desne ivice" : "2. do sredine", false, ds), x.d.ime); }
+    if (e.gore && /^(D|G|Y|H1|H2)$/.test(z)) { const jed = z === "D" && M.jedna(e), kos = z[0] === "H"; return slika(osn + nadole(kos ? u(a.X(z === "H1" ? b.x1 : b.x2), L0 + 8, D0 - 8) : z === "G" ? u(a.X(b.x1) - 6, L0 + 6, D0 - 6) : cx, G0, a.Y(kos ? M.val(x) - S.pod : z === "D" && !jed ? b.y1 : z === "Y" ? b.cy : b.y2), "1. od plafona", kos ? "2. do kosine" : z === "Y" ? "2. do sredine" : z === "G" || jed ? "2. do gornje ivice" : "2. do donje ivice"), x.d.ime); }
     if (z === "H1" || z === "H2") return slika(osn + uspravno(u(a.X(z === "H1" ? b.x1 : b.x2), L0 + 8, D0 - 8), P0, a.Y(M.val(x)), "1. od poda", "2. do kosine", false), x.d.ime);
     return slika(osn + uspravno(z === "D" ? cx : u(a.X(b.x1) - 6, L0 + 6, D0 - 6), P0, a.Y(z === "D" ? b.y1 : z === "G" ? b.y2 : b.cy), "1. od poda", z === "D" ? "2. do donje ivice" : z === "G" ? "2. do gornje ivice" : "2. do sredine", false), x.d.ime);
 }
@@ -341,4 +348,11 @@ export function zumSlike(d) {
     for (const v of ["touchend", "touchcancel"]) d.addEventListener(v, e => { if (!e.touches.length) setTimeout(() => { dva = null; }, 0); });
     for (const v of ["pointermove", "pointerup"]) d.addEventListener(v, e => { if (dva) e.stopImmediatePropagation(); });      // dva prsta ne okreću i ne biraju zid
     osvezi(); return { osvezi, vrati: () => { k = 1; cx = cy = .5; osvezi(); } };
+}
+// zid sa pločicama i tri visine: od poda do pločica, visina pločica, od pločica do plafona
+export function visinePlocica(d, t, H) {
+    const G = 12, P = 168, Y = v => P - (P - G) * v / H, br = v => String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, "."); let s = pr(20, G, 130, P - G, ZID, { stroke: LIN, "stroke-width": 1.8 }) + pr(20, Y(t), 130, Y(d) - Y(t), PLOC, { opacity: .8 }) + ln(8, P, 170, P, POD, 5);
+    const red = [[t, H, "do plafona"], [d, t, "pločice"], [0, d, "od poda do pločica"]].filter(q => q[1] - q[0] > .5), y = red.map(([a, b]) => (Y(a) + Y(b)) / 2); for (let i = 1; i < y.length; i++) y[i] = Math.max(y[i], y[i - 1] + 19); for (let i = y.length - 1, m = 168; i >= 0; i--, m -= 19) y[i] = Math.min(y[i], m);
+    red.forEach(([a, b, ime], i) => { s += ln(166, Y(a), 166, Y(b), ZUTA, 2) + ln(161, Y(a), 171, Y(a), ZUTA, 2) + ln(161, Y(b), 171, Y(b), ZUTA, 2) + ln(170, (Y(a) + Y(b)) / 2, 180, y[i], ZUTA, 1) + `<text x="185" y="${y[i] + 5}" fill="#fff" font-size="15"><tspan font-weight="800">${br(b - a)}</tspan><tspan font-size="12" fill="#B9CCF2"> ${ime}</tspan></text>`; });
+    return `<svg viewBox="0 0 350 180" role="img" aria-label="Pločice: ${red.map(([a, b, i]) => `${i} ${br(b - a)} mm`).join(", ")}">${pr(0, 0, 350, 180, "#0B1C45", { rx: 14 })}${s}</svg>`;
 }
