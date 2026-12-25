@@ -88,6 +88,28 @@ function dubina(tip, uZid, t1, t2, ime) {                              // koliko
 const debljina = (t, a, b) => pr(135, 30, 80, 180, ZID, { stroke: LIN, "stroke-width": 1.8 }) + (b ? pr(215, 30, 26, 180, PLOC, { stroke: ZUTA, "stroke-width": 2 }) + ln(110, 120, 211, 120, CRV, 0) + mera(215, 120, 241, 120) + strelica(108, 62, a, 214, 112) + strelica(286, 176, b, 243, 127) : mera(135, 120, 215, 120) + strelica(70, 62, a, 134, 112) + strelica(284, 176, t, 217, 127));
 
 // ---------- koji crtež ide uz koju meru ----------
+// mere zida i pločica oko crteža, da se pri unosu vidi gde šta treba da bude (korisnik 25.12.)
+function mereZida(a) {
+    const r = a.r, H = r.H, br = v => String(Math.round(v)), o = { "font-size": 9, fill: "#DCE7FF", "font-weight": 600 }, crt = (x, y) => ln(x - 2.5, y + 2.5, x + 2.5, y - 2.5, LIN, 1.2), ok = v => v > 0 && isFinite(v);
+    let h = ln(L0, G0 - 7, D0, G0 - 7, LIN, .9) + crt(L0, G0 - 7) + crt(D0, G0 - 7) + tx(175, G0 - 11, "zid " + br(r.W0), o);
+    const st = (x, y1, y2, t, sx) => ln(x, y1, x, y2, LIN, .9) + crt(x, y1) + crt(x, y2) + tx(x + sx, (y1 + y2) / 2 + 3, t, o);
+    h += st(L0 - 7, G0, P0, br(H), -14);
+    if (r.t && ok(r.P2L - r.P1L)) { const p1 = u(a.Y(r.P1L), G0, P0), p2 = u(a.Y(r.P2L), G0, P0); if (P0 - p1 > 1) h += st(D0 + 7, p1, P0, br(r.P1L), 14); h += st(D0 + 7, p2, p1, br(r.P2L - r.P1L), 14); if (p2 - G0 > 1) h += st(D0 + 7, G0, p2, br(H - r.P2L), 14); }
+    return h;
+}
+// već unete mere ostalih stvari na zidu (i ove koja se unosi) ostaju ispisane na crtežu
+function mereUnete(M, w, a, x, sada) {
+    const o = { "font-size": 8, fill: "#fff", "font-weight": 700, stroke: "#1B3A7A", "stroke-width": 2.4, "paint-order": "stroke" }, br = v => String(Math.round(v)), zauzeto = [];
+    const natpis = (px, py, t) => { const sir = t.length * 4.8; px = u(px, L0 + sir / 2 + 2, D0 - sir / 2 - 2); for (let i = 0; i < 6 && zauzeto.some(q => Math.abs(q[0] - px) < (q[2] + sir) / 2 + 1 && Math.abs(q[1] - py) < 8); i++) py += py > (G0 + P0) / 2 ? -8.5 : 8.5; zauzeto.push([px, py, sir]); return tx(px, py, t, o); };
+    return M.S().elementi.filter(e => e.zid === w && M.T[e.tip].vrsta !== "kosina").map(e => {
+        const b = M.el(e), k = e.k, ima = q => k[q] && k[q].m.length && !k[q].drag && !(e.id === x.e && q === sada), ds = e.od === "desni", cx = (b.x1 + b.x2) / 2, cy = (b.y1 + b.y2) / 2; let h = "";
+        const xi = ima("X") ? cx : ds ? (ima("R") ? b.x2 : ima("L") ? b.x1 : null) : ima("L") ? b.x1 : ima("R") ? b.x2 : null, yi = ima("Y") ? cy : e.gore ? (ima("G") ? b.y2 : ima("D") ? b.y1 : null) : ima("D") ? b.y1 : ima("G") ? b.y2 : null, l = (x1, y1, x2, y2) => ln(x1, y1, x2, y2, "#DCE7FF", .9, { "stroke-dasharray": "3 2" });
+        if (xi != null) { const p = a.X(xi), y = a.Y(cy), z = ds ? D0 : L0; h += l(z, y, p, y) + natpis(p + (ds ? 13 : -13), y - 3, br(ds ? a.W - xi : xi)); }
+        if (yi != null) { const p = a.X(cx), y = a.Y(yi), z = e.gore ? G0 : P0; h += l(p, z, p, y) + natpis(p + 13, y + (e.gore ? -5 : 11), br(e.gore ? a.H - yi : yi)); }
+        if (e.id !== x.e && a.X(b.x2) - a.X(b.x1) > 42 && ima("L") && ima("R") && ima("D") && ima("G")) h += natpis(a.X(cx), a.Y(cy) + 3, `${br(b.x2 - b.x1)}×${br(b.y2 - b.y1)}`);
+        return h;
+    }).join("");
+}
 export function crtezMere(M, x) {
     const n = x.p.split("."), z = n[n.length - 1], S = M.S(), e = x.e ? M.nadji(x.e) : null, w = x.w, od = d => d === "desni" ? "R" : "L";
     const kraj = (s, i) => M.zatv(w, s) ? `${i}. ${s === "L" ? "levi" : "desni"} zid` : `${i}. ${s === "L" ? "levi" : "desni"} kraj`;
@@ -105,7 +127,7 @@ export function crtezMere(M, x) {
     if (z === "deb" || n[2] === "boc") return slika(tx(175, 20, "zid i pločica, presek", { fill: "#B9CCF2", "font-weight": 500 }) + debljina("", "1. od zida", "2. do lica pločice"), x.d.ime);
     if (z === "s600") return slika(odozgo(debeo("M40 215V35H310V215") + pr(45, 40, 260, 95, "#d2a964", { opacity: .75 }) + tx(175, 80, "radna ploča", { fill: TAMNO }) + ln(284, 42, 284, 143, LIN, 1.6) + tx(262, 118, "600", { fill: TAMNO }) + zrak(80, 146, 304, 146) + laser(46, 146, 0) + strelica(110, 205, kraj("L", 1), 60, 157) + strelica(232, 188, kraj("R", 2), 302, 153)), x.d.ime);
     if (z === "razmak") return slika(odozgo(debeo("M50 215V35H300V215") + mera(56, 200, 294, 200) + tx(30, 120, "A", { "font-size": 20 }) + tx(322, 120, "C", { "font-size": 20 }) + strelica(120, 130, "1. od zida A", 60, 192) + strelica(230, 100, "2. do zida C", 291, 191)), x.d.ime);
-    const a = soba(M, w), osn = a.s + elementi(M, w, a, x.e);
+    const a = soba(M, w), osn = a.s + elementi(M, w, a, x.e) + (e ? mereZida(a) + mereUnete(M, w, a, x, z) : "");
     if (n[0] === "zid" && n[2] !== "pl") {
         const l = kraj("L", 1).replace("1. levi zid", "1. prislonite ovde"), d = kraj("R", 2).replace("2. desni zid", "2. uperite ovde");
         if (z === "sirina" && M.dz(w)) return crtezPlana(M, { novi: w });

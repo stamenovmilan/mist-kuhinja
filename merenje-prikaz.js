@@ -37,15 +37,15 @@ export function crtajZidMerenja(p, kljuc, o = {}) {
 // Sve unete mere kao tanke, svetle linije (korisnik 25.12.): vodoravno od bližeg ugla ispod zida, uspravno od poda do elementa, pločice desno pored zida
 function koteZida(p, kljuc, f) {
     const z = p.zidovi[kljuc], W = z.sirina_goli_zid, H = z.visina, t = z.plocice, R = f * 0.95, vod = [], usp = [], n = v => String(Math.round(v)), Y = y => H - y;
-    const stavke = elementiZida(p, kljuc).map(e => ({ x1: Math.max(0, e.x1), x2: Math.min(W, e.x2), y1: Math.max(0, e.y1), y2: Math.min(H, e.y2), kos: e.tip === "kosina", desno: e.mereno_od === "desni", gore: e.od_plafona }));
+    const stavke = elementiZida(p, kljuc).map(e => ({ x1: Math.max(0, e.x1), x2: Math.min(W, e.x2), y1: Math.max(0, e.y1), y2: Math.min(H, e.y2), kos: e.tip === "kosina", desno: e.mereno_od === "desni", strana: e.mereno_od, gore: e.od_plafona, sred: e.mereno_do ? e.mereno_do === "sredina" : /^(led|gas)$/.test(e.tip) }));
     if (t && (t.x1 > 1 || t.x2 < W - 1)) stavke.push({ x1: t.x1, x2: t.x2, y1: 0, y2: H, ploc: true });
     for (const e of stavke) {
-        const w = e.x2 - e.x1, h = e.y2 - e.y1, tacka = w <= 200 && h <= 200, levo = !e.desno && (e.x1 + e.x2) / 2 <= W / 2, cx = (e.x1 + e.x2) / 2, cy = (e.y1 + e.y2) / 2;
-        // sitno (utičnica, voda) do sredine, veliko (prozor, vrata, stub) do ivice i svoja širina
-        const seg = (tacka ? (levo ? [[0, cx]] : [[cx, W]]) : levo ? [[0, e.x1], [e.x1, e.x2]] : [[e.x1, e.x2], [e.x2, W]]).filter(q => q[1] - q[0] > 1);
-        if (seg.length) vod.push({ seg, od: seg[0][0], do: seg[seg.length - 1][1], s: tacka ? [cx] : seg.flat().filter(x => x > 1 && x < W - 1), y: tacka ? cy : e.y1 });
+        const w = e.x2 - e.x1, h = e.y2 - e.y1, tacka = w <= 200 && h <= 200, levo = e.strana ? !e.desno : (e.x1 + e.x2) / 2 <= W / 2, cx = (e.x1 + e.x2) / 2, cy = (e.y1 + e.y2) / 2, xk = e.sred ? cx : levo ? e.x1 : e.x2, yk = e.sred ? cy : e.gore ? e.y2 : e.y1;   // kota ide dotle dokle je korisnik merio: do ivice ili do sredine
+        // sitno (utičnica, voda) do mesta merenja, veliko (prozor, vrata, stub) do ivice i svoja širina
+        const seg = (tacka ? (levo ? [[0, xk]] : [[xk, W]]) : levo ? [[0, e.x1], [e.x1, e.x2]] : [[e.x1, e.x2], [e.x2, W]]).filter(q => q[1] - q[0] > 1);
+        if (seg.length) vod.push({ seg, od: seg[0][0], do: seg[seg.length - 1][1], s: tacka ? [xk] : seg.flat().filter(x => x > 1 && x < W - 1), y: tacka ? yk : e.y1 });
         if (e.ploc || e.kos) continue;
-        if (tacka) usp.push({ x: cx, seg: [e.gore ? [cy, H] : [0, cy]] }); else { const s = (e.gore ? [[e.y1, e.y2], [e.y2, H]] : [[0, e.y1], [e.y1, e.y2]]).filter(q => q[1] - q[0] > 1 && q[1] - q[0] < H - 1); if (s.length) usp.push({ x: levo ? e.x2 - f * 0.45 : e.x1 + f * 0.45, seg: s, veliko: true }); }
+        if (tacka) usp.push({ x: xk, seg: [e.gore ? [yk, H] : [0, yk]] }); else { const s = (e.gore ? [[e.y1, e.y2], [e.y2, H]] : [[0, e.y1], [e.y1, e.y2]]).filter(q => q[1] - q[0] > 1 && q[1] - q[0] < H - 1); if (s.length) usp.push({ x: levo ? e.x2 - f * 0.45 : e.x1 + f * 0.45, seg: s, veliko: true }); }
     }
     // redovi ispod zida: kraće bliže zidu, od levog i desnog ugla u isti red kad se ne sudaraju
     const redovi = []; for (const q of vod.sort((a, b) => a.do - a.od - b.do + b.od)) { let i = redovi.findIndex(r => r.every(s => q.od >= s.do + f || q.do <= s.od - f)); if (i < 0) i = redovi.push([]) - 1; redovi[i].push(q); q.red = i; }
