@@ -42,7 +42,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.28.0";
+const VERZIJA = "2.28.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -1708,7 +1708,7 @@ async function ekranKupac(id) {
     const cenaEl = h("div"), listaEl = h("div", { class: "lista-projekata" });
     const kartica = async x => {
         const s = (await slike.zaProjekat(x.id))[0], iznos = h("span", { class: "sitno" }, "računam…");
-        const el = h("a", { class: "projekat", href: `#/p/${x.id}` }, s ? h("img", { src: URL.createObjectURL(s.blob), alt: "" }) : h("div", { class: "bez-slike" }, x.vrsta === "garderober" ? "🚪" : x.korpusJ ? "📦" : "🍳"),
+        const el = h("a", { class: "projekat", href: `#/p/${x.id}` }, s ? h("img", { src: URL.createObjectURL(s.blob), alt: "" }) : h("div", { class: "bez-slike" }, ({ Garderober: "🚪", "Obloga zida": "🧱", "TV set": "📺", "Jedan korpus": "📦", "Iz SketchUp-a": "📐" })[ikonaStavke(x)] || "🍴"),
             h("div", {}, h("b", {}, x.naziv || ikonaStavke(x)), h("span", { class: "sitno", style: "display:block" }, "📅 kreiran " + (x.napravljen ? datum(x.napravljen) : "–")), iznos, dugmadSketchup(x, { malo: true })),
             h("button", { class: "obrisi-projekat", "aria-label": "Obriši stavku", onclick: async e => {
                 e.preventDefault(); e.stopPropagation();
@@ -1763,7 +1763,7 @@ async function ekranKupac(id) {
         h("section", { class: "karta" }, h("h2", {}, "Šta radimo"),
             h("div", { class: "red" },
                 h("button", { class: "glavno", "data-prostor": "", onclick: async () => { await projekti.sacuvaj(k); ekranProstor.odmah = k.merenjeStana ? null : k.id; location.hash = `#/prostor/${k.id}`; } }, "＋ Ceo prostor 🏠"),
-                h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviProjekat(k); } }, "＋ Kuhinja 🍳"),
+                h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviProjekat(k); } }, "＋ Kuhinja 🍴"),
                 h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviGarderober(k); } }, "＋ Garderober 🚪"),
                 h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviTvSet(k); } }, "＋ TV set 📺"),   // TV set kao poseban projekat (21.12.)
                 h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); novaObloga(k); } }, "＋ Obloga zida 🧱"),   // obloga kao posebna stavka (24.12.)
@@ -3712,7 +3712,7 @@ async function ugasiLinkove() {
 }
 // ===== 🏠 Ceo prostor (traženo 25.12.): merenje → zidovi → od–do → šta se tu pravi. Svaki komad je običan projekat kupca (p.merenje.zidovi + p.merenje.delovi) =====
 const BOJE_PROJEKATA = ["#4f8fd6", "#5fb383", "#d6785a", "#a57ad0", "#c9a13b", "#4fb0b5", "#d06f9a"];
-const VRSTE_PROSTORA = [["kuhinja", "🍳 Kuhinja", 3, k => praznaKuhinja(k)], ["garderober", "🚪 Garderober", 2, k => prazanGarderober(k)], ["tv", "📺 TV set", 1, k => prazanTvSet(k)], ["obloga", "🧱 Obloga zida", 3, k => praznaObloga(k)], ["korpus", "📦 Jedan korpus", 1, k => prazanKorpus(k)]];
+const VRSTE_PROSTORA = [["kuhinja", "🍴 Kuhinja", 3, k => praznaKuhinja(k)], ["garderober", "🚪 Garderober", 2, k => prazanGarderober(k)], ["tv", "📺 TV set", 1, k => prazanTvSet(k)], ["obloga", "🧱 Obloga zida", 3, k => praznaObloga(k)], ["korpus", "📦 Jedan korpus", 1, k => prazanKorpus(k)]];
 // dubina nameštaja za tlocrt i za ugao (mm)
 const dubinaNaPlanu = p => p.vrsta === "garderober" ? Math.round((Number((p.garderober || {}).dubina) || 60) * 10) + 25 : jeSamoObloga(p) ? 40 : p.tvset ? 400 : p.vrsta === "spoljni" ? Math.round((((p.skice || {}).mere || {}).dubina || 58) * 10) : 620;
 function nizDelova(z, zidovi) {                                          // preko ugla: oba dela moraju da stignu do tog ugla
