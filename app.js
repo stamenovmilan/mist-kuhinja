@@ -45,7 +45,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.34.0";
+const VERZIJA = "2.35.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -2454,6 +2454,17 @@ function otvoriMerenje(k) {
         h("button", { class: "opasno", onclick: () => obrisiMerenje(k) }, "🗑 Obriši merenje")); l.classList.add("sirok-pregled");
 }
 async function obrisiMerenje(k) { if (!confirm("Obrisati merenje kod ovog kupca? Projekti zadržavaju mere koje su već preuzeli.")) return; delete k.merenjeStana; await projekti.sacuvaj(k); document.querySelectorAll(".list").forEach(l => l.remove()); prikazi(); }
+// izmereni prostor kupca → SketchUp model (isti crtež kao posle „Gotovo“ u merenju)
+async function merenjeUSketchup(k) {
+    if (!window.sketchup) { poruka("Otvorite MiSt aplikaciju iz SketchUp-a, pa kod ovog kupca kliknite „Uvezi u SketchUp“."); return; }
+    if (!window.sketchup.mist_prostor) { poruka("Ažurirajte SketchUp dodatak."); return; }
+    const z = k.merenjeStana && k.merenjeStana.zapis; if (!z || !z.merenje) { poruka("Ovo merenje nema podatke za crtanje. Otvorite „Izmeni“ i završite ga."); return; }
+    const mesto = h("div", {}); document.body.append(mesto); poruka("📐 Crtam prostor u SketchUp modelu…");
+    try {
+        const { motor } = await import("./merac.js"), M = await motor(h, mesto); M.ucitaj(JSON.stringify(z.merenje), {});
+        const { slike: _s, ...prostor } = z; window.sketchup.mist_prostor(JSON.stringify({ crtez: M.crtez(), prostor: JSON.stringify(prostor), merenje: JSON.stringify(z.merenje) }));
+    } catch (e) { console.error(e); poruka("Prostor nije nacrtan: " + e.message); } finally { mesto.remove(); }
+}
 // ispod „Merenje prostora“ kod kupca (25.12.): urađeno merenje sa slikom prostora; klik otvara pregled
 function izvrsenoMerenje(k) {
     if (!k.merenjeStana) return null;
@@ -2462,11 +2473,11 @@ function izvrsenoMerenje(k) {
     return h("section", { class: "karta", "data-sekcija": "izmereno" }, h("h2", {}, "✓ Izvršeno merenje"),
         h("button", { class: "izmereno", "aria-label": "Otvori pregled merenja", onclick: () => otvoriMerenje(k) }, slika),
         h("p", { class: "opis" }, `${datum(k.merenjeStana.ucitano)} · ` + l.map(w => `${z.zidovi[w].vrsta === "zidic" ? "parapet" : "zid"} ${w} ${Math.round(z.zidovi[w].sirina_goli_zid)}`).join(", ") + ` mm · visina ${Math.round(Math.max(...l.map(w => z.zidovi[w].visina)))} mm`),
-        h("div", { class: "red" }, h("button", { class: "glavno", onclick: () => otvoriMerenje(k) }, "👁 Pregled"), h("button", { onclick: () => otvoriMerac(k) }, "✎ Izmeni"), h("button", { class: "opasno", onclick: () => obrisiMerenje(k) }, "🗑 Obriši")));
+        h("div", { class: "red" }, h("button", { class: "glavno", onclick: () => otvoriMerenje(k) }, "👁 Pregled"), h("button", { onclick: () => otvoriMerac(k) }, "✎ Izmeni"), h("button", { onclick: () => merenjeUSketchup(k) }, "⬇ Uvezi u SketchUp"), h("button", { class: "opasno", onclick: () => obrisiMerenje(k) }, "🗑 Obriši")));
 }
-const karticaMerenja = k => h("section", { class: "karta" }, h("h2", {}, "📐 Merenje prostora"),
-    h("p", { class: "opis" }, k.merenjeStana ? opisMerenja(k.merenjeStana) + `. Učitano ${datum(k.merenjeStana.ucitano)} (${k.merenjeStana.izvor}).` : "Jedno merenje važi za ceo stan. Svaki projekat iz njega bira svoje zidove."),
-    k.merenjeStana ? null : h("div", { class: "red" }, ...dugmadMerenja(k, false)));
+const karticaMerenja = k => k.merenjeStana ? null : h("section", { class: "karta" }, h("h2", {}, "📐 Merenje prostora"),   // kad je izmereno, sve je u „Izvršeno merenje“
+    h("p", { class: "opis" }, "Jedno merenje važi za ceo stan. Svaki projekat iz njega bira svoje zidove."),
+    h("div", { class: "red" }, ...dugmadMerenja(k, false)));
 // izbor zidova za projekat + pitanja na koja merenje ne odgovara (priključak ploče, voda / odvod, LED)
 function otvoriIzborMerenja(p, k, { zidovi: pocetni = null, delovi: pocDelovi = null, posle = null } = {}) {   // posle: šta ide posle čuvanja (Ceo prostor ostaje na svom ekranu)
     if (drugaVrsta(p)) return otvoriIzborDrugo(p, k, { posle });
