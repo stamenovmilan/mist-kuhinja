@@ -1100,11 +1100,11 @@ function napraviGornji(z, o) {
             const levoU = e.slepoDesno === false; if (levoU ? o.visecDoP : o.visecDoK) {   // susedni zid je nizak: običan viseći do kraja zida
                 const x1 = levoU ? ZAZOR_ZID : e.x, x2 = levoU ? e.x + e.sirina : z.duzina - ZAZOR_ZID, g = gornjiEl(o, Math.round((x2 - x1) * 10) / 10, x1, false); g.zid = z.kljuc; z.gornjiRed.push(g); continue; }
             const zub = (levoU ? z.zubL : z.zubD) || 0, dZ = (levoU ? zubPre(z) : zubPosle(z)) - zub, gS = UGAO.gornjiSirina + dZ, prag = dZ || zub ? 25 : 30, doZida = Math.round(((levoU ? e.x : z.duzina - (e.x + e.sirina)) - zub) * 10) / 10;
-            const w = Math.round((gS + (doZida > 0 && doZida < 5 ? doZida : 0)) * 10) / 10, dodatak = Math.round((e.sirina - gS) * 10) / 10;
+            const w0 = Math.round((gS + (doZida > 0 && doZida < 5 ? doZida : 0)) * 10) / 10, dodatak = Math.round((e.sirina - gS) * 10) / 10, uVrata = dodatak > 0.05 && dodatak < prag ? dodatak : 0, w = Math.round((w0 + uVrata) * 10) / 10;   // premalo za poseban viseći: ide u vrata ugaonog, bez rupe (korisnik 25.12.)
             if (dodatak >= prag && !levoU) { const g = gornjiEl(o, dodatak, e.x, false); g.zid = z.kljuc; z.gornjiRed.push(g); }
             if (!(levoU ? z.ugaoGornjiBezP : z.ugaoGornjiBezK)) z.gornjiRed.push(element({ naziv: `Gornji ugaoni (slepi ugao) ${w}`, vrsta: "Gornji ugaoni – slepi ugao", tip: "GORNJI", sirina: w,
                 visina: STANDARD.gornjiVisina, dubina: STANDARD.gornjiDubina, frontCount: 1, slepiUgao: 1, slepoCm: UGAO.gornjiSlepo + dZ, shelfCount: policeGornjih(o), ugao: true, slepoDesno: !levoU,
-                led: !!o.led, ledM: o.led ? (w - UGAO.gornjiSlepo - dZ) / 100 : 0, x: levoU ? Math.round((e.x + gS - w) * 10) / 10 : e.x + e.sirina - gS, zid: z.kljuc }));
+                led: !!o.led, ledM: o.led ? (w - UGAO.gornjiSlepo - dZ) / 100 : 0, x: levoU ? Math.round((e.x + gS - w0) * 10) / 10 : Math.round((e.x + e.sirina - gS - uVrata) * 10) / 10, zid: z.kljuc }));
             if (dodatak >= prag && levoU) { const g = gornjiEl(o, dodatak, Math.round((e.x + gS) * 10) / 10, false); g.zid = z.kljuc; z.gornjiRed.push(g); }
             continue;
         }
@@ -1129,6 +1129,11 @@ function napraviGornji(z, o) {
         const p = z.gornjiRed[z.gornjiRed.length - 1], k = p.x + p.sirina, razlika = Math.round((z.krajUgla - (z.ugaoGornjiBezK ? ZAZOR_ZID : z.krajGornji)) * 10) / 10;
         if (!p.iznadFrizidera && razlika > 0 && Math.abs(k - krajZida(z)) < 0.5) { const g = gornjiEl(o, razlika, Math.round(k * 10) / 10, false); g.zid = z.kljuc; g.uzUgao = true; z.gornjiRed.push(g); }
     }
+    // maska u donjem redu ne pravi rupu između visećih: susedni običan viseći se produži do sledećeg (korisnik 25.12.)
+    for (const d of z.donjiRed.filter(e => e.maska && !e.stub && e.sirina > 0.3)) { const r = z.gornjiRed.filter(g => !g.deko).sort((p, q) => p.x - q.x), L = r.filter(g => g.x + g.sirina <= d.x + 0.3).pop(), D = r.find(g => g.x >= d.x + d.sirina - 0.3); if (!L || !D) continue;
+        const rupa = Math.round((D.x - L.x - L.sirina) * 10) / 10; if (rupa < 0.3 || Math.abs(rupa - d.sirina) > 0.3) continue;
+        const sire = [L, D].find(g => pomicanGornji(g) && !g.aspirator && g.sirina + rupa <= GORNJI_MAX); if (!sire) continue;
+        const n = gornjiEl(o, Math.round((sire.sirina + rupa) * 10) / 10, sire === L ? L.x : Math.round((D.x - rupa) * 10) / 10, false); n.zid = z.kljuc; if (sire.uzUgao) n.uzUgao = true; z.gornjiRed.splice(z.gornjiRed.indexOf(sire), 1, n); }
     if (o.gornji !== false) { visecDoZida(z); okoProzora(z, o); }
     aspirator600(z, o);
     spojiUskeGornje(z, o);

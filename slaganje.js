@@ -1,5 +1,5 @@
 // 🧩 Slaganje odozgo (25.12.): korisnik postavi korpuse u tlocrt, aplikacija dopuni ostatak zida
-import { jedanKorpus, rasporedIzPlana, uskladiZid, promeniSirinu, startZida, krajZida, saDekoMaskama, STUB_RAZMAK, RAZMAK_UGLA } from "./plan.js";
+import { jedanKorpus, rasporedIzPlana, uskladiZid, promeniSirinu, startZida, krajZida, saDekoMaskama, STUB_RAZMAK, RAZMAK_UGLA, STANDARD } from "./plan.js";
 const r1 = v => Math.round(v * 10) / 10, NAJ = 15, VRATA_UGLA = 12;   // cm: uža rupa se zatvara, ne dobija svoj korpus
 // [vrsta, naziv, širina, jedinstven u kuhinji, dozvoljene širine]
 export const VRSTE_SLAGANJA = [["friz", "Frižider", null, "friz"], ["frizVisokar", "Ugradni frižider", null, "friz"], ["sudopera", "Sudopera", 80, "sudopera", [60, 80, 90, 100]], ["masina", "Mašina za sudove", 60, "masina", [45, 60]],
@@ -120,13 +120,27 @@ export function crtajTlocrt(plan, izabran) {
     const sve = Object.entries(Z).flatMap(([k, z]) => [T(k, 0, 0), T(k, z.L, 0), T(k, 0, 110), T(k, z.L, 110)]), X = sve.map(q => q[0]), Y = sve.map(q => q[1]), x0 = Math.min(...X) - 34, y0 = Math.min(...Y) - 34, W = Math.max(...X) + 34 - x0, H = Math.max(...Y) + 34 - y0; s.setAttribute("viewBox", `${x0} ${y0} ${W} ${H}`); const f = Math.max(9, W / 42);
     const cetvor = (k, a, b, d0, d1, at, u = s) => S("polygon", { points: [T(k, a, d0), T(k, b, d0), T(k, b, d1), T(k, a, d1)].map(q => q.map(r1).join(",")).join(" "), ...at }, u);
     const natpis = (k, x, d, tekst, at = {}, u = s, siri = 999) => { const [px, py] = T(k, x, d), usp = Z[k].u[0] === 0, v = Math.min(f, siri * 1.7 / Math.max(3, tekst.length)); if (v < f * 0.45) return; S("text", { x: px, y: py + v * 0.35, "font-size": r1(v), "text-anchor": "middle", transform: usp ? `rotate(-90 ${r1(px)} ${r1(py)})` : null, ...at }, u, tekst); };
-    const o = plan.opcije || {};
-    for (const z of plan.zidovi) { const k = z.kljuc; cetvor(k, 0, z.duzina, -10, 0, { class: "sl-zid" });
+    const o = plan.opcije || {}, ploca = k => Number((STANDARD.dubineZidova || {})[k]) || 60, dubEl = (k, e) => e.stub ? (e.prepreka ? 12 : e.stubDubina) : e.frizider ? (e.frizDubina || 65) + 3 : ploca(k);
+    const linija = (p, q, at) => S("line", { x1: r1(p[0]), y1: r1(p[1]), x2: r1(q[0]), y2: r1(q[1]), class: "sl-kota", ...at }, s);
+    plan.zidovi.forEach((z, i) => { const k = z.kljuc; cetvor(k, i ? -10 : 0, z.duzina + (i < plan.zidovi.length - 1 ? 10 : 0), -10, 0, { class: "sl-zid" });   // zidovi su spojeni i u uglu
         for (const p of (o.prozori || []).filter(q => q.zid === k)) cetvor(k, p.x, p.x + p.sirina, -10, 0, { class: "sl-prozor" });
         natpis(k, z.duzina / 2, -22, `${plan.zidovi.length > 1 ? z.naziv + " · " : ""}${Math.round(z.duzina * 10)} mm`, { class: "sl-mera" });
-        for (const e of z.donjiRed) { if (e.deko || e.sirina < 0.5) continue; const d = e.stub ? (e.prepreka ? 12 : e.stubDubina) : e.frizider ? (e.frizDubina || 65) + 3 : 60, a = e.x, b = e.x + e.sirina, moj = e._moj;
+        for (const e of z.donjiRed) { if (e.deko || e.sirina < 0.5) continue; const d = dubEl(k, e), a = e.x, b = e.x + e.sirina, moj = e._moj;
             const g = S("g", { class: "sl-el" + (moj ? " moj" : e.stub ? " prepreka" : "") + (moj && moj === izabran ? " izabran" : ""), "data-sl": moj || null, ...(moj ? { tabindex: 0, role: "button", "aria-label": e.naziv } : {}) }, s);
-            cetvor(k, a, b, 0.5, d, {}, g); const v = vrstaElementa(e); natpis(k, (a + b) / 2, 22, e.stub ? (e.prepreka === "vrata" ? "vrata" : e.prepreka || "stub") : KRATKO[v] || (e.maska ? "" : e.ugao ? "Ugao" : e.drawerCount ? "Fioke" : "Vrata"), {}, g, e.sirina); if (!e.stub) natpis(k, (a + b) / 2, 44, String(Math.round(e.sirina * 10)), { class: "sl-sir" }, g, e.sirina); } }
+            cetvor(k, a, b, 0.5, d, {}, g); const v = vrstaElementa(e); natpis(k, (a + b) / 2, 22, e.stub ? (e.prepreka === "vrata" ? "vrata" : e.prepreka || "stub") : KRATKO[v] || (e.maska ? "" : e.ugao ? "Ugao" : e.drawerCount ? "Fioke" : "Vrata"), {}, g, e.sirina); if (!e.stub) natpis(k, (a + b) / 2, 44, String(Math.round(e.sirina * 10)), { class: "sl-sir" }, g, e.sirina); }
+        // razmak u uglu zatvara maska u ravni frontova
+        for (const [a, b] of [z.pocetak > 0 ? [z.pocetak - RAZMAK_UGLA, z.pocetak] : null, z.krajUgla > 0 ? [z.duzina - z.krajUgla, z.duzina - z.krajUgla + RAZMAK_UGLA] : null].filter(Boolean)) cetvor(k, a, b, ploca(k) - 5, ploca(k), { class: "sl-maska" });
+        // dubina korpusa: po jedna mera za svaku različitu dubinu na zidu
+        const bilo = new Set(); for (const e of [...z.donjiRed].sort((p, q) => q.sirina - p.sirina)) { const dub = e.frizider ? e.frizDubina || 65 : e.dubina; if (e.deko || e.maska || e.stub || e.ugao || !dub || e.sirina < 44 || bilo.has(dub)) continue; bilo.add(dub);
+            const x = e.x + 4, p = T(k, x, 1), q = T(k, x, dubEl(k, e) - 1), kl = { class: "sl-kota" + (e._moj ? " tamna" : "") }; linija(p, q, kl); for (const d of [1, dubEl(k, e) - 1]) linija(T(k, x - 2, d), T(k, x + 2, d), kl);
+            const [tx, ty] = T(k, x + 5, dubEl(k, e) / 2 + 1), v = Math.min(f * 0.75, 8); S("text", { x: r1(tx), y: r1(ty + v * 0.35), "font-size": r1(v), "text-anchor": "middle", transform: Z[k].u[0] === 0 ? null : `rotate(-90 ${r1(tx)} ${r1(ty)})`, class: "sl-dub" + (e._moj ? " tamna" : "") }, s, String(Math.round(dub * 10))); } });
+    // zubić u zidu: deo koji izlazi vidi se kao zid, i preko poleđine korpusa koja se tu useca (korisnik 25.12.)
+    for (const z of plan.zidovi) for (const q of (o.zubovi || []).filter(q => (q.zid || "A") === z.kljuc && q.dubina > 0 && q.sirina > 0)) { const a = Math.max(0, q.x), b = Math.min(z.duzina, q.x + q.sirina); if (b - a < 0.5) continue;
+        cetvor(z.kljuc, a, b, -0.5, q.dubina, { class: "sl-zid sl-zub" }); natpis(z.kljuc, (a + b) / 2, q.dubina + 7, `zubić ${Math.round(q.dubina * 10)}`, { class: "sl-zub-t" }, s, Math.max(30, b - a)); }
+    // slobodan prolaz između dva naspramna reda (najuže mesto)
+    if (Z.A && Z.B && Z.C) { const red = k => plan.zidovi.find(z => z.kljuc === k).donjiRed.filter(e => !e.deko && e.sirina > 0.5).map(e => ({ d: dubEl(k, e), y: [T(k, e.x, 0)[1], T(k, e.x + e.sirina, 0)[1]].sort((p, q) => p - q) })), dA = red("A"), dC = red("C"), W2 = Math.abs(Z.C.o[0] - Z.A.o[0]); let n = null;
+        const yB = Z.B.o[1] + ploca("B") + 8; for (const p of dA) for (const q of dC) { const y0 = Math.max(p.y[0], q.y[0], yB), y1 = Math.min(p.y[1], q.y[1]); if (y1 - y0 < 8) continue; const w = W2 - p.d - q.d; if (!n || w < n.w - 0.1) n = { w, y: (y0 + y1) / 2, x: Z.A.o[0] + p.d }; }
+        if (n && n.w > 30) { linija([n.x, n.y], [n.x + n.w, n.y]); for (const x of [n.x, n.x + n.w]) linija([x, n.y - 3], [x, n.y + 3]); S("text", { x: r1(n.x + n.w / 2), y: r1(n.y - 4), "font-size": r1(f * 0.85), "text-anchor": "middle", class: "sl-mera" }, s, `prolaz ${Math.round(n.w * 10)}`); } }
     s.uZid = (cx, cy) => { const m = s.getScreenCTM(); if (!m) return null; const p = new DOMPoint(cx, cy).matrixTransform(m.inverse()); let naj = null;
         for (const [k, z] of Object.entries(Z)) { const x = (p.x - z.o[0]) * z.u[0] + (p.y - z.o[1]) * z.u[1], d = (p.x - z.o[0]) * z.n[0] + (p.y - z.o[1]) * z.n[1], van = Math.max(0, -x, x - z.L); if (d < -45 || d > 130 || van > 45) continue; const r = Math.abs(d - 30) + van; if (!naj || r < naj.r) naj = { zid: k, x: Math.min(z.L, Math.max(0, x)), r }; } return naj; };
     return s;

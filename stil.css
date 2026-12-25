@@ -1455,7 +1455,7 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .sl-ekran h2 { margin: 0; }
 .sl-okvir { background: var(--karta2); border-radius: 14px; padding: 6px; }
 .sl-tlocrt { display: block; width: 100%; height: clamp(210px, 34vh, 560px); touch-action: pan-y; user-select: none; -webkit-user-select: none; font-family: var(--slova); }
-.sl-zid { fill: var(--mu); } .sl-prozor { fill: #6fc3ff; } .sl-mera { fill: var(--tx); font-weight: 600; }
+.sl-zid { fill: var(--mu); } .sl-prozor { fill: #6fc3ff; } .sl-mera { fill: var(--tx); font-weight: 600; } .sl-maska { fill: var(--mu); stroke: #fff; stroke-width: .6; pointer-events: none; } .sl-kota { stroke: #dce7ff; stroke-width: .8; pointer-events: none; } .sl-kota.tamna { stroke: #10224d; } .sl-dub { fill: #dce7ff; font-weight: 600; pointer-events: none; } .sl-dub.tamna { fill: #10224d; } .sl-zub { stroke: var(--akc, #ffc629); stroke-width: 1; pointer-events: none; } .sl-zub-t { fill: #fff; font-weight: 600; pointer-events: none; }
 .sl-el polygon { fill: #2f5fc4; stroke: #dfe8ff; stroke-width: .8; } .sl-el text { fill: #fff; font-weight: 600; pointer-events: none; } .sl-el .sl-sir { font-weight: 400; }
 .sl-el.prepreka polygon { fill: #6b7486; } .sl-el.moj { cursor: grab; touch-action: none; } .sl-el.moj polygon { fill: #FFC629; stroke: #17202E; } .sl-el.moj text { fill: #17202E; }
 .sl-el.izabran polygon { stroke-width: 3; } .sl-el.moj:focus-visible { outline: none; } .sl-el.moj:focus-visible polygon { stroke-width: 3; }
