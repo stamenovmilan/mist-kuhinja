@@ -2907,7 +2907,6 @@ Nova verzija je učitana (restart nije potreban).")
       meni.add_item("Otvori aplikaciju MiSt Nameštaj…") { MiSt::Kuhinja.otvori_aplikaciju }
       meni.add_item("Jedan korpus (podešavanja → ubaci u model)…") { MiSt::Kuhinja.otvori_jedan_korpus }
       meni.add_item("📏 Promeni mere izabranog korpusa…") { MiSt::Kuhinja.otvori_promenu_mera }
-      meni.add_item("🗂 Sačuvaj kao novu verziju (stari fajl ostaje)") { MiSt::Kuhinja.sacuvaj_novu_verziju }
       meni.add_separator
       meni.add_item("Uvezi projekat iz fajla (.mist)…") { MiSt::Kuhinja.uvezi_iz_fajla }
       meni.add_item("Uvezi projekat sa GitHub-a…") { MiSt::Kuhinja.uvezi_sa_githuba }
