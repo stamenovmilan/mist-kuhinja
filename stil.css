@@ -1413,3 +1413,4 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .brzo-broj { min-width: 26px; text-align: center; font-weight: 700; color: var(--zlato); }
 .brzo-izvoz { width: 100%; display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; margin-bottom: 8px; }
 .brzo-izvoz small { opacity: .85; font-weight: 400; }
+.pdf-izbor { display: flex; flex-wrap: wrap; gap: 8px; }
