@@ -1497,3 +1497,7 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .pm-desno .crtez:has(~ .traka-zid) { position: sticky; top: 0; z-index: 3; } @media (max-width: 899px) { .pm-desno .crtez:has(~ .traka-zid) svg { max-height: 34vh; } }
 .izbor-za-projekat .prostor-slika svg { max-height: 44vh; } .izbor-za-projekat .list-telo button.glavno.rasiri { position: sticky; bottom: 0; z-index: 2; margin-top: 10px; width: 100%; }
 .bira-zidove .izabran-zid line[stroke-width="13"] { stroke: #ffc629; }
+/* pregled merenja: prostor levo i zid desno su iste veličine */
+.pregled-merenja > .cipovi { grid-column: 1 / -1; } .pregled-merenja .prostor-slika, .pm-desno .crtez { box-sizing: border-box; height: 50vh; margin: 0; border-radius: 14px; display: flex; align-items: center; justify-content: center; } .pregled-merenja .prostor-slika svg, .pm-desno .crtez svg { width: 100%; height: 100%; max-height: none !important; }
+@media (max-width: 899px) { .pregled-merenja .prostor-slika, .pm-desno .crtez { height: 36vh; } }
+@media (min-width: 900px) and (pointer: fine) { .list:not(.merac):not(.list-kupac) > .list-vrh { cursor: move; user-select: none; -webkit-user-select: none; } } .list.pomera-se { opacity: .94; }

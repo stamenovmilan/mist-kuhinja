@@ -71,6 +71,48 @@ export function isecak(p, delovi) {
     return { ...p, zidovi, elementi, delovi: Object.fromEntries(Object.entries(d).map(([k, q]) => [k, [broj(q[0]), q[1] == null || q[1] >= p.zidovi[k].sirina_goli_zid - 0.5 ? null : q[1]]])) };
 }
 
+// --- zid sa zubićem (25.12.): dva paralelna dela jednog zida i kratak prelaz između njih (do 150 mm) za nameštaj su jedan zid ---
+// Nameštaj stoji u ravni isturenog dela, pa iza njega na uvučenom delu ostaje praznina (z.zubici = [{ x1, x2, d }]). Zid dobija ime prvog dela sleva; deoZida: { E: { zid: "B", x: 1500 } }.
+// Susedni zidovi se skraćuju za tu prazninu samo kad i zid sa zubićem ide u isti projekat (izabrani).
+export const NAJVECI_ZUBIC = 150;
+export function spojZubice(p, izabrani = []) {
+    let q = p; for (let i = 0; i < 20; i++) { const n = jedanZubic(q, izabrani); if (!n) break; q = n; } return q;
+}
+function jedanZubic(p, izabrani) {
+    const Z = p.zidovi, dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+    for (const k of Object.keys(Z)) {
+        const a = Z[k], sk = a.desno_zid, s = Z[sk], bk = s && s.desno_zid, b = Z[bk]; if (!b || bk === k || [a, s, b].some(z => z.vrsta === "zidic") || dot(a.pravac, b.pravac) < 0.9995) continue;
+        const od = t => [t[0] - a.pocetak[0], t[1] - a.pocetak[1]], x0 = dot(od(b.pocetak), a.pravac), d = dot(od(b.pocetak), a.normala), Wa = a.sirina_goli_zid, Wb = b.sirina_goli_zid;
+        if (Math.abs(d) > NAJVECI_ZUBIC || s.sirina_goli_zid > NAJVECI_ZUBIC * 1.5 || Math.abs(x0 - Wa) > NAJVECI_ZUBIC) continue;
+        const D = Math.max(0, d), gb = D - d, W = x0 + Wb, r1 = v => Math.round(v * 10) / 10, manjak = z => Math.max(0, z.sirina_goli_zid - z.slobodna_sirina - broj(z.plocice_levo) - broj(z.plocice_desno)), iznad = z => Math.max(0, z.sirina_goli_zid - broj(z.sirina_iznad_plocica || z.sirina_goli_zid));
+        const ta = a.plocice, tb = b.plocice && { ...b.plocice, x1: b.plocice.x1 + x0, x2: b.plocice.x2 + x0 }, plocice = ta && tb ? { ...ta, x1: ta.x1, x2: tb.x2, p1_desno: tb.p1_desno, p2_desno: tb.p2_desno, debljina: Math.max(ta.debljina, tb.debljina), od_poda: ta.od_poda && tb.od_poda } : ta || tb || null;
+        const zid = { ...a, pocetak: [a.pocetak[0] + a.normala[0] * D, a.pocetak[1] + a.normala[1] * D, ...a.pocetak.slice(2)], sirina_goli_zid: r1(W), sirina_povrsina: r1(W), sirina_na_600: null, sirina_iznad_plocica: r1(W - iznad(a) - iznad(b)), slobodna_sirina: r1(W - broj(a.plocice_levo) - broj(b.plocice_desno) - manjak(a) - manjak(b)), visina: Math.min(a.visina, b.visina),
+            plocice, plocice_desno: b.plocice_desno, desno_zid: b.desno_zid, desni_kraj: b.desni_kraj, spojen_sa: null, kuhinja_do: null, potvrdjeno: a.potvrdjeno && s.potvrdjeno && b.potvrdjeno,
+            zubici: [...(a.zubici || [{ x1: 0, x2: Wa, d: 0 }]).map(q => ({ ...q, d: r1(q.d + D) })), { x1: Wa, x2: r1(W), d: r1(gb) }] };
+        const zidovi = {}; for (const [n, z] of Object.entries(Z)) { if (n === sk || n === bk) continue; zidovi[n] = n === k ? zid : { ...z, levo_zid: z.levo_zid === bk ? k : z.levo_zid, desno_zid: z.desno_zid === bk ? k : z.desno_zid, spojen_sa: z.spojen_sa === bk || z.spojen_sa === sk ? k : z.spojen_sa }; }
+        const uglovi = {}; for (const [u, v] of Object.entries(p.uglovi || {})) { if (u === k + sk || u === sk + bk) continue; uglovi[b.desno_zid && u === bk + b.desno_zid ? k + b.desno_zid : u] = v; }
+        // sve što stoji na uvučenom delu meri se od nove ravni; ono što je celo u praznini ostaje kao priključak u zidu
+        const pomeri = (e, x, g) => ({ ...e, zid: k, x1: e.x1 + x, x2: e.x2 + x, viri: e.viri == null ? e.viri : Math.max(0, e.viri - g), od_zida: Math.max(0, broj(e.od_zida) - g), ...(e.sredina ? { sredina: [e.sredina[0] + x, e.sredina[1]] } : {}), zona: e.zona && { ...e.zona, x1: e.zona.x1 + x, x2: e.zona.x2 + x, tacke: e.zona.tacke ? e.zona.tacke.map(t => [t[0] + x, t[1]]) : e.zona.tacke } });
+        const elementi = p.elementi.flatMap(e => e.zid === k ? [pomeri(e, 0, D)] : e.zid === bk ? [pomeri(e, x0, gb)] : e.zid === sk ? [] : [e]);
+        const deoZida = Object.fromEntries(Object.entries(p.deoZida || {}).map(([n, q]) => [n, q.zid === bk ? { zid: k, x: q.x + x0 } : q.zid === sk ? { zid: k, x: x0 } : q])); deoZida[sk] = { zid: k, x: x0 }; deoZida[bk] = { zid: k, x: x0 };
+        const kljuc = n => (deoZida[n] || { zid: n }).zid, bez = l => l && [...new Set(l.map(kljuc))];
+        let n = { ...p, zidovi, uglovi, elementi, deoZida, spojeno: true, redosled_zidova: bez(p.redosled_zidova || Object.keys(Z)), kuhinjski_zidovi: bez(p.kuhinjski_zidovi), glavni_zid: kljuc(p.glavni_zid) };
+        const biran = izabrani.map(kljuc), unutra = u => uglovi[u] == null || (uglovi[u] >= 45 && uglovi[u] <= 135);
+        if (biran.includes(k)) {
+            const L = a.levo_zid, R = b.desno_zid;
+            if (D > 0.5 && L && biran.includes(L) && zidovi[L] && unutra(L + k)) n = skrati(n, L, 0, D);
+            if (gb > 0.5 && R && biran.includes(R) && zidovi[R] && unutra(k + R)) n = skrati(n, R, gb, 0);
+        }
+        return n;
+    }
+    return null;
+}
+// zid kraći za g mm levo ili desno, a i dalje stoji u uglu
+function skrati(p, k, levo, desno) {
+    const z = p.zidovi[k], W = z.sirina_goli_zid, t = isecak(p, { [k]: [levo, desno ? W - desno : null] }), n = t.zidovi[k]; if (!n || t === p) return p;
+    const { delovi, ...o } = t, r1 = v => Math.round(v * 10) / 10; return { ...o, zidovi: { ...t.zidovi, [k]: { ...n, sirina_goli_zid: r1(W - levo - desno), slobodna_sirina: r1(z.slobodna_sirina - levo - desno), sirina_iznad_plocica: broj(z.sirina_iznad_plocica || W) - levo - desno, plocice_levo: z.plocice_levo, plocice_desno: z.plocice_desno, levo_zid: z.levo_zid, desno_zid: z.desno_zid, levi_kraj: z.levi_kraj, desni_kraj: z.desni_kraj } } };
+}
+
 // --- promene: zidovi pogođeni od prethodne revizije ---
 
 // --- prevod u mere aplikacije (p.mere, u cm; x od golog levog ugla, kao u merenju) ---
@@ -136,6 +178,7 @@ export function uMere(p, niz, odg = {}) {
     if (Z[2]) m.duzina3 = cm(Z[2].sirina_goli_zid);
     if (Math.max(...visine) - Math.min(...visine) > 0.5) upozorenja.push(`Zidovi nisu iste visine (${visine.map(Math.round).join(" / ")} mm) – računa se najmanja.`);
     for (let i = 1; i < niz.length; i++) { const u = (p.uglovi || {})[niz[i - 1] + niz[i]]; if (u != null && Math.abs(u - 90) >= 0.1) upozorenja.push(`Ugao ${niz[i - 1]}-${niz[i]} je ${String(u).replace(".", ",")}° – na dubini 600 mm ${u < 90 ? "nedostaje" : "ostaje"} oko ${Math.round(Math.abs(600 * Math.tan((90 - u) * Math.PI / 180)))} mm. Ormarići ostaju pravi.`); }
+    niz.forEach(k => { const l = (p.zidovi[k].zubici || []).filter(q => q.d > 0.5); if (l.length) upozorenja.push(`Zid ${k} ima zubić: nameštaj ide u ravni isturenog dela, a iza njega ostaje praznina ${l.map(q => `${Math.round(q.d)} mm (od ${Math.round(q.x1)} do ${Math.round(q.x2)} mm)`).join(", ")}. Tu radna ploča mora da bude toliko dublja.`); });
     // pločice: aplikacija ima jedne za sve zidove (najniža donja i najviša gornja ivica)
     const pl = Z.filter(z => z.plocice), T = pl.map(z => z.plocice);
     if (!T.length) Object.assign(m, { plocice: null, plociceVisina: null, plociceVrh: null, plociceDebljina: null, plociceOdPoda: "ne" });
