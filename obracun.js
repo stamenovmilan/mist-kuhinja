@@ -190,6 +190,16 @@ const obimFrontova = l => l.reduce((a, [x, y, n]) => a + 2 * (x + y) * n, 0) / 1
  * plan: iz napraviPlan; mat: { korpus, front, gornji, radna, hdf } (dezeni sa cenom c i jedinicom j);
  * cene: cenovnik okova; o: { rucice, procenat, km, sprat, spratCena, dodatno, abs242m, ledDaljinski }
  */
+// Okov jednog korpusa (traženo 25.12.): spisak po pravilima; ručne izmene su na samom korpusu – e.okovK = { izmene: { artikal: kol }, dodatno: [{ artikal, kol }] }.
+// Montaža, šnale za coklu i lajsna radne ploče računaju se za celu kuhinju i nisu ovde.
+export function okovKorpusa(e, { gola = false, rucice = true } = {}) {
+    const ok = new Map(), pu = new Map();
+    for (const x of razlozi([e]).filter(q => !q.deko).map(q => q.vrataPoVisini && !q.kolona && Number(q.frontCount) ? { ...q, frontCount: frontovi(q).reduce((n, w) => n + w[2], 0) } : q)) for (const s of okovOsnovni({ ...x, klizac: klizacFioke(x), sarki: sarkiElementa(x) })) {
+        const u = gola && x.hvatPush ? pu : ok, r = u.get(s.artikal) || { naziv: s.naziv, kol: 0, jed: s.jedinica }; r.kol += s.kol; u.set(s.artikal, r); }
+    if (gola) { pushKlizaci(pu); for (const [k, r] of pu) { const q = ok.get(k); if (q) q.kol += r.kol; else ok.set(k, r); } } else if (rucice === false) pushKlizaci(ok);
+    return ok;
+}
+export const imaGola = plan => plan.elementi.some(e => e.hvat || e.hvatG || e.hvatPush);
 export function obracunaj(plan, mat, cene, o = {}) {
     postaviRucice(o.rucice !== false);
     const st = [];                                     // stavke: { grupa, naziv, kol, jed, cena, iznos }
@@ -348,6 +358,10 @@ export function obracunaj(plan, mat, cene, o = {}) {
     if (!dihtN && donjaDuz > 0) dihtN = Math.ceil((donjaDuz + 120) / 400);   // bez nacrta: dužina + dve strane od 60 cm
     if (dihtN > 0) okov.set("Ugaona lajsna za radnu ploču 4m", { naziv: "Al diht lajsna za radnu ploču 4 m", kol: dihtN, jed: "kom" });
     const ledOpis = primeniLed(okov, o);                              // kabal, napajanje (W), boja i upravljanje
+    for (const e of plan.elementi) { const k = e.okovK; if (!k) continue;   // ručne izmene okova pojedinih korpusa: razlika u odnosu na pravila
+        const auto = okovKorpusa(e, { gola, rucice: o.rucice }), n = Math.max(1, Math.round(Number(e.kol) || 1)), promeni = (art, d, r0) => { if (!d) return; const r = okov.get(art) || { naziv: (r0 || {}).naziv || art, kol: 0, jed: (r0 || {}).jed || "kom" }; r.kol = Math.max(0, r.kol + d); r.rucno = true; okov.set(art, r); };
+        for (const [art, kol] of Object.entries(k.izmene || {})) if (auto.has(art)) promeni(art, (Number(kol) || 0) - auto.get(art).kol, auto.get(art));
+        for (const x of k.dodatno || []) if (x && x.artikal) promeni(x.artikal, (Number(x.kol) || 0) * n); }
     // ručne izmene okova u projektu (🔩 Okov u koraku 6): ispravljena količina automatskog artikla (0 = bez njega) i dodatni artikli iz cenovnika
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
     for (const x of (o.dodatniOkov || []).map(q => q && q.artikal ? { ...q, artikal: postojeciKlizac(q.artikal) } : q)) {

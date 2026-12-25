@@ -820,10 +820,11 @@ function zavrsi(zidovi, o, rucno) {
             const ivica = s === "L" ? e.x : e.x + e.sirina, rr = q => Math.round(q * 10) / 10;
             const g = z.gornjiRed.find(q => !q.deko && !q.boks && (s === "L" ? Math.abs(q.x - ivica) < 0.5 : Math.abs(q.x + q.sirina - ivica) < 0.5)); if (!g || g.sirina < 16) continue;
             g.sirina = rr(g.sirina - DEKO); if (s === "L") g.x = rr(g.x + DEKO); if (g.naziv) g.naziv = g.naziv.replace(/\d+(\.\d+)?(?!.*\d)/, String(g.sirina));
-            z.gornjiRed.push({ deko: true, gornjiDeko: true, rucna: v, tip: "DEKO", naziv: v === "gornjaBoks" ? "Bočna deko maska (viseći i boks)" : "Bočna deko maska (gornji)", vrsta: "Bočna deko maska", sirina: DEKO,
+            z.gornjiRed.push({ deko: true, gornjiDeko: true, rucna: v, rucnaStrana: s, tip: "DEKO", naziv: v === "gornjaBoks" ? "Bočna deko maska (viseći i boks)" : "Bočna deko maska (gornji)", vrsta: "Bočna deko maska", sirina: DEKO,
                 x: s === "L" ? rr(ivica) : rr(ivica - DEKO), zid: z.kljuc, zOd: gornjiDno(), visina: v === "gornjaBoks" && STANDARD.boksevi ? rr(vrhKuhinje() - gornjiDno()) : rr(STANDARD.gornjiVisina + DEKO_LAJSNA_DEB),
                 dubina: STANDARD.gornjiDubina, frontCount: 0, drawerCount: 0, shelfCount: 0, kol: 1 }); } });
         z.gornjiRed.sort((a, b) => a.x - b.x);
+        z.gornjiRed.forEach(g => { const k = !g.deko && (o.okovGornjih || {})[z.kljuc + ":" + (g.x0 ?? Math.round(g.x))]; if (k) g.okovK = k; });   // ručni okov visećeg (obracun.js, okovKorpusa)
         // vrata gornjih elemenata (izbor korisnika po elementu)
         z.gornjiRed.forEach(g => { const m = (o.gornjiMere || {})[z.kljuc + ":" + (g.x0 ?? Math.round(g.x))];   // ručna visina / dubina jednog gornjeg: dno ostaje u ravni sa ostalima (osnovno pravilo), menja se gornja ivica
             if (m && !g.deko) { if (m.visina > 20) { g.visina = Math.round(Math.min(m.visina, najvisiGornji(z, g, o, imaBoks(z))) * 10) / 10; g.visinaRucna = g.visina; } if (m.dubina > 15) { g.dubina = m.dubina; g.dubinaRucna = m.dubina; } } });
@@ -1114,13 +1115,28 @@ function napraviGornji(z, o) {
     aspirator600(z, o);
     spojiUskeGornje(z, o);
     podeliSirokeGornje(z, o);
-    z.gornjiRed.forEach(g => { g.x0 = Math.round(g.x); });          // položaj pre ručnih širina: ključ za ručne izmene gornjeg
+    rucniGornji(z, o);
+    z.gornjiRed.forEach(g => { g.x0 = g.x0 ?? Math.round(g.x); });   // položaj pre ručnih širina: ključ za ručne izmene gornjeg
     spojeniGornji(z, o);
     podeljeniGornji(z, o);
     spojeniGornji(z, o);                                              // spoj delova posle podele (npr. 202 + 202 iz „Podeli na 2“)
     prelomiKosine(z, o);
     zoneGornjih(z, o);
     rucneSirineGornjih(z, o);
+}
+// Viseći pomereni bez obzira na donje (traženo 25.12.): o.gornjiRucno = { A: [{ a, b, l: [{ k: ključ, w: širina, asp }] }] } – niz visećih od a do b se slaže po zapisu.
+// Kad se dužina niza promeni (drugi visoki korpus, nova mera), razliku uzima poslednji viseći; ako ne može, taj niz opet prati donje.
+export const pomicanGornji = g => !!g && !g.deko && !g.boks && !g.stub && !g.ugao && !g.iznadFrizidera && !g.iznadProzora;
+function rucniGornji(z, o) {
+    const zapis = o.gornji !== false && (o.gornjiRucno || {})[z.kljuc]; if (!Array.isArray(zapis)) return;
+    let nizovi = z.gornjiRed.reduce((a, e) => { const n = a[a.length - 1], p = n && n[n.length - 1]; if (!pomicanGornji(e)) a.push([]); else if (p && Math.abs(p.x + p.sirina - e.x) < 0.5) n.push(e); else a.push([e]); return a; }, []).filter(n => n.length);
+    for (const s of zapis) {
+        const kraj = n => n[n.length - 1].x + n[n.length - 1].sirina, pre = n => Math.min(kraj(n), s.b) - Math.max(n[0].x, s.a), n = nizovi.filter(q => pre(q) > 1).sort((a, b) => pre(b) - pre(a))[0]; if (!n) continue;
+        const l = s.l.map(q => ({ ...q })), d = r1(kraj(n) - n[0].x - l.reduce((a, q) => a + q.w, 0));
+        if (Math.abs(d) > 0.04) { const q = [...l].reverse().find(q => !q.asp && q.w + d >= 15); if (!q) continue; q.w = r1(q.w + d); }
+        let x = n[0].x; const novi = l.map((q, i) => { const g = gornjiEl(o, q.w, r1(x), !!q.asp); Object.assign(g, { zid: z.kljuc, x0: q.k }); if (!i && n[0].uzUgao || i === l.length - 1 && n[n.length - 1].uzUgao) g.uzUgao = true; x += q.w; return g; });
+        z.gornjiRed.splice(z.gornjiRed.indexOf(n[0]), n.length, ...novi); nizovi = nizovi.filter(q => q !== n);
+    }
 }
 // Spojeni gornji (izbor korisnika, Ctrl + klik ili 🔗 Spoji): o.gornjiSpoj = ["A:123|A:183"] – dva susedna obična gornja postaju jedan (do 1200 mm), ključ ostaje levi
 function spojeniGornji(z, o) {

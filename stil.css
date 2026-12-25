@@ -1437,3 +1437,10 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
     .karta-kuhinje .crtez-omot > .crtez.rasiri { flex: 0 0 auto; height: max(240px, calc(100dvh - 335px)); } .karta-kuhinje .crtez-omot:has(.editor-korpusa) > .crtez.rasiri { height: max(240px, 46dvh); }
     .karta-kuhinje .crtez-omot > .crtez.rasiri > svg { width: 100%; height: 100%; max-height: none; }
 }
+.pomak { position: fixed; z-index: 60; left: 50%; bottom: calc(66px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(430px, calc(100vw - 20px)); display: grid; gap: 8px; padding: 12px; background: #122A60; color: #fff; border: 2px solid #FFC629; border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.pomak-red { display: grid; grid-template-columns: 1fr 96px auto; gap: 8px; align-items: center; } .pomak button { min-height: 46px; } .pomak input { margin: 0; min-height: 46px; font-size: 1.1rem; text-align: center; }
+@media (min-width: 1000px) { .pomak { left: auto; right: 18px; transform: none; width: 380px; } }
+.krug .sl { transform: translate(var(--px, 0), var(--py, 0)); transition: transform .12s; } .krug .deo { transition: transform .12s; } .krug .deo.nad { transform: scale(1.1); } .krug .deo text { transition: opacity .12s; }
+.ikonice .deo.ima-sl:not(.nad) .sl { transform: translate(0, var(--sy, 0)); } .ikonice .deo.ima-sl:not(.nad) text { opacity: 0; }
+.okov-korpusa { display: grid; gap: 10px; } .okov-red.obrisan .okov-ime b { text-decoration: line-through; opacity: .6; }
+.okov-korpusa .okov-red { grid-template-columns: 1fr auto auto; } .okov-korpusa .okov-ime { grid-column: 1 / -1; } .okov-korpusa .okov-red.obrisan .okov-ime { grid-column: auto; } .okov-korpusa .okov-brisi { justify-self: end; min-width: 46px; }
