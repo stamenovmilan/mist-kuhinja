@@ -11,7 +11,7 @@ module MIST
     else
       ext = SketchupExtension.new('MIST Merenje', File.join(File.dirname(__FILE__), 'mist_merenje', 'main'))
       ext.description = 'Merenje prostora za kuhinje i nameštaj: unos mera (tastatura ili laser), slike zidova i crtanje prostora u modelu.'
-      ext.version = '1.12.0'
+      ext.version = '1.12.1'
       ext.creator = 'MiSt Enterijer'
       Sketchup.register_extension(ext, true)
       file_loaded(__FILE__)

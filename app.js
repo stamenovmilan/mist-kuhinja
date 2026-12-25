@@ -42,7 +42,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.26.2";
+const VERZIJA = "2.26.3";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 const $ = s => document.querySelector(s);
 const ekran = $("#ekran");
@@ -2249,7 +2249,8 @@ async function otvoriMerac(p) {
     let slikeR = (me && me.slike) || (uModelu && uModelu.slike) || {}; try { const s = rad && localStorage.getItem(kljucS); if (s) slikeR = JSON.parse(s); } catch (e) { /* ostaju slike kod kupca */ }
     const { pokreniMerac } = await import("./merac.js"), pm = p.merenje, uProjekat = p.vrsta !== "kupac" && !drugaVrsta(p) && !pm && !p.zakljucano;
     const l = otvoriList("📐 Mere prostora"), telo = l.querySelector(".list-telo"), vrh = l.querySelector(".list-vrh"), zatvori = vrh.querySelector("button"), broj = h("small", {}), crta = h("i", {}), nazad = h("button", { "aria-label": "Prethodni korak", onclick: () => m && m.nazad() }, "‹ Nazad");
-    let m = null, bilo = stanje, jeKraj = false, greska = false;
+    const otisakSlika = sl => Object.keys(sl).sort().map(w => w + sl[w].length + sl[w].slice(-60)).join("|");
+    let m = null, bilo = stanje, biloSlika = otisakSlika(slikeR), jeKraj = false, greska = false, greskaSlika = false;
     l.classList.add("merac"); zatvori.textContent = "✕"; zatvori.setAttribute("aria-label", "Zatvori merenje"); vrh.prepend(nazad); zatvori.before(broj); vrh.after(h("div", { class: "merac-tok", "aria-hidden": "true" }, crta));
     telo.append(h("p", { class: "opis" }, "Pripremam merenje…"));
     l.nazad = () => !!(m && m.nazad());                                             // dugme Nazad na telefonu: prethodni ekran merenja
@@ -2257,7 +2258,7 @@ async function otvoriMerac(p) {
     try {
         m = await pokreniMerac({ h, poruka, ilu, crtezZida, Mer, telo, stanje, slike: slikeR, klijent: k.naziv || "", naMeru, laser: { ima: imaLaser(), povezan: () => laserUSketchupu() ? laserSuJavio : laserPovezan(), ukljuci: ukljuciLaser, tekst: laserUSketchupu() ? "📡 Pritisnite dugme na laseru, mera se sama upiše." : "" },
             vrh: (t, deo, ima) => { broj.textContent = t; crta.style.width = deo * 100 + "%"; nazad.disabled = !ima; },
-            cuvaj: (s, sl) => { if (s === bilo) return; bilo = s; try { localStorage.setItem(RADNO(k.id), s); } catch (e) { if (!greska) { greska = true; poruka("⚠ Uređaj nema mesta za čuvanje. Završite merenje da se sačuva kod kupca."); } } try { if (Object.keys(sl).length) localStorage.setItem(kljucS, JSON.stringify(sl)); else localStorage.removeItem(kljucS); } catch (e) { localStorage.removeItem(kljucS); } },
+            cuvaj: (s, sl) => { const os = otisakSlika(sl); if (s === bilo && os === biloSlika) return; bilo = s; biloSlika = os; try { localStorage.setItem(RADNO(k.id), s); } catch (e) { if (!greska) { greska = true; poruka("⚠ Uređaj nema mesta za čuvanje. Završite merenje da se sačuva kod kupca."); } } try { if (Object.keys(sl).length) localStorage.setItem(kljucS, JSON.stringify(sl)); else localStorage.removeItem(kljucS); } catch (e) { localStorage.removeItem(kljucS); if (!greskaSlika) { greskaSlika = true; poruka("⚠ Slike zauzimaju previše mesta na uređaju. Ne zatvarajte merenje pre „Gotovo“, da se slike sačuvaju kod kupca."); } } },
             sacuvajFajl: (t, ime) => sacuvajBlob(new Blob([t], { type: "application/json" }), ime.replace(/[^0-9A-Za-zčćžšđČĆŽŠĐ ._-]/g, "") + ".json"),
             gotovo: async j => {
                 const novi = await primiMerenje(p, j, laserUSketchupu() ? "SketchUp" : "aplikacija"); if (!novi) return false;
