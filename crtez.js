@@ -531,7 +531,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         const pom = gore ? (e.iznadFrizidera && e.dubina <= 58.5 ? TFz(z) + DEKO_MASKA_DUB - e.dubina : 0)        // korpus iznad frižidera: front u ravni sa maskama
             : (e.vrataPoVisini || e.frizMaska) ? TFz(z)                                                          // ugradni frižider i njegove maske naležu na pločice
             : TPz(z) > 0 && e.tip !== "PLAKAR" && !(e.deko && e.visoki) ? TPz(z) : 0;
-        const dub = e.vertFioka ? DEKO_MASKA_DUB : gore ? (e.boks ? e.dubina + (e.odZida || 0) : e.iznadFrizidera || e.bojler ? e.dubina : e.gornjiDeko ? (e.bojlerMaska ? e.dubina : GD) + 2.3 : GD) : e.tip === "PLAKAR" ? DEKO_MASKA_DUB : e.deko ? maskaDubina(e) : D;   // visoki: front u ravni sa prednjom ivicom deko maski
+        const dub = e.vertFioka ? DEKO_MASKA_DUB : gore ? (e.boks ? e.dubina + (e.odZida || 0) : e.iznadFrizidera || e.bojler ? e.dubina : e.gornjiDeko ? (e.bojlerMaska ? e.dubina : GD + (e.zubDub || 0)) + 2.3 : GD + (e.zubDub || 0)) : e.tip === "PLAKAR" ? DEKO_MASKA_DUB : e.deko ? maskaDubina(e) : D;   // visoki: front u ravni sa prednjom ivicom deko maski
         const z0 = e.vertFioka ? e.zOd : gore ? (e.zOd ?? GORNJI_DNO) : e.deko ? 0 : STANDARD.nogice, z1 = e.vertFioka ? e.zOd + e.visina : gore ? (e.zOd ?? GORNJI_DNO) + e.visina : e.tip === "PLAKAR" || (e.deko && e.visoki) ? STANDARD.nogice + e.visina : RADNA_VIS;
         if (L && z === zidA) {
             const y1 = z.duzina - e.x;
@@ -584,7 +584,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
             dodaj(e, z, true);
             if (e.deko) continue;
             // deko lajsna u ravni fronta; ispod boksa umesto lajsne horizontalna deko maska (od fronta boksa do 50 mm od zida)
-            const top = (e.zOd ?? GORNJI_DNO) + e.visina, yf = (e.boks || e.podBoksom ? STANDARD.boksDubina : e.bojler ? e.dubina : GD) + 2, sl = e.podBoksom ? yf - 5 : 10, la = { e: { maskaPloca: true, lajsna: true }, z0: top, z1: top + 1.8, gore: true, ...(e.kos ? { kd: kosiVrh(e, e.zOd ?? GORNJI_DNO).kv, kv: kosiVrh(e, e.zOd ?? GORNJI_DNO, 1.8 * Math.hypot(1, (e.kos.d - e.kos.l) / e.sirina)).kv } : {}) };
+            const top = (e.zOd ?? GORNJI_DNO) + e.visina, yf = (e.boks || e.podBoksom ? STANDARD.boksDubina : e.bojler ? e.dubina : GD) + (e.zubDub || 0) + 2, sl = e.podBoksom ? yf - 5 : 10, la = { e: { maskaPloca: true, lajsna: true }, z0: top, z1: top + 1.8, gore: true, ...(e.kos ? { kd: kosiVrh(e, e.zOd ?? GORNJI_DNO).kv, kv: kosiVrh(e, e.zOd ?? GORNJI_DNO, 1.8 * Math.hypot(1, (e.kos.d - e.kos.l) / e.sirina)).kv } : {}) };
             if (uloga(z) === "levo") { const y1 = z.duzina - e.x; kutije.push({ ...la, x0: yf - sl, x1: yf, y0: y1 - e.sirina, y1, frontX: true }); }
             else if (uloga(z) === "desno") kutije.push({ ...la, x0: Bd - yf, x1: Bd - yf + sl, y0: e.x, y1: e.x + e.sirina, frontXm: true });
             else kutije.push({ ...la, x0: e.x, x1: e.x + e.sirina, y0: yf - sl, y1: yf });

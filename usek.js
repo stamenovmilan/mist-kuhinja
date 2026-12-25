@@ -11,6 +11,7 @@ export function izbocine(m, duz, { stubovi = true } = {}) {
     if (stubovi) for (const q of ["stub", "stub2"]) if (m[q + "Sirina"] > 0) out.push({ vrsta: "stub", zid: m[q + "Zid"] || "A", x: Number(m[q + "Od"]) || 0, sirina: Number(m[q + "Sirina"]), dubina: Number(m[q + "Dubina"]) || 20 });
     const z = m.zubZid || "A", L = duz(z), od = Number(m.zubOd) || 0;
     if (m.zubDubina > 0 && L > 0 && od > 0 && od < L) out.push(m.zubDublja === "desno" ? { vrsta: "zub", zid: z, x: 0, sirina: od, dubina: Number(m.zubDubina), granica: od } : { vrsta: "zub", zid: z, x: od, sirina: L - od, dubina: Number(m.zubDubina), granica: od });
+    if (m.izMerenja && m.izMerenja.zubovi) out.push(...m.izMerenja.zubovi.map(q => ({ ...q })));   // zid sa više prelaza iz merenja
     return out;
 }
 // zona useka u okviru elementa: { a, b, y, ceo } – a/b = null kad ide do ivice korpusa; null kad element ne dodiruje stub
