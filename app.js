@@ -45,7 +45,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.50.0";
+const VERZIJA = "2.51.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -1993,6 +1993,7 @@ function gotov(p, k, brSlika) {
 }
 async function ekranProjekat(id, korak) {
     const p0 = await projekti.uzmi(id); if (p0 && p0.kupacId) await postaviNosiocaPrevoza(p0.kupacId);   // prvi projekat kupca nosi prevoz (izbor A, 21.12.)
+    if (SL_CEKA.has(id) && korak !== "raspored" && korak !== "predlog") { const f = SL_CEKA.get(id); SL_CEKA.delete(id); try { await f(); } catch (e) { console.error(e); } }   // iz „Složi odozgo“ se prešlo dalje: kuhinja dobija novi raspored
     const p = await projekti.uzmi(id);
     if (!p) { location.hash = "#/"; return; }
     if (p.vrsta === "spoljni") return ekranSpoljni(p, korak);
@@ -4246,7 +4247,7 @@ function oblogaDezen(p, baza, radna, front) {
 }
 const RUCNO_GORNJI = ["gornjiRucno", "okovGornjih", "ledjaGornjih", "gornjiSirine", "gornjiSpoj", "gornjiPodela", "gornjiMere", "vrataGornjih", "zamenaGornjih", "bezUgaonogGornjeg", "boksSpoj", "boksRed", "boksSirine", "boksUkloni", "boksProzorDelova", "izgled"];
 // 🧩 Slaganje odozgo (25.12.): posle mera korisnik postavi korpuse, aplikacija dopuni ostatak
-const SLAZE = new Set(), SL_IZBORI = ["frizider", "frizZid", "frizKraj", "stubZid", "rerna", "mikrotalasna", "masina", "zica", "zicaSirina", "visokar", "sudoperaZid", "plocaZid", "masinaStrana"];
+const SLAZE = new Set(), SL_CEKA = new Map(), SL_IZBORI = ["frizider", "frizZid", "frizKraj", "stubZid", "rerna", "mikrotalasna", "masina", "zica", "zicaSirina", "visokar", "sudoperaZid", "plocaZid", "masinaStrana"];
 function slaganjeKuhinje(p) {
     const novo = !(p.ai && p.ai.izabran), osn = novo ? opcijePlana(p) : { ...p.planOpcije }, sl = p.slaganje || {};
     if (!novo && sl.osnova && (sl.stavke || []).length) for (const k of SL_IZBORI) { if (sl.posle && JSON.stringify(osn[k] ?? null) !== JSON.stringify(sl.posle[k] ?? null)) continue; if (k === "masinaStrana" && !(k in sl.osnova)) continue; if (sl.osnova[k] === undefined) delete osn[k]; else osn[k] = sl.osnova[k]; }
@@ -4257,11 +4258,14 @@ function slaganjeKuhinje(p) {
     const izracunaj = st => { const po = opcijeSlaganja(osn, st), auto = planProjekta({ ...p, rucniRaspored: null, planOpcije: po }, po); if (!st.length) return { po, ras: null, plan: auto, poruke: [] };
         const r = slozi(auto, st); return { po, ras: r.raspored, plan: planProjekta({ ...p, rucniRaspored: JSON.parse(JSON.stringify(r.raspored)), planOpcije: po }, po), poruke: r.poruke }; };
     const zidovi = planProjekta({ ...p, rucniRaspored: null, planOpcije: osn }, osn).zidovi.map(z => z.kljuc);
-    return ekranSlaganja({ h, poruka, stavke: stavke0.filter(s => zidovi.includes(s.zid)).map(s => ({ ...s })), plan: izracunaj,
-        sacuvaj: async st => { p.slaganje = { ...(p.slaganje && p.slaganje.posle ? { posle: Object.fromEntries(SL_IZBORI.map(k => [k, (p.planOpcije || {})[k]])) } : {}), stavke: st.map(s => ({ ...s })), osnova }; await projekti.sacuvaj(p); },
-        gotovo: async st => { const r = izracunaj(st); p.slaganje = { stavke: st, osnova, posle: Object.fromEntries(SL_IZBORI.map(k => [k, r.po[k]])) };   // „posle“: šta je kasnije promenjeno u Rasporedu ili Merama, to važi (korisnik 25.12.)
+    const primeni = async st => { const r = izracunaj(st); p.slaganje = { stavke: st, osnova, posle: Object.fromEntries(SL_IZBORI.map(k => [k, r.po[k]])) };   // „posle“: šta je kasnije promenjeno u Rasporedu ili Merama, to važi (korisnik 25.12.)
             p.planOpcije = r.po; p.rucniRaspored = r.ras ? bezOznaka(r.ras) : null; p.ai = p.ai || { odgovori: {} }; if (!p.ai.izabran || st.length) p.ai.izabran = { naziv: st.length ? "Složeno odozgo" : "Osnovni raspored", opis: "", plan: {} };
-            SLAZE.delete(p.id); await projekti.sacuvaj(p); if (r.poruke.length) poruka(r.poruke[0]); prikazi(); } });
+            SLAZE.delete(p.id); SL_CEKA.delete(p.id); await projekti.sacuvaj(p); if (r.poruke.length) poruka(r.poruke[0]); };
+    const otisak = st => JSON.stringify(st.map(s => [s.v, s.zid, s.x, s.s])), prvi = otisak(stavke0.filter(s => zidovi.includes(s.zid))); SL_CEKA.delete(p.id); if (!novo && sl.ceka) SL_CEKA.set(p.id, () => primeni(stavke0.filter(s => zidovi.includes(s.zid))));   // izmena ostala neprimenjena (aplikacija zatvorena)
+    return ekranSlaganja({ h, poruka, nazad: novo ? null : async () => { const f = SL_CEKA.get(p.id); SLAZE.delete(p.id); if (f) await f(); prikazi(); }, stavke: stavke0.filter(s => zidovi.includes(s.zid)).map(s => ({ ...s })), plan: izracunaj,
+        sacuvaj: async st => { const ceka = !novo && (!!sl.ceka || otisak(st) !== prvi); if (ceka) SL_CEKA.set(p.id, () => primeni(st)); else SL_CEKA.delete(p.id);   // izmenjeno: „Dalje“ primenjuje novi raspored i bez „Gotovo“ (korisnik 25.12.)
+            p.slaganje = { ...(p.slaganje && p.slaganje.posle ? { posle: Object.fromEntries(SL_IZBORI.map(k => [k, (p.planOpcije || {})[k]])) } : {}), stavke: st.map(s => ({ ...s })), osnova, ...(ceka ? { ceka: true } : {}) }; await projekti.sacuvaj(p); },
+        gotovo: async st => { await primeni(st); prikazi(); } });
 }
 function planProjekta(p, o = p.planOpcije) {
     const m = p.mere || {};

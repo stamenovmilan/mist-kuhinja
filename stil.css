@@ -1466,6 +1466,8 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .sl-plocica.aktivan { background: var(--hrast); color: var(--na-hrastu); }
 .sl-senka { position: fixed; left: 0; top: 0; z-index: 9999; margin: -34px 0 0 -46px; width: 92px; pointer-events: none; display: flex; flex-direction: column; align-items: center; padding: 6px; border-radius: 12px; background: #6b7486; color: #fff; font-size: 12px; text-align: center; opacity: .93; }
 .sl-senka.moze { background: #FFC629; color: #17202E; } .sl-senka svg { width: 40px; height: 40px; }
+.sl-vrh { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sl-vrh h2 { margin: 0; }
 .sl-dugmad { display: flex; justify-content: space-between; gap: 10px; }
 @media (min-width: 900px) { .sl-deo { display: grid; grid-template-columns: minmax(0, 1fr) 312px; align-items: start; } .sl-paleta { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; } .sl-plocica { flex: none; } .sl-tlocrt { height: max(240px, calc(100dvh - 330px)); } }
 .dani .dan.neradni, .dani .dan.neradni b, .dani small.neradni, .kal-legenda .neradni { color: var(--crveno); } .dani .dan.neradni { background: color-mix(in srgb, var(--crveno) 13%, var(--karta)); } .dani .dan.neradni.danas { background: #FFC629; } .dani .dan.neradni.danas, .dani .dan.neradni.danas b { color: #B3261E; }

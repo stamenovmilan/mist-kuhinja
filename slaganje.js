@@ -182,7 +182,7 @@ export function ekranSlaganja(o) {
     okvir.addEventListener("pointerdown", ev => { const g = ev.target.closest && ev.target.closest("[data-sl]"), s = g && st.find(q => q.id === g.getAttribute("data-sl")); if (s && !bira) vuci(ev, s.v, s, g); });
     okvir.addEventListener("click", ev => { if (!bira) return; const m = svg.uZid(ev.clientX, ev.clientY); if (m) postavi(bira, m); });
     okvir.addEventListener("keydown", ev => { const g = ev.target.closest && ev.target.closest("[data-sl]"), s = g && st.find(q => q.id === g.getAttribute("data-sl")); if (!s) return; if (ev.key === "Delete") skini(s.id); else if (ev.key === "Enter") { izabran = s.id; osvezi(false); } });
-    const el = h("section", { class: "karta sl-ekran" }, h("h2", {}, "🧩 Složi kuhinju"), h("div", { class: "sl-deo" }, h("div", { class: "sl-levo" }, okvir, info), paleta),
+    const el = h("section", { class: "karta sl-ekran" }, h("div", { class: "sl-vrh" }, h("h2", {}, "🧩 Složi kuhinju"), o.nazad ? h("button", { class: "sl-nazad", onclick: () => o.nazad() }, "↩ Vrati na raspored") : ""), h("div", { class: "sl-deo" }, h("div", { class: "sl-levo" }, okvir, info), paleta),
         h("div", { class: "sl-dugmad" }, h("button", { onclick: () => { st = []; izabran = bira = null; osvezi(); } }, "↺ Isprazni"), h("button", { class: "glavno", onclick: () => o.gotovo(st) }, "✓ Gotovo")));
     osvezi(false); return el;
 }
