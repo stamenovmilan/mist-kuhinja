@@ -288,7 +288,7 @@ export function napraviPlan(o) {
     const rernaUStubu = o.rerna === "stub" || o.rerna === "visokar", mikroUStubu = o.mikrotalasna === "ugradna" || (o.rerna === "visokar" && o.mikrotalasna == null);
     if (rernaUStubu || mikroUStubu || dodatneNiseStuba().length) naKraj(o.stubZid, o.stubKraj === "desno" ? "desno" : "levo", "levo", stubElement(vVis, rernaUStubu, mikroUStubu, 60, o.mikroNisa > 20 && !(NISE.mikro && NISE.mikro.v) ? { stubMikroNisa: o.mikroNisa } : null), zidA);   // niša mikrotalasne iz mera (380 / 450); zid i kraj iz mera
     if (o.vf === "samostalno" && o.vfVar === "B") { const zv = zidovi.find(x => x.kljuc === (o.vfZid || "A")) || zidA; if (o.vfKraj === "desno") zv.desno.push(vfOdPoda(o)); else zv.levo.unshift(vfOdPoda(o)); }   // vertikalna fioka od dna do vrha na kraju zida
-    if (o.visokar) zidA.levo.push(element({ naziv: "Visokar 60", vrsta: "Visokar (ostava)", tip: "PLAKAR", sirina: 60, visina: vVis, frontCount: 2, shelfCount: 4 }));
+    if (o.visokar) (bezVisecih(o, "A") && zidovi.length > 1 && !bezVisecih(o, kraj.kljuc) ? kraj.desno : zidA.levo).push(element({ naziv: "Visokar 60", vrsta: "Visokar (ostava)", tip: "PLAKAR", sirina: 60, visina: vVis, frontCount: 2, shelfCount: 4 }));
     if (o.vf === "visokar") {                                         // vertikalna fioka u sklopu sa visokarom
         const W = vfSirinaIz(o), desno = o.vfStrana !== "levo", nizovi = zidovi.flatMap(z => [z.levo, z.desno]), stubE = nizovi.flat().find(e => e.kolona), frizE = nizovi.flat().find(e => e.vrataPoVisini);
         const uzStub = o.vfUz !== "friz" && stubE, vis = uzStub ? stubE : frizE;

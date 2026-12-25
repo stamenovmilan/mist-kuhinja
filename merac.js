@@ -1,6 +1,6 @@
 // Merenje prostora ugrađeno u aplikaciju (2.22.0): jedno pitanje ili jedna mera po ekranu, sa crtežom, strelicama i objašnjenjem.
 // Računica i zapis su iz merenje/index.html (nevidljiv okvir „#motor“), pa stara merenja i SketchUp dodatak ostaju isti.
-import { crtezMere, teloZida, crtezPlana, crtez3D, najboljiUgao, maliPlan, SLICICE } from "./merac-crtez.js";
+import { zumSlike, crtezMere, teloZida, crtezPlana, crtez3D, najboljiUgao, maliPlan, SLICICE } from "./merac-crtez.js";
 
 const mmT = v => { const s = String(Math.round(Math.abs(v) * 10) / 10).split("."); return (v < 0 ? "−" : "") + s[0].replace(/\B(?=(\d{3})+$)/g, ".") + (s[1] ? "," + s[1] : ""); };
 // uputstva iz računice su kratka i na „ti“; u aplikaciji se obraćamo na „vi“
@@ -265,11 +265,11 @@ export async function pokreniMerac(o) {
     // 3D prikaz: okreće se prstom ili mišem, dodirom se bira zid
     let ugao3 = null;
     function ekran3D() {
-        if (ugao3 == null) ugao3 = najboljiUgao(M); const d = saMenijem(svg(crtez3D(M, zapis(), ugao3))); d.classList.add("merac-3d"); let vuci = null, pomerio = false;
-        const okreni = a => { ugao3 = a; d.innerHTML = crtez3D(M, zapis(), ugao3); };
+        if (ugao3 == null) ugao3 = najboljiUgao(M); const d0 = svg(crtez3D(M, zapis(), ugao3)), zum = zumSlike(d0), d = saMenijem(d0); d.classList.add("merac-3d"); d.addEventListener("touchend", () => { vuci = null; }); let vuci = null, pomerio = false;
+        const okreni = a => { ugao3 = a; d.innerHTML = crtez3D(M, zapis(), ugao3); zum.osvezi(); };
         d.addEventListener("pointerdown", ev => { if (ev.button) return; vuci = [ev.clientX, ugao3]; pomerio = false; try { d.setPointerCapture(ev.pointerId); } catch (g) { /* stari pregledač */ } }); d.addEventListener("pointermove", ev => { if (!vuci) return; const x = ev.clientX - vuci[0]; if (Math.abs(x) > 6) pomerio = true; if (pomerio) okreni(vuci[1] - x * .009); });
         d.addEventListener("pointerup", ev => { if (!vuci) return; vuci = null; if (pomerio || d.dugDodir()) return; const z = document.elementsFromPoint(ev.clientX, ev.clientY).map(e => e.closest && e.closest("[data-zid]")).find(Boolean); if (z) idi("el:" + z.dataset.zid); }); d.addEventListener("pointercancel", () => { vuci = null; });
-        return [...naslov("Šta je na zidovima?", "Kliknite zid, pa izaberite šta ide na njega. Za okretanje kliknite na crtež, držite i pomerajte."), d,
+        return [...naslov("Šta je na zidovima?", "Kliknite zid, pa izaberite šta ide na njega. Za okretanje kliknite na crtež, držite i pomerajte. Točkićem miša približavate."), d,
             dno(dugme("✓ Sve je na zidovima ›", () => { oznaci("trid"); dalje(); }, "glavno rasiri"), h("div", { class: "merac-mali" }, dugme("＋ Još zidova", () => { delete tok().plan; idi("plan"); }, "tiho"), dugme("＋ Prostorija kroz vrata", () => idi("soba"), "tiho")))];
     }
     // novi zid (25.12.): iz plusa na crtežu izlaze linije sa pravcima; sve se bira na crtežu, a uputstvo je ispod njega

@@ -212,13 +212,14 @@ export function uMere(p, niz, odg = {}) {
         else isp.forEach(q => zubovi.push({ vrsta: "zub", zid: slovo(k), x: cm(q.x1), sirina: cm(q.x2 - q.x1), dubina: cm(q.d), granica: cm(q.x1 > 1 ? q.x1 : q.x2) })); });
     niz.forEach(k => { const g = broj(p.zidovi[k].zub_levo) + broj(p.zidovi[k].zub_desno); if (g > 0.5) upozorenja.push(`Zid ${k} se u rasporedu računa ${Math.round(g)} mm duže, jer mera ide od dubljeg dela susednog zida.`); });
     // pločice: aplikacija ima jedne za sve zidove (najniža donja i najviša gornja ivica)
-    const pl = Z.filter(z => z.plocice), T = pl.map(z => z.plocice);
+    // nizak zid (parapet) nema viseće, pa njegova gornja ivica pločica ne pomera viseće na ostalim zidovima
+    const plZ = niz.filter(k => p.zidovi[k].plocice), plV = plZ.filter(k => !niski.includes(k)), plU = plV.length ? plV : plZ, T = plU.map(k => p.zidovi[k].plocice);
     if (!T.length) Object.assign(m, { plocice: null, plociceVisina: null, plociceVrh: null, plociceDebljina: null, plociceOdPoda: "ne" });
     else {
-        const odPoda = T.some(t => t.od_poda || Math.min(t.p1_levo, t.p1_desno) < 50), dole = Math.min(...T.map(t => Math.min(t.p1_levo, t.p1_desno))), vrh = Math.max(...T.map(t => Math.max(t.p2_levo, t.p2_desno)));
+        const odPoda = T.some(t => t.od_poda || Math.min(t.p1_levo, t.p1_desno) < 50), dole = Math.min(...T.map(t => Math.min(t.p1_levo, t.p1_desno))), vrh = plV.length ? Math.max(...T.map(t => Math.max(t.p2_levo, t.p2_desno))) : (odPoda ? 850 : dole) + 600;
         const donja = odPoda ? Math.min(850, vrh - 300) : dole;
         Object.assign(m, { plocice: cm(donja), plociceVisina: cm(vrh - donja), plociceVrh: cm(vrh), plociceDebljina: cm(Math.max(...T.map(t => t.debljina))), plociceOdPoda: odPoda ? "da" : "ne" });
-        if (T.some(t => Math.abs(t.p1_levo - T[0].p1_levo) > 2 || Math.abs(t.p2_levo - T[0].p2_levo) > 2 || !!t.od_poda !== !!T[0].od_poda)) upozorenja.push("Pločice nisu iste na svim zidovima – uzete su najniža donja i najviša gornja ivica.");
+        if (T.some(t => Math.abs(t.p1_levo - T[0].p1_levo) > 2 || Math.abs(t.p2_levo - T[0].p2_levo) > 2 || !!t.od_poda !== !!T[0].od_poda)) upozorenja.push(`Pločice nisu iste na svim zidovima (${plU.map(k => { const t = p.zidovi[k].plocice; return `zid ${k}: ${Math.round(Math.min(t.p1_levo, t.p1_desno))} do ${Math.round(Math.max(t.p2_levo, t.p2_desno))} mm`; }).join(", ")}). Uzeta je najniža donja i najviša gornja ivica.`);
         if (T.some(t => Math.abs(t.p1_levo - t.p1_desno) > 2 || Math.abs(t.p2_levo - t.p2_desno) > 2)) upozorenja.push("Ivica pločica nije vodoravna.");
     }
     // po zidu: pločice iz merenja, a za zid bez pločica ono što je korisnik izabrao

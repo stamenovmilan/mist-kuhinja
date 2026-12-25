@@ -329,3 +329,16 @@ export const NA_ZID = [
     ["zidic", "Zidić", '<path d="M2 16V8h10l4-3v8l-4 3zM12 8v8"/>'],
     ["drugo", "Drugo", '<circle cx="4" cy="9" r="1.2"/><circle cx="9" cy="9" r="1.2"/><circle cx="14" cy="9" r="1.2"/>'],
 ];
+// zumiranje crteža (25.12.): točkić miša približava oko strelice, na telefonu dva prsta; osvezi() posle svakog novog crtanja. Poziva se pre ostalih osluškivača.
+export function zumSlike(d) {
+    let k = 1, cx = .5, cy = .5, osnova = null, dva = null;
+    const osvezi = () => { const s = d.querySelector("svg"); if (!s) return; if (!s.dataset.vb) s.dataset.vb = s.getAttribute("viewBox"); osnova = s.dataset.vb.split(/[ ,]+/).map(Number); const [x, y, w, h] = osnova, W = w / k, H = h / k; cx = Math.max(.5 / k, Math.min(1 - .5 / k, cx)); cy = Math.max(.5 / k, Math.min(1 - .5 / k, cy)); s.setAttribute("viewBox", `${x + cx * w - W / 2} ${y + cy * h - H / 2} ${W} ${H}`); };
+    const oko = (px, py, n) => { const s = d.querySelector("svg"), q = s && s.getScreenCTM(); if (!q || !osnova) return; const t = new DOMPoint(px, py).matrixTransform(q.inverse()), fx = (t.x - osnova[0]) / osnova[2], fy = (t.y - osnova[1]) / osnova[3], z = Math.max(1, Math.min(8, n)); cx = fx + (cx - fx) * k / z; cy = fy + (cy - fy) * k / z; k = z; osvezi(); };
+    d.addEventListener("wheel", e => { e.preventDefault(); osvezi(); oko(e.clientX, e.clientY, k * Math.exp(-Math.sign(e.deltaY) * Math.min(120, Math.abs(e.deltaY)) * .0016)); }, { passive: false });
+    const raz = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    d.addEventListener("touchstart", e => { if (e.touches.length === 2) { osvezi(); dva = { r: raz(e.touches), k }; } }, { passive: true });
+    d.addEventListener("touchmove", e => { if (!dva || e.touches.length !== 2) return; e.preventDefault(); const t = e.touches; oko((t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2, dva.k * raz(t) / dva.r); }, { passive: false });
+    for (const v of ["touchend", "touchcancel"]) d.addEventListener(v, e => { if (!e.touches.length) setTimeout(() => { dva = null; }, 0); });
+    for (const v of ["pointermove", "pointerup"]) d.addEventListener(v, e => { if (dva) e.stopImmediatePropagation(); });      // dva prsta ne okreću i ne biraju zid
+    osvezi(); return { osvezi, vrati: () => { k = 1; cx = cy = .5; osvezi(); } };
+}
