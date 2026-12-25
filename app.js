@@ -45,7 +45,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.35.1";
+const VERZIJA = "2.36.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -9230,28 +9230,7 @@ function dugmeSacuvaj(p) {
             else { poruka("💾 Sačuvano. Šaljem na GitHub u pozadini, možete da nastavite rad."); sinhronizujUskoro(0, true);
                 if (p.vrsta === "spoljni" && window.sketchup && window.sketchup.posalji_skp) setTimeout(() => posaljiSkp(p), 1200); }   // i ceo SketchUp model (drugi računar: ⬇ Uvezi u SketchUp)
         } catch (er) { poruka("Nije sačuvano: " + er.message); }
-        b.disabled = false; } }, "💾 Sačuvaj izmene (za sve računare)"),
-        h("button", { class: "sacuvaj-svuda", onclick: async e => { const b = e.currentTarget; b.disabled = true; try { await novaVerzija(p); } catch (er) { poruka("Nova verzija nije napravljena: " + er.message); } b.disabled = false; } },
-            "🗂 Sačuvaj kao novu verziju (stara ostaje)"));
-}
-// 🗂 Nova verzija projekta: pita kom kupcu se dodaje, pa pravi kopiju „Naziv v2“, „v3“… (sa slikama i skicama); stari projekat ostaje kakav je
-async function novaVerzija(p) {
-    await projekti.sacuvaj(p);
-    const osnova = String(p.naziv || ikonaStavke(p)).replace(/\s+v\d+$/i, "").trim();
-    const k = await izaberiKupca(osnova + " – nova verzija", p.kupacId);
-    if (!k) return;
-    const imena = new Set((await stavkeKupca(k.id)).map(x => x.naziv));
-    let n = 2;
-    while (imena.has(`${osnova} v${n}`)) n++;
-    const nov = JSON.parse(JSON.stringify(p));
-    Object.assign(nov, { id: noviId(), naziv: `${osnova} v${n}`, napravljen: new Date().toISOString(), verzijaOd: p.id });
-    delete nov.github; delete nov.skpModel; delete nov.avansIznos; delete nov.avansValuta; delete nov.avansKurs; delete nov.link3d;   // uplaćen avans ostaje na staroj verziji (da se ne računa dva puta)
-    podaciKupcaUStavku(k, nov);
-    for (const s of await slike.zaProjekat(p.id)) { await slike.dodaj(nov.id, s.blob); await new Promise(r => setTimeout(r, 5)); }   // isti redosled slika (3D, spreda, odozgo)
-    await projekti.sacuvaj(nov);
-    sinhronizujUskoro(0);
-    poruka(`🗂 Nova verzija „${nov.naziv}“ je kod kupca „${k.naziv}“ – stara je ostala.`);
-    location.hash = `#/p/${nov.id}/ponuda`;
+        b.disabled = false; } }, "💾 Sačuvaj izmene (za sve računare)"));
 }
 // GitHub: pošalji jedan projekat / sinhronizuj sve (noviji pobeđuje)
 async function naGithub(p) { await projekti.sacuvaj(p); poruka("☁ Šaljem na GitHub u pozadini, možete da nastavite rad."); sinhronizujUskoro(0, true); }

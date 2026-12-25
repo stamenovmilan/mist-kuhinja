@@ -320,7 +320,7 @@ function rz(w){var z=S.zidovi[w],m=val(z.sirina,'min'),tl=postT(w,'L'),tr=postT(
  if(p.on){r.P1L=p.odPoda?0:val(p.P1L,'mid')-S.pod;r.P1R=p.odPoda?0:val(POD.dvaP?p.P1R:p.P1L,'mid')-S.pod;r.P2L=p.doPlafona?r.H:val(p.P2L,'mid')-S.pod;r.P2R=p.doPlafona?r.H:val(POD.dvaP?p.P2R:p.P2L,'mid')-S.pod;
   var of=z.doL==='plocica'?tl:0;r.X1=p.celom?0:val(p.X1,'mid')+of;r.X2=p.celom?W0:val(p.X2,'mid')+of}
  return r}
-function imaS6(w){return POD.s600&&S.oblik==='ravna'&&w==='A'&&zatv(w,'L')&&zatv(w,'R')}
+function imaS6(w){return !S.bez600&&POD.s600&&S.oblik==='ravna'&&w==='A'&&zatv(w,'L')&&zatv(w,'R')}
 /* zidić koji polazi iz stuba: e.izst je stub, e.smer napred|levo|desno */
 function izStuba(e){return e.izst?nadji(e.izst):null}
 function bocno(e){return !!izStuba(e)&&e.smer!=='napred'}
@@ -600,7 +600,7 @@ function osnoveZidova(pl,l,pun){var o=[],de=function(w){return pun.deb[w]||debZ(
   if(n&&pl[n]&&(s=spoj(w,n))&&s.k>0&&s.a<0&&-s.a<W/2)x2=W+s.a;if(m&&pl[m]){s=spoj(m,w);if(s&&s.k>0){var q=pl[m],c=[p.O[0]-q.n[0]*de(m)+q.u[0]*s.a-p.O[0],p.O[1]-q.n[1]*de(m)+q.u[1]*s.a-p.O[1]],x=c[0]*p.u[0]+c[1]*p.u[1];if(x>0&&x<W/2)x1=x}}
   o.push({H:H(w),p:[T(p,0,0),T(p,W,0),T(p,x2,-t),T(p,x1,-t)]});
   if(n&&pl[n]&&(s=spoj(w,n))&&s.k<0){var q=pl[n],tb=de(n),C=T(p,W,0),I=T(p,W+s.a,-t),P=[C].concat(Math.hypot(q.O[0]-C[0],q.O[1]-C[1])>.05?[T(q,0,0)]:[],[T(q,0,-tb)]);if(s.a<Math.max(t,tb)*4)P.push(I);P.push(T(p,W,-t));o.push({H:Math.min(H(w),H(n)),p:P})}
-  ['L','R'].forEach(function(s){if(sused(w,s)||krajZ(w,s)!=='zid')return;var a=s==='L'?0:W,b=s==='L'?-100:W+100;o.push({H:H(w),p:[T(p,a,700),T(p,a,-t),T(p,b,-t),T(p,b,700)]})})});
+  ['L','R'].forEach(function(s){if(sused(w,s)||krajZ(w,s)!=='zid')return;var a=s==='L'?0:W,b=s==='L'?-100:W+100;o.push({H:H(w),p:[T(p,a,600),T(p,a,-t),T(p,b,-t),T(p,b,600)]})})});
  pun.T.forEach(function(q){o.push({H:H(q.w),p:q.p})});return o}
 /* tela: po jedno za svaku visinu (razlika do 50 mm je ista visina); lica su gotova, sa otvorima kroz zid */
 function celina(pl,l,pun,osn){var R=[],os=osn.slice().sort(function(a,b){return b.H-a.H}),G=[];os.forEach(function(q){var g=G[G.length-1];if(g&&g.H-q.H<=50)g.p.push(q.p);else G.push({H:q.H,p:[q.p]})});
@@ -640,8 +640,8 @@ function crtez(){var o={tela:[],kote:[],tekst:[]},pl=plan(),l=lz(),pun=puniZidov
   if(!pun.bez[w])o.tela.push({sloj:'Zidovi',ime:'Zid '+w,niz:!!(dz(w)&&dz(w).niz),zid:w,boja:Math.abs(p.n[0])>.5?'#d3d5d7':'#dee0e1',alfa:1,pts:kon.map(function(q){return P3(p,q[0],q[1],0)}),
    rupe:ot.filter(function(b){return b.y1>=2}).map(function(b){return[P3(p,b.x1,b.y1,0),P3(p,b.x2,b.y1,0),P3(p,b.x2,b.y2,0),P3(p,b.x1,b.y2,0)]}),vec:vek(p,pun.vec[w]||-debZ(w)),nor:p.n});
   ['L','R'].forEach(function(s){if(sused(w,s)||krajZ(w,s)!=='zid')return;var x=s==='L'?0:W,z=s==='L'?1:-1,u=[p.u[0]*z,p.u[1]*z];
-   o.tela.push({sloj:'Zidovi',ime:'Bočni zid '+(s==='L'?'levi':'desni'),zid:w,boja:'#cfd1d3',alfa:1,pts:[P3(p,x,0,0),P3(p,x,0,700),P3(p,x,H,700),P3(p,x,H,0)],rupe:[],vec:[-u[0]*100,-u[1]*100,0],nor:u});
-   var b=bocna(w,s);if(b.on){var y1=r.t?(s==='L'?r.P1L:r.P1R):0,y2=r.t?(s==='L'?r.P2L:r.P2R):H;if(y2>y1)o.tela.push({sloj:'Pločice',ime:'Pločice, bočni zid',tekstura:'plocice',zid:w,boja:'#c3d3d5',alfa:1,pts:[P3(p,x,y1,0),P3(p,x,y1,700),P3(p,x,y2,700),P3(p,x,y2,0)],rupe:[],vec:[u[0]*b.t,u[1]*b.t,0],nor:u})}});
+   o.tela.push({sloj:'Zidovi',ime:'Bočni zid '+(s==='L'?'levi':'desni'),zid:w,boja:'#cfd1d3',alfa:1,pts:[P3(p,x,0,0),P3(p,x,0,600),P3(p,x,H,600),P3(p,x,H,0)],rupe:[],vec:[-u[0]*100,-u[1]*100,0],nor:u});
+   var b=bocna(w,s);if(b.on){var y1=r.t?(s==='L'?r.P1L:r.P1R):0,y2=r.t?(s==='L'?r.P2L:r.P2R):H;if(y2>y1)o.tela.push({sloj:'Pločice',ime:'Pločice, bočni zid',tekstura:'plocice',zid:w,boja:'#c3d3d5',alfa:1,pts:[P3(p,x,y1,0),P3(p,x,y1,600),P3(p,x,y2,600),P3(p,x,y2,0)],rupe:[],vec:[u[0]*b.t,u[1]*b.t,0],nor:u})}});
   if(r.t&&r.X2>r.X1){var li=function(a,b,x){return a+(b-a)*(x-r.X1)/(r.X2-r.X1)},sx=[r.X1,r.X2];ot.forEach(function(b){[b.x1,b.x2].forEach(function(x){if(x>r.X1&&x<r.X2)sx.push(x)})});sx.sort(function(a,b){return a-b});
    for(var i=0;i<sx.length-1;i++){var a=sx[i],c=sx[i+1];if(c-a<1)continue;var m=(a+c)/2,seg=[[li(r.P1L,r.P1R,a),li(r.P1L,r.P1R,c),li(r.P2L,r.P2R,a),li(r.P2L,r.P2R,c)]];
     ot.forEach(function(b){if(b.x1>=m||b.x2<=m)return;var n=[];seg.forEach(function(s){if(b.y2<=Math.min(s[0],s[1])||b.y1>=Math.max(s[2],s[3])){n.push(s);return}if(b.y1>Math.max(s[0],s[1]))n.push([s[0],s[1],b.y1,b.y1]);if(b.y2<Math.min(s[2],s[3]))n.push([b.y2,b.y2,s[2],s[3]])});seg=n});

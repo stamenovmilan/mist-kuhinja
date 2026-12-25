@@ -188,13 +188,13 @@ export async function pokreniMerac(o) {
         const g = M.dz(w) ? M.obrisiZid(w) : M.obrisiOsnovni(w); if (g) { poruka(naVi(g)); return; }
         np = null; pitajZat = false; M.S().zavrseno = false; cuvaj(); trag.length = 0; poruka(`Zid ${w} je obrisan.`); if (sad.startsWith("trid") || sad === "plan") crtaj(); else idi("plan", true);
     }
-    function meniZida(w, x, y) {
-        skloniMeni(); const st = stavkeSpoja(w), l = h("div", { class: "merac-meni", role: "menu" }, h("b", {}, `Zid ${w}`), ...(st.length ? st : [h("p", {}, "Za spajanje: kratka strana zida (do 1000 mm) i zid do nje, pod uglom.")]), dugme(M.S().zidovi[w].pl.on ? "🧱 Izmeni pločice" : "🧱 Dodaj pločice", () => { skloniMeni(); povratak = sad; idi("pl:" + w); }), dugme(`🗑 Obriši zid ${w}`, () => obrisiZid(w), "tiho opasno"));
+    function meniZida(w, x, y, boc) {
+        skloniMeni(); const st = boc ? [] : stavkeSpoja(w), l = boc ? h("div", { class: "merac-meni", role: "menu" }, h("b", {}, `Zidić ${boc === "L" ? "levo" : "desno"}, 600 mm`), dugme("🗑 Obriši zidić", () => { skloniMeni(); izmeni(() => M.postaviKraj(w, boc, "slobodan")); poruka("Zidić je obrisan."); crtaj(); }, "tiho opasno")) : h("div", { class: "merac-meni", role: "menu" }, h("b", {}, `Zid ${w}`), ...(st.length ? st : [h("p", {}, "Za spajanje: kratka strana zida (do 1000 mm) i zid do nje, pod uglom.")]), dugme(M.S().zidovi[w].pl.on ? "🧱 Izmeni pločice" : "🧱 Dodaj pločice", () => { skloniMeni(); povratak = sad; idi("pl:" + w); }), dugme(`🗑 Obriši zid ${w}`, () => obrisiZid(w), "tiho opasno"));
         telo.append(l); const r = l.getBoundingClientRect(); l.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + "px"; l.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + "px";
         setTimeout(() => document.addEventListener("pointerdown", function van(ev) { if (l.contains(ev.target)) return; l.remove(); document.removeEventListener("pointerdown", van); }), 0);
     }
     function saMenijem(d) {
-        const na = (x, y) => { const z = document.elementsFromPoint(x, y).map(e => e.closest && e.closest("[data-zid]")).find(q => q && d.contains(q)); if (z) meniZida(z.dataset.zid, x, y); return !!z; }; let t = null, dug = false;
+        const na = (x, y) => { const z = document.elementsFromPoint(x, y).map(e => e.closest && e.closest("[data-zid],[data-boc]")).find(q => q && d.contains(q)); if (z && z.dataset.boc) { const [bw, bs] = z.dataset.boc.split(":"); meniZida(bw, x, y, bs); } else if (z) meniZida(z.dataset.zid, x, y); return !!z; }; let t = null, dug = false;
         d.addEventListener("contextmenu", ev => { ev.preventDefault(); if (!dug) na(ev.clientX, ev.clientY); });
         d.addEventListener("pointerdown", ev => { dug = false; if (ev.pointerType === "mouse") return; const [x, y] = [ev.clientX, ev.clientY]; t = setTimeout(() => { dug = na(x, y); }, 550); d.onpointermove = q => { if (Math.hypot(q.clientX - x, q.clientY - y) > 8) clearTimeout(t); }; });
         for (const v of ["pointerup", "pointercancel"]) d.addEventListener(v, () => clearTimeout(t));
@@ -231,12 +231,13 @@ export async function pokreniMerac(o) {
         return { c, osnova: out, strana: 0, naj: 170, naj0: 3, l: [{ id: "L", v: okreni2(out, -90), ime: "Levo" }, { id: "P", v: out, ime: "Pravo" }, { id: "D", v: okreni2(out, 90), ime: "Desno" }, { id: "ugao", v: okreni2(out, 45 * ka), ime: "Pod uglom" }],
             dodaj: k => dod(k === "P" ? "180" : (k === "D" ? 1 : -1) === ka ? "90" : "270"), dodajU: g => { const uz = (g > 0 ? 1 : -1) === ka; return dod("kosi", { smer: uz ? "ka" : "od", st: uz ? 180 - Math.abs(g) : 180 + Math.abs(g) }); }, neznam: () => dod("kosi", { smer: "ka", st: null }) };
     }
-    const dodat = id => { if (id) poslezida(id); };
+    const dodat = id => { if (id) { if (tok().zidici === 1) { M.S().kraj = { L: "slobodan", R: "slobodan" }; delete M.S().bez600; delete tok().zidici; cuvaj(); } poslezida(id); } };   // više zidova: automatski zidići se sklanjaju
     // koliko zid skreće: strelice, broj ili povlačenje na crtežu
     function postaviUgao(g, P) { g = Math.round(g); if (P.strana) g = P.strana * Math.max(P.naj0, Math.min(P.naj, g * P.strana)); else { if (Math.abs(g) < P.naj0) g = g >= np.g ? P.naj0 : -P.naj0; g = Math.max(-P.naj, Math.min(P.naj, g)); } np.g = g; }
     function ekranPlana() {
         const kr = M.krugovi(), P = np && pravci(); if (!P) np = null;
-        const gotovo = () => { pitajZat = false; oznaci("plan"); dalje(); };
+        // samo jedan zid = kuhinja na jednom zidu: levo i desno sami dolaze zidići od 600 mm (jednom; obrisan se ne vraća)
+        const gotovo = () => { pitajZat = false; const t = tok(), l = M.lz(), w = l[0]; if (l.length === 1 && !M.S().sobe.length && !t.star && !t.krajevi && !t.zidici) { izmeni(() => { M.S().kraj = { L: "zid", R: "zid" }; M.S().bez600 = true; }); tok().zidici = 1; poruka("Levo i desno su dodati zidići od 600 mm."); } oznaci("plan"); dalje(); };
         if (!np) { const w0 = M.kz()[0], l = M.lanac(w0), nije = l.length > 2 && !M.zatvoren(w0) && !kr.length;
             return [planSlika(), ...(pitajZat && nije ? naslov("Da zatvorim prostoriju?", `Novi zid ide pravo od kraja zida ${l[l.length - 1]} do početka zida ${l[0]}.`) : naslov("Ima li još zidova?", "Dodirnite žuti ＋ tamo gde se prostor nastavlja. Desni klik (dug dodir) na zid: spajanje, pločice i brisanje.")), ...kr.map(k => h("div", { class: "merac-pitanje" }, h("p", {}, `Zidovi ${k.l[k.l.length - 1]} i ${k.l[0]} se ne poklapaju, razmak je ${mmT(Math.round(k.zatvoren ? Math.abs(k.gap) : k.gap))} mm.`), dugme("Reši ›", () => idi("sp:" + k.l[0]), "glavno"))),
                 pitajZat && nije ? dno(h("div", { class: "red dva" }, dugme("Zatvori prostoriju", () => dodat(M.dodajZid(w0, "R", "zat", { niz: false }))), dugme("✓ To je to ›", gotovo, "glavno"))) : dno(dugme("✓ Zidovi su gotovi ›", () => { if (nije) { pitajZat = true; crtaj(); } else gotovo(); }, "glavno rasiri"), h("div", { class: "merac-mali" }, dugme("＋ Prostorija kroz vrata", () => idi("soba"), "tiho")))]; }
