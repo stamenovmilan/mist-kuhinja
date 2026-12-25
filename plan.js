@@ -1333,7 +1333,7 @@ export const sirljiv = e => e && !e.prazno && e.tip === "DONJI" && !e.drawerCoun
 export function uskladiZid(red, raspolozivo, izuzmi = null) {
     const slob = x => x !== izuzmi && !x._moj;                         // _moj: korpus koji je korisnik postavio odozgo zadržava širinu
     const zbir = () => red.reduce((a, e) => a + e.sirina, 0);
-    let razlika = raspolozivo - zbir();
+    let razlika = Math.round((raspolozivo - zbir()) * 100) / 100; if (Math.abs(razlika) < 0.05) return 0;   // zid je već tačan: bez izmena (uzak korpus se ne širi zbog zaokruživanja)
     const kandidati = [...red.filter(e => sirljiv(e) && !e.hasSink && slob(e)), ...red.filter(e => sirljiv(e) && e.hasSink && slob(e))];
     const granica = e => e.hasSink ? [60, 120] : [30, 100];
     for (let krug = 0; krug < 2 && razlika !== 0; krug++) {
@@ -1356,7 +1356,7 @@ export function uskladiZid(red, raspolozivo, izuzmi = null) {
     }
     // maske koje su ostale od ranije se uklanjaju kad zid može da se uskladi bez njih
     for (let i = red.length - 1; i >= 0; i--) if (red[i].maska && razlika === 0 && raspolozivo === zbir()) { /* zadržana samo ako je bila potrebna */ }
-    return razlika;
+    return Math.abs(razlika) < 0.05 ? 0 : razlika;
 }
 // Ručni raspored: { zidovi: [{ kljuc, naziv, duzina, pocetak, pocetakGornji, donjiRed: [...] }] } – širine menja korisnik.
 export function planIzRasporeda(raspored, o) {

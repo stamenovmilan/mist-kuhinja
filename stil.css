@@ -1446,10 +1446,12 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .okov-korpusa .okov-red { grid-template-columns: 1fr auto auto; } .okov-korpusa .okov-ime { grid-column: 1 / -1; } .okov-korpusa .okov-red.obrisan .okov-ime { grid-column: auto; } .okov-korpusa .okov-brisi { justify-self: end; min-width: 46px; }
 
 /* 🧩 Slaganje odozgo (25.12.) */
-.sl-ekran { display: flex; flex-direction: column; gap: 10px; max-width: 1200px; margin-inline: auto; width: 100%; }
+.sl-ekran { display: flex; flex-direction: column; gap: 10px; width: 100%; user-select: none; -webkit-user-select: none; }
+.sl-ekran.ekran-telo[data-korak] { display: flex; overflow-y: auto; }
+.sl-deo, .sl-levo { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .sl-ekran h2 { margin: 0; }
 .sl-okvir { background: var(--karta2); border-radius: 14px; padding: 6px; }
-.sl-tlocrt { display: block; width: 100%; height: clamp(230px, 46vh, 560px); touch-action: pan-y; user-select: none; -webkit-user-select: none; font-family: var(--slova); }
+.sl-tlocrt { display: block; width: 100%; height: clamp(210px, 34vh, 560px); touch-action: pan-y; user-select: none; -webkit-user-select: none; font-family: var(--slova); }
 .sl-zid { fill: var(--mu); } .sl-prozor { fill: #6fc3ff; } .sl-mera { fill: var(--tx); font-weight: 600; }
 .sl-el polygon { fill: #2f5fc4; stroke: #dfe8ff; stroke-width: .8; } .sl-el text { fill: #fff; font-weight: 600; pointer-events: none; } .sl-el .sl-sir { font-weight: 400; }
 .sl-el.prepreka polygon { fill: #6b7486; } .sl-el.moj { cursor: grab; touch-action: none; } .sl-el.moj polygon { fill: #FFC629; stroke: #17202E; } .sl-el.moj text { fill: #17202E; }
@@ -1462,4 +1464,8 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .sl-senka { position: fixed; left: 0; top: 0; z-index: 9999; margin: -34px 0 0 -46px; width: 92px; pointer-events: none; display: flex; flex-direction: column; align-items: center; padding: 6px; border-radius: 12px; background: #6b7486; color: #fff; font-size: 12px; text-align: center; opacity: .93; }
 .sl-senka.moze { background: #FFC629; color: #17202E; } .sl-senka svg { width: 40px; height: 40px; }
 .sl-dugmad { display: flex; justify-content: space-between; gap: 10px; }
-@media (min-width: 900px) { .sl-paleta { flex-wrap: wrap; overflow: visible; justify-content: center; } }
+@media (min-width: 900px) { .sl-deo { display: grid; grid-template-columns: minmax(0, 1fr) 312px; align-items: start; } .sl-paleta { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; } .sl-plocica { flex: none; } .sl-tlocrt { height: max(240px, calc(100dvh - 330px)); } }
+.dani .dan.neradni, .dani .dan.neradni b, .dani small.neradni, .kal-legenda .neradni { color: var(--crveno); } .dani .dan.neradni { background: color-mix(in srgb, var(--crveno) 13%, var(--karta)); } .dani .dan.neradni.danas { background: #FFC629; } .dani .dan.neradni.danas, .dani .dan.neradni.danas b { color: #B3261E; }
+.merac-3d { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; } .merac-3d svg { display: block; width: 100%; }
+.opis-dela { min-height: 3em; } .opis-dela.svetli { color: var(--tx); }
+.merac-3d:active { cursor: grabbing; } .merac-3d svg { pointer-events: auto; }

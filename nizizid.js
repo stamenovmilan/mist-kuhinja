@@ -4,15 +4,24 @@ import { KANTOVI, kantStrane } from "./model3d.js";
 const D = 1.8, NAJ = 278, r2 = v => Math.round(v * 100) / 100, mm = v => Math.round(v * 10), SVE = ["+x", "-x", "+y", "-y", "+z", "-z"];
 export const NIZAK_PODRAZ = { visina: 110, debljina: 12 }, LETVICE_PODRAZ = { deb: 36, kos: false, razmak: 10 }, PLOCA_PODRAZ = { deb: 36, kuh: 0, iza: 0 };
 export const jeNizak = (n, H) => !!(n && Number(n.visina) > 0 && Number(n.visina) < (Number(H) || 260) - 5);
+// letvice od poda do plafona pored zida: n.pod = { L: širina, D: širina, deb, kos, razmak, dezen } (cm)
+export const imaPod = n => !!(n && n.pod && (n.pod.L > 0 || n.pod.D > 0));
 // raspored letvica: prva na početku, poslednja na kraju zida, između ravnomerno (razmak se malo popravlja)
 export function rasporedLetvica(W, sir, razmak) {
     if (W <= sir * 2) return { x: [Math.max(0, (W - sir) / 2)], razmak: 0 };
     const n = Math.max(1, Math.round((W - sir) / (sir + Math.max(1, razmak)))), k = (W - sir) / n;
     return { x: Array.from({ length: n + 1 }, (_, i) => r2(i * k)), razmak: r2(k - sir) };
 }
+// pregrada od letvica od poda do plafona, levo ili desno od zida: isti račun kao letvice na zidu, samo od poda i pomereno pored zida
+function letvicePoda(z, n, s, H) {
+    const W = Number(n.pod[s]), dx = s === "L" ? -W : z.duzina, e = napraviNiske({ [z.kljuc]: { visina: 0.001, debljina: n.debljina, letvice: { deb: n.pod.deb, kos: n.pod.kos, razmak: n.pod.razmak } } }, [{ ...z, duzina: W }], H)[0];
+    for (const d of e.delovi) { d.box = d.box.map((v, i) => r2(i < 2 ? v + dx : i > 3 && v < 0.01 ? 0 : v)); if (d.rot) d.rot = { ...d.rot, cx: r2(d.rot.cx + dx) }; }
+    e.nizak = { ...e.nizak, visina: 0, odPoda: s, letvice: (e.nizak.letvice || []).map(q => q.map(v => v + dx)) };
+    return { ...e, naziv: `Letvice od poda ${s === "L" ? "levo" : "desno"} – ${z.naziv || "zid " + z.kljuc}` };
+}
 export function napraviNiske(niski, zidovi, H) {
     const out = [];
-    for (const z of zidovi) { const n = (niski || {})[z.kljuc]; if (!jeNizak(n, H) || !n.ploca && !n.letvice) continue;
+    for (const z of zidovi) { const n = (niski || {})[z.kljuc]; if (imaPod(n)) for (const s of ["L", "D"]) if (n.pod[s] > 0) out.push(letvicePoda(z, n, s, H)); if (!jeNizak(n, H) || !n.ploca && !n.letvice) continue;
         const W = z.duzina, Z0 = Number(n.visina), T = Number(n.debljina) || NIZAK_PODRAZ.debljina, L = [], poruke = [], info = { visina: Z0, debljina: T };
         // vodoravna ploča 18 ili 36 mm (36 = dve ploče od 18 spojene, traka 2/42 posle spajanja), duža od table se nastavlja
         const lezeca = (naziv, mat, y0, y1, z0, deb) => { const kom = Math.max(1, Math.ceil(W / NAJ - 1e-9)), slojeva = deb >= 36 ? 2 : 1; if (kom > 1 && !poruke.length) poruke.push(`Ploče duže od ${mm(NAJ)} mm su iz ${kom} dela.`);

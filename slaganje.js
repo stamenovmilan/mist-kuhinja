@@ -1,6 +1,6 @@
 // 🧩 Slaganje odozgo (25.12.): korisnik postavi korpuse u tlocrt, aplikacija dopuni ostatak zida
-import { jedanKorpus, rasporedIzPlana, uskladiZid, promeniSirinu, startZida, krajZida, saDekoMaskama } from "./plan.js";
-const r1 = v => Math.round(v * 10) / 10, NAJ = 20;   // cm: uža rupa se zatvara, ne dobija svoj korpus
+import { jedanKorpus, rasporedIzPlana, uskladiZid, promeniSirinu, startZida, krajZida, saDekoMaskama, STUB_RAZMAK } from "./plan.js";
+const r1 = v => Math.round(v * 10) / 10, NAJ = 15;   // cm: uža rupa se zatvara, ne dobija svoj korpus
 // [vrsta, naziv, širina, jedinstven u kuhinji, dozvoljene širine]
 export const VRSTE_SLAGANJA = [["friz", "Frižider", null, "friz"], ["frizVisokar", "Ugradni frižider", null, "friz"], ["sudopera", "Sudopera", 80, "sudopera", [60, 80, 90, 100]], ["masina", "Mašina za sudove", 60, "masina", [45, 60]],
     ["sporet", "Šporet", null, "ploca"], ["rerna", "Ugradna rerna", null, "ploca"], ["ploca", "Ploča, fioke ispod", 60, "ploca", [60, 80, 90]], ["zica", "Žica", 30, "zica", [15, 20, 30, 40]], ["fiokar", "Fiokar", 60, null, [40, 45, 50, 60, 80, 90]],
@@ -29,7 +29,9 @@ export function slozi(auto, stavke) {
     // delovi zida: između ugla, stubova, vrata…
     const delovi = [];
     for (const z of auto.zidovi) { let a = startZida(z); const kraj = krajZida(z), l = [];
-        for (const e of z.donjiRed.filter(e => e.stub || e.ugao)) { if (e.x - a > 0.05) l.push({ a, b: r1(e.x), st: [] }); l.push({ cvrst: kopija(e) }); a = r1(e.x + e.sirina); }
+        // pravo mesto ugla i stuba po meri zida (automatski raspored na kratkom zidu ume da bude duži od zida)
+        for (const e of z.donjiRed.filter(e => e.stub || e.ugao)) { let x = e.x; if (e.ugao) x = e.slepoDesno === false ? startZida(z) : kraj - e.sirina; else if (e.stubX != null) { x = e.stubX - STUB_RAZMAK; if (x - startZida(z) < 3) x = startZida(z); }
+            x = r1(x); if (x - a > 0.05) l.push({ a, b: x, st: [] }); l.push({ cvrst: kopija(e) }); a = r1(x + e.sirina); }
         if (kraj - a > 0.05) l.push({ a, b: r1(kraj), st: [] });
         l.forEach(d => { d.zid = z.kljuc; delovi.push(d); }); }
     const slob = delovi.filter(d => d.st), zbir = d => d.st.reduce((s, q) => s + q.w, 0);
@@ -59,16 +61,26 @@ export function slozi(auto, stavke) {
             R.forEach(([a, b], i) => { const g = r1(b - a); if (g >= NAJ) { const n = g < 60 ? 1 : Math.max(1, Math.round(g / 70)), sir = [...Array(n)].map((_, j) => r1(j < n - 1 ? Math.round(g / n) : g - Math.round(g / n) * (n - 1)));
                 for (const w of sir) { const f = trebaFiokar && w >= 40 && w <= 100 && n > 0; if (f) trebaFiokar = false; const e = jedanKorpus(f ? "fiokar" : "donji", { sirina: w }); delete e.jedan; delete e.x; e._dop = i; niz.push(e); } }
                 if (d.st[i]) niz.push(d.st[i].e); });
-            const svi = delovi.filter(q => q.zid === z.kljuc), ix = svi.indexOf(d), L = (svi[ix - 1] || {}).cvrst, D = (svi[ix + 1] || {}).cvrst, sa = saDekoMaskama([L, ...niz, D].filter(Boolean), z);
-            const m = sa.slice(L ? sa.indexOf(L) + 1 : 0, D ? sa.indexOf(D) : sa.length);   // maske zavise i od suseda (ugao, stub)
-            // maska oduzima mesto dopuni iz iste rupe, da korisnikov korpus ostane gde je stavljen
-            let gr = []; const zatvori = () => { const f = gr.filter(e => e._dop != null), mm = gr.filter(e => e.deko && !e.visoki).reduce((s, e) => s + e.sirina, 0); if (f.length && mm) { const e = f.reduce((p, q) => q.sirina > p.sirina ? q : p); if (e.sirina - mm >= 15) promeniSirinu(e, e.sirina - mm); } gr = []; };
-            for (const e of m) { if (!e.deko && e._dop == null) zatvori(); else gr.push(e); } zatvori();
-            let ost = uskladiZid(m, r1(d.b - d.a)); const cuvani = m.filter(e => e._moj);
-            if (Math.abs(ost) > 0.05) { cuvani.forEach(e => { e._mojS = e._moj; delete e._moj; }); if (ost < 0) ost = uskladiZid(m, r1(d.b - d.a)); cuvani.forEach(e => { e._moj = e._mojS; delete e._mojS; }); }
-            while (ost < -0.05) { const j = m.map(e => e._dop != null).lastIndexOf(true); if (j < 0) break; m.splice(j, 1); ost = uskladiZid(m, r1(d.b - d.a)); }
-            if (ost < -0.05) { const e = [...m].reverse().find(q => !q.deko && !q._moj) || [...m].reverse().find(q => !q.deko); if (e) { m.splice(m.indexOf(e), 1); poruke.push(`${e.naziv}: nema mesta zbog deko maski, pa je izostavljen.`); ost = uskladiZid(m, r1(d.b - d.a)); } }
-            if (ost > 0.05) { m.push({ prazno: true, maska: true, naziv: `Deko maska ${Math.round(ost * 10)} mm`, sirina: r1(ost) }); if (ost > 5) poruke.push(`Zid ${z.kljuc}: ostalo je ${Math.round(ost * 10)} mm, zatvara ga deko maska.`); }
+            const svi = delovi.filter(q => q.zid === z.kljuc), ix = svi.indexOf(d), L = (svi[ix - 1] || {}).cvrst, D = (svi[ix + 1] || {}).cvrst, mesto = r1(d.b - d.a), mere0 = new Map(niz.map(e => [e, e.sirina]));
+            let m, ost;
+            for (;;) {   // maske zavise i od suseda (ugao, stub), pa se posle svakog izostavljanja računaju ponovo
+                niz.forEach(e => { if (Math.abs(e.sirina - mere0.get(e)) > 0.05) promeniSirinu(e, mere0.get(e)); });
+                const sa = saDekoMaskama([L, ...niz, D].filter(Boolean), z); m = sa.slice(L ? sa.indexOf(L) + 1 : 0, D ? sa.indexOf(D) : sa.length);
+                // maska oduzima mesto dopuni iz iste rupe, da korisnikov korpus ostane gde je stavljen
+                let gr = []; const zatvori = () => { const f = gr.filter(e => e._dop != null), mm = gr.filter(e => e.deko && !e.visoki).reduce((s, e) => s + e.sirina, 0); if (f.length && mm) { const e = f.reduce((p, q) => q.sirina > p.sirina ? q : p); if (e.sirina - mm >= 15) promeniSirinu(e, e.sirina - mm); } gr = []; };
+                for (const e of m) { if (!e.deko && e._dop == null) zatvori(); else gr.push(e); } zatvori();
+                // razliku prvo primaju dopunjeni korpusi (150–1000 mm), pa tek onda ostali
+                ost = r1(mesto - m.reduce((s, e) => s + e.sirina, 0)); for (const e of m.filter(q => q._dop != null)) { const nova = r1(Math.min(100, Math.max(15, e.sirina + ost))); ost = r1(ost - nova + e.sirina); if (nova !== e.sirina) promeniSirinu(e, nova); if (!ost) break; }
+                if (ost) ost = uskladiZid(m, mesto);
+                if (ost >= 15 && !niz.pun) { niz.pun = true; const e = jedanKorpus("donji", { sirina: Math.min(100, ost) }); delete e.jedan; delete e.x; e._dop = -1; niz.push(e); mere0.set(e, e.sirina); continue; }   // praznina: korpus, ne široka maska
+                if (ost < -0.05 && !m.some(e => e._dop != null)) { const cuvani = m.filter(e => e._moj); cuvani.forEach(e => { e._mojS = e._moj; delete e._moj; }); ost = uskladiZid(m, mesto); cuvani.forEach(e => { e._moj = e._mojS; delete e._mojS; }); }
+                if (ost >= -0.05 || !niz.length) break;
+                const k = [...niz].reverse(), e = k.find(q => q._dop != null) || k.find(q => !q._moj) || k[0]; niz.splice(niz.indexOf(e), 1);
+                if (e._dop == null) poruke.push(`${e.naziv}: nema mesta zbog deko maski, pa je izostavljen.`);
+            }
+            for (const e of niz) if (e._moj && Math.abs(e.sirina - mere0.get(e)) > 0.05) poruke.push(`${e.naziv}: sužen sa ${Math.round(mere0.get(e) * 10)} na ${Math.round(e.sirina * 10)} mm da stanu deko maske.`);
+            if (ost > 0.05) { const k = m[m.length - 1]; if (k && k.deko && !k.visoki) { m.pop(); ost = r1(ost + k.sirina); }   // završna maska i ostatak su jedna maska
+                m.push({ prazno: true, maska: true, naziv: `Deko maska ${Math.round(ost * 10)} mm`, sirina: r1(ost) }); if (ost > 5) poruke.push(`Zid ${z.kljuc}: ostalo je ${Math.round(ost * 10)} mm, zatvara ga deko maska.`); }
             m.forEach(e => { delete e._dop; }); red.push(...m); }
         z.donjiRed = red; }
     return { raspored: ras, poruke };
@@ -131,7 +143,7 @@ export function ekranSlaganja(o) {
         info.replaceChildren(h("div", { class: "sl-red" }, ...red), ...poruke.map(t => h("p", { class: "sl-poruka" }, "⚠ " + t))); }
     function crtajPaletu() { paleta.replaceChildren(...VRSTE_SLAGANJA.map(([v, t]) => { const n = st.filter(s => s.v === v).length, b = h("button", { type: "button", class: "sl-plocica" + (bira === v ? " aktivan" : ""), "data-vrsta": v }, slicica(v), h("span", {}, t), n ? h("i", {}, n > 1 ? `✓ ${n}` : "✓") : null); b.addEventListener("pointerdown", ev => vuci(ev, v, null, b)); b.addEventListener("click", ev => { if (ev.detail === 0) { bira = bira === v ? null : v; crtajPaletu(); crtajInfo([]); } }); return b; })); }
     // prevlačenje prstom ili mišem; kratak dodir = izbor. Paleta se i dalje pomera prstom levo-desno.
-    function vuci(ev, v, stari, izvor) { if (ev.button > 0) return; const x0 = ev.clientX, y0 = ev.clientY; let senka = null, vuce = false;
+    function vuci(ev, v, stari, izvor) { if (ev.button > 0) return; if (ev.pointerType === "mouse") ev.preventDefault(); const x0 = ev.clientX, y0 = ev.clientY; let senka = null, vuce = false;
         const pomeri = e => { const dx = e.clientX - x0, dy = e.clientY - y0; if (!vuce) { if (Math.hypot(dx, dy) < 7) return; if (!stari && e.pointerType === "touch" && Math.abs(dx) > Math.abs(dy) * 1.4) { kraj(); return; } vuce = true; senka = h("div", { class: "sl-senka" }, slicica(v), h("span", {}, DEF[v][1])); document.body.append(senka); }
             e.preventDefault(); senka.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; const m = svg.uZid(e.clientX, e.clientY); senka.classList.toggle("moze", !!m); };
         const pusti = e => { const bilo = vuce; kraj(); if (!bilo) { if (stari) { izabran = izabran === stari.id ? null : stari.id; bira = null; osvezi(false); } else { bira = bira === v ? null : v; izabran = null; crtajPaletu(); crtajInfo([]); } return; }
@@ -141,7 +153,7 @@ export function ekranSlaganja(o) {
     okvir.addEventListener("pointerdown", ev => { const g = ev.target.closest && ev.target.closest("[data-sl]"), s = g && st.find(q => q.id === g.getAttribute("data-sl")); if (s && !bira) vuci(ev, s.v, s, g); });
     okvir.addEventListener("click", ev => { if (!bira) return; const m = svg.uZid(ev.clientX, ev.clientY); if (m) postavi(bira, m); });
     okvir.addEventListener("keydown", ev => { const g = ev.target.closest && ev.target.closest("[data-sl]"), s = g && st.find(q => q.id === g.getAttribute("data-sl")); if (!s) return; if (ev.key === "Delete") skini(s.id); else if (ev.key === "Enter") { izabran = s.id; osvezi(false); } });
-    const el = h("section", { class: "karta sl-ekran" }, h("h2", {}, "🧩 Složi kuhinju"), okvir, info, paleta,
+    const el = h("section", { class: "karta sl-ekran" }, h("h2", {}, "🧩 Složi kuhinju"), h("div", { class: "sl-deo" }, h("div", { class: "sl-levo" }, okvir, info), paleta),
         h("div", { class: "sl-dugmad" }, h("button", { onclick: () => { st = []; izabran = bira = null; osvezi(); } }, "↺ Isprazni"), h("button", { class: "glavno", onclick: () => o.gotovo(st) }, "✓ Gotovo")));
     osvezi(false); return el;
 }

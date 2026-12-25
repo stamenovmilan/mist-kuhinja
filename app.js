@@ -18,7 +18,7 @@ import { tvElement } from "./tvset.js";
 import { CIPELAR_PODRAZ, MEHANIZMI_CIPELARA, slobodanElement, napraviSlobodne, mestoNaZidu, nazivSlobodnog, SLOBODAN_PODRAZ } from "./slobodan.js";
 import { zauzetoNaZidu, napraviOblogu, crtajOblogu, napomeneObloge, OBLOGA_PODRAZ, brLetvica } from "./obloga.js";
 import { ekranSlaganja, slozi, opcijeSlaganja, bezOznaka } from "./slaganje.js";
-import { jeNizak, NIZAK_PODRAZ, LETVICE_PODRAZ, PLOCA_PODRAZ } from "./nizizid.js";
+import { jeNizak, imaPod, NIZAK_PODRAZ, LETVICE_PODRAZ, PLOCA_PODRAZ } from "./nizizid.js";
 import { izbocine, klizacIspred, RAZMAK_STUBA, LEDJA } from "./usek.js";
 import { G, VRSTE_KORPUSA, OPCIJE_GARDEROBERA, planGarderobera, modelGarderobera, obracunGarderobera, crtajGarderober } from "./garderober.js";
 import { ilu, iluURazmeri, visineIzMera } from "./ilustracije.js";
@@ -33,7 +33,7 @@ import { drzanje, otvoriKrug, zatvoriKrug } from "./krug.js";
 import { OTVARANJA, RUCICE_MASINE, vrstaRuciceMasine, otvaranje, jeGola, jeGero, imaLajsnu, postaviOtvaranje, GOLA_BOJE, visinaLajsne, povisenje } from "./hvat.js";
 import { KANT_CRTEZI, crtezKanta, crtezPloce, plocaNaCrtezu, kratkoIme, okreniKant, samoPrednje, praviloKanta, postaviKant, bezPravilaKanta } from "./kant.js";
 import { pregled3d, podaciModela, podaciSkice, mm1, stablo, linijeOtvaranja } from "./pregled3d.js";
-import { trakaSada } from "./sada.js";
+import { aktivnaMera, aktiviraj, trakaSada } from "./sada.js";
 // padajući izbor / polje sa sličicom koja prati izabranu vrednost (sličica desno od pitanja, ne gura tekst)
 const iluMesto = (kljuc, v, opts) => { const el = h("span", { class: "ilu-mesto" }, ilu(kljuc, v, opts)); el.osvezi = nv => el.replaceChildren(...bez(ilu(kljuc, nv, opts))); return el.firstChild ? el : null; };
 const saIlu = (labela, mesto) => { if (mesto) { labela.classList.add("sa-ilu"); labela.append(mesto); } return labela; };
@@ -45,7 +45,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.32.0";
+const VERZIJA = "2.33.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -1311,7 +1311,8 @@ const redRoka = k => h("div", { class: "montaza-red" }, h("a", { href: `#/k/${k.
 // dugme jednog dana: žuto danas, tačka = montaža, plava crta = rok isporuke
 function danKalendara(d, kupci, izabran, klik, saImenom) {
     const s = kljucIso(d), m = kupci.filter(k => imaMontazu(k) && k.montaza.datum === s).length, r = kupci.filter(k => !k.zavrsen && rokKupca(k) === s).length;
-    return h("button", { class: "dan" + (s === danasIso() ? " danas" : "") + (s === izabran ? " izabran" : ""), "aria-pressed": String(s === izabran), "aria-label": `${d.getDate()}. ${MESECI[d.getMonth()]}${m ? `, montaža: ${m}` : ""}${r ? `, rok isporuke: ${r}` : ""}`, onclick: () => klik(s) },
+    const nr = d.getDay() === 0 || d.getDay() === 6;   // subota i nedelja: ne radi se (25.12.)
+    return h("button", { class: "dan" + (nr ? " neradni" : "") + (s === danasIso() ? " danas" : "") + (s === izabran ? " izabran" : ""), "aria-pressed": String(s === izabran), "aria-label": `${d.getDate()}. ${MESECI[d.getMonth()]}${nr ? ", ne radi se" : ""}${m ? `, montaža: ${m}` : ""}${r ? `, rok isporuke: ${r}` : ""}`, onclick: () => klik(s) },
         saImenom ? h("small", {}, DANI[(d.getDay() + 6) % 7]) : null, h("b", {}, String(d.getDate())), h("span", { class: "dan-znaci" }, m ? h("i", { class: "dm" }) : null, r ? h("i", { class: "dr" }) : null));
 }
 const stavkeDana = (kupci, uslov) => [...montazeRedom(kupci).filter(k => uslov(k.montaza.datum)).map(redMontaze), ...kupci.filter(k => !k.zavrsen && rokKupca(k) && uslov(rokKupca(k))).map(redRoka)];
@@ -1334,8 +1335,8 @@ async function otvoriKalendar() {
         const prvi = new Date(st.g, st.m, 1, 12), pre = (prvi.getDay() + 6) % 7, ukupno = new Date(st.g, st.m + 1, 0).getDate(), mes = `${st.g}-${String(st.m + 1).padStart(2, "0")}`;
         const pomeri = n => { const d = new Date(st.g, st.m + n, 1); st.g = d.getFullYear(); st.m = d.getMonth(); st.dan = null; crtaj(); }, redovi = stavkeDana(kupci, s => st.dan ? s === st.dan : s.startsWith(mes));
         telo.replaceChildren(h("div", { class: "kal-vrh" }, h("h2", {}, `${MESECI[st.m]} ${st.g}.`), h("button", { "aria-label": "Prethodni mesec", onclick: () => pomeri(-1) }, "‹"), h("button", { "aria-label": "Sledeći mesec", onclick: () => pomeri(1) }, "›")),
-            h("div", { class: "dani mesec" }, ...DANI.map(t => h("small", {}, t)), ...Array.from({ length: pre }, () => h("span")), ...Array.from({ length: ukupno }, (_, i) => danKalendara(new Date(st.g, st.m, i + 1, 12), kupci, st.dan, s => { st.dan = st.dan === s ? null : s; crtaj(); }, false))),
-            h("p", { class: "sitno kal-legenda" }, h("i", { class: "dm" }), " montaža  ", h("i", { class: "dr" }), " rok isporuke"),
+            h("div", { class: "dani mesec" }, ...DANI.map((t, i) => h("small", i > 4 ? { class: "neradni" } : {}, t)), ...Array.from({ length: pre }, () => h("span")), ...Array.from({ length: ukupno }, (_, i) => danKalendara(new Date(st.g, st.m, i + 1, 12), kupci, st.dan, s => { st.dan = st.dan === s ? null : s; crtaj(); }, false))),
+            h("p", { class: "sitno kal-legenda" }, h("i", { class: "dm" }), " montaža  ", h("i", { class: "dr" }), " rok isporuke  ", h("b", { class: "neradni" }, "crveno"), " ne radi se"),
             ...(redovi.length ? redovi : [h("p", { class: "opis" }, st.dan ? "Tog dana nema montaže ni roka." : "Ovog meseca nema montaže ni roka.")]));
     };
     crtaj(); otvoriList("📅 Kalendar montaža", telo);
@@ -1688,7 +1689,7 @@ async function ekranKupac(id) {
         if (co.kmRucno && co.km != null) { if (!confirm(`Upisano je ručno ${String(co.km).replace(".", ",")} km. Zameniti izračunatim?`)) return; co.kmRucno = false; }
         dugmeKm.disabled = true; try { if (gps && !(ima && confirm(`Lokacija je već uzeta telefonom.\n\nU redu = računaj po adresi „${tekstAdrese(adr)}“\nOtkaži = računaj po lokaciji telefona`))) await upisiKm(++redPuta); else await poAdresi(); } finally { dugmeKm.disabled = false; }
     } }, "🛣 Izračunaj km");
-    const naAdresu = razlog => { dugmeLok.disabled = false; pisiLok(`${razlog} Upišite grad i adresu ispod.`); const p = blokLok.querySelector("[data-adresa=grad]"); if (p && !p.value) p.focus(); };
+    const naAdresu = razlog => { dugmeLok.disabled = false; pisiLok("Upišite grad i adresu."); const p = blokLok.querySelector("[data-adresa=grad]"); if (p && !p.value) p.focus(); };
     const dugmeLok = h("button", { onclick: () => {
         if (!navigator.geolocation) { naAdresu("Ovaj uređaj ne daje lokaciju."); return; }
         dugmeLok.disabled = true; lok.textContent = "Tražim lokaciju…";
@@ -1761,7 +1762,7 @@ async function ekranKupac(id) {
             blokLok),
         karticaIsporuke(k, sacuvaj),
         karticaMerenja(k),
-        h("section", { class: "karta" }, h("h2", {}, "Šta radimo"),
+        saOpisom(h("section", { class: "karta" }, h("h2", {}, "Šta radimo"),
             h("div", { class: "red" },
                 h("button", { class: "glavno", "data-prostor": "", onclick: async () => { await projekti.sacuvaj(k); ekranProstor.odmah = k.merenjeStana ? null : k.id; location.hash = `#/prostor/${k.id}`; } }, "＋ Ceo prostor 🏠"),
                 h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviProjekat(k); } }, "＋ Kuhinja 🍴"),
@@ -1772,14 +1773,22 @@ async function ekranKupac(id) {
                 h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviJedanKorpus(k); } }, "＋ Jedan korpus 📦"),   // isti ekran kao „Jedan korpus“ iz trake u SketchUp-u (25.12.)
                 h("button", { class: "glavno", onclick: () => dodajDrugo(k) }, "＋ Drugo (iz SketchUp-a) 📐"),
                 dugmeBrzo(k)),
-            h("p", { class: "opis" }, "„Ceo prostor“: izmerite prostoriju, pa na zidovima birate šta gde ide i dokle. Za jedan komad dodirnite šta pravite."),
-            stavke.length ? null : h("p", { class: "opis" }, "Dodajte kuhinju, garderober, jedan korpus po ručno upisanim merama ili nešto drugo iz SketchUp-a (može više puta, npr. dva garderobera i kuhinja).")),
+            h("p", { class: "opis opis-dela", "aria-live": "polite" }, "„Ceo prostor“: izmerite prostoriju, pa na zidovima birate šta gde ide i dokle. Za jedan komad dodirnite šta pravite."),
+            stavke.length ? null : h("p", { class: "opis" }, "Dodajte kuhinju, garderober, jedan korpus po ručno upisanim merama ili nešto drugo iz SketchUp-a (može više puta, npr. dva garderobera i kuhinja)."))),
         h("section", { class: "karta karta-projekti", "data-sekcija": "projekti" }, h("h2", { class: "naslov-zut" }, "Projekti" + (stavke.length + brzih.length ? ` (${stavke.length + brzih.length})` : "")),   // svi projekti ovog kupca u svojoj sekciji (traženo 25.12.)
             stavke.length + brzih.length ? listaEl : h("p", { class: "opis" }, "Ovaj kupac još nema projekata.")),
         cenaEl),
         h("div", { class: "dno-omot" }, h("div", { class: "donji-red" }, h("a", { class: "dugme", href: "#/" }, "‹ Projekti"), h("span"))));
     if (stavke.length) crtajCenu();
     if (!co.kmRucno && co.km == null && navigator.onLine !== false) { if (k.lokacija) upisiKm(++redPuta); else if (adr.grad.trim() && adr.ulica.trim() && !adr.nema) poAdresi(); }   // upisano bez interneta: računa se kad se kupac otvori
+}
+// „Šta radimo“: pod mišem (ili kad je dugme izabrano tastaturom) piše šta se tu radi; uvek samo jedno objašnjenje (25.12.)
+const OPIS_DELA = [["Ceo prostor", "Izmerite celu prostoriju, pa na svakom zidu birate šta se tu pravi: kuhinja, garderober, TV set…"], ["Kuhinja", "Unesete mere, aplikacija složi korpuse i uređaje, a vi menjate raspored i dezene. Na kraju dobijate krojnu listu, okov i ponudu."], ["Garderober", "Plakar do plafona, prav ili ugaoni, sa običnim ili kliznim vratima. Birate police, šipke i fioke."], ["TV set", "Komoda, viseći elementi i police oko televizora, po meri zida."], ["Obloga zida", "Zid se oblaže pločama ili letvicama. Birate dezen, širinu i razmak."], ["Cipelar", "Ormar za cipele: birate mere, vrata ili mehanizam na preklapanje."], ["Jedan korpus", "Samo jedan element po vašim merama, bez cele kuhinje."], ["Drugo", "Model nacrtan u SketchUp-u: krojna lista, okov i ponuda."], ["rzo krojenje", "Samo upišete ploče za sečenje i dobijete krojnu listu, bez crteža i cene."]];
+function saOpisom(karta) {
+    const o = karta.querySelector(".opis-dela"), red = karta.querySelector(".red"), osnovni = o.textContent;
+    const pisi = e => { const b = e.target.closest && e.target.closest("button"), q = b && OPIS_DELA.find(([n]) => b.textContent.includes(n)); if (q) { o.textContent = q[1]; o.classList.add("svetli"); } }, vrati = () => { o.textContent = osnovni; o.classList.remove("svetli"); };
+    red.addEventListener("pointerover", e => { if (e.pointerType !== "touch") pisi(e); }); red.addEventListener("focusin", pisi); red.addEventListener("pointerleave", vrati); red.addEventListener("focusout", vrati);
+    return karta;
 }
 // ✂️ brzo krojenje kod kupca (25.12.): samo delovi za sečenje, bez cene (brzo.js). Svako je svoj red u „Projekti“: k.brzoListe = [{ id, naziv, napravljen, delovi, mere }]
 const brzoListe = k => k.brzoListe || [];
@@ -2004,6 +2013,7 @@ async function ekranProjekat(id, korak) {
     } catch (e) { console.error(e); }
     telo.classList.add("ekran-telo");
     telo.dataset.korak = telo.kaoSpoljni ? "spoljni" : korak;           // Raspored i Dezeni kuhinje: isti raspored ekrana kao projekat iz SketchUp-a; za širok prikaz (Windows / SketchUp): raspored po koraku u stil.css
+    aktivnaMera(telo, korak, p.id);
     let brSl = sl.length, zadnji = p; const ki = KORACI.findIndex(([k]) => k === korak), sada = trakaSada(h, { uzmi: () => zadnji, korak, telo, spreman: () => gotov(zadnji, korak, brSl), sledeci: ki < KORACI.length - 1 && KORACI[ki + 1][1], adresa: ki < KORACI.length - 1 ? `#/p/${id}/${KORACI[ki + 1][0]}` : "" });
     okvir.sada = (a, n) => { zadnji = a; brSl = n; sada.osvezi(); };
     ekran.replaceChildren(okvir.nav, sada, ...bez(bannerZakljucan(p), trakaPromene), ...bez(dugmadSketchup(p)), telo, okvir.dalje);
@@ -2039,7 +2049,7 @@ function korakPodaci(p) {
     const sacuvaj = () => projekti.sacuvaj(p).then(() => osveziKorake());
     const naziv = h("input", { type: "text", value: p.naziv || "", placeholder: "npr. Kuhinja – Petrović", oninput: e => { p.naziv = e.target.value; sacuvaj(); } });
     // visina u mm (čuva se u cm), npr. 2600
-    const visina = h("input", { type: "number", inputmode: "numeric", min: "2000", max: "4000", step: "1", value: p.visina ? Math.round(p.visina * 10) : "", placeholder: "npr. 2600",
+    const visina = h("input", { "data-visina-prostora": "", type: "number", inputmode: "numeric", min: "2000", max: "4000", step: "1", value: p.visina ? Math.round(p.visina * 10) : "", placeholder: "npr. 2600",
         oninput: e => { const v = Number(e.target.value); p.visina = v >= 2000 && v <= 4000 ? v / 10 : v >= 200 && v <= 400 ? v : null; sacuvaj(); } });
     const lok = h("div", { class: "lokacija opis" }, opisLokacije(p.lokacija));
     const dugmeLok = h("button", { onclick: async () => {
@@ -2470,6 +2480,8 @@ function otvoriIzborMerenja(p, k, { zidovi: pocetni = null, delovi: pocDelovi = 
     };
     crtaj(); otvoriList("📐 Mere iz merenja – " + (p.naziv || "projekat"), telo);
 }
+// parapet iz merenja je niži zid u projektu; izabrana ploča i letvice ostaju
+function niskiIzMerenja(p, z, niz) { const n = { ...(p.niskiZidovi || {}) }; niz.forEach((w, i) => { const q = z.zidovi[w], k = "ABC"[i]; if (!q) return; if (q.vrsta === "zidic") n[k] = { ...NIZAK_PODRAZ, ...(n[k] || {}), visina: q.visina / 10, debljina: (q.debljina || 100) / 10 }; else if (n[k] && n[k].visina) { const { visina, ...o } = n[k]; if (o.pod) n[k] = o; else delete n[k]; } }); if (Object.keys(n).length) p.niskiZidovi = n; else delete p.niskiZidovi; }
 function upisiMerenje(p, z, niz, odg) {                                         // mere iz merenja → p.mere, p.merenje (bez čuvanja)
     const r = Mer.uMere(z, niz, odg), unete = imaUneteMere(p), m = p.mere || (p.mere = noveMere(p));
     if (m.radnaVisina != null && m.radnaVisina === m.plocice) m.radnaVisina = null;   // visina radne je pratila stare pločice: predlaže se nova
@@ -2480,6 +2492,7 @@ function upisiMerenje(p, z, niz, odg) {                                         
     for (const kl of ["frizZid", "stubZid", "plocaZid", "uzaZid", "vfZid"]) if (m[kl] && !imaZid.includes(m[kl])) { delete m[kl]; if (p.planOpcije) delete p.planOpcije[kl]; if (kl === "frizZid") m.potvrdjeneMere = m.potvrdjeneMere.filter(q => q !== "frizider"); }
     if (m.pogled === "uredi") m.pogled = "3d";
     p.visina = m.visina;
+    niskiIzMerenja(p, z, niz);
     p.merenje = { id: z.id, revizija: z.revizija || 0, zidovi: niz, ...(z.delovi ? { delovi: z.delovi } : {}), odgovori: { ploca: odg.ploca, strujaFaza: odg.strujaFaza, led: odg.led, ...Object.fromEntries(niz.map(w => ["bez" + w, odg["bez" + w]]).filter(([, v]) => v)) }, osnova: Mer.snimakMera(z, niz), primenjeno: new Date().toISOString() };
 }
 async function primeniMerenje(p, k, niz, odg, z = k.merenjeStana.zapis, posle = null) {
@@ -3165,8 +3178,9 @@ function karticaMera(p, sl = [], rez = null) {   // rez: samo jedno pitanje u pr
                         m.potvrdjeno = false; sacuvaj(); crtez.replaceChildren(nacrt(kljuc)); osveziSlike(kljuc); } }), h("span", {}, "mm")));
             // Bosch GLM laser (Bluetooth): merenje se upisuje u izabrano polje (dodir na polje), pa prelazi na sledeće
             const ulazi = polja.map(l => l.querySelector("input"));
+            ulazi.forEach((u, i) => u.addEventListener("keydown", ev => { if (ev.key !== "Enter") return; ev.preventDefault(); if (ulazi[i + 1]) aktiviraj(ulazi[i + 1]); else { const d = telo.querySelector(".mera-forma .glavno.rasiri"); if (d) d.click(); } }));   // Enter: sledeće polje, pa sledeća mera
             const cilj = u => { ulazi.forEach(x => x.classList.toggle("laser-cilj", x === u)); laserCilj = u; };
-            ulazi.forEach(u => u.addEventListener("pointerdown", () => cilj(u)));
+            ulazi.forEach(u => u.addEventListener("focus", () => cilj(u)));
             if (ulazi.length) cilj(ulazi[0]);
             naMeru(mm => { const u = ulazi.includes(laserCilj) ? laserCilj : ulazi[0]; if (!u) return; u.value = mm; u.dispatchEvent(new Event("input")); poruka("📡 " + mm + "mm"); const i = ulazi.indexOf(u); if (ulazi[i + 1]) cilj(ulazi[i + 1]); });
             const laserDugme = imaLaser() && ulazi.length ? h("button", { class: "cip laser", onclick: async e => { const b = e.currentTarget; try { b.textContent = "📡 …"; const ime = await ukljuciLaser(); b.textContent = "📡 " + ime; } catch (er) { b.textContent = "📡 Bosch laser"; if (er.name !== "NotFoundError") poruka("Laser: " + er.message); } } }, laserPovezan() ? "📡" : "📡 laser") : null;
@@ -3201,6 +3215,8 @@ function karticaMera(p, sl = [], rez = null) {   // rez: samo jedno pitanje u pr
             return;
         }
         telo.replaceChildren(pogledi, crtez, ...bez(kraj || !sl.length ? null : slikeDeo), deo);
+        const kljM = kraj ? "kraj" : kk.k; if (kljM !== crtaj.mera && !kraj) { const akt = () => { const l = [...deo.querySelectorAll("input[type=number]")]; if (l.length && !(kk.izbor && matchMedia("(pointer: coarse)").matches)) aktiviraj(l.find(u => u.value === "") || l[0]); }; if (telo.isConnected) akt(); else setTimeout(akt, 60); }   // mera je odmah aktivna za kucanje
+        crtaj.mera = kljM;
     }
     crtaj();
     telo.classList.add("rasiri");
@@ -6780,7 +6796,7 @@ function zidoviObloge(p) {
 }
 // podaci za pravljenje obloge + dezeni (mat.oblogeZida, mat.oz); prazno ako u projektu nema obloge
 function oblogaMat(p, baza, front) {
-    const nMat = {}, nadjiN = s => s && baza.dezeni.find(d => d.s === s.s && d.m === s.m); for (const [k, n] of Object.entries(p.niskiZidovi || {})) if (n && p.vrsta !== "spoljni") { if (n.ploca) nMat["nizP_" + k] = nadjiN(n.ploca.dezen) || front || baza.dezeni[0]; if (n.letvice) nMat["nizL_" + k] = nadjiN(n.letvice.dezen) || front || baza.dezeni[0]; }
+    const nMat = {}, nadjiN = s => s && baza.dezeni.find(d => d.s === s.s && d.m === s.m); for (const [k, n] of Object.entries(p.niskiZidovi || {})) if (n && p.vrsta !== "spoljni") { if (n.ploca) nMat["nizP_" + k] = nadjiN(n.ploca.dezen) || front || baza.dezeni[0]; if (n.letvice || imaPod(n)) nMat["nizL_" + k] = nadjiN((n.letvice || {}).dezen || (n.pod || {}).dezen) || front || baza.dezeni[0]; }
     const sl = { ...(Object.keys(nMat).length ? { niskiZidovi: p.niskiZidovi, oz: nMat } : {}), ...((p.slobodni || []).length ? { slobodni: p.slobodni } : {}), ...(p.frontKomad ? { frontKomad: true } : {}) }, o = p.oblogeZida; if (!o || !Object.values(o.zidovi || {}).some(z => z && z.tip)) return sl;
     const nadji = s => s && baza.dezeni.find(d => d.s === s.s && d.m === s.m), w908 = baza.dezeni.find(d => d.s === "W908 SM" && d.m === "F"), hr = nadji((p.tvset || {}).hrast) || front || baza.dezeni.find(d => d.s === "K365 PW" && d.m === "F") || w908, dz = { ...(o.dezeni || {}) };
     // projekat sa spiskom ploča (TV set, uvučen, samo obloga): dezen izabran u koraku 5 je na pločama – isti ide i u 3D, PDF i SketchUp
@@ -7122,7 +7138,10 @@ async function krugZida(p, k) {
             kPrsten("Obloga", "obloga", [S("Letvice", (ob || {}).tip === "letvice", obl("letvice"), { z: "na podlozi" }), S("Ploče", (ob || {}).tip === "ploce", obl("ploce")), ob ? dez(ob.tip === "ploce" ? dezO.ploce : dezO.letvice, dezObl) : null, ob ? S("Skini", false, () => sacuvajOblogu(p, o => { delete o.zidovi[k]; }), { z: "oblogu" }) : null]),
             nizak ? kPrsten("Letvice", "letvice", [...[18, 36].map(v => S(String(v), !!L && (L.deb || 36) === v, () => deo("letvice", LETVICE_PODRAZ, { deb: v }), { z: "mm" })), S("Pod 45°", !!L && !!L.kos, () => deo("letvice", LETVICE_PODRAZ, { kos: !(L && L.kos) })), kUnos("Razmak između letvica", (L && L.razmak) || 10, 10, 1000, cm => deo("letvice", LETVICE_PODRAZ, { razmak: cm }), "Razmak", mmK((L && L.razmak) || 10) + " mm"), L ? dez(L.dezen, d => deo("letvice", LETVICE_PODRAZ, { dezen: { s: d.s, m: d.m } })) : null, L ? S("Skini", false, () => pisi({ letvice: null }), { z: "letvice" }) : null], { z: "do plafona" }) : null,
             nizak ? kPrsten("Ploča", "ploca", [...[18, 36].map(v => S(String(v), !!P && (P.deb || 36) === v, () => deo("ploca", PLOCA_PODRAZ, { deb: v }), { z: "mm" })), kUnos("Ploča: preko zida ka ovom prostoru", (P && P.kuh) || 0, 0, 1000, cm => deo("ploca", PLOCA_PODRAZ, { kuh: cm }), "Ka nama", mmK((P && P.kuh) || 0) + " mm"), kUnos("Ploča: preko zida ka drugom prostoru", (P && P.iza) || 0, 0, 1000, cm => deo("ploca", PLOCA_PODRAZ, { iza: cm }), "Ka drugom", mmK((P && P.iza) || 0) + " mm"), P ? dez(P.dezen, d => deo("ploca", PLOCA_PODRAZ, { dezen: { s: d.s, m: d.m } })) : null, P ? S("Skini", false, () => pisi({ ploca: null }), { z: "ploču" }) : null], { z: "na zid" }) : null,
-            kPrsten(nizak ? "Mere" : "Niži zid", "mere", [kUnos("Visina ovog zida od poda", n.visina || 110, 200, mmK(H), cm => pisi({ visina: cm }), "Visina", nizak ? mmK(n.visina) + " mm" : "zida"), nizak ? kUnos("Debljina zida", n.debljina || 12, 50, 600, cm => pisi({ debljina: cm }), "Debljina", mmK(n.debljina || 12) + " mm") : null, nizak ? S("Do plafona", false, () => { const { [k]: _, ...o } = p.niskiZidovi; p.niskiZidovi = o; }, { z: "običan zid" }) : null])], cuvaj)];
+            (() => { const O = n.pod || {}, mPod = x => { const { visina, ...b } = n, q = { ...O, ...x }; p.niskiZidovi = { ...(p.niskiZidovi || {}), [k]: { ...(nizak ? { ...NIZAK_PODRAZ, visina } : { debljina: 12 }), ...b, pod: q } }; if (!imaPod(p.niskiZidovi[k])) delete p.niskiZidovi[k].pod; };   // letvice od poda do plafona pored zida
+                const st = (s, t) => kUnos(`Letvice od poda do plafona, ${t} od zida: ukupna širina`, O[s] || 60, 50, 4000, cm => mPod({ [s]: cm }), t === "levo" ? "Levo" : "Desno", O[s] ? mmK(O[s]) + " mm" : "dodaj");
+                return kPrsten("Od poda", "letvice", [st("L", "levo"), st("D", "desno"), ...(imaPod(n) ? [...[18, 36].map(v => S(String(v), (O.deb || 36) === v, () => mPod({ deb: v }), { z: "mm" })), S("Pod 45°", !!O.kos, () => mPod({ kos: !O.kos })), kUnos("Razmak između letvica", O.razmak || 10, 10, 1000, cm => mPod({ razmak: cm }), "Razmak", mmK(O.razmak || 10) + " mm"), L ? null : dez(O.dezen, d => mPod({ dezen: { s: d.s, m: d.m } })), O.L ? S("Skini", false, () => mPod({ L: 0 }), { z: "levo" }) : null, O.D ? S("Skini", false, () => mPod({ D: 0 }), { z: "desno" }) : null] : [])], { z: "letvice" }); })(),
+            kPrsten(nizak ? "Mere" : "Niži zid", "mere", [kUnos("Visina ovog zida od poda", n.visina || 110, 200, mmK(H), cm => pisi({ visina: cm }), "Visina", nizak ? mmK(n.visina) + " mm" : "zida"), nizak ? kUnos("Debljina zida", n.debljina || 12, 50, 600, cm => pisi({ debljina: cm }), "Debljina", mmK(n.debljina || 12) + " mm") : null, nizak ? S("Do plafona", false, () => { const { [k]: _, ...o } = p.niskiZidovi; if (n.pod) o[k] = { debljina: n.debljina, pod: n.pod }; p.niskiZidovi = o; }, { z: "običan zid" }) : null])], cuvaj)];
         if (ob) l[0].deca.push({ t: "Mere", z: "obloge", kraj: true, uradi: () => urediOblogu(p) });
         l.bezEditora = true; return l; } };
 }
@@ -7702,6 +7721,7 @@ async function ekranSpoljni(p, korak) {
     }
     if (["raspored", "dezeni", "ponuda"].includes(korak)) { const sk = await karticaSkice(p); if (sk) telo.prepend(sk); }   // skica levo u koracima Raspored, Dezeni i Ponuda (Okov je ima u sebi)
     telo.classList.add("ekran-telo"); telo.dataset.korak = "spoljni";
+    aktivnaMera(telo, korak, p.id);
     const ks = KS[KS.findIndex(([k]) => k === korak) + 1], sada = trakaSada(h, { uzmi: () => p, korak, telo, spreman: () => true, sledeci: ks && ks[1], adresa: ks ? `#/p/${p.id}/${ks[0]}` : "" });
     osveziKorake = async () => { if (location.hash.split("/")[2] === p.id) { postaviPodnaslov(p); sada.osvezi(); } };
     ekran.replaceChildren(nav, sada, ...bez(bannerZakljucan(p), trakaPromene), ...bez(dugmadSketchup(p)), telo, h("div", { class: "dno-omot" }, h("div", { class: "donji-red" }, h("a", { class: "dugme", href: nazadNaKupca(p) }, p.kupacId ? "‹ Kupac" : "‹ Projekti"),
@@ -7718,7 +7738,7 @@ function materijalGarderobera(p, baza) {
 async function podaciGarderobera(p, zaKupca = false) {
     const baza = await dezeni(), m = materijalGarderobera(p, baza);
     m.dz = Object.fromEntries(Object.values(p.kantIzmene || {}).map(v => v && v.dezen && baza.dezeni.find(d => d.s === v.dezen.s && d.m === v.dezen.m)).filter(Boolean).map(d => [d.s, d]));   // dezeni promenjeni na pločama: naplaćuju se po svojoj ceni
-    const plan = planGarderobera(p.garderober || OPCIJE_GARDEROBERA, p.visina || 260);
+    const plan = planGarderobera(p.garderober || OPCIJE_GARDEROBERA, p.visina || 260); plan.opcije = { ...plan.opcije, niski: p.niskiZidovi || null };   // niži zid i letvice od poda i na crtežu
     const model = primeniKantIzmene(modelGarderobera(plan, m, obracunIzPodesavanja().kant || {}), p.kantIzmene);   // kant promenjen po ploči (✎ Trake u Dezenima)
     const r = obracunGarderobera(plan, model, m, await ceneOkova(), { ...opcijeCene(p), ...obracunIzPodesavanja(), zaKupca, rucice: (p.garderober || {}).rucice !== false });
     return { plan, model, m, r };
@@ -7903,6 +7923,7 @@ async function ekranGarderober(p, korak) {
     let dalje = napraviDalje();
     // korak 1: „Dalje ›“ se pojavi čim je upisana visina (bez ponovnog crtanja ekrana)
     osveziKorake = async () => { if (location.hash.split("/")[2] !== p.id) return; const nd = napraviDalje(); dalje.replaceWith(nd); dalje = nd; postaviPodnaslov(p); sada.osvezi(); };
+    aktivnaMera(telo, korak, p.id);
     const sada = trakaSada(h, { uzmi: () => p, korak, telo, spreman: () => true, sledeci: i < KORACI_G.length - 1 && KORACI_G[i + 1][1], adresa: i < KORACI_G.length - 1 ? `#/p/${p.id}/${KORACI_G[i + 1][0]}` : "" });
     ekran.replaceChildren(nav, sada, ...bez(bannerZakljucan(p), trakaPromene), ...bez(dugmadSketchup(p)), telo, dalje);
 }

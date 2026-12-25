@@ -135,9 +135,23 @@ export function crtezPlana(M, { plus = [], izabran = null } = {}) {
     let h = M.prostorije().filter(q => !q.bezPoda).map(q => pg(q.tacke.map(p => [X(p), Y(p)]), POD, { opacity: .5 })).join("");
     for (const w of l) { const p = pl[w], a = [p.O[0], p.O[1]], b = [a[0] + p.u[0] * p.r.W0, a[1] + p.u[1] * p.r.W0], m = [(a[0] + b[0]) / 2 - p.n[0] * 16 / s, (a[1] + b[1]) / 2 - p.n[1] * 16 / s];
         h += `<g data-zid="${w}" style="cursor:pointer">` + ln(X(a), Y(a), X(b), Y(b), "transparent", 26) + ln(X(a), Y(a), X(b), Y(b), w === izabran ? ZUTA : LIN, 8) + tx(u(X(m), 12, 338), u(Y(m) + 5, 14, 244), w, { "font-size": 15, fill: ZUTA }) + "</g>"; }
-    plus.forEach((q, i) => { const p = pl[q.n || q.w]; if (!p) return; const c = q.n ? [p.O[0], p.O[1]] : q.s === "L" ? [p.O[0], p.O[1]] : [p.O[0] + p.u[0] * p.r.W0, p.O[1] + p.u[1] * p.r.W0], d = q.n ? [-14, -14] : [p.u[0] * (q.s === "L" ? -18 : 18), -p.u[1] * (q.s === "L" ? -18 : 18)];
-        h += `<g data-plus="${i}" style="cursor:pointer"><circle cx="${X(c) + d[0]}" cy="${Y(c) + d[1]}" r="13" fill="${ZUTA}"/>${tx(X(c) + d[0], Y(c) + d[1] + 6, "+", { "font-size": 19, fill: TAMNO })}</g>`; });
+    plus.forEach((q, i) => { const p = pl[q.n || q.w]; if (!p) return; const c = q.n ? [p.O[0], p.O[1]] : q.s === "L" ? [p.O[0], p.O[1]] : [p.O[0] + p.u[0] * p.r.W0, p.O[1] + p.u[1] * p.r.W0], d = q.n ? [-11, -11] : [p.u[0] * (q.s === "L" ? -13 : 13), -p.u[1] * (q.s === "L" ? -13 : 13)];
+        h += `<g data-plus="${i}" style="cursor:pointer"><circle cx="${X(c) + d[0]}" cy="${Y(c) + d[1]}" r="11" fill="transparent"/><circle cx="${X(c) + d[0]}" cy="${Y(c) + d[1]}" r="6.5" fill="${ZUTA}"/>${tx(X(c) + d[0], Y(c) + d[1] + 3.8, "+", { "font-size": 11, fill: TAMNO })}</g>`; });
     return slika(odozgo(h), "Plan prostora odozgo");
+}
+// ---------- prostor u 3D ----------
+// a: ugao gledanja (radijani); zid okrenut ka nama je pun, zid koji zaklanja pogled je samo providna ivica, ali i on može da se izabere
+export const najboljiUgao = M => { const pl = M.plan(); let naj = [0, -1e9]; for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12 + .35, v = M.lz().filter(w => pl[w]).reduce((s, w) => { const p = pl[w], k = -(p.n[0] * Math.sin(a) + p.n[1] * Math.cos(a)); return s + p.r.W0 * (k > .15 ? 1 + k * .3 : -.2); }, 0); if (v > naj[1] + 1e-6) naj = [a, v]; } return naj[0]; };
+export function crtez3D(M, z, a) {
+    const pl = M.plan(), l = M.lz().filter(w => pl[w]), si = Math.sin(a), co = Math.cos(a), dub = (x, y) => x * si + y * co, P = (x, y, v) => [x * co - y * si, -(v * .88 + dub(x, y) * .47)], na = (p, x, v) => P(p.O[0] + p.u[0] * x, p.O[1] + p.u[1] * x, v);
+    const T = l.flatMap(w => { const p = pl[w]; return [na(p, 0, 0), na(p, p.r.W0, 0), na(p, 0, p.r.H), na(p, p.r.W0, p.r.H)]; }), x0 = Math.min(...T.map(t => t[0])), x1 = Math.max(...T.map(t => t[0])), y0 = Math.min(...T.map(t => t[1])), y1 = Math.max(...T.map(t => t[1])), s = Math.min(316 / Math.max(x1 - x0, 1), 216 / Math.max(y1 - y0, 1)), E = t => [175 + (t[0] - (x0 + x1) / 2) * s, 125 + (t[1] - (y0 + y1) / 2) * s];
+    let h = M.prostorije().filter(q => !q.bezPoda).map(q => pg(q.tacke.map(t => E(P(t[0], t[1], 0))), POD, { opacity: .55 })).join("");
+    const red = l.map(w => { const p = pl[w]; return { w, p, d: dub(p.O[0] + p.u[0] * p.r.W0 / 2, p.O[1] + p.u[1] * p.r.W0 / 2), lice: -(p.n[0] * si + p.n[1] * co) > .02 }; }).sort((m, n) => n.d - m.d);
+    for (const { w, p, lice } of red) { const W = p.r.W0, H = p.r.H, cet = (b, c, d, e, boja, o) => pg([[b, d], [c, d], [c, e], [b, e]].map(t => E(na(p, t[0], t[1]))), boja, o); 
+        h += `<g data-zid="${w}" style="cursor:pointer">` + cet(0, W, 0, H, lice ? ZID : "transparent", { stroke: LIN, "stroke-width": lice ? 1.6 : 1, ...(lice ? {} : { "stroke-dasharray": "4 3", opacity: .75, "pointer-events": "none" }) }) + (lice ? "" : cet(0, W, 0, Math.min(H, 500), LIN, { opacity: .35 }));
+        if (lice) for (const e of z.elementi.filter(q => q.zid === w)) h += cet(Math.max(0, e.x1), Math.min(W, e.x2), Math.max(0, e.y1), Math.min(H, e.y2), { prozor: "#8fc7ee", vrata: "#b98a55", otvorz: "#5d6b85" }[e.tip] || ZUTA, { stroke: TAMNO, "stroke-width": .8 });
+        const c = E(na(p, W / 2, lice ? H * .5 : Math.min(H, 500) / 2)); h += `<circle cx="${c[0]}" cy="${c[1]}" r="9" fill="${TAMNO}"/>` + tx(c[0], c[1] + 4.5, w, { "font-size": 13, fill: ZUTA }) + "</g>"; }
+    return `<svg viewBox="0 0 350 250" role="img" aria-label="Prostor u 3D, dodirnite zid">${h}</svg>`;
 }
 // mali plan pored naslova: koji zid se sada meri
 export function maliPlan(M, w) {

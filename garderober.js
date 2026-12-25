@@ -6,7 +6,7 @@ import { OP, golaUOkov, snaleCokle, okovMontaze, primeniLed, BEZ_CENE, samoBarsk
 import { KANTOVI, kantStrane, materijaliIKantovi, krojnaLista, zakosi, merePloce, deloviZaMontazu, lajsneSistema } from "./model3d.js";
 import { otvaranje, jeGola, mereGole, kutijaGole, razmaciFioka, useciStranice, LAJSNA_TOP, LAJSNA_FIOKE, GERO_TOP, GERO_FIOKE, GEROVANJE } from "./hvat.js";
 import { napraviOblogu, NAZIV_OZ } from "./obloga.js";
-import { napraviNiske } from "./nizizid.js";
+import { imaPod, napraviNiske } from "./nizizid.js";
 import { napraviSlobodne, kutijaUOtvoru, klizacZa } from "./slobodan.js";
 import { okovSlobodnih } from "./spoljni.js";
 import { podeleVanZona } from "./plan.js";
@@ -479,13 +479,13 @@ let brojUzorka = 0;
 export function crtajGarderober(plan, model, { saVratima = false, boje = {}, naKlik = null, izabran = null, mereElemenata = false, dezen = null } = {}) {   // naKlik(zid, i): izbor korpusa klikom u nacrtu spreda
     const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");
     const el = (tag, a, txt) => { const x = document.createElementNS(NS, tag); for (const k in a) x.setAttribute(k, a[k]); if (txt != null) x.textContent = txt; s.append(x); return x; };
-    const razmak = 30, sir = plan.zidovi.reduce((a, z) => a + z.duzina, 0) + razmak * (plan.zidovi.length - 1), H = plan.H + G.visinaOduzmi;
+    const podS = s => Math.max(0, ...plan.zidovi.map(z => { const n = (plan.opcije.niski || {})[z.kljuc]; return imaPod(n) ? Number(n.pod[s]) || 0 : 0; })), podL = podS("L"), podD = podS("D"), razmak = 30 + podL + podD, sir = podL + podD + plan.zidovi.reduce((a, z) => a + z.duzina, 0) + razmak * (plan.zidovi.length - 1), H = plan.H + G.visinaOduzmi;
     const dodH = mereElemenata ? 22 : 0;                                   // PDF montaže: ispod svakog korpusa oznaka i mere š × v (mm)
     s.setAttribute("viewBox", `-10 -14 ${sir + 20} ${H + 50 + dodH}`); s.setAttribute("class", "crtez-garderobera" + (dezen ? " ima-dezen" : ""));
     if (dezen && dezen.img) { const df = document.createElementNS(NS, "defs"), p = document.createElementNS(NS, "pattern"), im = document.createElementNS(NS, "image"); for (const [k, v] of Object.entries({ id: "gf" + (++brojUzorka), patternUnits: "userSpaceOnUse", width: 80, height: 80 })) p.setAttribute(k, v); for (const [k, v] of Object.entries({ href: dezen.img, width: 80, height: 80, preserveAspectRatio: "xMidYMid slice" })) im.setAttribute(k, v); p.append(im); df.append(p); s.append(df); boje = { ...boje, front: `url(#${p.id})` }; }   // samo na ekranu, kad je dezen izabran
     const fr = boje.front || "#d9c4a0", ko = boje.korpus || "#f4f1ec";
     el("rect", { x: -10, y: -14, width: sir + 20, height: H + 50 + dodH, fill: "#fbfaf7" });   // papir (čitljivo i na tamnoj temi)
-    let ox = 0;
+    let ox = podL;
     for (const z of plan.zidovi) {
         const Y = v => H - v;
         el("rect", { x: ox, y: Y(H), width: z.duzina, height: H, fill: "#eee", stroke: "#bbb", "stroke-width": 0.4 });
@@ -535,7 +535,8 @@ export function crtajGarderober(plan, model, { saVratima = false, boje = {}, naK
             el("text", { x: (x0 + x1) / 2, y: yy + 9, "text-anchor": "middle", "font-size": Math.min(6.5, k.sirina / 5), "font-weight": 700, fill: kz }, `${plan.zidovi.length > 1 ? z.kljuc : ""}${j + 1}` + (k.klizna ? " ↔" : ""));
             el("text", { x: (x0 + x1) / 2, y: yy + 17, "text-anchor": "middle", "font-size": Math.min(5.5, k.sirina / 6.5), fill: kz }, `${Math.round(k.sirina * 10)}×${Math.round(v * 10)}`); });
         else for (const k of z.korpusi) el("text", { x: ox + k.x + k.sirina / 2, y: H + 12, "text-anchor": "middle", "font-size": 6, fill: "#333" }, String(Math.round(k.sirina * 10)) + (k.klizna ? " ↔" : ""));   // ↔ = korpus sa kliznim vratima
-        if (naKlik) el("rect", { x: ox, y: 0, width: z.duzina, height: H, fill: "transparent", "data-krug": `${z.kljuc}:z` });   // slobodan deo zida: meni zida
+        if (naKlik) el("rect", { x: ox, y: 0, width: z.duzina, height: H, fill: "transparent", "data-krug": `${z.kljuc}:z` });
+        if (naKlik) el("rect", { x: ox - podL - 10, y: H - 8, width: z.duzina + podL + podD + 20, height: 16, fill: "transparent", "data-krug": `${z.kljuc}:z` });   // pod uz zid i pored njega; slobodan deo zida: meni zida
         if (naKlik) for (const k of z.korpusi) { const r = el("rect", { x: ox + k.x, y: 0, width: k.sirina, height: H, fill: "transparent", stroke: izabran === z.kljuc + ":" + k.i ? "#c0392b" : "none", "stroke-width": 1.5, style: "cursor:pointer", "data-krug": `${z.kljuc}:g:${k.i}` }); const zk = z.kljuc; r.addEventListener("click", () => naKlik(zk, k.i)); }
         ox += z.duzina + razmak;
     }

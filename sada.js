@@ -30,7 +30,7 @@ export function staSada(p, korak, telo, spreman) {
         if (spreman && p.ai && p.ai.izabran) return { gotovo: true, t: "Mere su potvrđene." };
         return { t: `Proverite mere, pa dodirnite „${gl ? cist(gl) : "Dalje"}“.`, el: gl };
     }
-    if (korak === "raspored" || korak === "korpusi") return kuh && !spreman ? { t: "Izaberite jedan raspored.", el: q(".predlozi, .predlog") } : { gotovo: true, t: "Proverite raspored. Dodirnite deo koji menjate." };
+    if (korak === "raspored" || korak === "korpusi") return kuh && !spreman ? { t: "Prevucite korpuse na zid, pa kliknite „Gotovo“. Ostatak dopunjava aplikacija.", el: q(".sl-paleta") } : { gotovo: true, t: "Proverite raspored. Dodirnite deo koji menjate." };
     if (korak === "dezeni") {
         const d = p.dezeni || {}, red = t => { const b = [...telo.querySelectorAll(".izbor-rez b, button b")].find(x => x.textContent.trim() === t); return b && b.closest(".izbor-rez, button"); };
         if (kuh && !d.front) return { t: "Izaberite dezen frontova.", el: red("Frontovi") };
@@ -55,4 +55,16 @@ export function trakaSada(h, { uzmi, korak, telo, spreman, sledeci, adresa }) {
     new MutationObserver(() => { if (!plan) plan = requestAnimationFrame(osvezi); }).observe(telo, { childList: true, subtree: true });
     telo.addEventListener("scroll", gledaj, { capture: true, passive: true }); setTimeout(gledaj, 400);
     osvezi(); el.osvezi = osvezi; return el;
+}
+
+// ⌨ Mere (25.12.): prvo prazno polje je odmah aktivno, a Enter prelazi na sledeće (i kad se ekran posle upisa ponovo iscrta)
+const poljaMera = telo => [...telo.querySelectorAll("input[type=number]")].filter(u => !u.disabled && u.offsetParent && !/druga mera/.test(u.placeholder) && !u.hasAttribute("data-unos"));   // „druga mera“ nije obavezna, pa se preskače
+export const aktiviraj = u => { if (!u) return; u.focus(); try { u.select(); } catch (e) { /* neka polja nemaju izbor teksta */ } };
+let kljucAktivne = null;
+export function aktivnaMera(telo, korak, id) {
+    const kl = id + "/" + korak, novo = kl !== kljucAktivne; kljucAktivne = kl; if (korak === "podaci" && novo) setTimeout(() => { const u = telo.querySelector("[data-visina-prostora]"); if (u && u.isConnected && u.value === "" && !document.querySelector(".list") && !telo.contains(document.activeElement)) aktiviraj(u); }, 60);
+    if (korak !== "mere") return;
+    telo.addEventListener("keydown", ev => { if (ev.key !== "Enter" || ev.defaultPrevented || !ev.target.matches("input[type=number]")) return; ev.preventDefault(); const i = poljaMera(telo).indexOf(ev.target); ev.target.blur();
+        setTimeout(() => { const t = telo.isConnected ? telo : document.querySelector(".ekran-telo"); if (t) aktiviraj(poljaMera(t)[i + 1]); }, 150); });
+    if (novo) setTimeout(() => { if (!telo.isConnected || document.querySelector(".list") || telo.contains(document.activeElement)) return; const l = poljaMera(telo); aktiviraj(l.find(u => u.value === "") || l[0]); }, 60);
 }

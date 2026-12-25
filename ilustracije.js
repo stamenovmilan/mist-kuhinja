@@ -15,6 +15,9 @@ const kvacica = p("M44 30 l4 4 l8 -9", "none", "#2e8b57", 2.4);
 const mm = v => Number(v) > 0 ? Math.round(Number(v) * 10) + "" : "";
 const da = v => v === true || v === "true" || v === "da";
 
+// garderober odozgo: zid pozadi i sa strane, korpus, front napred (dole) i bočna deko maska; x preslikava levu stranu u desnu
+const bocnaMaska = (v, x) => { const q = (a, y, w, h, ...o) => r(x(a, w), y, w, h, ...o), uz = v === "zid";
+    return q(2, 1, 60, 3, ZID, ZID) + (uz ? q(2, 1, 4, 42, ZID, ZID) : "") + q(12, 5, 48, 30, BELO) + q(12, 36, 48, 5, DRVO, IVICA) + q(7, uz ? 27 : 5, 4.5, uz ? 14 : 36, ISTAK, ISTAK); };
 // ---------- kuhinja: bočni presek (zid levo) ----------
 function presek({ boks = false, gornji = true, plafon = false, isticanje = null, vrednost = "", plocice = null, led = false } = {}) {
     let s = l(3, 43, 62, 43, ZID, 1.2) + r(1, 1, 3, 42, ZID, ZID);                                     // pod i zid
@@ -145,8 +148,9 @@ const SLIKE = {
     gornjiG: v => garderoberSpreda({ gornji: da(v), delovi: 2 }),
     gornjiNacin: v => v === "ne" ? garderoberSpreda({ gornji: false }) : v === "jednaVrata" ? garderoberSpreda({ gornji: false }) + l(10, 12.5, 54, 12.5, "#3d2b14", 1, 'stroke-dasharray="2 1.5"') : garderoberSpreda({ gornji: true, delovi: 2 }),
     dubina: v => r(8, 6, 48, 2, ZID, ZID) + r(10, 8, 44, Number(v) === 58 ? 26 : 28, BELO) + r(10, Number(v) === 58 ? 34 : 36, 44, 2.5) + kota(58, 8, 58, Number(v) === 58 ? 34 : 36) + t(46, 24, mm(v), 7),
-    levo: v => r(4, 2, 4, 40, ZID, ZID) + (v === "zid" ? r(8.5, 3, 3, 36, "#e9c77f") + t(30, 24, "200", 7) : r(8.5, 3, 3, 36, "#c39650") + t(30, 24, "deko", 6)) + r(12, 3, 44, 36, BELO),
-    desno: v => r(56, 2, 4, 40, ZID, ZID) + (v === "zid" ? r(52.5, 3, 3, 36, "#e9c77f") + t(32, 24, "200", 7) : r(52.5, 3, 3, 36, "#c39650") + t(32, 24, "deko", 6)) + r(8, 3, 44, 36, BELO),
+    // pogled odozgo (front dole): uz zid = uska maska samo napred, u ravni sa frontom; vidna = cela dubina (25.12.)
+    levo: v => bocnaMaska(v, x => x),
+    desno: v => bocnaMaska(v, (x, w) => 64 - x - w),
     ugao: v => p("M6 40 V6 H58", "none", ZID, 2.2) + (v === "L" ? p("M7 38 V7 H32 V18 H18 V38 Z", BELO) + t(42, 32, "L", 9) : p("M7 38 V7 H18 V38 Z", BELO) + p("M18 7 H56 V18 H18 Z", BELO) + r(7, 7, 11, 11, "#ddd", "#999", 'stroke-dasharray="2 1.5"') + t(40, 32, "slepi", 7)),
     gornjiKorpus: v => garderoberSpreda({ gornji: da(v) }),
     grupa: v => v === "garderober" ? korpusGarderobera(18, 28, "sipka") : pod + radnaSpreda(14, 36) + donjiSpreda(14, 36) + gornjiSpreda(14, 36),
