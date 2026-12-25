@@ -1,4 +1,4 @@
-// 🪚 Selco SK4: gotov program za sečenje (.xml), jedan fajl po dezenu (25.12.2026.).
+// ✂️ Selco SK4: gotov program za sečenje (.xml), jedan fajl po dezenu (25.12.2026.).
 // Zapis je prepisan iz fajla koji Wintable šalje na mašinu („2412-007 - 301 SU KAPUCINO“). Taj primer potvrđuje SAMO raspored
 // S(X,(Y,…)): jedna tabla, jedan pojas preko širine table, u njemu delovi iste dužine. Sve drugo se odbija dok ne stigne primer za to.
 export const REZ_SELCO = 5, KRAJCOVANJE = 10;                             // mm; iz primera: Kerf 40600 / CutLen1 8120 = 5, TTrim/LTrim/BTrim/RTrim = 10

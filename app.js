@@ -42,7 +42,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.30.0";
+const VERZIJA = "2.30.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -1124,7 +1124,7 @@ function podesavanjaMajstora(levo = null) {
             izborOtvaranja(po, () => izmeni(q => { q.majstor = { ...(q.majstor || {}), otvaranje: po.otvaranje, golaBoja: po.golaBoja || null, rucicaMasine: po.rucicaMasine || null, lajsnaPreko: po.lajsnaPreko ? "da" : "ne" }; })),
             jos("rucice", red("Kant donjih korpusa (gola i gerovana vrata)", "kantDonjih", [["front", "u dezenu fronta"], ["korpus", "kao ostali korpusi"]], M.kantDonjih || "front", v => uM("kantDonjih", v), null),
             h("h3", {}, "Gola i gerovana vrata: mere (sve kuhinje)"), zazori(...grupaZ("Gola sistem sa U i L lajsnama"), ...grupaZ("Gola sistem sa deko lajsnama"))));
-        grupa("maske", "🪵 Deko maske i deko lajsne", ime([["obe", "donja i viseća"], ["cela", "jedna od poda do vrha"], ["donji", "samo donja"]], M.zavrsnaMaska || "obe"), "Maska za nove kuhinje, mere za sve",
+        grupa("maske", "🌳 Deko maske i deko lajsne", ime([["obe", "donja i viseća"], ["cela", "jedna od poda do vrha"], ["donji", "samo donja"]], M.zavrsnaMaska || "obe"), "Maska za nove kuhinje, mere za sve",
             red("Završna deko maska na kraju kuhinje", "zavrsnaMaska", [["obe", "donja i viseća"], ["cela", "jedna od poda do vrha"], ["donji", "samo donja"]], M.zavrsnaMaska || "obe", v => uM("zavrsnaMaska", v)),
             zazori("maskaDubina", "lajsnaSirina"), jos("maske", zazori(...grupaZ("Deko maske i deko lajsne (kuhinja)").filter(k => !/^(maskaDubina|lajsnaSirina)$/.test(k)), "bocnaLajsna")));
         grupa("zazori", "📏 Zazori i slepi ugao", `fuga ${String(iz.fuga).replace(".", ",")} · slepi ugao ${iz.slepiZazor} mm`, "sve",
@@ -1160,7 +1160,7 @@ function podesavanjaMajstora(levo = null) {
             red("Gornji korpus 500 mm", "g.gornji", [[true, "da"], [false, "ne"]], gM.gornji, v => uG({ gornji: v }), null), gM.vrata !== "klizna" && gM.gornji ? red("Vrata iz jednog ili dva dela", "g.jednaVrata", [[true, "jedan deo"], [false, "dva dela"]], gM.jednaVrata, v => uG({ jednaVrata: v }), null) : null,
                 zazori(...grupaZ("Garderober").filter(k => k !== "bocnaLajsna"))));
         const brS = (naziv, k, pod) => mm(naziv, k, s[k] ?? pod, pod, v => uS(k, v));
-        grupa("secenje", "🪚 Sečenje ploča", `testera ${String(s.testera ?? 4).replace(".", ",")} mm`, "sve", h("div", { class: "dve ps-polja" }, brS("Širina testere", "testera", 4), brS("Krajcovanje table ukrug", "krajcovanje", 10)), jos("secenje", h("div", { class: "dve ps-polja" }, brS("Radna ploča – dužina (naplata pola ili cela)", "radnaDuz", 4100), brS("MDF tabla – dužina", "mdfDuz", 2800), brS("MDF tabla – širina", "mdfSir", 1220)),
+        grupa("secenje", "✂️ Sečenje ploča", `testera ${String(s.testera ?? 4).replace(".", ",")} mm`, "sve", h("div", { class: "dve ps-polja" }, brS("Širina testere", "testera", 4), brS("Krajcovanje table ukrug", "krajcovanje", 10)), jos("secenje", h("div", { class: "dve ps-polja" }, brS("Radna ploča – dužina (naplata pola ili cela)", "radnaDuz", 4100), brS("MDF tabla – dužina", "mdfDuz", 2800), brS("MDF tabla – širina", "mdfSir", 1220)),
             h("p", { class: "sitno" }, "Po ovome se slažu delovi na table i računa cena ploča. Krajcovanje važi i za radnu ploču, sa oba kraja. Mera MDF table ide i u fajl za Wintable. Krajcovanje i širina testere ne postoje u .TAB fajlu, pa iste vrednosti upišite i u samom Wintable-u.")));
         const kratko = { formatizer: () => ({ wintable: "Wintable (.TAB)", bnest: "B_Nest / bSolid", optiplanning: "OptiPlanning", opsti: "opšti CSV" })[s.formatMasine || "wintable"] || "", ponuda: () => s.kontaktPDF || "nije upisan", cena: () => `${Number(s.uvecanje) ? `+${s.uvecanje}%` : "bez uvećanja"} · izrada ${s.procenat}%`, visak: () => `od ${s.visakMinDuz || 60} × ${s.visakMinSir || 100} cm`, cene2: () => `prevoz ${s.prevozDinKm} din/km` };
         // formatizer, cenovnik, podaci za ponudu i cene (prebačeno iz ⚙ 25.12.); čuva se samo to polje, bez ponovnog crtanja, da kursor ostane gde jeste
@@ -1170,7 +1170,7 @@ function podesavanjaMajstora(levo = null) {
                 ...vrednosti.map(([v, t]) => h("option", { value: String(v), selected: String(s[kljuc]) === String(v) }, t)))), sl); };
         const broj = (naslov, kljuc, attrs = {}) => h("label", { class: "polje" }, naslov, h("input", { type: "number", inputmode: "decimal", value: s[kljuc] ?? "", ...attrs,
             onchange: e => { s[kljuc] = e.target.value === "" ? null : Number(e.target.value); cuvaj(kljuc); } }));
-        grupa("formatizer", "🪚 Formatizer", kratko.formatizer(), "sve",
+        grupa("formatizer", "✂️ Formatizer", kratko.formatizer(), "sve",
             izbor("Format izvoza krojne liste za mašinu", "formatMasine", [["wintable", "Maretta Wintable – Selco SK4 (jedan .TAB za projekat)"], ["bnest", "Biesse B_Nest / bSolid (CSV)"], ["optiplanning", "Biesse OptiPlanning (CSV)"], ["opsti", "Opšti CSV za CNC (mm)"]]),
             h("p", { class: "opis" }, "Wintable: jedan .TAB fajl za ceo projekat, isti kao iz programa za sečenje (verzija 3.30) – svi dezeni kao table, svaki deo vezan za svoju tablu, gotove mere (sa kantom), količine, smer dezena i kant po ivicama (trake programa: 1234 PVC 22/05, 2223 ABS 22/2, 42/2 ABS 42/2 U BOJI; ABS 1/22 se računa kao 2/22); na nalepnici prava traka za taj deo, pa dezen trake koliko stane (npr. „ABS1/22 539 bela visoki sjaj“). Tabla je upisana u fajl (mera table iz kataloga dezena, inače 2800 × 2070, radna 4100 × 650), pa magacin u Wintable-u nije potreban. Wintable sam optimizuje i šalje na Selco. CSV formati: mere u mm, kolone se jednom upare pri prvom uvozu."));
         grupa("cenovnik", "💲 Cenovnik okova", "cene i nazivi", "sve",
@@ -1777,16 +1777,16 @@ async function ekranKupac(id) {
     if (stavke.length) crtajCenu();
     if (!co.kmRucno && co.km == null && navigator.onLine !== false) { if (k.lokacija) upisiKm(++redPuta); else if (adr.grad.trim() && adr.ulica.trim() && !adr.nema) poAdresi(); }   // upisano bez interneta: računa se kad se kupac otvori
 }
-// 🪚 brzo krojenje kod kupca (25.12.): samo delovi za sečenje, bez cene (brzo.js). Svako je svoj red u „Projekti“: k.brzoListe = [{ id, naziv, napravljen, delovi, mere }]
+// ✂️ brzo krojenje kod kupca (25.12.): samo delovi za sečenje, bez cene (brzo.js). Svako je svoj red u „Projekti“: k.brzoListe = [{ id, naziv, napravljen, delovi, mere }]
 const brzoListe = k => k.brzoListe || [];
 const imaBrzo = k => brzoListe(k).map(b => b.naziv || "Brzo krojenje");
 async function prebaciStaroBrzo(k) { if (!k.brzo) return; if ((k.brzo.delovi || []).length) k.brzoListe = [...brzoListe(k), { id: noviId(), naziv: "Brzo krojenje", napravljen: Date.now(), delovi: k.brzo.delovi, mere: k.brzo.mere || {} }]; delete k.brzo; await projekti.sacuvaj(k); }   // do 2.28.1 kupac je imao samo jednu listu
 function novoBrzo(k) { const im = new Set(imaBrzo(k)); let n = 1; while (im.has(n > 1 ? `Brzo krojenje ${n}` : "Brzo krojenje")) n++; return { id: noviId(), naziv: n > 1 ? `Brzo krojenje ${n}` : "Brzo krojenje", napravljen: Date.now(), delovi: [], mere: {} }; }
 const pokreniBrzo = (k, B) => async e => { e.preventDefault(); const b = e.currentTarget; b.disabled = true; try { await otvoriBrzoKrojenje(k, B || novoBrzo(k)); } catch (er) { console.error(er); poruka("Nije uspelo: " + er.message); } b.disabled = false; };
-const dugmeBrzo = k => h("button", { class: "glavno", "data-brzo": "", onclick: pokreniBrzo(k) }, "＋ Brzo krojenje 🪚");
+const dugmeBrzo = k => h("button", { class: "glavno", "data-brzo": "", onclick: pokreniBrzo(k) }, "＋ Brzo krojenje ✂️");
 function karticaBrzo(k, B) {
     const kom = B.delovi.reduce((a, x) => a + x.kom, 0);
-    return h("a", { class: "projekat", href: "#", "data-brzo-red": B.id, onclick: pokreniBrzo(k, B) }, h("div", { class: "bez-slike" }, "🪚"),
+    return h("a", { class: "projekat", href: "#", "data-brzo-red": B.id, onclick: pokreniBrzo(k, B) }, h("div", { class: "bez-slike" }, "✂️"),
         h("div", {}, h("b", {}, B.naziv || "Brzo krojenje"), h("span", { class: "sitno", style: "display:block" }, "📅 kreiran " + (B.napravljen ? datum(B.napravljen) : "–")), h("span", { class: "sitno" }, `Brzo krojenje · ${kom} kom · bez cene`)),
         h("button", { class: "obrisi-projekat", "aria-label": "Obriši brzo krojenje", onclick: async e => { e.preventDefault(); e.stopPropagation(); if (!confirm(`Obrisati „${B.naziv || "Brzo krojenje"}“ (${kom} kom)? Ovo ne može da se vrati.`)) return;
             k.brzoListe = brzoListe(k).filter(x => x.id !== B.id); await projekti.sacuvaj(k); prikazi(); } }, "🗑"));
@@ -1866,7 +1866,7 @@ function karticaZbirneStampe(k, stavke, rez, prevoz) {
         dok("📊", "Zbirni obračun i nabavka", "materijal i okov iz svih projekata zajedno, obračun po projektima, ukupno, podsetnik", () => stampaZbirnogObracuna(k, stavke)),
         dok("📋", "Pregled zbirne krojne liste i raspored tabli", "delovi po dezenu, dodavanje ploče, deo na drugu ploču, crtež svake table", () => pregledKrojne(null, "", { stavke, kupac: k }), false),
         dok("📐", "Zbirna krojna lista (PDF)", "ploče po materijalu sa merama i kant trakama, sa nazivom projekta", () => stampaZbirneKrojne(k, stavke), false),
-        dok("🪚", "Zbirna krojna lista za formatizer", "jedan fajl za sve projekte, sa tekstom za nalepnice (format se menja u ⚙)", () => zbirnaZaMasinu(k, stavke), false),
+        dok("✂️", "Zbirna krojna lista za formatizer", "jedan fajl za sve projekte, sa tekstom za nalepnice (format se menja u ⚙)", () => zbirnaZaMasinu(k, stavke), false),
         dok("🔩", "Zbirna štampa okova za poručivanje (PDF)", "sve stavke sa merama i opisom, količine po projektu, bez cena", () => stampaOkova(k, stavke)),
         ...dugmadCnc(dok, k, stavke),
         dok("🛠", "Zbirna montaža", "nacrti sa merama, elementi redom i napomene, za svaki projekat", () => stampaZbirneMontaze(k, stavke)),
@@ -1928,7 +1928,7 @@ async function stampaZbirneKrojne(k, stavke) {
 }
 async function zbirnaZaMasinu(k, stavke, pregledano = false) {   // pregledano: lista je upravo pregledana (iz pregleda ili posle PDF-a)
     if (!pregledano && !await zbirniPregled(stavke, "Sačuvaj krojnu listu za formatizer")) return;
-    poruka("🪚 Pripremam zbirnu krojnu listu za formatizer…");
+    poruka("✂️ Pripremam zbirnu krojnu listu za formatizer…");
     const sve = await sveKrojne(stavke, true), tag = (s, r) => ({ ...r, naziv: `${s.ime} · ${r.naziv}` });
     const zb = { lista: sve.flatMap(s => s.lista.map(r => tag(s, r))), poEl: sve.flatMap(s => s.poEl.map(r => tag(s, r))), kantovi: Object.assign({}, ...sve.map(s => s.kantovi)), krojnaTable: spojiMereTabli(sve.map(s => s.x), sve.kan) };
     await izveziZaMasinu({ ...k, kupacNaziv: null }, zb);
@@ -2218,7 +2218,7 @@ function pitanjaJednoPoJedno(p, pitanja, posle) {
 window.mistProstorNacrtan = () => poruka("📐 Prostor je nacrtan u SketchUp-u (pored postojećeg crteža) i izabran.");
 // 🧱 Prostor (21.12., po principu kuhinje): elementi na zidovima – stub, prozor, vrata, voda, struja, aspirator, radijator, LED.
 // Dodaju se dugmetom, menjaju upisom (mm) ili prevlačenjem na crtežu zida; raspored ih zaobilazi. m: mere (cm), zidovi: [[kljuc, naziv, duzina]].
-const TIPOVI_PROSTORA = [["stub", "🧱", "Stub"], ["prozor", "🪟", "Prozor"], ["vrata", "🚪", "Vrata"], ["voda", "💧", "Voda i odvod"], ["struja", "⚡", "Struja"], ["aspirator", "🌀", "Aspirator"], ["radijator", "♨️", "Radijator"], ["led", "💡", "LED dovod"]];
+const TIPOVI_PROSTORA = [["stub", "🧱", "Stub"], ["prozor", "🔲", "Prozor"], ["vrata", "🚪", "Vrata"], ["voda", "💧", "Voda i odvod"], ["struja", "⚡", "Struja"], ["aspirator", "🌀", "Aspirator"], ["radijator", "♨️", "Radijator"], ["led", "💡", "LED dovod"]];
 function elementiProstora(m) {
     const A = (o, k) => ({ get: () => o[k], set: v => { o[k] = v; } });
     const out = [], ik = t => (TIPOVI_PROSTORA.find(x => x[0] === t) || [])[1];
@@ -5388,7 +5388,7 @@ function preuzmiBlob(blob, ime) {
 }
 // PDF: izbor – sačuvaj, štampaj (sistemski dijalog štampe: Wi-Fi štampač telefona/računara) ili pošalji; ostali fajlovi se odmah čuvaju
 // masina = slanje iste krojne liste na formatizer: dugme stoji uz „🖨 Štampaj“ (traženo 25.12.)
-const zaFormatizer = () => (podesavanja().formatMasine || "wintable") === "wintable" ? "🪚 Za formatizer, sa nalepnicama" : "🪚 Za formatizer";
+const zaFormatizer = () => (podesavanja().formatMasine || "wintable") === "wintable" ? "✂️ Za formatizer, sa nalepnicama" : "✂️ Za formatizer";
 const dugmeMasine = (uradi, tekst = zaFormatizer()) => h("button", { class: "glavno", onclick: async e => { const d = e.currentTarget; d.disabled = true; try { await uradi(); } catch (er) { console.error(er); poruka("Nije uspelo: " + er.message); } d.disabled = false; } }, tekst);
 function sacuvajBlob(blob, ime, masina = null, tekstMasine) {
     if (!/\.pdf$/i.test(ime)) return preuzmiBlob(blob, ime);
@@ -8164,7 +8164,7 @@ function karticaStampe(p, m, zadnji) {
         dok("🔩", "Okov za poručivanje", "sve stavke sa merama i detaljnim opisom, bez cena", () => stampaOkova(p, [p])),
         h("button", { style: "justify-content:flex-start;text-align:left", onclick: () => pregledKrojne(p) }, h("span", {}, "📋 Pregled krojne liste i raspored tabli"), h("small", { class: "sitno", style: "display:block" }, "delovi po dezenu, deo na drugu ploču (npr. jeftinija iverica), crtež svake table")),
         dok("📐", "Krojna lista", "ploče po materijalu sa merama i kant trakama (uvek na posebnom papiru)", () => stampaKrojne(p, m)),
-        dok("🪚", "Krojna lista za formatizer", `za uvoz u program mašine – format: ${({ wintable: "Maretta Wintable – Selco SK4 (.TAB), sa nalepnicama", bnest: "Biesse B_Nest / bSolid (CSV)", optiplanning: "Biesse OptiPlanning (CSV)", opsti: "opšti CSV" })[s.formatMasine || "wintable"]} (menja se u ⚙)`, () => izveziZaMasinu(p)),
+        dok("✂️", "Krojna lista za formatizer", `za uvoz u program mašine – format: ${({ wintable: "Maretta Wintable – Selco SK4 (.TAB), sa nalepnicama", bnest: "Biesse B_Nest / bSolid (CSV)", optiplanning: "Biesse OptiPlanning (CSV)", opsti: "opšti CSV" })[s.formatMasine || "wintable"]} (menja se u ⚙)`, () => izveziZaMasinu(p)),
         ...((p.vrsta === "spoljni" ? golaS(opcijeSpoljnog(p)) && imaUseke(p) : p.vrsta === "garderober" ? jeGola(p.garderober) && imaVidljive(p) : jeGola(p.planOpcije)) ? [
             dok("📏", "Stranice sa usecima – nacrt za CNC", "svaka stranica sa merama useka za deko lajsnu ili gola profil" + ((p.vrsta === "spoljni" ? sistemS(opcijeSpoljnog(p)) === "gero" : jeGero(p.vrsta === "garderober" ? p.garderober : p.planOpcije)) ? ", presek i spisak gerovanih frontova" : ""), () => stampaUseka(p, false)),
             dok("💾", "Stranice sa usecima – DXF", "obrisi 1:1 u milimetrima, za CNC program", () => stampaUseka(p, true))] : []),
@@ -8317,7 +8317,7 @@ const kljucKroja = r => [r.materijal, r.naziv, Math.round(r.duzina * 10), Math.r
 // spojeni deo 2×18 = 36 mm nikad nije radna ploča (38 mm iz fabrike): materijal radne ploče → univer 18 mm iste šifre
 const korenGrupe = (p, g) => { const G = (p.skice || {}).g3 || {}, R = (p.skice || {}).gr || {}; let ime = G[g] || "", x = g; for (let i = 0; i < 9 && R[x] != null; i++) { const r = R[x]; if (/kuhinja/i.test(G[r] || "") || !G[r]) break; ime = G[r]; x = r; } return ime; };   // naziv celog elementa (ne podgrupe fioke, ni grupe cele kuhinje)
 const saElementom = p => { const o = opcijeSpoljnog(p); if (!golaS(o)) return p.delovi || []; const po = new Map(); for (const x of (p.skice || {}).p3 || []) { const m = po.get(x.k) || new Map(), k = korenGrupe(p, x.g); m.set(k, (m.get(k) || 0) + 1); po.set(x.k, m); } return saKorenom(p.delovi || [], d => po.get(kljucSkice(d)), o); };
-// 🪵 frontovi fioka iz jednog komada (p.frontKomad): samo dezen drveta, stub od bar dve fioke
+// 🌳 frontovi fioka iz jednog komada (p.frontKomad): samo dezen drveta, stub od bar dve fioke
 const frontIzKomada = (p, delovi, zaGrupu) => komadDelova(delovi, (p.skice || {}).p3, kljucSkice, m => (dezenPoImenu(m, (DEZENI || {}).dezeni || []) || {}).v === "D", m => tablaMaterijala(dezenPoImenu(m, (DEZENI || {}).dezeni || [])), zaGrupu);
 // izbor po korpusu (kružni meni) ima prednost nad izborom za ceo projekat
 const imaKomad = p => !!p.frontKomad || Object.values(p.frontKomadG || {}).some(Boolean), komadGrupe = p => g => (p.frontKomadG || {})[String(g).split(":")[0]] ?? !!p.frontKomad;
@@ -8325,7 +8325,7 @@ const bezKomadaPoKorpusu = p => { delete p.frontKomadG; for (const z of (p.rucni
 function karticaFrontKomad(v) {
     const p = v.__kuhinja ? v.__kuhinja.p : v, n = frontIzKomada(v, v.delovi || []).stubova; if (!n || p.zakljucano) return null;
     const cip = (da, t) => h("button", { class: "cip" + (!!p.frontKomad === da ? " aktivan" : ""), onclick: async () => { bezKomadaPoKorpusu(p); if (da) p.frontKomad = true; else delete p.frontKomad; await projekti.sacuvaj(p); prikazi(); } }, ilu("frontKomad", da ? "jedan" : "posebno"), t);
-    return h("section", { class: "karta" }, h("h2", {}, "🪵 Frontovi fioka"), h("div", { class: "cipovi" }, cip(false, "Svaki front posebno"), cip(true, "Iz jednog komada")),
+    return h("section", { class: "karta" }, h("h2", {}, "🌳 Frontovi fioka"), h("div", { class: "cipovi" }, cip(false, "Svaki front posebno"), cip(true, "Iz jednog komada")),
         h("p", { class: "sitno" }, p.frontKomad ? "God teče preko svih fioka. U krojnoj listi je jedna ploča po korpusu, sa visinama za rasecanje." : "Za god koji teče preko svih fioka izaberite „Iz jednog komada“."));
 }
 const deloviZaKroj = p => { const l = saKosinom(saElementom(p), opcijeSpoljnog(p)); return imaKomad(p) ? frontIzKomada(p, l, komadGrupe(p)).delovi : l; };   // gola i gerovana vrata: napomena za kosinu uz front
@@ -9020,11 +9020,11 @@ async function izveziZaMasinu(p, zb = null, pregledano = false) {   // zb: zbirn
         if (kriv.length) setTimeout(() => otvoriList("⚠ God po kraćoj strani", h("p", { class: "opis" }, `U SketchUp modelu ${kriv.length === 1 ? "ovaj komad ima" : "ovi komadi imaju"} god (crvena osa komada) po kraćoj strani. Wintable ih seče tako, kako je u modelu. Ako god treba da ide po dužoj strani, okrenite komad u SketchUp-u, pa „⬇ Osveži iz SketchUp-a“.`),
             ...kriv.map(r => { const k = r.kant || {}, n = {}; for (const [a, b] of [["d1", "s1"], ["d2", "s2"], ["s1", "d1"], ["s2", "d2"]]) if (k[b]) n[a] = k[b]; const dz = r._dz || dezenZa(r);
                 return crtezKomada({ naziv: r.kratko || r.naziv, element: r.element ? imeElementa(r.element) : "", dezen: dz ? `${dz.s} – ${nazivDezena(dz)}` : r.materijal, dz, duzina: r.sirina, sirina: r.duzina, debljina: r.debljina, kant: n, sifra: dz ? dz.s : "", god: "s", kol: r.kom || 1 }); })), 300);
-        poruka(`🪚 Wintable (.TAB) za Selco SK4: jedan fajl – ${w.table} tabli (dezena), ${w.delova} delova.` + (w.nejasne.length ? ` ⚠ Proverite trake na nalepnici (više traka na istom delu): ${w.nejasne.map(r => `${r.kratko || r.naziv} ${Math.round(r.duzina * 10)}×${Math.round(r.sirina * 10)}`).join(", ")}.` : "") + (izostavljeno.length ? ` Izostavljeno: ${izostavljeno.reduce((a, r) => a + r.kom, 0)} kom (${[...new Set(izostavljeno.map(r => r.materijal))].join(", ")}).` : ""));
+        poruka(`✂️ Wintable (.TAB) za Selco SK4: jedan fajl – ${w.table} tabli (dezena), ${w.delova} delova.` + (w.nejasne.length ? ` ⚠ Proverite trake na nalepnici (više traka na istom delu): ${w.nejasne.map(r => `${r.kratko || r.naziv} ${Math.round(r.duzina * 10)}×${Math.round(r.sirina * 10)}`).join(", ")}.` : "") + (izostavljeno.length ? ` Izostavljeno: ${izostavljeno.reduce((a, r) => a + r.kom, 0)} kom (${[...new Set(izostavljeno.map(r => r.materijal))].join(", ")}).` : ""));
         return;
     }
     sacuvajBlob(new Blob([krojnaZaMasinu(lista, f)], { type: "text/csv;charset=utf-8" }), imeFajla(p, "csv", `Krojna lista za mašinu (${f})`));
-    poruka(`🪚 Krojna lista za mašinu: ${ime} (${lista.length} redova).`);
+    poruka(`✂️ Krojna lista za mašinu: ${ime} (${lista.length} redova).`);
 }
 async function izveziKrojnu(p) {
     const { krojnaCsv } = await import("./model3d.js");
