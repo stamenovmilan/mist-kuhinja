@@ -27,9 +27,10 @@ export async function ceneArtikala() { return (await cenovnik()).cene; }
 export async function sacuvajCenovnik(c, { naGithub = true } = {}) {
     const l = { cene: c.cene, nazivi: c.nazivi || {}, jedinice: c.jedinice || {}, samoOvde: c.samoOvde || [], izmenjeno: new Date().toISOString() };
     localStorage.setItem(KLJUC, JSON.stringify(l));
-    if (naGithub) await posaljiNaGithub(l).catch(() => { });
+    if (naGithub) slanje = slanje.then(() => posaljiNaGithub(lokalni() || l)).catch(() => { });   // u pozadini, jedno po jedno; što ne prođe šalje se pri sledećoj proveri cenovnika
     return l;
 }
+let slanje = Promise.resolve();
 export function vratiPodrazumevani() { localStorage.removeItem(KLJUC); }
 export const naziviArtikala = () => (lokalni() || {}).nazivi || {};       // naziv za PDF (sinhrono, za obračun)
 
