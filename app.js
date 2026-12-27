@@ -233,6 +233,12 @@ function galerijaPreko(elementi, i = 0) {
     prevlacenje(l, () => idi(1), () => idi(-1));
     document.body.append(l); idi(0);
 }
+// jedna slika preko celog ekrana; dodir bilo gde ili Esc zatvara
+function celaSlika(src, ime = "") {
+    const zatvori = () => { l.remove(); document.removeEventListener("keydown", esc, true); }, esc = e => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); zatvori(); } };
+    const l = h("div", { class: "galerija-preko cela-slika", role: "dialog", "aria-label": ime, onclick: zatvori }, h("div", { class: "galerija-slika" }, h("img", { src, alt: ime })), h("div", { class: "galerija-dno" }, h("span", {}, ime), h("button", { type: "button", onclick: zatvori }, "✕ Zatvori")));
+    document.addEventListener("keydown", esc, true); document.body.append(l);
+}
 const din = n => Math.round(n).toLocaleString("sr-RS") + " RSD";
 const eur = n => Math.round(n).toLocaleString("sr-RS") + " €";
 // iznos u RSD i (≈) u evrima po prodajnom kursu NBS
@@ -842,7 +848,7 @@ async function ekranDezeni() {
         const cenaD = cenaPolje(d.c), cenaT = trakeD.map(t => cenaPolje(t.cena));
         detalj.replaceChildren(h("div", { class: "karta" },
             h("div", { style: "display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap" },
-                h("img", { src: d.slika || d.img, alt: d.n, style: "width:160px;height:120px;object-fit:cover;border-radius:10px" }),
+                h("button", { class: "slika-uvecaj", type: "button", title: "Cela slika dezena", "aria-label": `Cela slika dezena ${d.s}`, onclick: () => celaSlika(d.slika || d.img, d.n) }, h("img", { src: d.slika || d.img, alt: d.n })),
                 h("div", { style: "flex:1;min-width:200px" }, h("b", {}, `${d.s} – ${nazivDezena(d)}`),
                     h("p", { class: "sitno" }, [TIPOVI_PLOCE.find(([k]) => k === tipPloce(d))?.[1], debljinaTekst(d), d.tabla ? `tabla ${d.tabla[0]} × ${d.tabla[1]} mm` : "", cenaDezenaTekst(d)].filter(Boolean).join(" · ")),
                     h("p", { class: "sitno" }, d.opis || ""),
@@ -944,7 +950,7 @@ function odobriZaSketchup(p, pk) {
         const mats = [], trake = Object.keys(m.kantovi || {});   // jedan red po dezenu (isti dezen za frontove i deko maske = jedan red)
         for (const [k, d] of Object.entries(m.materijali || {})) { if (!d) continue; const s = d.sifra || k, x = mats.find(([, y]) => (y.sifra || "") === s); if (x) x[2].push(ULOGE_MAT[k] || k); else mats.push([k, d, [ULOGE_MAT[k] || k]]); }
         const red = (kljuc, slika, naslov, opis, ukljucen, klasa = "") => { const c = h("input", { type: "checkbox", checked: ukljucen }); cek[kljuc] = c;
-            const sl = !slika ? h("span", { class: "traka-uzorak" }) : klasa.includes("odobri-traka") ? h("span", { class: "traka-sl" }, h("img", { src: slika, alt: "" })) : h("img", { src: slika, alt: "" });   // traka: tanka, god položen (slika sa Pinolesa se okreće)
+            const sl = !slika ? h("span", { class: "traka-uzorak" }) : klasa.includes("odobri-traka") ? h("span", { class: "traka-sl" }, h("img", { src: slika, alt: "" })) : h("img", { src: slika, alt: "", title: "Cela slika dezena", style: "cursor:zoom-in", onclick: e => { e.preventDefault(); e.stopPropagation(); celaSlika(slika, naslov); } });   // traka: tanka, god položen (slika sa Pinolesa se okreće)
             return h("label", { class: "cek-red odobri-red" + klasa }, c, sl, h("span", {}, h("b", {}, naslov), h("span", { class: "sitno", style: "display:block" }, opis))); };
         // trake idu ispod svog dezena i nude se samo dok je dezen čekiran; trake bez dezena (npr. W908) posebno
         const opisT = ime => `${m.kantovi[ime].vrsta || ""} ${m.kantovi[ime].debljina || ""}/${m.kantovi[ime].sirina || ""}`.trim();

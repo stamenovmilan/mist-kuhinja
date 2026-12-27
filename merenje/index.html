@@ -911,7 +911,7 @@ function obrisiZid(w){var d=dz(w);if(!d)return;if(S.sobe.some(function(q){return
 /* ---------- brisanje bilo kog zida i spajanje dva slobodna kraja (27.12.) ---------- */
 function krajP(p){return[p.O[0]+p.u[0]*p.r.W0,p.O[1]+p.u[1]*p.r.W0]}
 /* ugao od levog zida a ka desnom n, izmeren na planu: do 1° od pravog uzima se prav */
-function ugSaPlana(a,n,pl){var P=pl[a],N=pl[n],t=Math.atan2(N.u[0]*P.n[0]+N.u[1]*P.n[1],-(N.u[0]*P.u[0]+N.u[1]*P.u[1]))*180/Math.PI;if(t<0)t+=360;var k=[90,180,270].filter(function(q){return Math.abs(q-t)<1})[0];return k?{ug:String(k)}:{ug:'kosi',smer:t<180?'ka':'od',st:Math.round(Math.max(.6,Math.min(359.4,t))*100)/100}}
+function ugSaPlana(a,n,pl,tol){var P=pl[a],N=pl[n],t=Math.atan2(N.u[0]*P.n[0]+N.u[1]*P.n[1],-(N.u[0]*P.u[0]+N.u[1]*P.u[1]))*180/Math.PI;if(t<0)t+=360;var k=[90,180,270].filter(function(q){return Math.abs(q-t)<(tol||1)})[0];return k?{ug:String(k)}:{ug:'kosi',smer:t<180?'ka':'od',st:Math.round(Math.max(.6,Math.min(359.4,t))*100)/100}}
 function staviUg(d,a,n,q){d.ug=q.ug;delete d.smer;delete d.st;if(q.ug==='kosi'){d.smer=q.smer;d.st=q.st}if(q.ug==='180')delete S.uglovi[a+n];else if(!S.uglovi[a+n])S.uglovi[a+n]=kota(q.ug==='kosi'?1200:1000)}
 /* zidovi l, od najbližeg ka najdaljem, vezuju se za zid x na njegovu stranu str */
 function prevezi(l,x,str,pl){var t=l.map(function(w,i){var p=i?l[i-1]:x,a=str==='R'?p:w,n=str==='R'?w:p,dw=dz(w),dp=dz(p),k=kosiZid(a+n);if(!i||dw&&dw.zat||dp&&dp.zat||jeSpoj(a,n))return ugSaPlana(a,n,pl);var g=ugTip(a,n);return g==='kosi'&&k?{ug:g,smer:k.smer||'ka',st:k.st==null?null:k.st}:{ug:g}});
@@ -950,12 +950,13 @@ function obrisiBilo(w){var os=S.elementi.filter(function(e){return e.zid===w});
   izb=null;izEl=null;zid=kz()[0];miran=true;mapa();akt='zid.'+zid+'.sirina'});
  return''}
 /* a i b: {w,s} slobodan kraj ili {w,n} ugao. Novi zid ide pravo od jednog do drugog; vraća {id} ili {greska} */
-function spojiKrajeve(a,b){var pl=plan(),T=function(q){return q.n?pl[q.n].O:q.s==='R'?krajP(pl[q.w]):pl[q.w].O},R=null,L=null;if(!a.n&&!b.n&&a.s!==b.s){R=a.s==='R'?a:b;L=a.s==='R'?b:a}
+function spojiKrajeve(a,b){var pl=plan(),T=function(q){return q.t?q.t:q.n?pl[q.n].O:q.s==='R'?krajP(pl[q.w]):pl[q.w].O},R=null,L=null;if(!b.t&&!a.n&&!b.n&&a.s!==b.s){R=a.s==='R'?a:b;L=a.s==='R'?b:a}
  if(R&&R.w===L.w)return{greska:'To su dva kraja istog zida. Izaberite drugi plus.'};
- if(!R&&(a.n?0:a.s==='L')||!R&&b.s==='R'){var t=a;a=b;b=t}
+ var zak=b.t&&!a.n?a:null;if(b.t){if(zak&&a.s==='L'){a=b;b=zak}}else if(!R&&(a.n?0:a.s==='L')||!R&&b.s==='R'){var t=a;a=b;b=t}
  var A=T(R||a),B=T(L||b),v=[B[0]-A[0],B[1]-A[1]],W=Math.round(Math.sqrt(v[0]*v[0]+v[1]*v[1]));if(W<100)return{greska:'Ta dva mesta su već jedno uz drugo.'};var id=noviId();if(!id)return{greska:'Najviše 35 zidova u jednom poslu.'};
- var u=[v[0]/W,v[1]/W],glv=R||(a.n?{w:a.n}:a);pl[id]={O:A,u:u,n:[u[1],-u[0]],r:{W0:W}};
+ var u=[v[0]/W,v[1]/W],glv=zak||R||(a.n?{w:a.n}:a);pl[id]={O:A,u:u,n:[u[1],-u[0]],r:{W0:W}};
  prom(function(){var z=novZid(W),d={id:id},qn=sobaZida(glv.w);z.visina.est=visZ(glv.w);S.zidovi[id]=z;d.oc=W;
+  /* zid od kraja postojećeg do nađenog ćoška */if(zak){var rv=function(q){return q.ug!=='kosi'||q.st>6&&q.st<354},gz=zak.s==='R'?ugSaPlana(zak.w,id,pl,.15):ugSaPlana(id,zak.w,pl,.15);if(rv(gz)){d.uz=zak.w;d.kraj=zak.s;S.dod.push(d);zak.s==='R'?staviUg(d,zak.w,id,gz):staviUg(d,id,zak.w,gz);return}}
   var isti=R&&lanac(R.w).indexOf(L.w)>=0,pot=function(M,w){var q=sobaZida(w),n=0;while(q&&n++<40){if(q===M)return true;w=izvor(q);if(!w)return true;q=sobaZida(w)}return false},qR=R&&sobaZida(R.w),qL=R&&sobaZida(L.w);
   if(isti){d.uz=R.w;d.kraj='R';d.ug='90';d.zat=L.w;S.uglovi[R.w+id]=kota(1000);S.dod.push(d);return}
   /* zid koji bi se vratio preko postojećeg ne ulazi u niz, samo stoji na mestu */var ravan=function(q){return q.ug!=='kosi'||q.st>6&&q.st<354},moze=R&&ravan(ugSaPlana(R.w,id,pl))&&ravan(ugSaPlana(id,L.w,pl));
@@ -964,6 +965,16 @@ function spojiKrajeve(a,b){var pl=plan(),T=function(q){return q.n?pl[q.n].O:q.s=
   if(moze&&qR&&qR.sl&&!pot(qR,L.w)){d.uz=L.w;d.kraj='L';S.dod.push(d);staviUg(d,id,L.w,ugSaPlana(id,L.w,pl));var k=lanac(R.w).reverse();prevezi(k,id,'L',pl);spusti(qR,L.w);return}
   d.kor=true;d.ug='90';S.dod.push(d);S.sobe.push({id:noviIdSobe(),ime:(qn||{}).ime||S.prostorija,kor:id,par:null,el:null,sl:samZa(glv.w,!R&&a.n||glv.s==='L'?'L':'R',A,u,pl),deo:sobaId(qn),deb:kota(120)})});
  prom(function(){izb=null;izEl=null;miran=true;zid=id;mapa();akt='zid.'+id+'.sirina'});ist.pop();return{id:id,W:W}}
+/* ćošak meren iz dva poznata ugla: a i b su plusevi, da i db mere do istog ćoška; str = -1 je druga strana */
+function nadjiCosak(a,b,da,db,str){var pl=plan(),T=function(q){return q.n?pl[q.n].O:q.s==='R'?krajP(pl[q.w]):pl[q.w].O},A=T(a),B=T(b),v=[B[0]-A[0],B[1]-A[1]],c=Math.sqrt(v[0]*v[0]+v[1]*v[1]);if(c<100)return{greska:'Ta dva mesta su jedno uz drugo. Izaberite drugi plus.'};
+ var g=!(da>0)&&!(db>0);if(!(da>0))da=db>0?Math.max(db,Math.abs(db-c)+c*.2):c*.85;if(!(db>0))db=g?c*.85:Math.max(Math.abs(da-c)+c*.15,Math.min(da+c*.9,Math.sqrt(da*da+c*c)*.8));
+ var x=(da*da-db*db+c*c)/2/c,h2=da*da-x*x;if(h2<=0)return{greska:'cc',c:Math.round(c),A:A,B:B};var h=Math.sqrt(h2),u=[v[0]/c,v[1]/c],n=[u[1],-u[0]],z=0;[a,b].forEach(function(q){[q.w,q.n].forEach(function(w){if(w)z+=pl[w].n[0]*n[0]+pl[w].n[1]*n[1]})});var k=(z<-.01?-1:1)*(str||1);
+ return{A:A,B:B,c:Math.round(c),h:h,P:[A[0]+u[0]*x+n[0]*h*k,A[1]+u[1]*x+n[1]*h*k],ua:Math.acos(Math.max(-1,Math.min(1,x/da)))*180/Math.PI,ub:Math.acos(Math.max(-1,Math.min(1,(c-x)/db)))*180/Math.PI}}
+/* zidovi do nađenog ćoška: z = 'oba', '1' ili '2'; dužina je izmerena, pa odmah važi */
+function dodajCosak(a,b,da,db,str,z){var q=nadjiCosak(a,b,da,db,str);if(q.greska)return q;var l=[],mer=function(id,v){S.zidovi[id].sirina.m=[{v:v,raw:v,src:'ćošak'}];S.zidovi[id].sirina.est=v;S.zidovi[id].sirina.ok=true;delete dz(id).oc},g=function(t){while(l.length){obrisiBilo(l.pop());ist.pop()}return t};
+ var r1=spojiKrajeve(z==='2'?b:a,{t:q.P});if(r1.greska)return r1;l.push(r1.id);mer(r1.id,z==='2'?db:da);
+ if(z==='oba'){var p1=plan()[r1.id],E1=krajP(p1),ds=function(t){return Math.pow(t[0]-q.P[0],2)+Math.pow(t[1]-q.P[1],2)},s=ds(p1.O)<ds(E1)?'L':'R',r2=spojiKrajeve({w:r1.id,s:s},b);if(r2.greska)return g(r2);l.push(r2.id);mer(r2.id,db)}
+ mapa();return{l:l}}
 /* vrata kroz koja se ulazi u drugu prostoriju ne smeju da nestanu */
 function vezan(id){return S.sobe.some(function(q){return q.par===+id||q.el===+id})}
 
@@ -1237,7 +1248,7 @@ var MO={
  potvrdiEl:function(id){prom(function(){nadji(id).pot=true})},
  brisiEl:function(id){if(izlazi(id).length)return'Iz stuba '+nadji(id).oz+' polazi zidić. Prvo obrišite njega.';if(vezan(id))return'Kroz '+nadji(id).oz+' se ulazi u drugu prostoriju. Prvo obrišite nju.';prom(function(){S.elementi=S.elementi.filter(function(e){return e.id!==+id})});return''},
  dodajZid:function(w,s,ug,op){dodajZid(w,s,ug,op);return zid},dodajGr:function(w,n,k,st,niz){izb={w:w,n:n,niz:niz};dodajGr(k,st);return zid},novaSoba:function(id){novaSoba(id);return zid},
- obrisiZid:obrisiBilo,spojiKrajeve:spojiKrajeve,ugao:function(u){return uglo(u)*180/Math.PI},spoji:function(k,l){izb={w:l};spoji(k)},zatvori:function(l){dodajZid(l,'R','zat');return zid},
+ obrisiZid:obrisiBilo,spojiKrajeve:spojiKrajeve,nadjiCosak:nadjiCosak,dodajCosak:dodajCosak,ugao:function(u){return uglo(u)*180/Math.PI},spoji:function(k,l){izb={w:l};spoji(k)},zatvori:function(l){dodajZid(l,'R','zat');return zid},
  spojSa:spojSa,spojiSa:function(w,n){prom(function(){S.spoj=S.spoj||{};if(n)S.spoj[w]=n;else delete S.spoj[w]})},
  foto:function(w,v){if(v===undefined)return foto[w];if(v)foto[w]=v;else delete foto[w]},slike:function(){return foto},
  podesi:function(f){f(POD);cuvajP();lzS().forEach(function(k){if(!k.m.length)k.est=POD.deb});mapa()},vratiKat:function(){POD.kat=osnovna().kat;cuvajP()},
