@@ -1700,3 +1700,4 @@ main { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
     .ekran-telo[data-korak] > .alati-vrh > button { flex: 1 1 0; min-width: 56px; padding: 3px 2px; font-size: .66rem; line-height: 1.1; white-space: normal; gap: 1px; } .ekran-telo > .alati-vrh { gap: 4px; } }
 .struja-red[data-stanje] small { white-space: normal; overflow: visible; }
 @media (min-width: 1000px) and (min-height: 520px) { .ekran-telo[data-korak="spoljni"] .karta-kuhinje .crtez-omot > svg { width: 100%; max-height: calc(100cqh - 170px); } }
+.struja-red[data-stanje] > span:nth-child(2) { flex: 1 1 0; min-width: 0; }
