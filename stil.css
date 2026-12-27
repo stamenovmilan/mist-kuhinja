@@ -1456,8 +1456,8 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .sl-okvir { background: var(--karta2); border-radius: 14px; padding: 6px; }
 .sl-tlocrt { display: block; width: 100%; height: clamp(210px, 34vh, 560px); touch-action: pan-y; user-select: none; -webkit-user-select: none; font-family: var(--slova); }
 .sl-zid { fill: var(--mu); } .sl-prozor { fill: #6fc3ff; } .sl-mera { fill: var(--tx); font-weight: 600; } .sl-maska { fill: var(--mu); stroke: #fff; stroke-width: .6; pointer-events: none; } .sl-kota { stroke: #dce7ff; stroke-width: .8; pointer-events: none; } .sl-kota.tamna { stroke: #10224d; } .sl-dub { fill: #dce7ff; font-weight: 600; pointer-events: none; } .sl-dub.tamna { fill: #10224d; } .sl-zub { stroke: var(--akc, #ffc629); stroke-width: 1; pointer-events: none; } .sl-zub-t { fill: #fff; font-weight: 600; pointer-events: none; }
-.sl-el polygon { fill: #2f5fc4; stroke: #dfe8ff; stroke-width: .8; } .sl-el text { fill: #fff; font-weight: 600; pointer-events: none; } .sl-el .sl-sir { font-weight: 400; }
-.sl-el.prepreka polygon { fill: #6b7486; } .sl-el.moj { cursor: grab; touch-action: none; } .sl-el.moj polygon { fill: #FFC629; stroke: #17202E; } .sl-el.moj text { fill: #17202E; }
+.sl-el.prepreka rect { fill: #6b7486; stroke: #dfe8ff; stroke-width: .8; } .sl-el polygon { fill: #2f5fc4; stroke: #dfe8ff; stroke-width: .8; } .sl-el text { fill: #fff; font-weight: 600; pointer-events: none; } .sl-el .sl-sir { font-weight: 400; }
+.sl-el.prepreka polygon { fill: #6b7486; } .sl-el.moj polygon { fill-opacity: .92; } .sl-el.moj { cursor: grab; touch-action: none; } .sl-el.moj polygon { fill: #FFC629; stroke: #17202E; } .sl-el.moj text { fill: #17202E; }
 .sl-el.izabran polygon { stroke-width: 3; } .sl-el.moj:focus-visible { outline: none; } .sl-el.moj:focus-visible polygon { stroke-width: 3; }
 .sl-info { min-height: 44px; } .sl-info p { margin: 0; } .sl-red { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 44px; } .sl-poruka { color: var(--crveno); }
 .sl-paleta { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
@@ -1508,3 +1508,6 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 /* pločice: sve mere u jednom prozoru */
 .merac-izbor.cetiri { grid-template-columns: repeat(4, minmax(0, 1fr)); } .merac-izbor.cetiri .merac-kocka { padding: 8px 4px; min-width: 0; } .merac-izbor.cetiri .merac-mala { height: 48px; }
 .merac-plmere { display: flex; flex-direction: column; gap: 8px; } .merac-plmera { display: flex; align-items: center; gap: 10px; border: 1px solid var(--ivica); border-radius: 14px; background: var(--polje); padding: 0 14px; } .merac-plmera:focus-within, .merac-plmera.na-redu { border-color: var(--hrast); box-shadow: 0 0 0 1px var(--hrast); } .merac-plmera span { flex: 1; } .merac-plmera input { width: 110px; flex: none; text-align: right; border: 0 !important; background: none !important; outline: 0 !important; box-shadow: none !important; font-size: 1.4rem; font-weight: 700; min-height: 50px; padding: 4px 0; } .merac-plmera small { color: var(--mu); }
+
+.pametno { display: flex; flex-direction: column; gap: 10px; } .pametno-predlog { border: 1px solid var(--linija, #ccc); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; } .pametno-predlog.prvi { border: 2px solid var(--hrast); }
+.pametno-slika svg { width: 100%; height: auto; max-height: 300px; pointer-events: none; } .pametno .dobro { color: #7be39a; font-weight: 600; } .pametno p { margin: 0; }

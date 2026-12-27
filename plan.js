@@ -843,7 +843,7 @@ function zavrsi(zidovi, o, rucno) {
         // gornje bočne deko maske: iznad svake donje (niske) deko maske, kad ima gornjih – visine gornjeg + 18 mm (do vrha položene deko lajsne)
         if (o.gornji !== false) z.donjiRed.filter(e => e.deko && !e.visoki && !e.rucna && !(e.krajKuhinje && STANDARD.zavrsnaMaska !== "obe")).forEach(d => {
             const imaSused = x => z.gornjiRed.some(g => Math.abs(g.x - (x + d.sirina)) < 0.5 || Math.abs(g.x + g.sirina - x) < 0.5), xz = z.visiL > 0 && d === z.donjiRed[0] ? r1(d.x - z.visiL) : z.visiD > 0 && d === z.donjiRed[z.donjiRed.length - 1] ? r1(d.x + z.visiD) : d.x, xm = imaSused(xz) ? xz : d.x;   // viseći preko bočnih pločica: i maska ide do zida
-            if (imaSused(xm)) z.gornjiRed.push({ deko: true, gornjiDeko: true, tip: "DEKO", naziv: "Bočna deko maska (gornji)", vrsta: "Bočna deko maska", sirina: DEKO, x: xm, zid: z.kljuc,
+            if (imaSused(xm) && !z.gornjiRed.some(g => g.prozorMaska && Math.min(g.x + DEKO, xm + d.sirina) - Math.max(g.x, xm) > 0.05)) z.gornjiRed.push({ deko: true, gornjiDeko: true, tip: "DEKO", naziv: "Bočna deko maska (gornji)", vrsta: "Bočna deko maska", sirina: DEKO, x: xm, zid: z.kljuc,
                 zOd: STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak, visina: STANDARD.gornjiVisina + DEKO_LAJSNA_DEB, dubina: STANDARD.gornjiDubina, frontCount: 0, drawerCount: 0, shelfCount: 0, kol: 1 });
         });
         if (o.gornji !== false) uzakUzSporet(z, o);
@@ -1323,6 +1323,10 @@ function okoProzora(z, o) {
             if (levo >= 15) { const n = gornjiEl(o, levo, g.x, false); n.zid = z.kljuc; n.doProzora = true; novi.push(n); }
             if (desno >= 15) { const n = gornjiEl(o, desno, b, false); n.zid = z.kljuc; n.doProzora = true; novi.push(n); }
         }
+        for (const g of novi) if (!g.deko && (g.ugao || g.iznadFrizidera)) { const k = g.x + g.sirina; if (g.x + g.sirina / 2 < sredina) { if (k > a - DEKO + 0.05 && k <= a + 0.05) a = k + DEKO; } else if (g.x < b + DEKO - 0.05 && g.x >= b - 0.05) b = g.x - DEKO; }   // ovi se ne sužavaju: maska prozora staje uz njih, ne u njih (27.12.)
+        const uL = (z.pocetakGornji || 0) > 0 ? z.pocetakGornji : 0, uD = (z.krajGornji || 0) > 0 ? z.duzina - z.krajGornji : z.duzina;   // viseći sa susednog zida: prozor do ugla ne pomera maske u njih (27.12.)
+        if (uL && a - DEKO < uL) a = uL + DEKO; if (uD < z.duzina && b + DEKO > uD) b = uD - DEKO; for (const e of z.donjiRed) if (e.visoki || e.tip === "PLAKAR" || e.kolona || e.frizRam) { const k = e.x + e.sirina; if (e.x + e.sirina / 2 < sredina) { if (k > a - DEKO + 0.05) a = k + DEKO; } else if (e.x < b + DEKO - 0.05) b = e.x - DEKO; }
+        a = Math.round(a * 10) / 10; b = Math.round(b * 10) / 10; if (b - a < 1) continue;
         // korpusi do prozora (najbliži sa obe strane): deko maska 18 mm na strani prozora – prozor ostaje slobodan
         // maske prozora: ako iznad prozora ima korpusa – samo do njih (korpusi iznad prozora prelaze preko maski); inače do deko lajsne
         const od = Math.round((top + PROZOR_RAZMAK) * 10) / 10, vrh = od + DEKO + PROZOR_LAJSNA + 15 > vrhG && !z.viseciNizi ? vrhSve : vrhG, h = Math.round((vrh - od - DEKO - PROZOR_LAJSNA) * 10) / 10, iznad = h >= 15 && b - a >= 15;
@@ -1358,8 +1362,9 @@ function okoProzora(z, o) {
             novi.push({ deko: true, gornjiDeko: true, prozorDno: true, tip: "DEKO", naziv: "Donja deko maska (iznad prozora)", vrsta: "Donja deko maska", sirina: w, x: Math.round(xa * 10) / 10, zid: z.kljuc,
                 zOd: od, visina: DEKO, dubina: dubIznad, frontCount: 0, drawerCount: 0, shelfCount: 0, kol: 1 });
             const n = w > 100 ? 2 : 1, sir = Math.round(w / n * 10) / 10;          // širi od 1000 mm: dva korpusa
-            for (let i = 0; i < n; i++) novi.push(element({ naziv: `Gornji iznad prozora ${sir}`, vrsta: "Gornji iznad prozora", tip: "GORNJI", sirina: sir, visina: h,
-                dubina: dubIznad, frontCount: sir >= 60 ? 2 : 1, shelfCount: h >= 45 ? 1 : 0, zOd: Math.round((od + DEKO) * 10) / 10, iznadProzora: true, bezAspiratora: bezAsp, x: Math.round((xa + i * sir) * 10) / 10, zid: z.kljuc }));
+            for (let i = 0; i < n; i++) { const sirI = i < n - 1 ? sir : Math.round((w - sir * (n - 1)) * 10) / 10;   // poslednji dobija ostatak, da zbir bude tačan
+                novi.push(element({ naziv: `Gornji iznad prozora ${sirI}`, vrsta: "Gornji iznad prozora", tip: "GORNJI", sirina: sirI, visina: h,
+                dubina: dubIznad, frontCount: sir >= 60 ? 2 : 1, shelfCount: h >= 45 ? 1 : 0, zOd: Math.round((od + DEKO) * 10) / 10, iznadProzora: true, bezAspiratora: bezAsp, x: Math.round((xa + i * sir) * 10) / 10, zid: z.kljuc })); }
         }
         z.gornjiRed = novi.sort((x, y) => x.x - y.x);
     }
