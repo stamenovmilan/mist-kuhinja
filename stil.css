@@ -1739,3 +1739,8 @@ main { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
 .na-zid-klizac { display: flex; align-items: stretch; gap: 6px; } .na-zid-strel { flex: 0 0 38px; padding: 0; min-height: 78px; font-size: 1.6rem; border-radius: 12px; }
 .na-zid-red { flex: 1; min-width: 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; } .na-zid-red::-webkit-scrollbar { display: none; } .na-zid-red > .na-zid { flex: 0 0 104px; touch-action: pan-x; }
 @media (max-width: 899px) { .pregled-merenja { gap: 8px; } .pregled-merenja .prostor-slika, .pregled-merenja .pm-desno .crtez { height: 29vh; } .na-zid-red > .na-zid { flex-basis: 84px; } .na-zid-strel { flex-basis: 30px; } }
+/* korak Projekat bez crteža: levo kupac i naziv, desno podešavanja ovog projekta (27.12.) */
+@media (min-width: 1000px) {
+    .ekran-telo[data-korak="podaci"]:not(:has(> .crtez-levo)) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); grid-template-rows: max-content; align-items: start; align-content: start; gap: 12px 18px; }
+    .ekran-telo[data-korak="podaci"]:not(:has(> .crtez-levo)) > * { grid-column: 1; grid-row: auto; min-width: 0; margin-top: 0; } .ekran-telo[data-korak="podaci"]:not(:has(> .crtez-levo)) > .majstor { grid-column: 2; grid-row: 1 / span 6; }
+}
