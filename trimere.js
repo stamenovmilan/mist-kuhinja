@@ -1,5 +1,6 @@
 // 📡 Laser: svako merenje može da se izmeri tri puta, najmanja je sama ponuđena, a dodirom se menja (korisnik 27.12., obavezno za sva merenja laserom).
 // Sve mere sa lasera (Bluetooth i SketchUp) prolaze ovuda, pa novi ekran ne mora ništa posebno da uradi.
+import { zvuk } from "./zvuk.js";
 const BR = 3;
 let otvoren = null;
 export function triMere(mm, uzmi) {
@@ -10,7 +11,7 @@ export function triMere(mm, uzmi) {
     const zatvori = () => { otvoren = null; fon.remove(); window.removeEventListener("hashchange", zatvori); document.removeEventListener("keydown", tast, true); if (pre && pre.isConnected && !matchMedia("(pointer: coarse)").matches) pre.focus({ preventScroll: true }); };
     const tast = e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); zatvori(); } };
     let rucno = -1;   // mera koju je čovek izabrao umesto najmanje
-    const uzmiDugme = el("button", "glavno rasiri"); uzmiDugme.type = "button"; const sada = () => rucno >= 0 ? rucno : mere.indexOf(Math.min(...mere)); uzmiDugme.onclick = () => { const v = mere[sada()]; if (v == null) return; zatvori(); uzmi(v); };
+    const uzmiDugme = el("button", "glavno rasiri"); uzmiDugme.type = "button"; const sada = () => rucno >= 0 ? rucno : mere.indexOf(Math.min(...mere)); uzmiDugme.onclick = () => { const v = mere[sada()]; if (v == null) return; zatvori(); zvuk("upisano"); uzmi(v); };
     const crtaj = () => {
         const naj = Math.min(...mere), najv = Math.max(...mere), r = najv - naj;
         red.replaceChildren(...Array.from({ length: BR }, (_, i) => { const v = mere[i], b = el("button", v == null ? "prazna" : "", ""); b.type = "button"; b.append(el("small", "", `${i + 1}. mera`), el("strong", "", v == null ? "–" : String(v)), el("small", "", v == null ? "izmerite" : r > 0 && v === naj ? "najmanja" : r > 0 && v === najv ? "najveća" : "mm")); b.disabled = v == null; const ovo = v != null && i === sada(); b.classList.toggle("izabrana", ovo); b.setAttribute("aria-pressed", String(ovo)); b.onclick = () => { rucno = i; crtaj(); }; return b; }));
@@ -20,6 +21,6 @@ export function triMere(mm, uzmi) {
     const dugme = (t, f) => { const b = el("button", "", t); b.type = "button"; b.onclick = f; return b; };
     dno.append(dugme("↺ Izmeri ponovo", () => { mere.length = 0; rucno = -1; crtaj(); opis.textContent = "Pritisnite dugme na laseru."; }), dugme("Odustani", zatvori));
     kar.append(naslov, opis, red, uzmiDugme, dno); fon.append(kar); document.body.append(fon); if (pre && pre.blur) pre.blur();   // tastatura i traka „+ −“ se sklanjaju
-    otvoren = { dodaj: v => { if (mere.length >= BR) { opis.textContent = "Već imate 3 mere. Uzmite jednu ili dodirnite „Izmeri ponovo“."; return; } mere.push(v); crtaj(); } };
+    otvoren = { dodaj: v => { if (mere.length >= BR) { opis.textContent = "Već imate 3 mere. Uzmite jednu ili dodirnite „Izmeri ponovo“."; zvuk("ne"); return; } mere.push(v); zvuk(mere.length === BR ? "treca" : "mera"); crtaj(); } };
     window.addEventListener("hashchange", zatvori); document.addEventListener("keydown", tast, true); otvoren.dodaj(mm);
 }
