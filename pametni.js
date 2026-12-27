@@ -33,6 +33,7 @@ export function proveriPlan(plan, o = plan.opcije || {}) {
         }
         const g = (z.gornjiRed || []).filter(e => !e.boks).sort((a, b) => a.x - b.x), dno = STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak;   // preklapanje samo ako se seku i po visini (maska iznad prozora prolazi ispod visećeg)
         for (let i = 0; i < g.length; i++) for (let k = i + 1; k < g.length; k++) { const a = g[i], b = g[k], sx = Math.min(a.x + a.sirina, b.x + b.sirina) - b.x, za = a.zOd ?? dno, zb = b.zOd ?? dno, sz = Math.min(za + (a.visina || 0), zb + (b.visina || 0)) - Math.max(za, zb); if (sx > 0.3 && sz > 0.3 && a.dubina !== 0 && b.dubina !== 0) losa("gornji", `${z.naziv}: viseći se preklapaju (${a.naziv} i ${b.naziv}).`); }
+        for (const e of z.gornjiRed || []) if (e.boks && e.sirina < 29.95) slabo("boks", 15, `${z.naziv}: boks je širok samo ${mm(e.sirina)}, a pored njega nema drugog da se spoje.`);
         for (const e of g) if (!e.deko && !e.iznadFrizidera && e.sirina < 15) slabo("gornji", 15, `${z.naziv}: viseći je širok samo ${mm(e.sirina)}.`);
     }
     // razmak na istom zidu između ivica

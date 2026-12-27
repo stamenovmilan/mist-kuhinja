@@ -36,7 +36,7 @@ export function otvoriBrzo(k, B, o) {   // B: lista iz k.brzoListe; nova ulazi u
     // Selco SK4: jedan .xml po dezenu (selco.js)
     async function izveziSelco(lista, table) {
         const S = await import("./selco.js"), { trakaPrograma, tekstNalepnice } = await import("./model3d.js");
-        o.otvoriPodList("✂️ Selco SK4", S.selcoEkran({ h, poruka, table, redoviZa: t => lista.filter(r => r.materijal === t.materijal), broj: trakaPrograma, projekat: `${o.kupac || ""} ${imeB()}`.trim(), tekst: r => tekstNalepnice(r.kant, {}, `${r.oznaka} ${r.naziv}`).tekst,
+        o.otvoriPodList("✂️ Selco SK4", S.selcoEkran({ h, poruka, table, redoviZa: t => lista.filter(r => r.materijal === t.materijal), okret: t => { const r = lista.find(r => r.materijal === t.materijal), q = r && B.delovi.find(d => d.id === r.dodata); return !!(q && q.dz) && !o.imaPravac(q.dz); }, broj: trakaPrograma, projekat: `${o.kupac || ""} ${imeB()}`.trim(), tekst: r => tekstNalepnice(r.kant, {}, `${r.oznaka} ${r.naziv}`).tekst,
             sacuvaj: (xml, dez) => o.sacuvajBlob(new Blob([xml], { type: "application/xml" }), o.ime("xml", `${imeB()} - ${dez}`)) }));
     }
 

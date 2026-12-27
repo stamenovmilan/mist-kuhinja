@@ -20,6 +20,8 @@ export function kutijaUOtvoru(put, br, xa, xb, yP, z, vis, kl) {
 // 👟 Cipelar (25.12.): korpus sa policama po meri cipela (svetlo oko 170 mm, dubina 350 mm) ili sa mehanizmom
 export const CIPELAR_PODRAZ = { cipelar: true, sirina: 80, visina: 120, dubina: 35, vrata: 2, fioke: 0, visi: false, mehanizam: "" };
 export const MEHANIZMI_CIPELARA = [["", "Bez mehanizma", "police"], ["p1", "Preklopni, 1 red", "dubina od 190 mm", 19, 30], ["p2", "Preklopni, 2 reda", "dubina od 260 mm", 26, 36], ["p3", "Preklopni, 3 reda", "dubina od 310 mm", 31, 40], ["izvlacni", "Izvlačni", "dubina od 500 mm", 50], ["rotirajuci", "Rotirajući 360°", "širina od 600, dubina od 400 mm", 40]];
+// izvlačni i rotirajući se ne nude (korisnik 28.12.); cipelar na kom su već izabrani ostaje isti
+export const ponudaMehanizama = sada => MEHANIZMI_CIPELARA.filter(([v]) => !/^(izvlacni|rotirajuci)$/.test(v) || v === sada);
 export const nazivSlobodnog = s => s.cipelar ? `Cipelar po meri ${Math.round(s.sirina * 10)}×${Math.round(s.visina * 10)}${s.mehanizam ? " – " + (MEHANIZMI_CIPELARA.find(q => q[0] === s.mehanizam) || [, ""])[1].toLowerCase() : ""}` : `${s.visi ? "Viseći element" : "Element"} po meri ${Math.round(s.sirina * 10)}×${Math.round(s.visina * 10)}`;
 export function slobodanElement(s, rb = 0, { gornji = false } = {}) {
     s = { ...SLOBODAN_PODRAZ, ...(s.cipelar ? { police: null } : {}), ...s }; const meh = s.cipelar && MEHANIZMI_CIPELARA.find(q => q[0] && q[0] === s.mehanizam), preklop = meh && /^p/.test(meh[0]);

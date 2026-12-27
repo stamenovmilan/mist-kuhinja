@@ -25,9 +25,18 @@ export function pojasevi(delovi, uL, uW, stedi = false) {
     const table = []; for (const p of poj.sort((x, y) => y.a - x.a)) { p.redovi.sort((x, y) => y.b - x.b || x.l[0] - y.l[0]); const t = table.find(t => t.z + p.a + R <= uL); if (t) { t.p.push(p); t.z += p.a + R; } else table.push({ z: p.a + R, p: [p] }); }
     return { table: table.map(t => t.p), ne };
 }
+// delovi bez goda smeju da se okrenu (korisnik 28.12.): okreće se samo ako tako ide manje tabli, inače sve ostaje kako je upisano
+const okreni = q => ({ ...q, a: q.b, b: q.a, k: { d1: q.k.s1, d2: q.k.s2, s2: q.k.d1, s1: q.k.d2 } });
+function okretanje(l, uL, uW, stedi) {
+    const ocena = l => { const p = pojasevi(l, uL, uW, stedi); return [p.ne.length, p.table.length, p.table.flat().reduce((s, q) => s + q.a, 0)]; }, bolje = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2], pre = ocena(l);
+    let naj = l, o = pre; const proba = n => { const q = ocena(n); if (bolje(q, o) < -0.01) { naj = n; o = q; return true; } };
+    proba(l.map(q => q.a < q.b ? okreni(q) : q)); proba(l.map(q => q.a > q.b ? okreni(q) : q));
+    for (let k = 0, ima = true; ima && k < 4; k++) { ima = false; for (let i = 0; i < l.length && i < 120; i++) if (proba(naj.map((q, j) => j === i ? okreni(q) : q))) ima = true; }
+    return o[0] < pre[0] || o[0] === pre[0] && o[1] < pre[1] ? naj : l;
+}
 // t = { materijal, debljina, tabla } (cm) iz tablePoMaterijalu, redovi = krojna lista tog dezena; oduzmi: true = mere sa trakom, pa se debljina trake skida
 // → { xml, potvrdjeno, … } ili { razlog } (zašto ne može). potvrdjeno = raspored je istog oblika kao primer sa mašine
-export function selcoProgram(t, redovi, { projekat = "", oduzmi = false, broj = () => 1, tekst = r => r.naziv, firma = "", sada = new Date(), stedi = false, debljina = debljinaTrake } = {}) {
+export function selcoProgram(t, redovi, { projekat = "", oduzmi = false, broj = () => 1, tekst = r => r.naziv, firma = "", sada = new Date(), stedi = false, okret = false, debljina = debljinaTrake } = {}) {
     const mm = v => Math.round(v * 100) / 10, d2 = v => v.toFixed(2), L = mm(t.tabla[0]), W = mm(t.tabla[1]), uL = L - 2 * KRAJCOVANJE, uW = W - 2 * KRAJCOVANJE, deb = mm(t.debljina);
     const m = new Map();
     for (const r of redovi) {
@@ -37,7 +46,7 @@ export function selcoProgram(t, redovi, { projekat = "", oduzmi = false, broj = 
         const kl = [a, b, ...IVICE.map(([s]) => k[s] || "")].join("|"), q = m.get(kl);
         if (!q) m.set(kl, { a, b, k, kom: r.kom, r }); else q.kom += r.kom;
     }
-    const l = [...m.values()].sort((x, y) => y.a - x.a || y.b - x.b), n = l.reduce((s, q) => s + q.kom, 0);
+    const red = q => q.sort((x, y) => y.a - x.a || y.b - x.b), l0 = red([...m.values()]), l = okret && l0.length ? red(okretanje(l0, uL, uW, stedi)) : l0, n = l.reduce((s, q) => s + q.kom, 0);
     if (!l.length) return { razlog: "nema delova" };
     const { table, ne } = pojasevi(l, uL, uW, stedi);
     if (ne.length) return { razlog: `deo ne staje na tablu ${L} × ${W}: ${ne.map(i => `${l[i].r.kratko || l[i].r.naziv} ${l[i].a} × ${l[i].b}`).join(", ")}` };
@@ -71,7 +80,7 @@ export function selcoEkran(o) {
     const crtaj = () => telo.replaceChildren(h("p", { class: "opis upozorenje" }, "⚠ Probna verzija: nije isprobana na mašini. Uporedite ceo raspored i mere sa ekranom mašine, pa prvo sečenje uradite na otpadnoj ploči."),
         ...(o.oduzmi == null ? [h("h3", {}, "Mere koje ste upisali su:"), izbor([[false, "Već bez trake", "seče se tačno ova mera"], [true, "Gotove, sa trakom", "debljina trake se oduzima pre sečenja"]], st.oduzmi, "data-selco-mere", v => { st.oduzmi = v; })] : [h("p", { class: "opis" }, "Debljina trake je već oduzeta od mera.")]),
         h("h3", {}, "Način sečenja"), izbor([[false, "Jednostavno", "pojas, pa delovi iz pojasa; svi delovi u pojasu su iste dužine – više tabli"], [true, "Ušteda ploča", "u ostatak pojasa idu kraći delovi, pa treba još jedan rez"]], st.stedi, "data-selco-stedi", v => { st.stedi = v; }),
-        ...(st.oduzmi == null ? [] : o.table.map(t => { const p = selcoProgram(t, o.redoviZa(t), { oduzmi: st.oduzmi, stedi: st.stedi, broj: o.broj, firma: "MiSt Enterijer", projekat: o.projekat, tekst: o.tekst, ...(o.debljina ? { debljina: o.debljina } : {}) });
+        ...(st.oduzmi == null ? [] : o.table.map(t => { const p = selcoProgram(t, o.redoviZa(t), { oduzmi: st.oduzmi, stedi: st.stedi, okret: !!(o.okret && o.okret(t)), broj: o.broj, firma: "MiSt Enterijer", projekat: o.projekat, tekst: o.tekst, ...(o.debljina ? { debljina: o.debljina } : {}) });
             return h("section", { class: "karta", "data-selco-dezen": t.materijal }, h("h3", {}, t.materijal), ...(p.razlog ? [h("p", { class: "opis upozorenje" }, `⛔ Ne može: ${p.razlog}. Za ovaj dezen koristite Wintable.`)]
                 : [h("p", { class: "opis" }, `${p.table} ${p.table === 1 ? "tabla" : "tabli"} · ${p.komada} kom · rez ${REZ_SELCO} mm, krajcovanje ${KRAJCOVANJE} mm. ${p.potvrdjeno ? "Isti oblik kao vaš primer sa mašine." : "Ovakav raspored još nije potvrđen primerom sa mašine."}`), h("div", { class: "selco-table" }, ...p.crtez.map((_, i) => skica(p, i))),
                     h("button", { class: "glavno", onclick: () => { o.sacuvaj(p.xml, cistASCII(t.materijal).replace(/[^\w .,()-]+/g, " ")); o.poruka("✂️ Program za Selco SK4 je sačuvan. Prvo sečenje na probnoj ploči."); } }, "⬇ Sačuvaj .xml")])); })));

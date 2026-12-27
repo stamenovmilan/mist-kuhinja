@@ -1545,3 +1545,10 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .odgovor-kupca { margin: 10px 0; padding: 10px 12px; border-left: 4px solid #FFC629; } .odgovor-kupca p { margin: 4px 0; }
 /* traka „+ −“ na telefonu ne sme da pokrije poslednje dugme (28.12.) */
 .ima-racun .list-telo, .ima-racun #ekran { padding-bottom: 84px; }
+/* 💬 Želje i napomene kupca */
+.zelje textarea { width: 100%; box-sizing: border-box; } .zelje-broj { display: block; margin: 8px 0; }
+.zelje-grupe { columns: 210px; column-gap: 10px; }
+.zelje fieldset { break-inside: avoid; margin: 0 0 10px; min-width: 0; padding: 6px 10px 8px; border: 1px solid var(--linija, #8886); border-radius: 12px; } .zelje legend { padding: 0 6px; font-weight: 700; }
+.zelja { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; } .zelja input { width: 22px; height: 22px; margin: 0; flex: none; }
+.zelje-spisak { margin: 6px 0 10px; } .zelje-spisak p { margin: 3px 0; overflow-wrap: anywhere; } .zelje-spisak .zelje-kom { white-space: pre-wrap; }
+@media (max-width: 600px) { .zelje-grupe { columns: 2; column-gap: 8px; } .zelje fieldset { padding: 4px 6px 6px; } .zelja { gap: 7px; font-size: .88rem; line-height: 1.2; } }
