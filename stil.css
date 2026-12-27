@@ -1558,3 +1558,36 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .meni-korpusa { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; } .meni-korpusa .polje { margin: 0; min-width: 0; } .meni-korpusa select { width: 100%; min-height: 44px; }
 .tri-mere input:disabled { opacity: .55; }
 .izvoz-meni { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 10px 12px; margin: 6px 0; border: 1px solid var(--ivica); border-radius: 12px; } .izvoz-meni > div { display: flex; gap: 8px; } .izvoz-meni select { flex: 1; min-width: 0; min-height: 46px; } .izvoz-meni .glavno { flex: none; margin: 0; }
+/* ===== Unos svuda isti (28.12.2026.): pitanje levo, desno klizač (da / ne) ili padajući meni ===== */
+.iz-red { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; margin: 4px 0; width: 100%; box-sizing: border-box; }
+.iz-pitanje { flex: 1 1 0; min-width: 0; font-weight: 600; font-size: .92rem; line-height: 1.25; overflow-wrap: anywhere; }
+.iz-pitanje small, .iz-prek small { display: block; font-weight: 400; font-size: .8rem; color: var(--mu); }
+.iz-desno { flex: 0 1 58%; min-width: 0; max-width: 340px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.iz-desno select { flex: 1 1 auto; width: 100%; min-width: 0; min-height: 42px; margin: 0; padding: 6px 8px; font-size: .92rem; text-overflow: ellipsis; }
+.iz-slika { flex: none; display: flex; } .iz-slika[hidden] { display: none; } .iz-slika svg.ilu { width: 52px; height: 36px; background: #fff; border-radius: 6px; padding: 1px; margin: 0; }
+.iz-slika svg:not(.ilu) { width: 52px; height: 36px; } .iz-dezen { width: 34px; height: 34px; border-radius: 6px; object-fit: cover; } .iz-slika .led-uzorak { width: 26px; height: 26px; margin: 0; }
+.sl-prek.iz-prek { width: 100%; min-height: 46px; margin: 4px 0; padding: 4px 0; font-size: .92rem; font-weight: 600; line-height: 1.25; white-space: normal; border-radius: 0; }
+.sl-prek > span { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.sl-prek[aria-checked="true"] i { background: #FFC629; } .sl-prek[aria-checked="true"] i::after { left: 21px; background: #17202E; }
+.sl-prek:focus-visible { outline: 2px solid var(--hrast); outline-offset: 2px; border-radius: 8px; }
+.iz-lista { display: flex; flex-direction: column; width: 100%; min-width: 0; } .iz-uz { display: flex; align-items: center; gap: 8px; } .iz-uz > .iz-red { flex: 1; }
+.iz-sa-merom { width: 100%; } .iz-sa-merom > .unos-mere { margin: 0 0 6px auto; width: min(58%, 340px); } .iz-sa-merom > .unos-mere[hidden] { display: none; }
+.red > .iz-red, .dve > .iz-red, .tri > .iz-red, .red > .sl-prek, .dve > .sl-prek { flex: 1 1 100%; grid-column: 1 / -1; }
+/* postojeći padajući meniji i kvačice u istom obliku */
+label.polje:has(> select) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; min-height: 46px; } label.polje:has(> select) > select { flex: 0 1 58%; width: auto; max-width: 340px; margin: 0; }
+.dve > label.polje:has(> select), .tri > label.polje:has(> select) { grid-column: 1 / -1; }
+input[type="checkbox"]:not(.kvacica) { appearance: none; -webkit-appearance: none; flex: 0 0 42px !important; width: 42px !important; height: 24px !important; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 12px; background: #8a94a6; position: relative; cursor: pointer; transition: background .15s; }
+input[type="checkbox"]:not(.kvacica)::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
+input[type="checkbox"]:not(.kvacica):checked { background: #FFC629; } input[type="checkbox"]:not(.kvacica):checked::after { left: 21px; background: #17202E; } input[type="checkbox"]:not(.kvacica):disabled { opacity: .55; cursor: default; }
+input[type="checkbox"]:not(.kvacica):focus-visible { outline: 2px solid var(--hrast); outline-offset: 2px; }
+.cek-red { justify-content: space-between; } .cek-red > input[type="checkbox"] { order: 9; margin-left: auto; }
+.nise-red { grid-template-columns: minmax(0, 1fr) 70px 70px 70px 42px; } .nise-red > input[type="checkbox"], .nise-zaglavlje > span:first-child { order: 9; }
+@media (max-width: 420px) { .nise-red { grid-template-columns: minmax(0, 1fr) 54px 54px 54px 42px; } }
+/* više izabranih iz jedne grupe */
+.iz-vise { border-bottom: 1px solid var(--ivica); } .iz-vise > summary { cursor: pointer; list-style: none; } .iz-vise > summary::-webkit-details-marker { display: none; }
+.iz-kao-meni { justify-content: flex-start; min-height: 42px; box-sizing: border-box; padding: 6px 28px 6px 10px; border: 1px solid var(--ivica); border-radius: 12px; background: var(--karta2); position: relative; font-size: .88rem; line-height: 1.25; width: 58%; } .iz-kao-meni::after { content: "▾"; position: absolute; right: 10px; } .iz-vise[open] .iz-kao-meni::after { content: "▴"; }
+.iz-stavke { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 12px; padding: 4px 0 10px; } .zelje-grupe:has(> .iz-vise) { columns: auto; } .zelja input.kvacica { width: 22px; height: 22px; margin: 0; flex: none; }
+.meni-korpusa { display: block; } .sl-red > .iz-red { width: auto; flex: 0 1 230px; margin: 0; } .sl-pods .iz-red, .sl-pods .iz-prek { min-height: 40px; margin: 2px 0; } .sl-pods .iz-desno { flex-basis: 56%; } .sl-pods .iz-pitanje, .sl-pods .iz-prek { font-size: 14px; font-weight: 500; } .sl-pods .iz-desno select { min-height: 38px; font-size: 14px; }
+.sl-pods .iz-slika { display: none; }
+@media (max-width: 420px) { .iz-slika svg.ilu { width: 44px; height: 31px; } .iz-desno { flex-basis: 60%; gap: 6px; } }
+.ps-opis > summary:has(+ .sitno) { font-size: .8rem; color: var(--mu); }

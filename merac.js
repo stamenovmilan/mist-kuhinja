@@ -1,6 +1,7 @@
 // Merenje prostora ugrađeno u aplikaciju (2.22.0): jedno pitanje ili jedna mera po ekranu, sa crtežom, strelicama i objašnjenjem.
 // Računica i zapis su iz merenje/index.html (nevidljiv okvir „#motor“), pa stara merenja i SketchUp dodatak ostaju isti.
 import { saberi, samoTraka } from "./racun.js";
+import { napraviIzbor } from "./izbor.js";
 import { visinePlocica, zumSlike, crtezMere, teloZida, crtezPlana, crtez3D, najboljiUgao, maliPlan, SLICICE } from "./merac-crtez.js";
 
 const mmT = v => { const s = String(Math.round(Math.abs(v) * 10) / 10).split("."); return (v < 0 ? "−" : "") + s[0].replace(/\B(?=(\d{3})+$)/g, ".") + (s[1] ? "," + s[1] : ""); };
@@ -19,7 +20,7 @@ export function motor(h, roditelj, html) {                                      
 // o: { h, poruka, ilu, crtezZida, Mer, telo, vrh(tekst, deo), stanje, slike, klijent, laser: { ima, povezan, ukljuci }, naMeru, cuvaj(json, slike), gotovo(json), pitanja: { odg, primeni(niz, odg) } | null, sacuvajFajl(json, ime) }
 // SketchUp dodatak još daje: motorHtml (računica kao tekst), krajDugme, krajUput() → [naslov, tekst], jos: [[natpis, radnja]], laser.tekst
 export async function pokreniMerac(o) {
-    const { h, poruka, telo } = o, M = await motor(h, telo.parentNode, o.motorHtml), bez = (...a) => a.filter(x => x != null && x !== false);
+    const { h, poruka, telo } = o, { prekidac, izborRed } = napraviIzbor(h), M = await motor(h, telo.parentNode, o.motorHtml), bez = (...a) => a.filter(x => x != null && x !== false);
     M.ucitaj(o.stanje || null, o.slike || {});
     if (!M.S().klijent && o.klijent) M.S().klijent = o.klijent;
     const tok = () => { const S = M.S(); if (!S.tok) S.tok = S.pocet ? { krajevi: 1, plima: 1, pl: M.kz().some(w => S.zidovi[w].pl.on) ? 1 : 0, star: 1 } : {}; return S.tok; };
@@ -239,7 +240,7 @@ export async function pokreniMerac(o) {
     function ekranVelicine(t, w) {
         const k = M.katTip(t), crt = q => { const s = Math.min(56 / Math.max(q.w, 90), 40 / Math.max(q.h, 60)), a = Math.max(8, q.w * s), b = Math.max(8, q.h * s); return `<svg viewBox="0 0 70 50" class="merac-mala" aria-hidden="true">${M.T[t].krug ? `<circle cx="35" cy="25" r="${a / 2}" fill="none" stroke="currentColor" stroke-width="3"/>` : `<rect x="${35 - a / 2}" y="${25 - b / 2}" width="${a}" height="${b}" rx="4" fill="none" stroke="currentColor" stroke-width="3"/>`}</svg>`; };
         return [...naslov(`${M.T[t].ime}: koja veličina?`, "Dodirnite veličinu. Druga ivica se tada računa sama."), izbor([...k.map((q, i) => [i, M.T[t].krug ? "Ø " + mmT(q.w) : `${mmT(q.w)} × ${mmT(q.h)}`, crt(q), q.ime]), ["obe", "Druga veličina", `<svg viewBox="0 0 70 50" class="merac-mala"><path d="M12 25H58M12 17V33M58 17V33" stroke="currentColor" stroke-width="3"/></svg>`, "merite sve ivice"]], null, v => { trag.pop(); if (v !== "obe") { dodajEl(t, w, { akat: v }); return; } const e = M.postavi(t, w, mesto || {}); mesto = null; M.obe(e); cuvaj(); daljeEl(M.nadji(e.id)); }),
-            M.T[t].krug ? null : h("label", { class: "merac-red" }, h("input", { type: "checkbox", ...(M.POD().uspravno ? { checked: true } : {}), onchange: ev => { M.podesi(P => { P.uspravno = ev.target.checked; }); } }), "Stoji uspravno")];
+            M.T[t].krug ? null : prekidac("Stoji uspravno", M.POD().uspravno, v => { M.podesi(P => { P.uspravno = v; }); crtaj(); })];
     }
     function ekranDrugo(w) { const i = h("input", { type: "text", placeholder: "npr. ručka za plin" }); return [...naslov("Šta je to?", "Upišite kratko, da se vidi na crtežu."), h("label", { class: "polje" }, i), dno(dugme("✓ Dalje", () => dodajEl("drugo", w, { naziv: i.value.trim() }), "glavno rasiri"))]; }
     function ekranZidic(w) {
@@ -248,9 +249,9 @@ export async function pokreniMerac(o) {
         return [...naslov("Odakle polazi zidić?", "Dodirnite sliku. Pogled je odozgo, žuto je zidić."), izbor(l, null, v => { const [id, m] = v.split("-"); trag.pop(); if (m === "zid") dodajEl("zidic", w, { y: 600 }); else { const s = M.nadji(id); dodajEl("zidic", w, { x: M.el(s).cx, y: 600 }, { id: +id, smer: m }); } })];
     }
     const redMere = x => { const s = M.stanje(x); return h("button", { class: "merac-stavka " + s, onclick: () => { povratak = sad; idi("m:" + x.p); } }, h("i", {}), h("span", {}, x.e ? kratko(x) : imeMere(x)), h("b", {}, x.k.m.length || x.k.drag ? mmT(pv(x, M.val(x))) : s === "z" ? "≈ " + mmT(pv(x, M.val(x))) : x.d.opc ? "dodaj" : "izmeri")); };
-    const izaberi = (ime, v, l, f) => h("label", { class: "merac-red" }, h("span", {}, ime), h("select", { onchange: ev => { f(ev.target.value); cuvaj(); crtaj(); } }, ...l.map(([a, t]) => h("option", { value: a, ...(String(a) === String(v) ? { selected: true } : {}) }, t))));
+    const izaberi = (ime, v, l, f) => izborRed(ime, l, v, x => { f(String(x)); cuvaj(); crtaj(); });
     const tekst = (ime, v, f, tip = "text", kl = "") => h("label", { class: "merac-red" }, h("span", {}, ime), h("input", { type: tip, value: v ?? "", class: kl, onchange: ev => { f(ev.target.value); cuvaj(); } }));
-    const stiklir = (ime, v, f) => h("label", { class: "merac-red" }, h("input", { type: "checkbox", ...(v ? { checked: true } : {}), onchange: ev => { f(ev.target.checked); cuvaj(); crtaj(); } }), ime);
+    const stiklir = (ime, v, f) => prekidac(ime, v, da => { f(da); cuvaj(); crtaj(); });
     const broj = v => { v = parseFloat(String(v).replace(",", ".")); return isFinite(v) && v >= 0 ? v : 0; };
     function ekranElementa(id) {
         const e = M.nadji(id); if (!e) return ekran(sad = "pregled"); const t = M.T[e.tip], K = M.koteEl(e), P = p => M.km(p);
@@ -341,7 +342,7 @@ export async function pokreniMerac(o) {
         if (!np) { const w0 = M.kz()[0], l = M.lanac(w0), nije = l.length > 2 && !M.zatvoren(w0) && !kr.length;
             return [planSlika(), ...(pitajZat && nije ? naslov("Da zatvorim prostoriju?", `Novi zid ide pravo od kraja zida ${l[l.length - 1]} do početka zida ${l[0]}.`) : naslov("Ima li još zidova?", "Dodirnite žuti ＋ tamo gde se prostor nastavlja. Desni klik (dug dodir) na zid: prozor, struja, voda, spajanje i brisanje.")), ...kr.map(k => h("div", { class: "merac-pitanje" }, h("p", {}, `Zidovi ${k.l[k.l.length - 1]} i ${k.l[0]} se ne poklapaju, razmak je ${mmT(Math.round(k.zatvoren ? Math.abs(k.gap) : k.gap))} mm.`), dugme("Reši ›", () => idi("sp:" + k.l[0]), "glavno"))),
                 pitajZat && nije ? dno(h("div", { class: "red dva" }, dugme("Zatvori prostoriju", () => dodat(M.dodajZid(w0, "R", "zat", { niz: false }))), dugme("✓ To je to ›", gotovo, "glavno"))) : dno(dugme("✓ Zidovi su gotovi ›", () => { if (nije) { pitajZat = true; crtaj(); } else gotovo(); }, "glavno rasiri"), h("div", { class: "merac-mali" }, dugme("＋ Prostorija kroz vrata", () => idi("soba"), "tiho")))]; }
-        const vrsta = h("div", { class: "merac-cipovi sredina" }, ...[[false, "Pun zid, do plafona"], [true, "Parapet"]].map(([v, t]) => h("button", { class: "cip" + (nizak === v ? " aktivan" : ""), "aria-pressed": String(nizak === v), onclick: () => { nizak = v; crtaj(); } }, t))), odustani = dugme("Odustani", () => { np = null; crtaj(); }, "tiho");
+        const vrsta = izborRed("Vrsta zida", [["pun", "pun zid, do plafona"], ["nizak", "parapet"]], nizak ? "nizak" : "pun", v => { nizak = v === "nizak"; crtaj(); }, { k: "vrstaZida" }), odustani = dugme("Odustani", () => { np = null; crtaj(); }, "tiho");
         if (np.g == null) return [planSlika(), sadaKarta(h("p", { class: "merac-opis" }, "Dodirnite pravac novog zida na crtežu.")), vrsta, dno(h("div", { class: "merac-mali" }, odustani))];
         const i = h("input", { type: "number", inputmode: "numeric", min: P.naj0, max: P.naj, value: Math.abs(np.g), "aria-label": "Ugao u stepenima" }), opis = h("span", {}), pisi = () => { opis.textContent = np.g > 0 ? "udesno" : "ulevo"; if (document.activeElement !== i) i.value = Math.abs(np.g); }, d = planSlika(null, pisi), pomeri = k => { postaviUgao(np.g + k, P); pisi(); d.nacrtaj(); };
         i.addEventListener("input", () => { const v = broj(i.value); if (v >= P.naj0 && v <= P.naj) { postaviUgao((np.g < 0 ? -1 : 1) * v, P); d.nacrtaj(); } });

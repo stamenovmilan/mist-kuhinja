@@ -1,4 +1,5 @@
 // 🧩 Slaganje odozgo (25.12.): korisnik postavi korpuse u tlocrt, aplikacija dopuni ostatak zida
+import { napraviIzbor } from "./izbor.js";
 import { promeniVrstu, jedanKorpus, rasporedIzPlana, uskladiZid, promeniSirinu, startZida, krajZida, saDekoMaskama, pomicanGornji, STUB_RAZMAK, RAZMAK_UGLA, popuniSirenjem, srediSirine, zoneDonjih, GRANICE, klasaSirenja, DEKO_UZ_VISOKI, STANDARD } from "./plan.js";
 const r1 = v => Math.round(v * 10) / 10, NAJ = 15, VRATA_UGLA = 30;   // cm: uža rupa se zatvara, ne dobija svoj korpus
 // [vrsta, naziv, širina, jedinstven u kuhinji, dozvoljene širine]
@@ -216,7 +217,7 @@ export function crtajTlocrt(plan, izabran, { gore = false, oznake = [] } = {}) {
 // o: { h, poruka, stavke, gornje, pun, gore, plan(stavke, gornje, pun) → { plan, po, poruke }, sacuvaj(stavke, gornje, pun, gore), opcije(izmene, stavke, gornje) → { st, sg }, podesavanja(po, plan, menjaj), gotovo, nazad, pametno, krug }
 // Prvo korisnik postavlja svoje (pun = false), pa „Dopuni“ popuni ostatak (korisnik 27.12.). Posle toga svaka izmena odmah preračuna kuhinju.
 export function ekranSlaganja(o) {
-    const { h } = o; let st = o.stavke.slice(), sg = (o.gornje || []).slice(), pun = !!o.pun, gore = !!o.gore, izabran = null, bira = null, svg = null, plan = null, poruke = [];
+    const { h } = o, { meni: padajuci } = napraviIzbor(h); let st = o.stavke.slice(), sg = (o.gornje || []).slice(), pun = !!o.pun, gore = !!o.gore, izabran = null, bira = null, svg = null, plan = null, poruke = [];
     const okvir = h("div", { class: "sl-okvir" }), info = h("div", { class: "sl-info" }), paleta = h("div", { class: "sl-paleta" }), pogled = h("div", { class: "cipovi sl-pogled" }), pod = h("aside", { class: "sl-pod" }), dugmad = h("div", { class: "sl-dugmad" });
     const nadji = kl => { for (const z of plan.zidovi) for (const [red, l] of [["d", z.donjiRed], ["g", z.gornjiRed]]) { const i = l.findIndex((e, i) => e._moj ? e._moj === kl : kl === `${z.kljuc}:${red}:${i}`); if (i >= 0) return { z, k: z.kljuc, red, i, e: l[i] }; } return null; };
     const sirina = s => { const n = plan && nadji(s.id); return n ? n.e.sirina : s.s || DEF[s.v][2] || 60; };
@@ -268,7 +269,7 @@ export function ekranSlaganja(o) {
     const otvoriMeni = (kl, x, y) => { const m = meni(kl); if (m) o.krug.otvori(m, x, y); };
     function crtajInfo() { const n = izabran && nadji(izabran), s = n && [...st, ...sg].find(q => q.id === n.e._moj), red = [];
         if (bira) red.push(h("p", {}, `${DEF[bira][1]}: dodirnite mesto na zidu.`));
-        else if (n) red.push(h("b", {}, `${ime(n)} · ${Math.round(n.e.sirina * 10)} mm`), ...(s && DEF[s.v][4] || []).map(w => h("button", { class: "cip" + (Math.abs(n.e.sirina - w) < 0.05 ? " aktivan" : ""), onclick: () => { s.s = w; osvezi(); } }, String(w * 10))), h("button", { class: "cip", onclick: ev => { const b = ev.currentTarget.getBoundingClientRect(); otvoriMeni(izabran, b.x, b.y); } }, "✎ Mere"), s ? h("button", { class: "cip", onclick: () => skini(s.id) }, "🗑 Skini") : "");
+        else if (n) red.push(h("b", {}, `${ime(n)} · ${Math.round(n.e.sirina * 10)} mm`), s && (DEF[s.v][4] || []).length ? padajuci("Širina", DEF[s.v][4].map(w => [w, `${w * 10} mm`]), DEF[s.v][4].find(w => Math.abs(n.e.sirina - w) < 0.05), w => { s.s = w; osvezi(); }, { k: "sirina", prazno: `${Math.round(n.e.sirina * 10)} mm` }) : "", h("button", { class: "cip", onclick: ev => { const b = ev.currentTarget.getBoundingClientRect(); otvoriMeni(izabran, b.x, b.y); } }, "✎ Mere"), s ? h("button", { class: "cip", onclick: () => skini(s.id) }, "🗑 Skini") : "");
         else red.push(h("p", {}, !pun ? (st.length + sg.length ? "Postavite još svojih korpusa ili kliknite „Dopuni“ da aplikacija popuni ostatak." : "Prevucite svoje korpuse na zid. Kad završite, kliknite „Dopuni“.") : "Žuto ste postavili vi, plavo je dopunila aplikacija. Klik na korpus otvara meni: mere, vrsta, dodaj, podeli…"));
         info.replaceChildren(h("div", { class: "sl-red" }, ...red), ...poruke.map(t => h("p", { class: "sl-poruka" }, "⚠ " + t)), pun && poruke.length && o.pametno ? h("button", { class: "cip sl-popravi", onclick: () => o.pametno(st, sg, () => osvezi()) }, "🔧 Popravi") : ""); }
     const ponuda = () => gore ? VRSTE_GORNJE : VRSTE_SLAGANJA;

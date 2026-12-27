@@ -1,6 +1,7 @@
 // ⚡ Brzo krojenje (25.12.2026.): kod kupca se upišu samo dezen, mere, komadi i kant trake; odmah se vidi raspored po tablama.
 // Čuva se kod kupca: k.brzoListe = [{ id, naziv, napravljen, delovi: [{ id, dz, naziv, duzina, sirina, kom, kant, napomena }] (cm), mere: { materijal: [duž, šir] mm } }]. Ne ulazi u cenu ni u zbirnu krojnu listu.
 // Slaganje, Wintable i PDF su isti kao za projekte (tabla.js, model3d.js, izvestaj.js); aplikacija ih daje kroz „o“.
+import { napraviIzbor } from "./izbor.js";
 import { opisTable, opisNeStaje, prepolovi, REZ, OKRAJAK } from "./tabla.js";
 
 const IVICE = ["d1", "d2", "s1", "s2"], IME = { d1: "Dužina gore", d2: "Dužina dole", s1: "Širina levo", s2: "Širina desno" };
@@ -26,7 +27,7 @@ export function crtezTable(t, i, red) {
 
 // o: { h, poruka, otvoriList, otvoriPodList, biracDezena, svi, trakeDezena, skicaPloce, imaPravac, imeDezena, redovi(delovi), table(lista, mere), vanTable(lista, mere), karticaVan, jeOkret(fn), noviId, sacuvaj, pdf, svgSlika, sacuvajBlob, ime(nastavak, dok), wintable(lista, mere), osvezi, podnaslov, logo }
 export function otvoriBrzo(k, B, o) {   // B: lista iz k.brzoListe; nova ulazi u „Projekti“ kad dobije prvi deo
-    const { h, poruka } = o; B.mere ||= {}; const imeB = () => B.naziv || "Brzo krojenje";
+    const { h, poruka } = o, { prekidac, izborRed } = napraviIzbor(h); B.mere ||= {}; const imeB = () => B.naziv || "Brzo krojenje";
     const poslednji = B.delovi[B.delovi.length - 1], prazan = () => ({ naziv: "", duzina: 0, sirina: 0, kom: 1, napomena: "" });
     let x = { dz: poslednji ? poslednji.dz : null, kant: poslednji ? { ...poslednji.kant } : {}, ...prazan() }, menjam = null, traka = "", promena = false; const otvoreni = new Set();
     const sacuvaj = () => { promena = true; return o.sacuvaj(k); }, bez = (...a) => a.filter(q => q != null && q !== false), unosEl = h("section", { class: "karta brzo-unos" }), telo = h("div", { class: "brzo-telo" });
@@ -52,14 +53,14 @@ export function otvoriBrzo(k, B, o) {   // B: lista iz k.brzoListe; nova ulazi u
         polja = { D: ulaz(x.duzina ? mm(x.duzina) : ""), S: ulaz(x.sirina ? mm(x.sirina) : ""), K: ulaz(x.kom, { inputmode: "numeric" }), N: h("input", { type: "text", maxlength: 60, value: x.naziv, placeholder: "npr. polica" }) };
         const red = [polja.D, polja.S, polja.K, polja.N]; red.forEach((e, i) => e.addEventListener("keydown", ev => { if (ev.key !== "Enter") return; ev.preventDefault(); if (i < 2) red[i + 1].focus(); else dodaj(); }));
         const skica = h("div"), crtajSkicu = () => skica.replaceChildren(o.skicaPloce({ duzina: broj(polja.D) || 60, sirina: broj(polja.S) || 40, kant: x.kant }, o.imaPravac(x.dz), bojaTrake)); polja.D.addEventListener("input", crtajSkicu); polja.S.addEventListener("input", crtajSkicu); crtajSkicu();
-        const ivica = s => h("button", { class: "cip" + (x.kant[s] ? " aktivan" : ""), "aria-pressed": x.kant[s] ? "true" : "false", onclick: () => { procitaj(); if (x.kant[s] === traka) delete x.kant[s]; else x.kant[s] = traka; crtajUnos(); } }, h("span", {}, "Kant traka: ", h("b", {}, IME[s].toLowerCase())), h("small", {}, x.kant[s] ? vrstaTrake(x.kant[s]) : "bez trake"));
+        const ivica = s => prekidac(`Kant traka ${IME[s].toLowerCase()}`, x.kant[s], () => { procitaj(); if (x.kant[s]) delete x.kant[s]; else x.kant[s] = traka; crtajUnos(); }, { opis: x.kant[s] ? vrstaTrake(x.kant[s]) : "bez trake", atr: { "data-ivica": s } }), sveIvice = () => { const sve = IVICE.every(s => x.kant[s] === traka); return prekidac("Sve 4 ivice", sve, () => { procitaj(); x.kant = sve ? {} : Object.fromEntries(IVICE.map(s => [s, traka])); crtajUnos(); }, { atr: { "data-ivica": "sve" } }); };
         unosEl.replaceChildren(...bez(h("h2", {}, menjam ? "✎ Izmena dela" : "＋ Dodaj deo"),
             h("button", { class: "brzo-dezen" + (x.dz ? "" : " glavno"), onclick: izaberiDezen }, x.dz && x.dz.slika ? h("img", { src: x.dz.img || x.dz.slika, alt: "" }) : null, h("span", {}, x.dz ? o.imeDezena(x.dz) : "Izaberite dezen ploče"), x.dz ? h("small", {}, "promeni ›") : null),
             !x.dz ? null : h("div", { class: "brzo-mere" }, h("label", { class: "polje" }, "Dužina, mm", polja.D), h("label", { class: "polje" }, "Širina, mm", polja.S), h("label", { class: "polje" }, "Komada", polja.K)),
             !x.dz ? null : h("p", { class: "sitno" }, `Upišite gotove mere, sa trakom.${o.imaPravac(x.dz) ? " Dužina ide u pravcu goda." : ""}`),
             !x.dz ? null : h("label", { class: "polje" }, "Naziv dela (nije obavezno)", polja.N),
-            !x.dz || !svoje.length ? null : h("div", { class: "brzo-trake" }, h("label", { class: "polje" }, "Vrsta kant trake: izaberite, pa dodirnite ivice na koje ide", h("select", { onchange: e => { traka = e.target.value; } }, ...svoje.map(t => h("option", { value: t, selected: t === traka }, t)))),
-                h("div", { class: "brzo-ivice" }, skica, h("div", { class: "cipovi" }, ...IVICE.map(ivica), h("button", { class: "cip", onclick: () => { procitaj(); const sve = IVICE.every(s => x.kant[s] === traka); x.kant = sve ? {} : Object.fromEntries(IVICE.map(s => [s, traka])); crtajUnos(); } }, IVICE.every(s => x.kant[s] === traka) ? "✕ Skini kant traku sa svih ivica" : "Kant traka na sve 4 ivice")))),
+            !x.dz || !svoje.length ? null : h("div", { class: "brzo-trake" }, izborRed("Vrsta kant trake", svoje.map(t => [t, t]), traka, v => { traka = v; }, { k: "traka" }), h("p", { class: "sitno" }, "Izaberite traku, pa uključite ivice na koje ide."),
+                h("div", { class: "brzo-ivice" }, skica, h("div", { class: "iz-lista" }, ...IVICE.map(ivica), sveIvice()))),
             !x.dz ? null : h("div", { class: "red" }, menjam ? h("button", { onclick: () => { menjam = null; x = { ...x, ...prazan() }; crtajUnos(); } }, "Odustani") : null, h("button", { class: "glavno", onclick: dodaj }, menjam ? "✓ Sačuvaj izmenu" : "＋ Dodaj u listu"))));
     }
     async function dodaj() {

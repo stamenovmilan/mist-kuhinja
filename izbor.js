@@ -1,0 +1,33 @@
+// Unos je svuda isti (28.12.2026.): levo pitanje, desno klizač (da / ne) ili padajući meni (više mogućnosti).
+// Dugmad ostaju samo za radnje (dodaj, ukloni, vrati) i za promenu prikaza (3D, zidovi).
+const DA = /^(da|ima|sa)(?=$|[\s(])/i, NE = /^(ne|nema|bez)(?=$|[\s(])/i;
+const tekstOp = q => String(q[1]).replace(/^✓\s*/, "");
+export const jeDaNe = op => op.length === 2 && (DA.test(tekstOp(op[0])) && NE.test(tekstOp(op[1])) || NE.test(tekstOp(op[0])) && DA.test(tekstOp(op[1])));
+const isto = (a, b) => String(a ?? "") === String(b ?? "");
+export function napraviIzbor(h) {
+    // klizač: upisi(true / false); ispod pitanja može kratko objašnjenje
+    const prekidac = (naslov, da, upisi, x = {}) => h("button", { type: "button", class: "sl-prek iz-prek" + (x.klasa ? " " + x.klasa : ""), role: "switch", "aria-checked": String(!!da), title: x.title, ...(x.atr || (x.k != null ? { "data-k": x.k } : {})), onclick: () => upisi(!da) },
+        h("span", {}, naslov, x.opis ? h("small", {}, x.opis) : null), h("i", {}));
+    // padajući meni: op = [[vrednost, tekst]]; slika(v) → sličica izabranog; upisi(v) vraća false kad se izbor ne prima
+    const meni = (naslov, op, sada, upisi, x = {}) => {
+        const i = op.findIndex(q => isto(q[0], sada)), sl = x.slika ? h("span", { class: "iz-slika" }) : null, crtaj = j => { const s = sl && j >= 0 ? x.slika(op[j][0]) : null; if (sl) { sl.replaceChildren(...(s ? [s] : [])); sl.hidden = !s; } };
+        const sel = h("select", { "aria-label": String(naslov || x.ime || "Izbor"), ...(x.atr || (x.k != null ? { "data-k": x.k } : {})), onchange: e => { const j = Number(sel.selectedOptions[0].dataset.i); if (!(j >= 0)) return; if (upisi(op[j][0], e) === false) sel.selectedIndex = i < 0 ? 0 : i; else crtaj(j); } },
+            i < 0 ? h("option", { value: "", selected: true, disabled: true }, x.prazno || "izaberite") : null, ...op.map((q, j) => h("option", { value: String(q[0] ?? ""), "data-i": j, selected: j === i }, tekstOp(q))));
+        crtaj(i);
+        return h("label", { class: "iz-red" + (x.klasa ? " " + x.klasa : "") }, naslov ? h("span", { class: "iz-pitanje" }, naslov, x.opis ? h("small", {}, x.opis) : null) : null, h("span", { class: "iz-desno" }, sl, sel));
+    };
+    // sam bira oblik: da / ne → klizač, jedna mogućnost → dugme, ostalo → padajući meni
+    const izborRed = (naslov, op, sada, upisi, x = {}) => {
+        naslov = typeof naslov === "string" ? naslov.replace(/:\s*$/, "") : naslov;
+        if (jeDaNe(op)) { const d = op.find(q => DA.test(tekstOp(q))), n = op.find(q => q !== d), da = isto(sada, d[0]), op2 = tekstOp(da ? d : n);
+            const opis = /^(da|ne)\s*\S/i.test(op2) ? op2.replace(/^(da|ne)\s*/i, "").replace(/^\((.*)\)$/, "$1") : ""; return prekidac(naslov, da, v => upisi(v ? d[0] : n[0]), { ...x, opis: opis || x.opis }); }
+        if (op.length === 1) return h("div", { class: "iz-red" }, naslov ? h("span", { class: "iz-pitanje" }, naslov) : null, h("button", { type: "button", class: "cip" + (isto(op[0][0], sada) ? " aktivan" : ""), ...(x.atr || (x.k != null ? { "data-k": x.k, "data-v": String(op[0][0]) } : {})), onclick: () => upisi(op[0][0]) }, op[0][1]));
+        return meni(naslov, op, sada, upisi, x);
+    };
+    // više izabranih iz jedne grupe: red se otvori, a u njemu su kvačice
+    const vise = (naslov, sazetak, ...stavke) => h("details", { class: "iz-vise" }, h("summary", { class: "iz-red" }, h("span", { class: "iz-pitanje" }, naslov), h("span", { class: "iz-desno iz-kao-meni" }, sazetak)), h("div", { class: "iz-stavke" }, ...stavke));
+    // broj komada: 0…n, po potrebi prva stavka „automatski“
+    const komada = (naslov, sada, od, naj, upisi, x = {}) => { const g = Math.max(naj, Number(sada) || 0), l = Array.from({ length: g - od + 1 }, (_, i) => [od + i, String(od + i)]);
+        return meni(naslov, x.auto ? [["", x.auto], ...l] : l, sada, upisi, x); };
+    return { prekidac, meni, izborRed, vise, komada };
+}

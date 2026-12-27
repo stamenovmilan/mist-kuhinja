@@ -1,3 +1,4 @@
+import { napraviIzbor } from "./izbor.js";
 // 💬 Želje i napomene kupca (28.12.): k.zelje = { cek: { grupa: ["izbor", …] }, tekst }. Sve u jednom prozoru: komentar + čekiranje.
 // Ovo je podsetnik šta je kupac tražio; raspored, dezeni i cena se ne menjaju sami.
 export const GRUPE_ZELJA = [
@@ -24,11 +25,12 @@ export function blokZelja(z) {                                            // za 
 }
 // o: { h, zelje, sacuvaj(zelje) } → sadržaj prozora
 export function prozorZelja({ h, zelje, sacuvaj }) {
-    const z = { cek: {}, tekst: "", ...(zelje || {}) }; z.cek = { ...z.cek };
+    const { vise } = napraviIzbor(h), z = { cek: {}, tekst: "", ...(zelje || {}) }; z.cek = { ...z.cek };
     const broj = h("b", { class: "zelje-broj" }), pisi = () => { const n = brojZelja(z); broj.textContent = n ? `Izabrano: ${n}` : "Ništa još nije izabrano"; }, javi = () => { pisi(); sacuvaj(z); };
-    const izbor = (g, t) => { const u = h("input", { type: "checkbox", checked: uzmi(z, g).includes(t), "data-zelja": t, onchange: () => { const red = (GRUPE_ZELJA.find(q => q[0] === g) || [])[2], s = new Set(uzmi(z, g)); if (u.checked) s.add(t); else s.delete(t); z.cek[g] = red.filter(q => s.has(q)); if (!z.cek[g].length) delete z.cek[g]; javi(); } }); return h("label", { class: "zelja" }, u, h("span", {}, t)); };
+    const izbor = (g, t) => { const u = h("input", { type: "checkbox", class: "kvacica", checked: uzmi(z, g).includes(t), "data-zelja": t, onchange: ev => { const red = (GRUPE_ZELJA.find(q => q[0] === g) || [])[2], s = new Set(uzmi(z, g)); if (u.checked) s.add(t); else s.delete(t); z.cek[g] = red.filter(q => s.has(q)); if (!z.cek[g].length) delete z.cek[g]; ev.target.closest("details").querySelector("summary .iz-kao-meni").textContent = opis(g); javi(); } }); return h("label", { class: "zelja" }, u, h("span", {}, t)); };
+    const opis = g => { const l = uzmi(z, g); return l.length ? l.join(", ") : "ništa nije izabrano"; };
     pisi();
     return h("div", { class: "zelje" },
         h("label", { class: "polje" }, "💬 Komentar: želje i napomene kupca", h("textarea", { rows: 4, "data-zelje-tekst": "", placeholder: "npr. hoće svetlu kuhinju, mašina za sudove levo od sudopere, bez ručica na visećim", oninput: e => { z.tekst = e.target.value; javi(); } }, z.tekst || "")),
-        broj, h("div", { class: "zelje-grupe" }, ...GRUPE_ZELJA.map(([g, t, l]) => h("fieldset", {}, h("legend", {}, t), ...l.map(x => izbor(g, x))))));
+        broj, h("div", { class: "zelje-grupe" }, ...GRUPE_ZELJA.map(([g, t, l]) => vise(t, opis(g), ...l.map(x => izbor(g, x))))));
 }
