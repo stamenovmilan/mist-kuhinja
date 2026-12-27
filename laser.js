@@ -10,8 +10,8 @@ let uredjaj = null, kar = null, slusalac = null;
 export const laserPodrzan = () => !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
 export const laserPovezan = () => !!(uredjaj && uredjaj.gatt && uredjaj.gatt.connected);
 export function naMeru(fn) { const pre = slusalac; slusalac = fn; return pre; }   // vraća prethodnog (merenje preko ekrana ga posle vrati)
-// uvek 3 mere, pa izbor; slusalac.spreman kaže da li je neko polje izabrano za meru
-const primi = mm => { const f = slusalac; if (!f) return; if (f.spreman && !f.spreman()) { zvuk("ne"); f(mm); } else triMere(mm, v => { if (slusalac) slusalac(v); }); };
+// zidovi, visine i uglovi: uvek 3 mere, pa izbor; stvari na zidu (prozor, utičnica, voda…): jedna mera, slusalac.jednom (27.12.). slusalac.spreman kaže da li je neko polje izabrano za meru
+const primi = mm => { const f = slusalac; if (!f) return; if (f.spreman && !f.spreman()) { zvuk("ne"); f(mm); } else if (f.jednom && f.jednom()) { zvuk("upisano"); f(mm); } else triMere(mm, v => { if (slusalac) slusalac(v); }); };
 export const primiMeru = mm => { if (mm > 0) primi(Math.round(mm)); };        // mera iz SketchUp dodatka „Bosch GLM Bridge“
 
 // paket merenja: C0 55 10 06 ... rezultat (float32, metri, little endian) od bajta 7

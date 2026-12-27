@@ -120,8 +120,8 @@ export function crtezMere(M, x) {
         return slika(s + (/^v/.test(z) ? mera(175, 205, 175, 46) + strelica(265, 228, "1. od poda", 181, 203) + strelica(80, 34, "2. do vrha", 170, 48) : mera(117, 130, 233, 130) + strelica(72, 70, "1. odavde", 117, 121) + strelica(280, 185, "2. dovde", 234, 139)), x.d.ime);
     }
     if (n[0] === "ug") {
-        const kosi = M.ugTip(n[1][0], n[1][1]) === "kosi" && M.baza(n[1]), a = kosi ? M.baza(n[1]) : 600, b = kosi || 800;
-        return slika(odozgo(debeo("M70 215V35H320") + mera(76, 150, 210, 41) + `<circle cx="75" cy="150" r="6" fill="${ZUTA}"/><circle cx="210" cy="40" r="6" fill="${ZUTA}"/>` + tx(40, 100, n[1][0], { "font-size": 20 }) + tx(140, 24, n[1][1], { "font-size": 20 }) + strelica(150, 200, `1. ${a} mm od ugla`, 80, 156) + strelica(270, 90, `2. ${b} mm od ugla`, 215, 47) + tx(168, 116, "merite ovo", { fill: "#ffb3ae" })), "Kontrola ugla");
+        const isto = M.baza(n[1]), a = isto || 600, b = isto || 800, bx = isto ? 190 : 210;
+        return slika(odozgo(debeo("M70 215V35H320") + mera(76, 150, bx, 41) + ln(56, 35, 56, 150, ZUTA, 2) + ln(70, 21, bx, 21, ZUTA, 2) + tx(39, 128, `${a}`, { "font-size": 11, fill: ZUTA }) + tx(bx - 24, 15, `${b}`, { "font-size": 11, fill: ZUTA }) + `<circle cx="75" cy="150" r="6" fill="${ZUTA}"/><circle cx="${bx}" cy="40" r="6" fill="${ZUTA}"/>` + tx(40, 100, n[1][0], { "font-size": 20 }) + tx(260, 24, n[1][1], { "font-size": 20 }) + strelica(150, 200, `1. ${a} mm od ugla`, 80, 156) + strelica(270, 90, `2. ${b} mm od ugla`, bx + 5, 47) + tx(176, 116, "3. merite ovo", { fill: "#ffb3ae" })), "Kontrola ugla");
     }
     if (n[0] === "sob" || z === "debz") return slika(odozgo(debljina("2. druga strana", "1. jedna strana")), x.d.ime);
     if (z === "deb" || n[2] === "boc") return slika(tx(175, 20, "zid i pločica, presek", { fill: "#B9CCF2", "font-weight": 500 }) + debljina("", "1. od zida", "2. do lica pločice"), x.d.ime);
@@ -175,7 +175,11 @@ const bocni = (M, pl, l) => !M.krajZ ? [] : l.flatMap(w => ["L", "R"].filter(s =
 // ---------- plan stana odozgo ----------
 // dodir na zid: naZid(w); krugovi sa „＋“: kraj zida { w, s } ili ugao { w, n }
 const SIR = 13;                                                        // širina plave trake koja predstavlja zid (u njoj piše mera)
-export function crtezPlana(M, { plus = [], izabran = null, novi = null, zraci = null } = {}) {
+const SITNO = { uticnica: "#fff", duo: "#fff", prekidac: "#fff", tv: "#fff", trofazna: "#ffd9d4", led: "#f5c542", voda: "#8fe0ea", gas: "#ffc766", aspirator: "#cfd6e2", ventilacija: "#cfd6e2", bojler: "#dfe8ef", radijator: "#dfe8ef", tabla: "#ffe08a" };
+const naPlanu = (M, l) => (M.elementi || (M.S ? M.S().elementi.map(e => ({ ...M.el(e), zid: e.zid, tip: e.tip, oznaka: e.oz, par: e.par })) : [])).filter(e => l.includes(e.zid) && !/^(stub|zidic|kosina|greda)$/.test(e.tip) && e.x2 >= e.x1);
+// ime prostorije se vidi tek kad ga korisnik upiše
+const imeSobe = (M, q) => { const id = q.id ?? +String(q.sifra || "").replace(/^SOBA-/, ""), i = (M.imena || (M.S && M.S().imena) || {})[id]; return i && q.ime ? String(q.ime).replace(/[<>&"]/g, "") : ""; };
+export function crtezPlana(M, { plus = [], izabran = null, novi = null, zraci = null, izvor = null } = {}) {
     const pl = M.plan(), l = M.lz().filter(w => pl[w]), t = l.flatMap(w => { const p = pl[w]; return [[p.O[0], p.O[1]], [p.O[0] + p.u[0] * p.r.W0, p.O[1] + p.u[1] * p.r.W0]]; }), bz = bocni(M, pl, l); t.push(...bz.map(q => q.b));
     const x0 = Math.min(...t.map(q => q[0])), x1 = Math.max(...t.map(q => q[0])), y0 = Math.min(...t.map(q => q[1])), y1 = Math.max(...t.map(q => q[1])), s = Math.min((zraci ? 170 : 230) / Math.max(x1 - x0, 500), (zraci ? 100 : 160) / Math.max(y1 - y0, 500)), X = q => 175 + (q[0] - (x0 + x1) / 2) * s, Y = q => 122 - (q[1] - (y0 + y1) / 2) * s;
     let h = M.prostorije().filter(q => !q.bezPoda).map(q => pg(q.tacke.map(p => [X(p), Y(p)]), POD, { opacity: .5 })).join("");
@@ -196,6 +200,20 @@ export function crtezPlana(M, { plus = [], izabran = null, novi = null, zraci = 
     const seku = (a, b) => { const o = (p, q, r, s, x, y) => (r - p) * (y - q) - (s - q) * (x - p); return o(a[0], a[1], a[2], a[3], b[0], b[1]) * o(a[0], a[1], a[2], a[3], b[2], b[3]) < 0 && o(b[0], b[1], b[2], b[3], a[0], a[1]) * o(b[0], b[1], b[2], b[3], a[2], a[3]) < 0; };
     const cenaKutije = b => kutije.reduce((s, q) => s + preklop(b, q), 0) * 2 + trake.reduce((s, t) => s + naDuzi(t, b, SIR / 2), 0) * 12 + duzi.reduce((s, t) => s + naDuzi(t, b, 1.5), 0) * 15;
     let natpisi = ""; const zaNatpis = [];
+    // vrata, prozori, struja, voda… (27.12.): vrata sa lukom otvaranja, prozor svetloplav, sitno je sličica uz zid sa unutrašnje strane
+    let stvari = ""; const znakovi = [], stv = naPlanu(M, l).filter(e => !kr.has(e.zid));
+    for (const e of stv) { const p = pl[e.zid], T = (x, d) => [X([p.O[0] + p.u[0] * x, 0]) + p.n[0] * d, Y([0, p.O[1] + p.u[1] * x]) - p.n[1] * d], a = T(e.x1, 0), b = T(e.x2, 0), D = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (/^(prozor|vrata|otvorz)$/.test(e.tip)) { const k = SIR / 2, q = [T(e.x1, k), T(e.x2, k), T(e.x2, -k), T(e.x1, -k)];
+            stvari += `<g data-na-planu="${e.tip}">` + pg(q, e.tip === "prozor" ? "#4aa8e8" : "#0B1C45", { stroke: e.tip === "prozor" ? "#e8f5ff" : "#d8a15c", "stroke-width": 1.4 }) + (e.tip === "prozor" ? ln(a[0], a[1], b[0], b[1], "#e8f5ff", 1.4) : "") + (e.tip === "vrata" && !e.par ? (() => { const o = T(e.x1, k), v = T(e.x1, k + D), r = T(e.x2, k), sm = (r[0] - o[0]) * (v[1] - o[1]) - (r[1] - o[1]) * (v[0] - o[0]) > 0 ? 0 : 1; return ln(o[0], o[1], v[0], v[1], "#d8a15c", 2.4) + `<path d="M${v[0]} ${v[1]}A${D} ${D} 0 0 ${1 - sm} ${r[0]} ${r[1]}" fill="none" stroke="#d8a15c" stroke-width="1.2" stroke-dasharray="3 3"/>`; })() : "") + "</g>";
+            const c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; kutije.push([c[0], c[1], Math.abs(b[0] - a[0]) + 6, Math.abs(b[1] - a[1]) + 6]); znakovi.push({ e, c, n: [p.n[0], -p.n[1]], u: [p.u[0], -p.u[1]], veliko: true }); }
+        else znakovi.push({ e, c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n: [p.n[0], -p.n[1]], u: [p.u[0], -p.u[1]] }); }
+    for (const q of znakovi.sort((a, b) => !!a.veliko - !!b.veliko)) { const { e, c, n, u: v } = q, ime = String(e.oznaka || "").replace(/[<>&"]/g, ""), w = q.veliko ? ime.length * 5.4 + 3 : 15, vv = q.veliko ? 9 : 15, kand = [];
+        const iv = SIR / 2 + 3 + (Math.abs(n[0]) * w + Math.abs(n[1]) * vv) / 2; for (const d of q.veliko ? [-iv, iv, iv + 6] : [15, 31, 47]) for (const t of [0, 16, -16, 32, -32]) kand.push([c[0] + n[0] * d + v[0] * t, c[1] + n[1] * d + v[1] * t, w, vv, Math.abs(t) * .4 + (d < 0 ? 0 : Math.abs(d) - 11) * .5]);
+        const m = najbolji(kand, k => k[4] + kutije.reduce((s, b) => s + preklop(k, b), 0) + trake.reduce((s, t) => s + naDuzi(t, k, SIR / 2), 0) * 8 + (k[0] < 10 || k[0] > 340 || k[1] < 10 || k[1] > 230 ? 300 : 0)).q; kutije.push(m);
+        if (q.veliko) stvari += tx(m[0], m[1] + 3.2, ime, { "font-size": 9, fill: e.tip === "prozor" ? "#a9dcff" : "#f0c48b" });
+        else { const ik = (NA_ZID.find(k => k[0] === e.tip) || NA_ZID[NA_ZID.length - 1])[2]; stvari += `<g data-na-planu="${e.tip}">` + ln(c[0] + n[0] * SIR / 2, c[1] + n[1] * SIR / 2, m[0], m[1], "#fff", 1, { opacity: .7 }) + pr(m[0] - 7, m[1] - 7, 14, 14, SITNO[e.tip] || "#fff", { rx: 3.5, stroke: TAMNO, "stroke-width": .8 }) + `<g transform="translate(${m[0] - 5.4} ${m[1] - 5.4}) scale(.6)" fill="none" stroke="${TAMNO}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ik}</g></g>`; } }
+    for (const q of M.prostorije()) { const ime = q.bezPoda ? "" : imeSobe(M, q); if (!ime) continue; const t = q.tacke.map(p => [X(p), Y(p)]), mx = (Math.min(...t.map(p => p[0])) + Math.max(...t.map(p => p[0]))) / 2, my = (Math.min(...t.map(p => p[1])) + Math.max(...t.map(p => p[1]))) / 2, fs = Math.max(8, Math.min(12, (Math.max(...t.map(p => p[0])) - Math.min(...t.map(p => p[0])) - 24) / (ime.length * .6))), sw = ime.length * fs * .6;
+        const m = najbolji([[0, 0], [0, 14], [0, -14], [0, 28], [0, -28], [20, 0], [-20, 0]].map(([a, b]) => [mx + a, my + b, sw, fs, Math.hypot(a, b) * .3]), k => k[4] + kutije.reduce((s, b) => s + preklop(k, b), 0)).q; kutije.push(m); stvari += `<g data-ime-sobe="1">${tx(m[0], m[1] + fs * .35, ime, { "font-size": fs })}</g>`; }
     for (const w of [...l].sort((a, b) => pl[b].r.W0 - pl[a].r.W0)) { if (kr.has(w)) continue; const p = pl[w], b = kraj(w), ax = X(p.O), ay = Y(p.O), bx = X(b), by = Y(b), na = t => [ax + (bx - ax) * t, ay + (by - ay) * t], duz = p.r.W0 * s;
         h += `<g data-zid="${w}" style="cursor:pointer">` + ln(ax, ay, bx, by, "transparent", 26) + ln(ax, ay, bx, by, w === izabran || w === novi ? ZUTA : LIN, SIR) + "</g>";
         // mera piše u samoj traci zida: vodoravan zid vodoravno, uspravan odozgo nadole; ako tu nema čistog mesta, slovo i mera stoje pored
@@ -211,8 +229,9 @@ export function crtezPlana(M, { plus = [], izabran = null, novi = null, zraci = 
         natpisi += `<g data-zid="${w}" data-natpis="1" style="cursor:pointer">` + tx(q.b[0], q.b[1] + fN * .35, ime, { "font-size": fN, fill: ZUTA }) + "</g>"; }
     for (const q of st) h += pg(q, LIN, { stroke: LIN, "stroke-width": 3, "stroke-linejoin": "round", "data-stub": 1, "pointer-events": "none" });
     for (const q of bz) h += `<g data-boc="${q.w}:${q.s}">` + ln(X(q.a), Y(q.a), X(q.b), Y(q.b), "transparent", 20) + ln(X(q.a), Y(q.a), X(q.b), Y(q.b), LIN, SIR) + "</g>";
-    h += natpisi;
-    mesta.forEach((q, i) => { if (q) h += `<g data-plus="${i}" style="cursor:pointer"><circle cx="${q[0]}" cy="${q[1]}" r="11" fill="transparent"/><circle cx="${q[0]}" cy="${q[1]}" r="${rP}" fill="${ZUTA}"/>${tx(q[0], q[1] + 3.8, "+", { "font-size": 11, fill: TAMNO })}</g>`; });
+    h += `<g pointer-events="none">${stvari}</g>` + natpisi;
+    mesta.forEach((q, i) => { if (q && i === izvor) h += `<g data-izvor="1"><circle cx="${q[0]}" cy="${q[1]}" r="${rP + 3}" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="${q[0]}" cy="${q[1]}" r="${rP}" fill="${CRV}"/>${tx(q[0], q[1] + 3.6, "1", { "font-size": 10 })}</g>`;
+        else if (q) h += `<g data-plus="${i}" style="cursor:pointer"><circle cx="${q[0]}" cy="${q[1]}" r="11" fill="transparent"/>${izvor == null ? "" : `<circle class="plus-cilj" cx="${q[0]}" cy="${q[1]}" r="${rP + 3}" fill="none" stroke="${ZUTA}" stroke-width="1.6"/>`}<circle cx="${q[0]}" cy="${q[1]}" r="${rP}" fill="${ZUTA}"/>${tx(q[0], q[1] + 3.8, "+", { "font-size": 11, fill: TAMNO })}</g>`; });
     if (zraci) {                                                       // pravci novog zida iz plusa; „rucka“ = zid pod uglom koji se okreće
         const cx = X(zraci.c), cy = Y(zraci.c), dug = 50; h += `<g data-osa="${cx},${cy}"></g>`; if (zraci.osnova) h += ln(cx, cy, cx + zraci.osnova[0] * dug, cy - zraci.osnova[1] * dug, "#B9CCF2", 1.5, { "stroke-dasharray": "3 4" });
         for (const z of zraci.l) { const v = [z.v[0], -z.v[1]], a = [cx + v[0] * 9, cy + v[1] * 9], b = [cx + v[0] * dug, cy + v[1] * dug], n = [-v[1], v[0]], sir = z.ime.length * 6.2 + 14, t = [u(cx + v[0] * (dug + 9 + Math.abs(v[0]) * sir / 2), sir / 2 + 4, 346 - sir / 2), u(cy + v[1] * (dug + 14), 14, 236)];
@@ -228,7 +247,7 @@ export function crtezPlana(M, { plus = [], izabran = null, novi = null, zraci = 
 }
 // ---------- prostor u 3D ----------
 // a: ugao gledanja (radijani); zid okrenut ka nama je pun, zid koji zaklanja pogled je samo providna ivica, ali i on može da se izabere
-export const najboljiUgao = M => { const pl = M.plan(); let naj = [0, -1e9]; for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12 + .35, v = M.lz().filter(w => pl[w]).reduce((s, w) => { const p = pl[w], k = -(p.n[0] * Math.sin(a) + p.n[1] * Math.cos(a)); return s + p.r.W0 * (k > .15 ? 1 + k * .3 : -.2); }, 0); if (v > naj[1] + 1e-6) naj = [a, v]; } return naj[0]; };
+export const najboljiUgao = (M, zid) => { const pl = M.plan(); let naj = [0, -1e9]; for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12 + .35, v = M.lz().filter(w => pl[w]).reduce((s, w) => { const p = pl[w], k = -(p.n[0] * Math.sin(a) + p.n[1] * Math.cos(a)); return s + p.r.W0 * (k > .15 ? 1 + k * .3 : -.2) + (w === zid ? k > .35 ? 1e6 : k > .15 ? 5e5 : 0 : 0); }, 0); if (v > naj[1] + 1e-6) naj = [a, v]; } return naj[0]; };
 // osnove zidova odozgo sa debljinom i popunjenim uglovima: { w, H, h, p: konveksan mnogougao (prva ivica je lice), boc, telo } – isto pravilo kao za SketchUp (osnoveZidova u merenje/index.html)
 function osnove3(M, pl, l, puna, z) {
     const T = (p, x, d) => [p.O[0] + p.u[0] * x + p.n[0] * d, p.O[1] + p.u[1] * x + p.n[1] * d], tl = tela(M, pl, l), kr = new Set(tl.map(q => q.k)), uT = new Set(tl.flatMap(q => [q.k, q.d])), o = [];
@@ -272,7 +291,18 @@ function naZidu3(z, w, W, H, t) {
         h += `<g data-na-zidu="${e.tip}">${s}</g>`; }
     return h;
 }
-export function crtez3D(M, z, a) {
+// mera koja se sada uzima, kao dve tačke u prostoru [x, y, visina]; null = nije na zidu
+export function mera3(M, x, v = null) {
+    const n = x.p.split("."), z = n[n.length - 1], pl = M.plan(), w = x.w, p = pl[w], T = (q, d, h, o = 0) => [q.O[0] + q.u[0] * d + q.n[0] * o, q.O[1] + q.u[1] * d + q.n[1] * o, h];
+    if (n[0] === "ug") { const A = pl[n[1][0]], B = pl[n[1][1]], b = M.baza(n[1]) || 0; return A && B ? [T(A, A.r.W0 - (b || 600), 1000), T(B, b || 800, 1000)] : null; }
+    if (!p || n[0] === "pr" || n[0] === "sob") return null; const W = p.r.W0, H = p.r.H;
+    if (!x.e) return z === "visina" ? [T(p, W / 2, 0), T(p, W / 2, H)] : z === "s600" ? [T(p, 0, 900, 600), T(p, W, 900, 600)] : z === "kuhinja" ? [T(p, 0, 900), T(p, W * .7, 900)] : /^(sirina|iznad)$/.test(z) ? [T(p, 0, H * .38), T(p, W, H * .38)] : null;
+    const e = M.nadji(x.e), b = M.el(e), ds = e.od === "desni", c = v == null ? M.val(x) : v;
+    if (/^[LRX]$/.test(z)) return [T(p, ds ? W : 0, b.cy), T(p, z === "L" ? b.x1 : z === "R" ? b.x2 : b.cx, b.cy)];
+    if (/^(D|G|Y|H1|H2)$/.test(z)) { const q = z === "H1" ? b.x1 : z === "H2" ? b.x2 : b.cx, g = z === "G" ? b.y2 : z === "D" ? e.gore && M.jedna(e) ? b.y2 : b.y1 : z === "Y" ? b.cy : c - M.S().pod; return [T(p, q, e.gore ? H : 0), T(p, q, g)]; }
+    return /^(viri|dub|duz|od1|od2)$/.test(z) ? [T(p, b.cx, b.cy), T(p, b.cx, b.cy, Math.max(b.viri || 0, 300))] : null;
+}
+export function crtez3D(M, z, a, { izabran = null, mera: mr = null, nema = [], slovo = 1 } = {}) {
     const pl = M.plan(), l = M.lz().filter(w => pl[w]), si = Math.sin(a), co = Math.cos(a), dub = (x, y) => x * si + y * co, P = (x, y, v) => [x * co - y * si, -(v * .88 + dub(x, y) * .47)], kaNama = n => -(n[0] * si + n[1] * co) > .02, pun = n => -(n[0] * si + n[1] * co) > -.14;   // zid gledan skoro sa ivice ništa ne zaklanja, pa ostaje pune visine (bez rupe do suseda)
     const O = osnove3(M, pl, l, (w, n) => pun(n || pl[w].n), z), T = O.flatMap(q => q.p.flatMap(t => [P(t[0], t[1], 0), P(t[0], t[1], q.H)])), x0 = Math.min(...T.map(t => t[0])), x1 = Math.max(...T.map(t => t[0])), y0 = Math.min(...T.map(t => t[1])), y1 = Math.max(...T.map(t => t[1])), s = Math.min(316 / Math.max(x1 - x0, 1), 216 / Math.max(y1 - y0, 1)), E = t => [175 + (t[0] - (x0 + x1) / 2) * s, 125 + (t[1] - (y0 + y1) / 2) * s], E3 = (t, v) => E(P(t[0], t[1], v)), na = (p, x, v) => E3([p.O[0] + p.u[0] * x, p.O[1] + p.u[1] * x], v);
     let h = M.prostorije().filter(q => !q.bezPoda).map(q => pg(q.tacke.map(t => E3(t, 0)), POD, { opacity: .55 })).join("");
@@ -290,7 +320,7 @@ export function crtez3D(M, z, a) {
     const ost = O.map((q, i) => i), red = [], sred = i => eks[i].reduce((v, t) => v + t[1], 0) / eks[i].length; while (ost.length) { let k = ost.find(i => !ost.some(j => j !== i && iza(j, i))); if (k == null) k = ost.reduce((x, i) => sred(i) > sred(x) ? i : x); red.push(k); ost.splice(ost.indexOf(k), 1); }
     const VRH = "#5577c4", crta = (p, q) => ln(p[0], p[1], q[0], q[1], LIN, 1.4, { "stroke-linecap": "round" });
     for (const i of red) { const q = O[i], F = strane[i].filter(f => kaNama(f.n)); h += `<g ${q.boc ? `data-boc="${q.w}:${q.boc}"` : `data-zid="${q.w}" style="cursor:pointer"`}>`;
-        for (const f of F) { const boja = Math.abs(f.n[0] * pl[q.w].n[0] + f.n[1] * pl[q.w].n[1]) > .5 ? ZID : STRANA; h += pg([E3(f.A, f.dole), E3(f.B, f.dole), E3(f.B, f.h), E3(f.A, f.h)], boja, { stroke: boja, "stroke-width": .5 }); }
+        for (const f of F) { const lice = Math.abs(f.n[0] * pl[q.w].n[0] + f.n[1] * pl[q.w].n[1]) > .5, boja = q.w === izabran && !q.boc && !q.stub ? lice ? "#c8932a" : "#94691a" : nema.includes(q.w) ? "#1c2f5e" : lice ? ZID : STRANA; h += pg([E3(f.A, f.dole), E3(f.B, f.dole), E3(f.B, f.h), E3(f.A, f.h)], boja, { stroke: boja, "stroke-width": .5 }); }
         const w = q.w, p = pl[w], W = p.r.W0, cet = (b, c, d, e, boja, o) => pg([[b, d], [c, d], [c, e], [b, e]].map(t => na(p, t[0], t[1])), boja, o);
         if ((q.lice || q.telo) && kaNama(p.n)) h += naZidu3(z, w, W, q.h, (x, v) => na(p, x, v));
         h += pg(q.p.map(t => E3(t, q.h)), VRH, { stroke: VRH, "stroke-width": .5 });
@@ -299,15 +329,16 @@ export function crtez3D(M, z, a) {
         h += "</g>"; }
     // zid koji bi zaklonio pogled je snižen, a njegova puna visina je isprekidana
     for (const w of l) if (!pun(pl[w].n) && O.some(q => q.w === w && q.lice)) { const p = pl[w]; h += pg([[0, 0], [p.r.W0, 0], [p.r.W0, p.r.H], [0, p.r.H]].map(t => na(p, t[0], t[1])), "none", { stroke: LIN, "stroke-width": .8, "stroke-dasharray": "4 3", opacity: .45, "pointer-events": "none" }) + `<g opacity=".5" pointer-events="none">${naZidu3(z, w, p.r.W0, p.r.H, (x, v) => na(p, x, v))}</g>`; }
+    if (mr) { const [A, B] = mr.map(t => E3([t[0], t[1]], t[2])), L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, k = [-(B[1] - A[1]) / L * 7, (B[0] - A[0]) / L * 7]; h += `<g data-mera3="1" pointer-events="none">` + ln(A[0], A[1], B[0], B[1], "#0B1C45", 7) + [A, B].map(t => ln(t[0] - k[0], t[1] - k[1], t[0] + k[0], t[1] + k[1], CRV, 4)).join("") + ln(A[0], A[1], B[0], B[1], CRV, 4) + `<circle cx="${B[0]}" cy="${B[1]}" r="5" fill="${CRV}" stroke="#fff" stroke-width="1.5"/></g>`; }
     const mesta = [];
-    for (const q of O.filter(q => q.lice || q.telo)) { const p = pl[q.w], c4 = q.telo ? [0, 1].map(k => q.p.reduce((v, t) => v + t[k], 0) / q.p.length) : null; let c = q.telo && !kaNama(p.n) ? E3(c4, q.h * .5) : na(p, p.r.W0 / 2, q.h * .5); for (let k = 0; k < 12 && mesta.some(m => Math.hypot(m[0] - c[0], m[1] - c[1]) < 19); k++) c = [c[0], c[1] + 6]; mesta.push(c);
-        h += `<g data-zid="${q.w}" style="cursor:pointer"><circle cx="${c[0]}" cy="${c[1]}" r="9" fill="${TAMNO}"/>` + tx(c[0], c[1] + 4.5, q.w, { "font-size": 13, fill: ZUTA }) + "</g>"; }
+    for (const q of O.filter(q => q.lice || q.telo)) { const p = pl[q.w], c4 = q.telo ? [0, 1].map(k => q.p.reduce((v, t) => v + t[k], 0) / q.p.length) : null; let c = q.telo && !kaNama(p.n) ? E3(c4, q.h * .5) : na(p, p.r.W0 / 2, q.h * .5); for (let k = 0; k < 12 && mesta.some(m => Math.hypot(m[0] - c[0], m[1] - c[1]) < 19 * slovo); k++) c = [c[0], c[1] + 6]; mesta.push(c);
+        h += `<g data-zid="${q.w}" style="cursor:pointer"><circle cx="${c[0]}" cy="${c[1]}" r="${9 * slovo}" fill="${TAMNO}"/>` + tx(c[0], c[1] + 4.5 * slovo, q.w, { "font-size": 13 * slovo, fill: ZUTA }) + "</g>"; }
     return `<svg viewBox="0 0 350 250" role="img" aria-label="Prostor u 3D, dodirnite zid">${h}</svg>`;
 }
 // ista slika iz sačuvanog zapisa (kod kupca), bez motora merenja
 export function motorZapisa(z) {
     const l = (z.redosled_zidova || Object.keys(z.zidovi)).filter(w => z.zidovi[w]), pl = Object.fromEntries(l.map(w => { const q = z.zidovi[w]; return [w, { O: q.pocetak, u: q.pravac, n: q.normala, r: { W0: q.sirina_goli_zid, H: q.visina } }]; }));
-    const M = { elementi: z.elementi, plan: () => pl, lz: () => l, spojSa: w => z.zidovi[w].spojen_sa || null, sused: (w, s) => z.zidovi[w][s === "L" ? "levo_zid" : "desno_zid"] || null, krajZ: (w, s) => z.zidovi[w][s === "L" ? "levi_kraj" : "desni_kraj"], prostorije: () => (z.prostorije || []).filter(q => (q.tacke || []).length > 2) };
+    const M = { elementi: z.elementi, imena: (z.merenje || {}).imena, plan: () => pl, lz: () => l, spojSa: w => z.zidovi[w].spojen_sa || null, sused: (w, s) => z.zidovi[w][s === "L" ? "levo_zid" : "desno_zid"] || null, krajZ: (w, s) => z.zidovi[w][s === "L" ? "levi_kraj" : "desni_kraj"], prostorije: () => (z.prostorije || []).filter(q => (q.tacke || []).length > 2) };
     return M;
 }
 export function slikaZapisa(z) { const M = motorZapisa(z); return crtez3D(M, z, najboljiUgao(M)).replace("Prostor u 3D, dodirnite zid", "Izmereni prostor"); }
@@ -359,9 +390,12 @@ export const NA_ZID = [
     ["drugo", "Drugo", '<circle cx="4" cy="9" r="1.2"/><circle cx="9" cy="9" r="1.2"/><circle cx="14" cy="9" r="1.2"/>'],
 ];
 // zumiranje crteža (25.12.): točkić miša približava oko strelice, na telefonu dva prsta; osvezi() posle svakog novog crtanja. Poziva se pre ostalih osluškivača.
-export function zumSlike(d) {
+export function zumSlike(d, { vuci = false } = {}) {
+    const dug = document.createElement("div"); dug.className = "zum-dugmad"; d.classList.add("ima-zum");
+    for (const [t, ime, f] of [["＋", "Približi", 1.5], ["−", "Udalji", 1 / 1.5], ["⤢", "Cela slika", 0]]) { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.title = ime; b.setAttribute("aria-label", ime); b.onclick = ev => { ev.stopPropagation(); if (!f) { k = 1; cx = cy = .5; } else k = Math.max(1, Math.min(8, k * f)); osvezi(); }; dug.append(b); }
+    for (const v of ["pointerdown", "pointerup", "contextmenu"]) dug.addEventListener(v, e => e.stopPropagation());
     let k = 1, cx = .5, cy = .5, osnova = null, dva = null;
-    const osvezi = () => { const s = d.querySelector("svg"); if (!s) return; if (!s.dataset.vb) s.dataset.vb = s.getAttribute("viewBox"); osnova = s.dataset.vb.split(/[ ,]+/).map(Number); const [x, y, w, h] = osnova, W = w / k, H = h / k; cx = Math.max(.5 / k, Math.min(1 - .5 / k, cx)); cy = Math.max(.5 / k, Math.min(1 - .5 / k, cy)); s.setAttribute("viewBox", `${x + cx * w - W / 2} ${y + cy * h - H / 2} ${W} ${H}`); };
+    const osvezi = () => { const s = d.querySelector("svg"); if (!s) return; if (!s.dataset.vb) s.dataset.vb = s.getAttribute("viewBox"); osnova = s.dataset.vb.split(/[ ,]+/).map(Number); const [x, y, w, h] = osnova, W = w / k, H = h / k; cx = Math.max(.5 / k, Math.min(1 - .5 / k, cx)); cy = Math.max(.5 / k, Math.min(1 - .5 / k, cy)); s.setAttribute("viewBox", `${x + cx * w - W / 2} ${y + cy * h - H / 2} ${W} ${H}`); if (dug.parentNode !== d) d.append(dug); dug.classList.toggle("uvecano", k > 1.01); };
     const oko = (px, py, n) => { const s = d.querySelector("svg"), q = s && s.getScreenCTM(); if (!q || !osnova) return; const t = new DOMPoint(px, py).matrixTransform(q.inverse()), fx = (t.x - osnova[0]) / osnova[2], fy = (t.y - osnova[1]) / osnova[3], z = Math.max(1, Math.min(8, n)); cx = fx + (cx - fx) * k / z; cy = fy + (cy - fy) * k / z; k = z; osvezi(); };
     d.addEventListener("wheel", e => { e.preventDefault(); osvezi(); oko(e.clientX, e.clientY, k * Math.exp(-Math.sign(e.deltaY) * Math.min(120, Math.abs(e.deltaY)) * .0016)); }, { passive: false });
     const raz = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
@@ -369,6 +403,9 @@ export function zumSlike(d) {
     d.addEventListener("touchmove", e => { if (!dva || e.touches.length !== 2) return; e.preventDefault(); const t = e.touches; oko((t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2, dva.k * raz(t) / dva.r); }, { passive: false });
     for (const v of ["touchend", "touchcancel"]) d.addEventListener(v, e => { if (!e.touches.length) setTimeout(() => { dva = null; }, 0); });
     for (const v of ["pointermove", "pointerup"]) d.addEventListener(v, e => { if (dva) e.stopImmediatePropagation(); });      // dva prsta ne okreću i ne biraju zid
+    // uvećana slika se pomera prevlačenjem, a posle prevlačenja klik ne bira ništa
+    if (vuci) { let p = null, pomeren = false; d.addEventListener("pointerdown", e => { pomeren = false; p = k > 1.01 && !e.button ? [e.clientX, e.clientY] : null; }); d.addEventListener("pointermove", e => { if (!p || dva) return; if (!pomeren && Math.hypot(e.clientX - p[0], e.clientY - p[1]) < 7) return; const s = d.querySelector("svg"), m = s && s.getScreenCTM(); if (!m) return; cx -= (e.clientX - p[0]) / m.a / osnova[2]; cy -= (e.clientY - p[1]) / m.d / osnova[3]; p = [e.clientX, e.clientY]; pomeren = true; osvezi(); });
+        for (const v of ["pointerup", "pointercancel", "pointerleave"]) d.addEventListener(v, () => { p = null; }); d.addEventListener("click", e => { if (pomeren) { pomeren = false; e.stopImmediatePropagation(); } }, true); }
     osvezi(); return { osvezi, vrati: () => { k = 1; cx = cy = .5; osvezi(); } };
 }
 // zid sa pločicama i tri visine: od poda do pločica, visina pločica, od pločica do plafona

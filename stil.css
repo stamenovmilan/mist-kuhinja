@@ -1837,3 +1837,17 @@ body.prozor-izdvojen .list-vrh { cursor: default !important; } body.prozor-izdvo
 .sl-tlocrt [data-sank] { cursor: pointer; }
 @media (max-width: 899px) { .sank-dve { display: block; height: auto; } .sank-levo { position: sticky; top: 0; z-index: 3; background: var(--bg); padding-bottom: 6px; } .sank-slika .pojam { max-height: 34vh; } .list-siroka .list-telo:has(.sank-dve) { overflow: auto !important; } }
 .sank-levo > button.glavno { width: 100%; margin: 10px 0 0; } .sank-polja label.polje { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--tx); font-size: .95rem; font-weight: 600; margin: 0; padding: 6px 0; } .sank-polja label.polje > input { flex: 0 0 min(48%, 230px); width: auto; min-width: 0; margin: 0; } .sank-polja .jedinica > span:not(.naziv-mere) { bottom: auto; }
+
+/* merenje (27.12.): mali prostor u 3D levo od slike, zum dugmad, spajanje pluseva */
+.ima-zum { position: relative; } .zum-dugmad { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 5px; z-index: 1; } .zum-dugmad button { width: 38px; height: 38px; min-width: 0; min-height: 0; padding: 0; border-radius: 11px; font-size: 1.15rem; font-weight: 700; background: #17202Ed9; color: #fff; border: 1px solid #AFC6FF88; } .zum-dugmad:not(.uvecano) button:last-child { display: none; }
+.merac-plan { touch-action: pan-y; } .merac-plan:has(.uvecano) { touch-action: none; cursor: grab; } .merac-zidslika { touch-action: pan-y; } .merac-zidslika:has(.uvecano) { touch-action: none; cursor: grab; }
+.merac-mini3 { display: block; min-width: 0; min-height: 0; padding: 4px; background: #0B1C45; border: 2px solid var(--hrast); border-radius: 14px; } .merac-mini3 svg { display: block; width: 100%; height: auto; font-family: var(--slova); }
+.merac-par { display: flex; align-items: center; gap: 14px; } .merac-par > .merac-mini3 { flex: 0 0 32%; } .merac-par > .merac-slika { flex: 1 1 0; min-width: 0; } .merac-par > .merac-mini3.vece { flex-basis: 58%; }
+.merac-glava > .merac-mini3 { flex: 0 0 132px; } .merac-glava:has(> .merac-mini3.vece) { flex-direction: column; align-items: stretch; } .merac-glava > .merac-mini3.vece { flex: none; width: 100%; }
+.merac-ugao-je { margin: 0; text-align: center; font-size: 1.15rem; font-weight: 700; color: var(--istak); } .merac-ugao-je:empty { display: none; }
+.merac-cipovi button.aktivan { border-color: var(--hrast); background: var(--blaga-zuta); }
+.plus-cilj { animation: plus-cilj 1.2s ease-in-out infinite; } @keyframes plus-cilj { 50% { opacity: .15; } } @media (prefers-reduced-motion: reduce) { .plus-cilj { animation: none; } }
+@media (min-width: 900px) { .merac .dve-kolone > .merac-levo.merac-par > .merac-slika { align-self: stretch; display: flex; align-items: center; } .merac .dve-kolone > .merac-levo.merac-par > .merac-slika > svg { width: 100%; height: 100%; max-height: calc(100vh - 110px); } }
+@media (max-width: 899px) { .merac-plan > .zum-dugmad, .merac-zidslika > .zum-dugmad, .merac-3d:not(.prostor-slika) > .zum-dugmad { position: static; justify-content: flex-end; margin-top: 6px; } }
+.merac-zidslika > .crtez { width: 100%; }
+@media (min-width: 900px) { .merac .dve-kolone > .merac-zidslika > .crtez { flex: 1 1 auto; min-width: 0; } .merac .dve-kolone > .merac-zidslika svg.zid-merenja { max-height: calc(100vh - 110px); } }
