@@ -1,3 +1,4 @@
+import { korpusOdozgo } from "./tlocrt.js";
 import { napraviIzbor } from "./izbor.js";
 // 🧩 „Složi odozgo“ za sve ostale vrste izrade (korisnik 27.12.): garderober, TV set, cipelar, obloga, jedan korpus i projekti iz SketchUp-a.
 // Isti izgled i isti pokreti kao kod kuhinje (slaganje.js). Šta koja vrsta sme da menja, daje app.js preko „podaci“ i funkcija.
@@ -23,7 +24,7 @@ export function crtajOdozgo({ zidovi, stavke, okvir = [], prozori = [] }, izabra
     for (const o of okvir) { const g = S("g", { class: "sl-el prepreka" }, s); S("rect", { x: r1(o.x0), y: r1(o.y0), width: r1(o.x1 - o.x0), height: r1(o.y1 - o.y0) }, g); const z = { pocetak: [o.x0, o.y0], pravac: [1, 0], normala: [0, 1] }; if (o.naziv) natpis(z, (o.x1 - o.x0) / 2, (o.y1 - o.y0) / 2, o.naziv, {}, g, o.x1 - o.x0); }
     // plići preko dubljih, da se svaki vidi i može da se uhvati
     for (const e of [...stavke].sort((a, b) => (b.dubina || 0) - (a.dubina || 0))) { const z = po.get(e.zid); if (!z) continue; const g = S("g", { class: "sl-el" + (e.moze ? " moj" : " prepreka") + (e.id === izabran ? " izabran" : ""), "data-sl": e.moze ? e.id : null, ...(e.moze ? { tabindex: 0, role: "button", "aria-label": e.naziv } : {}) }, s), d = Math.max(9, e.dubina || 9);
-        cetvor(z, e.x, e.x + e.sirina, e.pozadi > 0 ? e.pozadi : 0.5, d, {}, g); const o0 = e.pozadi > 0 ? e.pozadi : 0; natpis(z, e.x + e.sirina / 2, d > 30 ? o0 + (d - o0) * 0.38 : d / 2, e.naziv, {}, g, d > 14 ? e.sirina : e.sirina * 0.7); if (d > 30) natpis(z, e.x + e.sirina / 2, o0 + (d - o0) * 0.72, String(Math.round(e.sirina * 10)), { class: "sl-sir" }, g, e.sirina); }
+        if (e.kor) korpusOdozgo(g, (x, y) => T(z, x, y), { a: e.x, b: e.x + e.sirina, d1: d, pozadi: e.pozadi > 0 ? e.pozadi : 0.5, ...e.kor }); else cetvor(z, e.x, e.x + e.sirina, e.pozadi > 0 ? e.pozadi : 0.5, d, {}, g); const o0 = e.pozadi > 0 ? e.pozadi : 0; natpis(z, e.x + e.sirina / 2, d > 30 ? o0 + (d - o0) * 0.38 : d / 2, e.naziv, {}, g, d > 14 ? e.sirina : e.sirina * 0.7); if (d > 30) natpis(z, e.x + e.sirina / 2, o0 + (d - o0) * 0.72, String(Math.round(e.sirina * 10)), { class: "sl-sir" }, g, e.sirina); }
     s.uZid = (cx, cy) => { const m = s.getScreenCTM(); if (!m) return null; const p = new DOMPoint(cx, cy).matrixTransform(m.inverse()); let naj = null;
         for (const z of zidovi) { const a = p.x - z.pocetak[0], b = p.y - z.pocetak[1], x = a * z.pravac[0] + b * z.pravac[1], d = a * z.normala[0] + b * z.normala[1], van = Math.max(0, -x, x - z.duzina); if (d < -45 || d > 130 || van > 45) continue; const r = Math.abs(d - 30) + van; if (!naj || r < naj.r) naj = { zid: z.kljuc, x: Math.min(z.duzina, Math.max(0, x)), r }; } return naj; };
     return s;

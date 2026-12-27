@@ -2,6 +2,7 @@
 // Od 2.7.0 pravila se vode OVDE (izbor korisnika 24.12.): ista za kuhinju, garderober, TV set i projekte iz SketchUp-a.
 // Opšta pravila (⚙ Pravila okova → Opšta pravila); visine u mm. Šarke po visini vrata; šnale: osnova za prvi metar cokle + po jedna za svaki sledeći (započeti) metar.
 import { nacinOkova, GEROVANJE, sipkeProfila, opisSipki } from "./hvat.js";
+import { mehanizamZice } from "./plan.js";
 export const GRUPE_OPSTIH = [
     ["Šarke", [["sarke2", 1000, "2 šarke: vrata do (mm)"], ["sarke3", 1600, "3 šarke: vrata do (mm)"], ["sarke4", 2200, "4 šarke: vrata do (mm), više = 5"], ["s164sarka", 4, "Šrafova 3,5×16 po šarki"]]],
     ["Cokla i nogice", [["snaleOsnova", 2, "Šnala po cokli (do 1 m)"], ["snalePoMetru", 1, "Šnala za svaki sledeći metar"], ["nogice", 4, "Nogica po korpusu"], ["nogiceSrednje", 2, "Dodatnih nogica: garderober i slepi ugao širi od 600 mm"], ["s418nogica", 4, "Šrafova 4×18 po nogici"]]],
@@ -118,12 +119,12 @@ function okovOsnovni(e) {
     else if (nacin === "push") dodaj("push", (fr + fioke) * k);
     if (e.ugaoLKrak) { dodaj("s164", sarki * OP.s164sarka * k); if (e.led) { const m = (Number(e.ledM) || 0) * k; dodaj("ledM", m, false); dodaj("ledProfil", m, false); } return L; }   // drugi krak L ugaonog: samo okov vrata, korpus je već uračunat
     if (e.tip === "DONJI" || e.tip === "KUHINJA") { const ng = OP.nogice + (e.ugaoL ? 2 : Number(e.slepiUgao) && Number(e.sirina) > 60 ? OP.nogiceSrednje : 0); dodaj("nogice", ng * k); dodaj("s418", ng * OP.s418nogica * k); } // slepi korpus širi od 60 cm: + 2 srednje nogice // 4 nogice, po 4 šrafa 4×18
-    if (e.tip === "PLAKAR" && !e.uStubu && !e.deko) { dodaj("nogice", OP.nogice * k); dodaj("s418", OP.nogice * OP.s418nogica * k); }   // visokar i ugradni frižider stoje na nogicama
+    if (e.tip === "PLAKAR" && (!e.uStubu || e.frizDeo) && !e.deko) { dodaj("nogice", OP.nogice * k); dodaj("s418", OP.nogice * OP.s418nogica * k); }   // visokar i ugradni frižider stoje na nogicama
     if ((e.tip === "GORNJI" && !e.uStubu) || e.aspirator) { for (const q of ["nosaci", "tipl1080", "s680"]) dodaj(q, OP.nosaci * k); }
     if (e.aspirator) { dodaj("aspirator", k); dodaj("crevo", k); dodaj("reducir", k); }
     if (e.zica) {
         dodaj("zica", k);
-        L[L.length - 1].naziv += " " + Math.round(Number(e.sirina) || 0) + " cm"; // širina žičanog elementa
+        L[L.length - 1].naziv += " " + mehanizamZice(e.sirina) + " cm"; // mera žice: korpus sme da bude širi, do sledeće mere
     }
     if (e.hasSink) { dodaj("sudopera", k); dodaj("silikon", k); }
     if (e.kanta) dodaj("kanta", k); // standard uz sudoperu (24.12.), može da se isključi u ⚙ Raspored
@@ -283,7 +284,7 @@ export function opisNabavke(x, nazivi = {}) {
 // klizač od 550 mm ne postoji u ponudi: ručno dodat u starijem projektu poručuje se kao najduži koji postoji, 500 mm
 export const postojeciKlizac = a => String(a || "").replace(/^(Push k|K)lizač 550 mm/, "$1lizač 500 mm");
 // spisak svega što se poručuje (i artikli koji još nemaju cenu u cenovniku); aspirator je uređaj, a gerovanje usluga
-export const spisakNabavke = okov => [...okov].filter(([a, r]) => r.kol > 0 && a !== ARTIKLI.aspirator[0] && a !== GEROVANJE).map(([a, r]) => ({ artikal: a, kol: Math.round(r.kol * 100) / 100, jed: r.jed || "kom", dodatak: r.dodatak || (a === ARTIKLI.zica[0] && /(\d+ cm)$/.test(r.naziv || "") ? ` · za korpus širine ${RegExp.$1}` : "") }));
+export const spisakNabavke = okov => [...okov].filter(([a, r]) => r.kol > 0 && a !== ARTIKLI.aspirator[0] && a !== GEROVANJE).map(([a, r]) => ({ artikal: a, kol: Math.round(r.kol * 100) / 100, jed: r.jed || "kom", dodatak: r.dodatak || (a === ARTIKLI.zica[0] && /(\d+ cm)$/.test(r.naziv || "") ? ` · mera žice ${RegExp.$1}` : "") }));
 // klapne na dole (TV set, bar) idu samo na barske amortizere: običan „Amortizer“ (ručno dodat ili iz pravila po šifri) se ne poručuje uz njih (izbor korisnika 24.12.)
 export function samoBarski(okov) { const ima = a => ((okov.get(a) || {}).kol || 0) > 0; if (ima("Amortizer barski") && !ima("Amortizer 60N") && !ima("Amortizer 80N")) okov.delete("Amortizer"); }
 

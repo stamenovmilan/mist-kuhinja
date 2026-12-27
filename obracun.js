@@ -9,7 +9,7 @@ import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 import { mestaRasponki, RASPONKA_LEDJA } from "./usek.js";
 import { merilaObloge, NAZIV_OZ } from "./obloga.js";
 import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, primeniLed, postaviNajRadnu, BEZ_CENE, golaUOkov, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
-import { FRIZ_KRACE, STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, RAZMAK_BOKSA, SLEPI_IZLAZ as SLEPI_ZAZOR, UGAO_PLOCA_SIR, ugaoPloca, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, SLEPI_GORNJI_DODATAK, razlozi, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, radnaDoZida, vfMere, plociceIzaZida } from "./plan.js";
+import { FRIZ_KRACE, STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, RAZMAK_BOKSA, SLEPI_IZLAZ as SLEPI_ZAZOR, UGAO_PLOCA_SIR, ugaoPloca, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, SLEPI_GORNJI_DODATAK, razlozi, odvojenFriz, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, radnaDoZida, vfMere, plociceIzaZida } from "./plan.js";
 
 import { HVAT, mereGole, kutijaGole, aluBoja, spustFronta, visinaVrata, razmaciFioka, gornjeLajsne, sirinaKomada, ispodDna, geroZid, GEROVANJE } from "./hvat.js";
 
@@ -95,7 +95,7 @@ function delovi(e) { if (e.ugaoLKrak) return { korpus: [], ledja: [] };   // kra
     if (e.ugaoL) { const mera = d => [d.box[1] - d.box[0], d.box[3] - d.box[2], d.box[5] - d.box[4]].map(v => Math.round(v * 100) / 100).sort((a, b) => b - a), l = v => deloviUgaoL(e).filter(d => d.vrsta === v).map(d => [d.naziv, mera(d)[0], mera(d)[1], 1]); return { korpus: l("korpus"), ledja: l("hdf") }; }
     const r = osnovniDelovi(e), q = e.ledjaVrsta && imaLedja(e) ? saLedjima(r, e) : r; return iznadNise(e) ? kraceIznadFrizidera(q, e) : q; }
 // ugradni frižider: pregrada, police i leđa iznad niše su od pozadi kraći 50 mm, da vazduh ide uz zid (korisnik 25.12.)
-export const iznadNise = e => !!e && e.tip === "PLAKAR" && !!e.vrataPoVisini && !e.otvoren && !!e.shelfCount && !!e.nisaFrizV && e.visina - e.nisaFrizV - 2 * 1.8 >= 10;
+export const iznadNise = e => !!e && e.tip === "PLAKAR" && !!e.vrataPoVisini && !odvojenFriz(e) && !e.otvoren && !!e.shelfCount && !!e.nisaFrizV && e.visina - e.nisaFrizV - 2 * 1.8 >= 10;
 function kraceIznadFrizidera(r, e) {
     const m = KONSTR.lesonitManji, doN = 1.8 + e.nisaFrizV;
     r.korpus = r.korpus.map(q => /^polica/.test(q[0]) ? [q[0], q[1], q[2] - FRIZ_KRACE, q[3]] : q);
@@ -169,6 +169,9 @@ const ASP_JEDNA_VRATA_MAX = 60;
 // Visine frontova od dna naviše (cm); null = korpus bez mere niše ili prenizak za gornja vrata (staro: vrata jednako po visini).
 export function vrataFrizidera(e) {
     const nv = Number(e && e.nisaFrizV) || 0; if (!nv) return null;
+    const dva = (r, h) => Math.max(1, Math.round(e.frontCount || 1)) > 1 ? [r(h * 0.42), r(h - r(h * 0.42) - FUGA)] : [h], r0 = v => Math.round(v * 10) / 10, m = odvojenFriz(e);
+    if (e.frizDeo === "donji") return dva(r0, r0(e.visina - FUGA));              // odvojen korpus frižidera: vrata po njegovoj visini
+    if (m) return [...dva(r0, r0(m.h1 - FUGA)), r0(m.h2 - FUGA)];                // ceo visoki sklop (crteži)
     const r1 = v => Math.round(v * 10) / 10, D = 1.8, H = e.visina - FUGA, nf = r1(D + nv + D / 2 - FUGA), gore = r1(H - nf - FUGA);
     if (gore < 10) return null;
     if (Math.max(1, Math.round(e.frontCount || 1)) > 1) { const d = r1(nf * 0.42); return [d, r1(nf - d - FUGA), gore]; }

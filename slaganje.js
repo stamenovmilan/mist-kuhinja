@@ -1,6 +1,7 @@
 // 🧩 Slaganje odozgo (25.12.): korisnik postavi korpuse u tlocrt, aplikacija dopuni ostatak zida
 import { napraviIzbor } from "./izbor.js";
-import { promeniVrstu, jedanKorpus, rasporedIzPlana, uskladiZid, promeniSirinu, startZida, krajZida, saDekoMaskama, pomicanGornji, STUB_RAZMAK, RAZMAK_UGLA, popuniSirenjem, srediSirine, zoneDonjih, GRANICE, klasaSirenja, DEKO_UZ_VISOKI, STANDARD } from "./plan.js";
+import { promeniVrstu, jedanKorpus, rasporedIzPlana, uskladiZid, promeniSirinu, startZida, krajZida, saDekoMaskama, pomicanGornji, STUB_RAZMAK, RAZMAK_UGLA, popuniSirenjem, srediSirine, zoneDonjih, GRANICE, klasaSirenja, DEKO_UZ_VISOKI, STANDARD, V3 } from "./plan.js";
+import { korpusOdozgo } from "./tlocrt.js";
 const r1 = v => Math.round(v * 10) / 10, NAJ = 15, VRATA_UGLA = 30;   // cm: uža rupa se zatvara, ne dobija svoj korpus
 // [vrsta, naziv, širina, jedinstven u kuhinji, dozvoljene širine]
 export const VRSTE_SLAGANJA = [["friz", "Frižider", null, "friz"], ["frizVisokar", "Ugradni frižider", null, "friz"], ["sudopera", "Sudopera", 80, "sudopera", [60, 80, 90, 100]], ["masina", "Mašina za sudove", 60, "masina", [45, 60]],
@@ -95,7 +96,7 @@ export function slozi(auto, stavke, samo = false) {
         for (const d of delovi.filter(q => q.zid === z.kljuc)) { if (d.cvrst) { red.push(d.cvrst); continue; }
             const niz = [], R = rupe(d), uUglu = q => /^Donji ugaoni/.test((q || {}).vrsta || "");
             const visoki = q => !!q && (q.e.tip === "PLAKAR" || !!q.e.kolona || !!q.e.frizRam || !!q.e.frizider), rer = q => !!q && !!(q.e.rerna && q.e.tip === "DONJI");
-            R.forEach(([a, b], i) => { const g = r1(b - a), L0 = d.st[i - 1], D0 = d.st[i]; if (g >= 14.95 && g <= 25.05 && (visoki(L0) && rer(D0) || rer(L0) && visoki(D0))) { const w = g >= 20 ? 20 : 15, e = jedanKorpus("zica", { sirina: w }); delete e.jedan; delete e.x; niz.push(e); } else if (g >= NAJ) { const n = Math.ceil(g / 80 - 1e-6), sir = [...Array(n)].map((_, j) => r1(j < n - 1 ? r1(g / n) : g - r1(g / n) * (n - 1)));
+            R.forEach(([a, b], i) => { const g = r1(b - a), L0 = d.st[i - 1], D0 = d.st[i]; if (g >= 14.95 && g <= (V3 ? 29.95 : 25.05) && (visoki(L0) && rer(D0) || rer(L0) && visoki(D0))) { const w = V3 ? g : g >= 20 ? 20 : 15, e = jedanKorpus("zica", { sirina: w }); delete e.jedan; delete e.x; niz.push(e); } else if (g >= NAJ) { const n = Math.ceil(g / 80 - 1e-6), sir = [...Array(n)].map((_, j) => r1(j < n - 1 ? r1(g / n) : g - r1(g / n) * (n - 1)));
                 for (const w of sir) { const f = trebaFiokar && w >= 40 && w <= 60; if (f) trebaFiokar = false; const e = jedanKorpus(f ? "fiokar" : w < 29.95 ? "otvorenaD" : "donji", { sirina: w }); delete e.jedan; delete e.x; e._dop = i; niz.push(e); } }
                 if (d.st[i]) niz.push(d.st[i].e); });
             const svi = delovi.filter(q => q.zid === z.kljuc), ix = svi.indexOf(d), L = (svi[ix - 1] || {}).cvrst, D = (svi[ix + 1] || {}).cvrst, mere0 = new Map(niz.map(e => [e, e.sirina]));
@@ -185,15 +186,22 @@ export function crtajTlocrt(plan, izabran, { gore = false, oznake = [] } = {}) {
     const natpis = (k, x, d, tekst, at = {}, u = s, siri = 999) => { const [px, py] = T(k, x, d), usp = Z[k].u[0] === 0, v = Math.min(f, siri * 1.7 / Math.max(3, tekst.length)); if (v < f * 0.45) return; S("text", { x: px, y: py + v * 0.35, "font-size": r1(v), "text-anchor": "middle", transform: usp ? `rotate(-90 ${r1(px)} ${r1(py)})` : null, ...at }, u, tekst); };
     const o = plan.opcije || {}, ploca = k => Number((STANDARD.dubineZidova || {})[k]) || 60, dubEl = (k, e) => e.stub ? (e.prepreka ? 12 : e.stubDubina) : e.frizider ? (e.frizDubina || 65) + 3 : ploca(k);
     const linija = (p, q, at) => S("line", { x1: r1(p[0]), y1: r1(p[1]), x2: r1(q[0]), y2: r1(q[1]), class: "sl-kota", ...at }, s);
+    // korpus se crta kao pravi korpus gledan odozgo, bez radne ploče (korisnik 27.12.)
+    const korpus = (z, e, d, u, boks, visi) => { const k = z.kljuc, a = e.x, b = e.x + e.sirina, v = vrstaElementa(e), t = (x, y) => T(k, x, y);
+        if (e.maska) return korpusOdozgo(u, t, { a, b, d1: d, vrsta: "ploca" });
+        if (!visi && (e.frizider || v === "friz" || v === "sporet")) return korpusOdozgo(u, t, { a, b, d1: d, vrsta: "uredjaj", ringle: v === "sporet" });
+        const desno = e.ugaoL || e.ugaoLKrak ? a + b > z.duzina : e.slepoDesno !== false, sl = e.ugaoL || e.ugaoLKrak ? 60 : (e.slepoCm || 60) + RAZMAK_UGLA, m = desno ? b - sl : a + sl, ug = e.ugao && e.sirina > sl + 5;   // vrata ugaonog su do slepog fronta
+        korpusOdozgo(u, t, { a, b, d1: d, dubina: visi ? null : e.dubina, vrsta: e.aspirator ? "aspirator" : v === "sudopera" || v === "zica" ? v : e.drawerCount && !e.kolona && v !== "rerna" ? "fioke" : "vrata", uredjajUgradni: !visi && (["rerna", "masina", "frizVisokar"].includes(v) || e.kolona && (e.rerna || e.mikrotalasna)),
+            vrh: visi, otvoren: e.otvoren, polica: e.shelfCount > 0, vrata: e.drawerCount && !e.frontCount ? 1 : e.frontCount, ...(ug ? { otvor: desno ? [a, m] : [m, b], slepo: e.ugaoL || e.ugaoLKrak ? null : desno ? [m, b] : [a, m] } : {}), bezBoka: e.ugaoL || e.ugaoLKrak ? (desno ? "D" : "L") : null }); };
     plan.zidovi.forEach((z, i) => { const k = z.kljuc; cetvor(k, i ? -10 : 0, z.duzina + (i < plan.zidovi.length - 1 ? 10 : 0), -10, 0, { class: "sl-zid" });   // zidovi su spojeni i u uglu
         for (const p of (o.prozori || []).filter(q => q.zid === k)) cetvor(k, p.x, p.x + p.sirina, -10, 0, { class: "sl-prozor" });
         natpis(k, z.duzina / 2, -22, `${plan.zidovi.length > 1 ? z.naziv + " · " : ""}${Math.round(z.duzina * 10)} mm`, { class: "sl-mera" });
         for (const e of z.donjiRed) { if (e.deko || e.sirina < 0.5) continue; const d = dubEl(k, e), a = e.x, b = e.x + e.sirina, moj = e._moj;
             const g = S("g", { class: "sl-el" + (gore ? " dole" : (moj ? " moj" : e.stub ? " prepreka" : "") + (izabran && (moj === izabran || izabran === `${k}:d:${z.donjiRed.indexOf(e)}`) ? " izabran" : "")), "data-sl": gore ? null : moj || null, "data-el": gore || e.stub || e.maska ? null : `${k}:d:${z.donjiRed.indexOf(e)}`, ...(moj && !gore ? { tabindex: 0, role: "button", "aria-label": e.naziv } : {}) }, s);
-            cetvor(k, a, b, 0.5, d, {}, g); if (gore) continue; const v = vrstaElementa(e); natpis(k, (a + b) / 2, 22, e.stub ? (e.prepreka === "vrata" ? "vrata" : e.prepreka || "stub") : KRATKO[v] || (e.maska ? "" : e.ugao ? "Ugao" : e.drawerCount ? "Fioke" : "Vrata"), {}, g, e.sirina); if (!e.stub) natpis(k, (a + b) / 2, 44, String(Math.round(e.sirina * 10)), { class: "sl-sir" }, g, e.sirina); }
+            if (e.stub) cetvor(k, a, b, 0.5, d, {}, g); else korpus(z, e, d, g); if (gore) continue; const v = vrstaElementa(e); natpis(k, (a + b) / 2, 22, e.stub ? (e.prepreka === "vrata" ? "vrata" : e.prepreka || "stub") : KRATKO[v] || (e.maska ? "" : e.ugao ? "Ugao" : e.drawerCount ? "Fioke" : "Vrata"), {}, g, e.sirina); if (!e.stub) natpis(k, (a + b) / 2, 44, String(Math.round(e.sirina * 10)), { class: "sl-sir" }, g, e.sirina); }
         if (gore) for (const boks of [true, false]) z.gornjiRed.forEach((e, i) => { if (e.deko || !!e.boks !== boks || e.sirina < 0.5) return; const moj = e._moj, oz = `${k}:g:${i}`, d = boks ? Math.max(40, Number(o.boksDubina) || 45) : (Number(e.dubina) || 30) + 2;
             const g = S("g", { class: "sl-el gore" + (boks ? " boks" : "") + (moj ? " moj" : "") + (izabran && (moj === izabran || oz === izabran) ? " izabran" : ""), "data-sl": moj || null, "data-el": oz, ...(moj ? { tabindex: 0, role: "button", "aria-label": e.naziv } : {}) }, s);
-            cetvor(k, e.x, e.x + e.sirina, 0.5, d, {}, g); if (boks) { natpis(k, e.x + e.sirina / 2, d - 6, "Boks", {}, g, e.sirina); return; }
+            korpus(z, e, d, g, boks, true); if (boks) { natpis(k, e.x + e.sirina / 2, d - 6, "Boks", {}, g, e.sirina); return; }
             natpis(k, e.x + e.sirina / 2, 11, e.aspirator ? "Aspirator" : e.ugao ? "Ugao" : e.staklo ? "Staklo" : e.otvoren ? "Polica" : e.iznadFrizidera ? "Iznad friž." : "Vrata", {}, g, e.sirina); natpis(k, e.x + e.sirina / 2, 24, String(Math.round(e.sirina * 10)), { class: "sl-sir" }, g, e.sirina); });
         for (const q of oznake.filter(q => q.zid === k)) { S("circle", { cx: r1(T(k, q.x, -5)[0]), cy: r1(T(k, q.x, -5)[1]), r: r1(f * 0.42), class: "sl-oznaka " + q.v }, s); natpis(k, q.x, -5, q.t, { class: "sl-oznaka-t", "font-size": r1(f * 0.5) }, s); }
         // razmak u uglu zatvara maska u ravni frontova
