@@ -1,0 +1,37 @@
+// Izgled korpusa gledano odozgo (korisnik 27.12. uveče): bočne stranice, leđa, rasponke, front i ono što je u korpusu – bez radne ploče.
+// Isti crtež koriste „Složi odozgo“ za kuhinju (slaganje.js) i za ostale vrste izrade (odozgo.js).
+const D = 1.8, NS = "http://www.w3.org/2000/svg", r1 = v => Math.round(v * 10) / 10;
+/**
+ * u – grupa u koju se crta; T(x, d) – tačka u crtežu (x duž zida, d od zida)
+ * o: { a, b – levo i desno; d1 – prednja ivica fronta; dubina – samo korpus; pozadi – najmanje od zida; vrsta, vrata, fioke, otvoren, vrh (zatvoren odozgo),
+ *      slepo: { od, do } – slepi front, otvor: [od, do] – gde su vrata, klizna, sipka, bezBoka: "L" | "D" }
+ */
+export function korpusOdozgo(u, T, o) {
+    const e = (t, a) => { const x = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) if (v != null) x.setAttribute(k, v); u.append(x); return x; };
+    const q = (x0, x1, d0, d1, c) => x1 - x0 > 0.05 && d1 - d0 > 0.05 && e("polygon", { points: [T(x0, d0), T(x1, d0), T(x1, d1), T(x0, d1)].map(p => p.map(r1).join(",")).join(" "), class: c });
+    const l = (x0, d0, x1, d1, c = "sl-crta") => { const p = T(x0, d0), s = T(x1, d1); e("line", { x1: r1(p[0]), y1: r1(p[1]), x2: r1(s[0]), y2: r1(s[1]), class: c }); };
+    const k = (x, d, r, c = "sl-crta") => { const p = T(x, d); e("circle", { cx: r1(p[0]), cy: r1(p[1]), r: r1(r), class: c }); };
+    const { a, b, d1, vrsta } = o, W = b - a, front = !o.otvoren, y1 = front ? d1 - (o.klizna ? 5 : 2.1) : d1, y0 = Math.max(o.pozadi || 0.5, o.dubina > 0 ? y1 - o.dubina : 0), dub = y1 - y0, u0 = a + D, u1 = b - D;
+    if (vrsta === "ploca") { q(a, b, y0, d1, "sl-dno"); return; }
+    if (vrsta === "uredjaj") {                                                     // samostojeći frižider, šporet, mašina: uređaj, ne korpus
+        q(a, b, y0, d1, "sl-dno"); q(a + 0.8, b - 0.8, y0, d1 - 6, "sl-uredjaj"); q(a + 0.8, b - 0.8, d1 - 5, d1, "sl-front");
+        if (o.ringle) for (const x of [0.28, 0.72]) for (const y of [0.2, 0.7]) k(a + W * x, y0 + dub * y, Math.min(9, W * 0.15));
+        return; }
+    q(a, b, y0, y1, "sl-dno");                                                     // dno korpusa (vidi se jer nema radne ploče)
+    if (o.vrh) q(u0, u1, y0, y1, "sl-vrhk"); else if (dub > 30 && vrsta !== "ladica") {   // rasponke napred i pozadi, 100 mm
+        q(u0, u1, y1 - (vrsta === "sudopera" ? D : 10), y1, "sl-daska"); if (vrsta !== "sudopera" && !o.uredjajUgradni) q(u0, u1, y0, y0 + 10, "sl-daska"); }
+    if (o.bezBoka !== "L") q(a, a + D, y0, y1, "sl-bok"); if (o.bezBoka !== "D") q(b - D, b, y0, y1, "sl-bok");
+    l(a, y0, b, y0, "sl-ledja");
+    if (vrsta === "sudopera") { q(a + W * 0.16, b - W * 0.16, y0 + dub * 0.22, y0 + dub * 0.84, "sl-uredjaj"); k(a + W / 2, y0 + dub * 0.53, 2.5); k(a + W / 2, y0 + dub * 0.1, 2); l(a + W / 2, y0 + dub * 0.1, a + W / 2, y0 + dub * 0.3); }
+    if (o.uredjajUgradni) q(u0 + 0.8, u1 - 0.8, y0 + 5, y1, "sl-uredjaj");           // ugradna rerna, mašina ili frižider u korpusu
+    if (vrsta === "fioke") { for (const x of [u0 + 1.3, u1 - 1.3]) l(x, y0 + 4, x, y1); l(u0 + 1.3, y0 + 4, u1 - 1.3, y0 + 4); }
+    if (vrsta === "zica") { for (let x = u0 + 2; x < u1 - 1; x += 3) l(x, y0 + 5, x, y1 - 1); for (const d of [0.12, 0.4, 0.68, 0.95]) l(u0 + 1, y0 + dub * d, u1 - 1, y0 + dub * d); }
+    if (vrsta === "aspirator") k(a + W / 2, y0 + dub * 0.5, Math.min(7, dub * 0.3));
+    if (o.sipka) { const y = y0 + dub / 2; l(u0, y, u1, y, "sl-sipka"); for (let x = u0 + 5; x < u1 - 3; x += 7) l(x, y - dub * 0.3, x, y + dub * 0.3); }
+    if (o.polica && !o.vrh) l(u0, y1 - 1, u1, y1 - 1);
+    if (!front) return;
+    if (o.slepo) q(o.slepo[0], o.slepo[1], d1 - D, d1, "sl-slepi");
+    const [f0, f1] = o.otvor || [a, b], n = Math.max(1, o.vrata || 1), w = (f1 - f0) / n;
+    if (o.klizna) { const s = (b - a) / 2; q(a, a + s + 1, d1 - 4.6, d1 - 2.8, "sl-front"); q(a + s - 1, b, d1 - D, d1, "sl-front"); return; }
+    for (let i = 0; i < n; i++) q(f0 + i * w + 0.25, f0 + (i + 1) * w - 0.25, d1 - D, d1, "sl-front");
+}
