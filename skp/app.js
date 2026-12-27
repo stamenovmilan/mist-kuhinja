@@ -55,7 +55,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.68.0";
+const VERZIJA = "2.68.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -4545,7 +4545,7 @@ function pripremiSlaganje(p, pre = null) {
     // nov projekat ili raspored sa greškom: program sam izabere najbolji ispravan, a postavljeni korpusi i izbori korisnika ostaju (27.12.)
     const izracunaj = (st, sg = [], pun = true) => {
         if (!pun) { const po = opcijeSlaganja(osn, st), auto = planProjekta({ ...p, rucniRaspored: null, planOpcije: po }, po), r = slozi(auto, st, true); for (const z of r.plan.zidovi) z.gornjiRed = [...auto.zidovi.find(q => q.kljuc === z.kljuc).gornjiRed.filter(g => g.ugao), ...sg.filter(s => s.zid === z.kljuc).map(s => { const w = s.s || 60; return { naziv: "Viseći", tip: "GORNJI", x: Math.max(0, Math.min(z.duzina - w, s.x)), sirina: w, visina: s.vis || STANDARD.gornjiVisina, dubina: s.dub || STANDARD.gornjiDubina, _moj: s.id, aspirator: s.v === "ga", staklo: s.v === "gs", otvoren: s.v === "gp" }; })]; return { po, plan: r.plan, poruke: r.poruke }; }
-        let r = slozeno(osn, st, sg), g = greskeP(r.plan); if (novo && !st.length || st.length && g.length) { const izb = pametnoNovo(p, osn, st); if (izb) { const r2 = slozeno({ ...osn, ...izb }, st, sg), g2 = greskeP(r2.plan); if (g2.length <= g.length) { r = r2; g = g2; } } }
+        let r = slozeno(osn, st, sg), g = greskeP(r.plan); if (novo && !st.length || st.length && g.length && !osn.zadrzano) { const izb = pametnoNovo(p, osn, st); if (izb) { const r2 = slozeno({ ...osn, ...izb }, st, sg), g2 = greskeP(r2.plan); if (g2.length <= g.length) { r = r2; g = g2; } } }
         return { ...r, poruke: st.length || novo ? spoji(r.poruke, g) : r.poruke }; };
     const zidovi = planProjekta({ ...p, rucniRaspored: null, planOpcije: cisteOp }, cisteOp).zidovi.map(z => z.kljuc); st = st.filter(s => zidovi.includes(s.zid)); sg = sg.filter(s => zidovi.includes(s.zid));
     const primeni = async (st, sg, pogled = {}) => { const r = izracunaj(st, sg), po = p.planOpcije = p.planOpcije || {}; delete p.izModela;
@@ -4577,8 +4577,10 @@ function slaganjeKuhinje(p, svaPodesavanja) {
         const pre = { ...osn, ...zadnji.po }; Object.assign(osn, izm); Object.assign(opc, izm); for (const k of Object.keys(izm)) if (k in osnova) osnova[k] = izm[k]; if ("slepiAB" in izm || "slepiBC" in izm) { if (!drzi.includes("ugao")) drzi.push("ugao"); }
         if (["levo", "desno"].includes(izm.masinaStrana)) { const a = st.find(s => s.v === "masina"), b = st.find(s => s.v === "sudopera"); if (a && b && a.zid === b.zid) { if ((a.x < b.x) !== (izm.masinaStrana === "levo")) { const [l, d] = a.x < b.x ? [a, b] : [b, a], x0 = l.x; st = st.map(s => s === l ? { ...s, x: Math.round((d.x + (d.s || 60) - (l.s || 60)) * 10) / 10 } : s === d ? { ...s, x: x0 } : s); } } else if (a) st = st.filter(s => s !== a); }
         return uskladiStavke(st.map(s => ({ ...s })), sg.map(s => ({ ...s })), osn, k => k in izm && !isto(pre[k], izm[k])); };
+    // menja se samo jedan korpus: uređaji i ugao ostaju gde su sada (korisnik 28.12.)
+    const zadrzi = () => { const izm = { zadrzano: true }; for (const k of [...IZBORI_PAMETNO.map(q => q[0]), "masina", "zica", "zicaSirina", "visokar"]) if (zadnji.po[k] !== undefined) izm[k] = zadnji.po[k]; Object.assign(osn, izm); Object.assign(opc, izm); for (const k of Object.keys(izm)) if (k in osnova) osnova[k] = izm[k]; };
     const m = p.mere || {}, oznake = [["voda", "vodaZid", "V", "voda"], ["struja", "strujaZid", "S", "struja"], ["aspirator", "aspiratorZid", "A", "asp"]].filter(([k]) => typeof m[k] === "number").map(([k, z, t, v]) => ({ zid: m[z] || "A", x: m[k], t, v }));
-    return ekranSlaganja({ h, poruka, oznake, naSank: i => urediSank(p, i), ledja: LEDJA, stavke: c.st, gornje: c.sg, pun: novo ? !!sl.pun : sl.pun !== false, gore: !!sl.gore, plan: (st, sg, pun) => zadnji = c.izracunaj(st, sg, pun), greskeMesta: c.greskeMesta, sada: () => zadnji.po, opcije, sacuvaj, krug: { drzanje, otvori: otvoriKrug, zatvori: zatvoriKrug },
+    return ekranSlaganja({ h, poruka, oznake, naSank: i => urediSank(p, i), ledja: LEDJA, stavke: c.st, gornje: c.sg, pun: novo ? !!sl.pun : sl.pun !== false, gore: !!sl.gore, plan: (st, sg, pun) => zadnji = c.izracunaj(st, sg, pun), greskeMesta: c.greskeMesta, sada: () => zadnji.po, opcije, zadrzi, sacuvaj, krug: { drzanje, otvori: otvoriKrug, zatvori: zatvoriKrug },
         iskljuci: v => ({ masina: { masina: 0 }, zica: zadnji.po.zica ? { zica: false } : null, visokar: { visokar: false }, friz: { frizider: "ne" }, frizVisokar: { frizider: "ne" } })[v],
         ugao: (k, e, plan) => ugloviPlana(plan.zidovi).flatMap(({ z, s }) => [z.kljuc, s.kljuc].includes(k) && (e.slepoDesno === false ? s.kljuc === k : z.kljuc === k) ? [z, s].map(q => [q.naziv, q.kljuc === k, { ["slepi" + z.kljuc + s.kljuc]: q.kljuc }]) : []),
         boksSirina: async (plan, k, g, cm, menjaj) => { const nov = izmeniBokseve(boksRedZida(plan.zidovi.find(z => z.kljuc === k)), g.bi, "sirina", cm); if (!nov) return `Susedni boks bi bio uži od ${BOKS_MIN * 10} ili širi od ${BOKS_MAX * 10} mm.`; await menjaj({ boksRed: { ...(zadnji.po.boksRed || {}), [k]: nov } }); },

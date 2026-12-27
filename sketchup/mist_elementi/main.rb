@@ -7,7 +7,7 @@ require File.join(File.dirname(__FILE__), 'kuhinja')
 
 module MiSt
   module Elementi
-    VERZIJA = "2.8.0".freeze
+    VERZIJA = "2.9.0".freeze
     FASCIKLA = File.dirname(__FILE__)
     FAJLOVI_KODA = %w[merenje kuhinja main].freeze
 
@@ -141,14 +141,14 @@ module MiSt
           nil
         end
       end
-      # dugme „Dezen i trake ploče“: alat – klik na ploču pokazuje njen dezen i trake na ivicama (ništa ne menja)
+      # dugme „Trake i godovi ploče“: alat – klik na ploču pokazuje njen dezen, trake na ivicama i smer goda (ništa ne menja)
       unless @dugme_podaci
-        pd = UI::Command.new("Dezen i trake ploče") { MiSt::Kuhinja.pokazi_podatke_ploce }
+        pd = UI::Command.new("Trake i godovi ploče") { MiSt::Kuhinja.pokazi_podatke_ploce }
         ikona_p = File.join(FASCIKLA, "ikone", "podaci.svg")
         pd.small_icon = ikona_p
         pd.large_icon = ikona_p
-        pd.tooltip = "Dezen i trake ploče"
-        pd.status_bar_text = "Uključite, pa kliknite na ploču: piše koji je dezen i koje su trake na kojoj ivici. Ništa se ne menja u modelu."
+        pd.tooltip = "Trake i godovi ploče"
+        pd.status_bar_text = "Uključite, pa kliknite na ploču: zeleni krug sa brojem je traka na toj ivici, žute linije su smer goda. Ništa se ne menja u modelu."
         pd.set_validation_proc { MiSt::Kuhinja.alat_podaci ? MF_CHECKED : MF_ENABLED }
         @traka_kuhinja.add_item(pd)
         @dugme_podaci = pd
