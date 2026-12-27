@@ -1515,11 +1515,11 @@ export const sirljiv = e => e && !e.prazno && e.tip === "DONJI" && !e.drawerCoun
 // Bez maskica za popunu između korpusa i do zida (korisnik 27.12.): širi se najbliži korpus koji sme, do 1000 mm (sudopera i ugaoni do 1200).
 // Ne šire se: mašina, rerna, šporet, frižider, stub, žica. Korpus koji je postavio korisnik samo ako nema drugog, a upisana širina nikad.
 export const smeSire = e => !!e && !e.prazno && !e.deko && !e.stub && !e.kolona && !e.masina && !e.rerna && !e.mikrotalasna && !(e.zica && !V3) && !e.vertFioka && !e.frizider && !e.vrataPoVisini && !e.sirinaMoja && !e.ugaoL && !e.ugaoLKrak && (e.tip === "DONJI" || e.tip === "PLAKAR");
-// Redosled i granice širenja (korisnik 27.12.): vrata do 800, fiokar do 600, ploča sa fiokama do 600, sudopera do 1000 (preporučeno 800), slepi ugaoni se odmiče od ugla do 50 mm, polica do 600, ostava do 600.
+// Redosled i granice širenja (korisnik 27.12.): vrata do 800, fiokar 300–600 (28.12.), ploča sa fiokama do 600, sudopera do 1000 (preporučeno 800), slepi ugaoni se odmiče od ugla do 50 mm, polica do 600, ostava do 600.
 const okr1 = v => Math.round(v * 10) / 10, KORAK_UGLA = 5;
 // Pravilo broj 1 (korisnik 27.12.): širina jednog fronta je od 297 do 597 mm, pa je korpus sa jednim vratima ili fiokama 300–600, a sa dvoja vrata od 600.
 export const FRONT_MIN = 29.7, FRONT_MAX = 59.7;
-export const GRANICE = { vrata: [30, 80], fiokar: [40, 60], ploca: [60, 60], sudopera: [60, 100], ugao: [100, 100], polica: [15, 60], ostava: [40, 60], zica: [15, 49.9] };
+export const GRANICE = { vrata: [30, 80], fiokar: [30, 60], ploca: [60, 60], sudopera: [60, 100], ugao: [100, 100], polica: [15, 60], ostava: [40, 60], zica: [15, 49.9] };
 // Žica (korisnik 27.12.): korpus sme da bude širi od mehanizma, sve do sledeće mere žice; računa se manji mehanizam (korpus 240 → žica 200, korpus 250 → žica 250)
 export const MERE_ZICE = [15, 20, 25, 30, 35, 40, 45];
 export const mehanizamZice = w => [...MERE_ZICE].reverse().find(m => m <= Number(w) + 0.05) || MERE_ZICE[0];

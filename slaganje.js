@@ -5,7 +5,7 @@ import { korpusOdozgo } from "./tlocrt.js";
 const r1 = v => Math.round(v * 10) / 10, NAJ = 15, VRATA_UGLA = 30;   // cm: uža rupa se zatvara, ne dobija svoj korpus
 // [vrsta, naziv, širina, jedinstven u kuhinji, dozvoljene širine]
 export const VRSTE_SLAGANJA = [["friz", "Frižider", null, "friz"], ["frizVisokar", "Ugradni frižider", null, "friz"], ["sudopera", "Sudopera", 80, "sudopera", [60, 80, 90, 100]], ["masina", "Mašina za sudove", 60, "masina", [45, 60]],
-    ["sporet", "Šporet", null, "ploca"], ["rerna", "Ugradna rerna", null, "ploca"], ["ploca", "Ploča, fioke ispod", 60, "ploca", [60]], ["zica", "Žica", 30, "zica", [15, 20, 30, 40]], ["fiokar", "Fiokar", 60, null, [40, 45, 50, 60]],
+    ["sporet", "Šporet", null, "ploca"], ["rerna", "Ugradna rerna", null, "ploca"], ["ploca", "Ploča, fioke ispod", 60, "ploca", [60]], ["zica", "Žica", 30, "zica", [15, 20, 30, 40]], ["fiokar", "Fiokar", 60, null, [30, 40, 45, 50, 60]],
     ["donji", "Korpus sa vratima", 60, null, [30, 40, 45, 50, 60, 80]], ["otvorenaD", "Otvorena polica", 30, null, [20, 30, 40, 60]], ["visokar", "Ostava", 60, "visokar"], ["stub", "Stub sa uređajima", null, "stub"]];
 // korpusi koji nisu u ponudi, a mogu da nastanu u nacrtu
 const SKRIVENE = [["otvorenaV", "Otvorena vitrina", 30, null], ["ugao", "Ugao", null, null]];

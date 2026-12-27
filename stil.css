@@ -1760,3 +1760,22 @@ main { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
 .uputstvo-ponude { margin: 6px 0; font-weight: 700; }
 @media (min-width: 900px) { .crtez-omot.sa-ponudom { position: relative; padding-right: 142px; } .sa-ponudom > .mesto-ponude { position: absolute; right: 0; top: 0; bottom: 0; width: 132px; } .ponuda-nacrta { position: absolute; inset: 0; max-height: calc(100dvh - 170px); display: flex; flex-direction: column; } .ponuda-nacrta .cip { flex: 1; padding: 6px 4px; font-size: 13px; } .ponuda-nacrta .sl-paleta { flex: 1 1 0; min-height: 0; max-height: none; } }
 @media (max-width: 899px) { .ponuda-nacrta .sl-paleta { flex-direction: row; overflow: auto hidden; max-height: none; padding: 0 0 6px; } .ponuda-nacrta .sl-paleta .sl-plocica { flex: 0 0 84px; width: auto; touch-action: pan-x; } }
+/* 📷 slike i zidovi u koraku Mere prostora (28.12.) */
+.slike-u-merama > summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+.slike-u-merama[open] > summary { margin-bottom: 10px; }
+.dugme.na-mere { width: 100%; margin-top: 12px; }
+/* 🧭 jedna traka iznad crteža svuda gde postoji Raspored (28.12.): Ploče, Nacrt, Složi odozgo, alati pogleda, desno Za kupca */
+.karta-skice .p3-alati { order: -1; justify-content: flex-start; flex-wrap: wrap; }
+.p3-alati .cip-pogled { min-height: 30px; padding: 2px 10px; font-size: .82rem; white-space: nowrap; flex: 0 0 auto; }
+.p3-alati .p3-kupac { margin-left: auto; }
+.traka-pogleda, .crtez-omot > .cipovi:has(.cip-pogled) { align-items: center; }
+.cipovi:has(> .cip-pogled) > .cip-kupac { margin-left: auto; }
+.nacrt-spoljni { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1 1 auto; }
+.nacrt-spoljni .nacrt-mesto { flex: 1 1 auto; min-height: 260px; display: flex; flex-direction: column; }
+.nacrt-spoljni .nacrt-mesto > .skica-fig { flex: 1 1 0; min-height: 260px; margin: 0; display: flex; }
+.nacrt-spoljni .nacrt-mesto > .skica-fig > svg { width: 100%; height: 100%; max-height: none; }
+@media (min-width: 1000px) { .ekran-telo[data-korak="spoljni"] .nacrt-spoljni .nacrt-mesto { height: calc(100cqh - 60px); } }
+/* 🧩 Složi odozgo u svom prozoru */
+.traka-prozora { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; } .traka-prozora > span { flex: 1 1 260px; }
+.ekran-telo > [inert] { opacity: .45; }
+body.prozor-odozgo > .traka, body.prozor-odozgo #ekran > :not(.ekran-telo) { display: none !important; }

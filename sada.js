@@ -12,13 +12,11 @@ export function staSada(p, korak, telo, spreman) {
         if (p.vrsta === "garderober" && !p.visina && vis) return { t: "Upišite visinu prostora ili izmerite prostor.", el: vis.closest(".polje") };
         return { gotovo: true, t: "Podaci su upisani." };
     }
-    if (korak === "slike") {
-        const z = q(".izbor-zidova");
-        if (p.merenje) return { gotovo: true, t: "Prostor je izmeren." };
-        if (kuh && spreman) return { gotovo: true, t: "Zidovi su izabrani." };
+    if (korak === "mere" && kuh && !q(".mera-forma") && !q(".pogledi")) {   // prvi deo: slike i zidovi
+        const z = q(".izbor-zidova"), dalje = q(".na-mere");
+        if (dalje) return { t: `Izaberite sve zidove kuhinje, pa dodirnite „${cist(dalje)}“.`, el: dalje };
         if (z && (p.merenjeRucno || p.prostor || !dm)) return { t: "Dodirnite zidove na kojima ide kuhinja.", el: z };
-        if (dm) return { t: `Izmerite prostor: dodirnite „${cist(dm)}“.` + (z ? " Ili izaberite zidove ispod." : kuh ? "" : " Ako mere upisujete sami, idite „Dalje“."), el: mer };
-        return { t: "Izmerite prostor ili dodajte slike.", el: mer };
+        return { t: dm ? `Izmerite prostor: dodirnite „${cist(dm)}“.` + (z ? " Ili izaberite zidove ispod." : "") : "Izmerite prostor ili dodajte slike.", el: mer };
     }
     if (korak === "mere") {
         if (!kuh) return p.merenje ? { gotovo: true, t: "Mere su preuzete iz merenja." } : { t: dm ? `Dodirnite „${cist(dm)}“ ili upišite mere ispod.` : "Upišite mere prostora.", el: mer };
