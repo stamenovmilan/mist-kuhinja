@@ -425,7 +425,8 @@ export async function pokreniMerac(o) {
         const mx = i < 0 && sad.startsWith("m:") ? M.km(sad.slice(2)) : null, ke = mx && mx.e ? M.koteEl(M.nadji(mx.e)).filter(q => !q.d.opc) : [], ki = ke.findIndex(q => q.p === mx.p);
         o.vrh(zapisZ ? "još malo" : i >= 0 ? `${i + 1} od ${ukupno}` : ki >= 0 ? `mera ${ki + 1}/${ke.length}` : "", gl, trag.length > 0);
     }
-    const pre = o.naMeru(mm => { if (!telo.isConnected) { o.naMeru(pre); return; } if (ekranMere.laser) ekranMere.laser(mm); else poruka("📡 " + mmT(mm) + " mm: prvo izaberite šta merite."); });
+    const saLasera = mm => { if (!telo.isConnected) { o.naMeru(pre); return; } if (ekranMere.laser) ekranMere.laser(mm); else poruka("📡 " + mmT(mm) + " mm: prvo izaberite šta merite."); };
+    saLasera.spreman = () => telo.isConnected && !!ekranMere.laser; const pre = o.naMeru(saLasera);
     const l0 = redosled(); sad = l0.find(x => !gotov(x)) || "pregled"; if ((dopuna || tok().star || sad === "pregled") && !M.faliZid().length) { delete tok().trid; sad = "plan"; }   // dopuna merenja: pravo na zidove sa plusevima, ne iz početka (25.12.)
     const [ov, ow, ot, ox, oy] = (o.ekran || "").split(":"), brz = !!ov && !M.faliZid().length && !!M.S().zidovi[ow];
     const pola = M.S().elementi.find(e => e.pot === false); if (pola) { const x = M.koteEl(pola).find(q => !q.d.opc && !M.gotova(q)); if (x && !brz) sad = "m:" + x.p; }   // prekinuto usred prozora, utičnice…: ista mera

@@ -3,18 +3,21 @@
 const SERVIS = "02a6c0d0-0451-4000-b000-fb3210111989";
 const KARAKT = "02a6c0d1-0451-4000-b000-fb3210111989";
 const SINHRO = new Uint8Array([0xC0, 0x55, 0x02, 0x01, 0x00, 0x1A]);      // uključi slanje merenja (sync mode)
+import { triMere } from "./trimere.js";
 let uredjaj = null, kar = null, slusalac = null;
 
 export const laserPodrzan = () => !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
 export const laserPovezan = () => !!(uredjaj && uredjaj.gatt && uredjaj.gatt.connected);
 export function naMeru(fn) { const pre = slusalac; slusalac = fn; return pre; }   // vraća prethodnog (merenje preko ekrana ga posle vrati)
-export const primiMeru = mm => { if (slusalac && mm > 0) slusalac(mm); };        // mera iz SketchUp dodatka „Bosch GLM Bridge“
+// uvek 3 mere, pa izbor; slusalac.spreman kaže da li je neko polje izabrano za meru
+const primi = mm => { const f = slusalac; if (!f) return; if (f.spreman && !f.spreman()) f(mm); else triMere(mm, v => { if (slusalac) slusalac(v); }); };
+export const primiMeru = mm => { if (mm > 0) primi(Math.round(mm)); };        // mera iz SketchUp dodatka „Bosch GLM Bridge“
 
 // paket merenja: C0 55 10 06 ... rezultat (float32, metri, little endian) od bajta 7
 function obradi(dv) {
     if (dv.byteLength < 11 || dv.getUint8(0) !== 0xC0 || dv.getUint8(1) !== 0x55 || dv.getUint8(2) !== 0x10 || dv.getUint8(3) !== 0x06) return;   // samo paket merenja, isto kao Bosch GLM Bridge
     const m = dv.getFloat32(7, true);
-    if (isFinite(m) && m >= 0.05 && m <= 50 && slusalac) slusalac(Math.round(m * 1000));   // mm
+    if (isFinite(m) && m >= 0.05 && m <= 50) primi(Math.round(m * 1000));   // mm
 }
 export async function poveziLaser(status = () => {}) {
     if (!laserPodrzan()) throw new Error("ovaj pregledač nema Bluetooth (koristite Chrome na Androidu)");

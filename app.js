@@ -3561,7 +3561,7 @@ function karticaMera(p, sl = [], rez = null, dr = null) {   // rez: samo jedno p
             const cilj = u => { ulazi.forEach(x => x.classList.toggle("laser-cilj", x === u)); laserCilj = u; };
             ulazi.forEach(u => u.addEventListener("focus", () => cilj(u)));
             if (ulazi.length) cilj(ulazi[0]);
-            naMeru(mm => { const u = ulazi.includes(laserCilj) ? laserCilj : ulazi[0]; if (!u) return; u.value = mm; u.dispatchEvent(new Event("input")); poruka("📡 " + mm + "mm"); const i = ulazi.indexOf(u); if (ulazi[i + 1]) cilj(ulazi[i + 1]); });
+            const saLasera = mm => { if (!(ulazi[0] && ulazi[0].isConnected)) return; const u = ulazi.includes(laserCilj) ? laserCilj : ulazi[0]; if (!u) return; u.value = mm; u.dispatchEvent(new Event("input")); poruka("📡 " + mm + "mm"); const i = ulazi.indexOf(u); if (ulazi[i + 1]) cilj(ulazi[i + 1]); }; saLasera.spreman = () => !!(ulazi[0] && ulazi[0].isConnected); naMeru(saLasera);
             const laserDugme = imaLaser() && ulazi.length ? h("button", { class: "cip laser", onclick: async e => { const b = e.currentTarget; try { b.textContent = "📡 …"; const ime = await ukljuciLaser(); b.textContent = "📡 " + ime; } catch (er) { b.textContent = "📡 Bosch laser"; if (er.name !== "NotFoundError") poruka("Laser: " + er.message); } } }, laserPovezan() ? "📡" : "📡 laser") : null;
 const zid = kk.zid ? izborRed("Na zidu", ZIDOVI_MERA(m), m[kk.zid] || "A", v => { m[kk.zid] = v; sacuvaj(); crtaj(); }, { k: kk.zid, slika: saSlikom("zid", { oblik: m.oblik }) }) : null;
             const kIzb = kk.izborKljuc || kk.k;                                  // izbor može da ide u posebno polje (npr. pločice od poda uz mere pločica)

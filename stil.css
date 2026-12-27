@@ -1821,3 +1821,11 @@ body.prozor-izdvojen .list-vrh { cursor: default !important; } body.prozor-izdvo
 .pojam .pj-bledo { opacity: .42; } .pojam .pj-bledo .pj-kota { stroke-width: 1; } .pojam .pj-jako .pj-kota { stroke: #FFC629; stroke-width: 2.6; } .pojam .pj-jako text { fill: #FFC629; font-weight: 800; font-size: 1.12em; }
 .okov-iz-delova > summary { cursor: pointer; } .okov-iz-delova > summary .sitno { margin-left: 10px; } .dezeni-vrh:empty { display: none; } .dezeni-vrh .iz-red { margin: 2px 0; }
 .ps-panel:empty { display: none; }
+/* 📡 tri mere sa lasera, pa izbor */
+.tri-laser { position: fixed; inset: 0; z-index: 9999; background: rgba(4, 10, 26, .6); display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
+.tri-laser-karta { width: min(560px, 100%); background: var(--karta); color: var(--tx); border: 2px solid #FFC629; border-radius: 22px; padding: 16px; display: grid; gap: 10px; }
+.tri-laser-karta > b { font-size: 1.15rem; } .tri-laser-karta p { margin: 0; }
+.tri-laser-red { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tri-laser-red button { display: grid; gap: 2px; justify-items: center; min-height: 104px; padding: 10px 4px; border-radius: 16px; border: 2px solid var(--ivica); } .tri-laser-red .izabrana { border-color: #FFC629; background: var(--blaga-zuta); }
+.tri-laser-red strong { font-size: clamp(1.4rem, 6vw, 1.9rem); } .tri-laser-red .prazna { opacity: .55; }
+@media (min-width: 900px) { .tri-laser { align-items: center; } }
