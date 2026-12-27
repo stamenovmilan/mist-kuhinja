@@ -1,6 +1,6 @@
 // 🧠 Pametan raspored (korisnik 27.12.): program sam proba sve razumne rasporede, odbaci neispravne i izabere najbolji.
 // 1) proveriPlan = strogi kontrolor: ista pravila za svaki raspored, ma kako je nastao. 2) najboljiRaspored = pretraga. Ono što je korisnik izabrao (drzi) ne menja se.
-import { napraviPlan, preklapanjaProzora, porukePoMerenju, startZida, krajZida, STANDARD, SLEPI_IZLAZ, FRONT_MIN, FRONT_MAX, stranaNaInstalaciji } from "./plan.js";
+import { napraviPlan, preklapanjaProzora, porukePoMerenju, startZida, krajZida, STANDARD, SLEPI_IZLAZ, FRONT_MIN, FRONT_MAX, stranaNaInstalaciji, klasaSirenja } from "./plan.js";
 import { zraciZidova, vrstaElementa } from "./slaganje.js";
 const mm = v => `${Math.round(v * 10)} mm`, r1 = v => Math.round(v * 10) / 10;
 export const PRAVILA_RASPOREDA = { sudoperaPloca: 40, plocaVisoki: 30, plocaZid: 30, sudoperaZid: 15, vrataUgla: 30, najuzi: 30, maska: 5, prolaz: 120, prolazDobar: 130, radnaPovrs: [60, 120] };   // cm
@@ -28,7 +28,7 @@ export function proveriPlan(plan, o = plan.opcije || {}) {
             if (e.hasSink && e.sirina < 60) losa("sudopera", "Korpus sudopere je uži od 600 mm."); else if (e.hasSink && e.sirina < 78) slabo("sudopera", 6, "Korpus sudopere je uži od 800 mm.");
             if (!visok(e) && !e.masina && !e.zica && !e.sporet && e.sirina < 15) losa("uzak", `${opisE(e)} ima samo ${mm(e.sirina)}.`); else if (!visok(e) && !e.masina && !e.zica && e.sirina < P.najuzi) slabo("uzak", 10, `${opisE(e)} ima ${mm(e.sirina)}.`);
             if (e.frontCount === 1 && !visok(e) && !e.masina && e.sirina > 60.5) slabo("vrata", 12, `${opisE(e)}: jedna vrata su široka ${mm(e.sirina)}.`);
-            if (o.sirenje !== false) { const n = e.frontCount || (e.drawerCount ? 1 : 0), f = n && !e.zica && !e.masina && !e.rerna && !e.vertFioka && !e.kolona && !e.vrataPoVisini && (e.tip === "DONJI" || e.tip === "PLAKAR") ? e.sirina / n - 0.3 : 0; if (f && (f < FRONT_MIN - 0.06 || f > FRONT_MAX + 0.06)) losa("front", `${opisE(e)}: front je širok ${mm(f)}, a treba od 297 do 597 mm.`); }
+            if (o.sirenje !== false && e.tip === "DONJI" && klasaSirenja(e) === "fiokar" && e.sirina < 39.95) losa("front", `${opisE(e)}: fiokar je širok ${mm(e.sirina)}, a najmanje je 400 mm.`); else if (o.sirenje !== false) { const n = e.frontCount || (e.drawerCount ? 1 : 0), f = n && !e.zica && !e.masina && !e.rerna && !e.vertFioka && !e.kolona && !e.vrataPoVisini && (e.tip === "DONJI" || e.tip === "PLAKAR") ? e.sirina / n - 0.3 : 0; if (f && (f < FRONT_MIN - 0.06 || f > FRONT_MAX + 0.06)) losa("front", `${opisE(e)}: front je širok ${mm(f)}, a treba od 297 do 597 mm.`); }
             if (e.kosinaSmeta) losa("kosina", `${opisE(e)} ne staje pod kosinu.`);
         }
         const g = (z.gornjiRed || []).filter(e => !e.boks).sort((a, b) => a.x - b.x), dno = STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak;   // preklapanje samo ako se seku i po visini (maska iznad prozora prolazi ispod visećeg)

@@ -3,8 +3,8 @@ import { promeniVrstu, jedanKorpus, rasporedIzPlana, uskladiZid, promeniSirinu, 
 const r1 = v => Math.round(v * 10) / 10, NAJ = 15, VRATA_UGLA = 30;   // cm: uža rupa se zatvara, ne dobija svoj korpus
 // [vrsta, naziv, širina, jedinstven u kuhinji, dozvoljene širine]
 export const VRSTE_SLAGANJA = [["friz", "Frižider", null, "friz"], ["frizVisokar", "Ugradni frižider", null, "friz"], ["sudopera", "Sudopera", 80, "sudopera", [60, 80, 90, 100]], ["masina", "Mašina za sudove", 60, "masina", [45, 60]],
-    ["sporet", "Šporet", null, "ploca"], ["rerna", "Ugradna rerna", null, "ploca"], ["ploca", "Ploča, fioke ispod", 60, "ploca", [60, 80, 90]], ["zica", "Žica", 30, "zica", [15, 20, 30, 40]], ["fiokar", "Fiokar", 60, null, [40, 45, 50, 60, 80, 90]],
-    ["donji", "Korpus sa vratima", 60, null, [30, 40, 45, 50, 60, 80, 90]], ["otvorenaD", "Otvorena polica", 30, null, [20, 30, 40, 60]], ["visokar", "Ostava", 60, "visokar"], ["stub", "Stub sa uređajima", null, "stub"]];
+    ["sporet", "Šporet", null, "ploca"], ["rerna", "Ugradna rerna", null, "ploca"], ["ploca", "Ploča, fioke ispod", 60, "ploca", [60]], ["zica", "Žica", 30, "zica", [15, 20, 30, 40]], ["fiokar", "Fiokar", 60, null, [40, 45, 50, 60]],
+    ["donji", "Korpus sa vratima", 60, null, [30, 40, 45, 50, 60, 80]], ["otvorenaD", "Otvorena polica", 30, null, [20, 30, 40, 60]], ["visokar", "Ostava", 60, "visokar"], ["stub", "Stub sa uređajima", null, "stub"]];
 // korpusi koji nisu u ponudi, a mogu da nastanu u nacrtu
 const SKRIVENE = [["otvorenaV", "Otvorena vitrina", 30, null], ["ugao", "Ugao", null, null]];
 export const VRSTE_GORNJE = [["gv", "Viseći sa vratima", 60], ["gs", "Staklena vrata", 60], ["gp", "Otvorena polica", 30], ["ga", "Aspirator", 60, "asp"], ["gb", "Boks", null]];
@@ -95,7 +95,7 @@ export function slozi(auto, stavke, samo = false) {
             const niz = [], R = rupe(d), uUglu = q => /^Donji ugaoni/.test((q || {}).vrsta || "");
             const visoki = q => !!q && (q.e.tip === "PLAKAR" || !!q.e.kolona || !!q.e.frizRam || !!q.e.frizider), rer = q => !!q && !!(q.e.rerna && q.e.tip === "DONJI");
             R.forEach(([a, b], i) => { const g = r1(b - a), L0 = d.st[i - 1], D0 = d.st[i]; if (g >= 14.95 && g <= 25.05 && (visoki(L0) && rer(D0) || rer(L0) && visoki(D0))) { const w = g >= 20 ? 20 : 15, e = jedanKorpus("zica", { sirina: w }); delete e.jedan; delete e.x; niz.push(e); } else if (g >= NAJ) { const n = Math.ceil(g / 80 - 1e-6), sir = [...Array(n)].map((_, j) => r1(j < n - 1 ? r1(g / n) : g - r1(g / n) * (n - 1)));
-                for (const w of sir) { const f = trebaFiokar && w >= 30 && w <= 60; if (f) trebaFiokar = false; const e = jedanKorpus(f ? "fiokar" : w < 29.95 ? "otvorenaD" : "donji", { sirina: w }); delete e.jedan; delete e.x; e._dop = i; niz.push(e); } }
+                for (const w of sir) { const f = trebaFiokar && w >= 40 && w <= 60; if (f) trebaFiokar = false; const e = jedanKorpus(f ? "fiokar" : w < 29.95 ? "otvorenaD" : "donji", { sirina: w }); delete e.jedan; delete e.x; e._dop = i; niz.push(e); } }
                 if (d.st[i]) niz.push(d.st[i].e); });
             const svi = delovi.filter(q => q.zid === z.kljuc), ix = svi.indexOf(d), L = (svi[ix - 1] || {}).cvrst, D = (svi[ix + 1] || {}).cvrst, mere0 = new Map(niz.map(e => [e, e.sirina]));
             let m, ost, mesto = r1(d.b - d.a);
