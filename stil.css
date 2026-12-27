@@ -1733,3 +1733,9 @@ main { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
 @media (min-width: 1000px) { .zelje-grupe:has(> .iz-vise) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1000px) { .zelje:has(.iz-vise) { min-height: min(700px, 74vh); } }
 .iz-kvacice .iz-red { min-height: 50px; border-bottom: 1px solid var(--ivica); margin: 0 0 4px; } .iz-kvacice .iz-mm { display: flex; align-items: center; gap: 8px; } .iz-mm input { flex: 1; min-width: 0; width: 100%; min-height: 42px; box-sizing: border-box; padding: 4px 10px; border: 1px solid var(--ivica); border-radius: 12px; background: var(--polje); color: var(--tx); font: inherit; }
+
+/* ----- pregled merenja: 3D · Pogled odozgo · Izmeni, prozori, pa jedna klizna traka sa svim stvarima (27.12.) ----- */
+.pm-vrh { display: flex; flex-wrap: wrap; gap: 6px; } .pm-vrh, .pm-dole { grid-column: 1 / -1; min-width: 0; } .pm-vrh .cipovi { margin: 0; } .pm-dole { display: flex; flex-direction: column; gap: 8px; }
+.na-zid-klizac { display: flex; align-items: stretch; gap: 6px; } .na-zid-strel { flex: 0 0 38px; padding: 0; min-height: 78px; font-size: 1.6rem; border-radius: 12px; }
+.na-zid-red { flex: 1; min-width: 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; } .na-zid-red::-webkit-scrollbar { display: none; } .na-zid-red > .na-zid { flex: 0 0 104px; touch-action: pan-x; }
+@media (max-width: 899px) { .pregled-merenja { gap: 8px; } .pregled-merenja .prostor-slika, .pregled-merenja .pm-desno .crtez { height: 29vh; } .na-zid-red > .na-zid { flex-basis: 84px; } .na-zid-strel { flex-basis: 30px; } }
