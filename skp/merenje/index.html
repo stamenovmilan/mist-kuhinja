@@ -532,7 +532,7 @@ function plan(){var o={},mk=function(O,u,w){o[w]={O:O,u:u,n:[u[1],-u[0]],r:rz(w)
    t=uglo(w+n);mk(c,[-Math.cos(t)*p.u[0]+Math.sin(t)*p.n[0],-Math.cos(t)*p.u[1]+Math.sin(t)*p.n[1]],n);w=n}};
  var levo=function(g){var w=g,n;while((n=sused(w,'L'))&&!o[n]&&!jeSpoj(n,w)){var dn=dz(n);if(dn&&dn.zat)break;var p=o[w],t=uglo(n+w),d=[Math.cos(t)*p.u[0]+Math.sin(t)*p.n[0],Math.cos(t)*p.u[1]+Math.sin(t)*p.n[1]],W=rz(n).W0;mk([p.O[0]+d[0]*W,p.O[1]+d[1]*W],[-d[0],-d[1]],n);w=n}};
  var g=glavni(),os0=S.oblik==='ravna'&&S.osn;mk(os0?os0.O.slice():[0,0],os0?os0.u.slice():[1,0],g);levo(g);siri(g);
- var os=S.sobe.slice(),br0;do{br0=os.length;os=os.filter(function(q){if(q.sl){var A=o[q.sl.w];if(!A)return true;var E=q.sl.s==='R'?kr(A):A.O,cg=Math.cos(q.sl.g*Math.PI/180),sg=Math.sin(q.sl.g*Math.PI/180);mk([E[0]+A.u[0]*q.sl.x+A.n[0]*q.sl.y,E[1]+A.u[1]*q.sl.x+A.n[1]*q.sl.y],[A.u[0]*cg+A.n[0]*sg,A.u[1]*cg+A.n[1]*sg],q.kor);levo(q.kor);siri(q.kor);return false}
+ var os=S.sobe.slice(),br0;do{br0=os.length;os=os.filter(function(q){if(q.sl){var A=o[q.sl.w];if(!A)return true;var E=q.sl.s==='R'?kr(A):A.O,cg=Math.cos(q.sl.g*Math.PI/180),sg=Math.sin(q.sl.g*Math.PI/180),xi=q.sl.el&&q.sl.s==='L'?ivicaX(q.sl.el,q.sl.iv,q.sl.w):null,xs=xi==null?q.sl.x:xi,us=[A.u[0]*cg+A.n[0]*sg,A.u[1]*cg+A.n[1]*sg],Wz=q.sl.z?rz(q.kor).W0:0;mk([E[0]+A.u[0]*xs+A.n[0]*q.sl.y-us[0]*Wz,E[1]+A.u[1]*xs+A.n[1]*q.sl.y-us[1]*Wz],us,q.kor);levo(q.kor);siri(q.kor);return false}
  if(q.gr){var P=o[q.gr.w],N=o[q.gr.n];if(!P||!N)return true;var t=ugaoTip(q.gr.w,q.gr.n),T1=t>0?val(q.deb,'mid'):0,C=N.O,W=rz(q.kor).W0,k=q.gr.k,u,O;if(k==='b'){u=[N.u[0],N.u[1]];O=[C[0]-u[0]*(T1+W),C[1]-u[1]*(T1+W)]}else if(k==='a'){u=[P.u[0],P.u[1]];O=[C[0]+u[0]*T1,C[1]+u[1]*T1]}else if(k==='z'){u=[P.n[0],P.n[1]];O=[C[0],C[1]]}else{var g1=(q.gr.st||45)*Math.PI/180,zn=t>0?-1:1;u=[Math.cos(g1)*P.u[0]+zn*Math.sin(g1)*P.n[0],Math.cos(g1)*P.u[1]+zn*Math.sin(g1)*P.n[1]];O=[C[0]+(P.u[0]-N.u[0])*T1,C[1]+(P.u[1]-N.u[1])*T1]}
   mk(O,u,q.kor);levo(q.kor);siri(q.kor);return false}
   var e=nadji(q.par),f=nadji(q.el),p=e&&o[e.zid];if(!p||!f)return true;var a=el(e),b=el(f),T0=val(q.deb,'mid'),Q=P3(p,a.cx,0,-T0),u=[-p.u[0],-p.u[1]];mk([Q[0]-u[0]*b.cx,Q[1]-u[1]*b.cx],u,q.kor);levo(q.kor);siri(q.kor);return false})}while(os.length<br0);
@@ -916,6 +916,9 @@ function staviUg(d,a,n,q){d.ug=q.ug;delete d.smer;delete d.st;if(q.ug==='kosi'){
 /* zidovi l, od najbližeg ka najdaljem, vezuju se za zid x na njegovu stranu str */
 function prevezi(l,x,str,pl){var t=l.map(function(w,i){var p=i?l[i-1]:x,a=str==='R'?p:w,n=str==='R'?w:p,dw=dz(w),dp=dz(p),k=kosiZid(a+n);if(!i||dw&&dw.zat||dp&&dp.zat||jeSpoj(a,n))return ugSaPlana(a,n,pl);var g=ugTip(a,n);return g==='kosi'&&k?{ug:g,smer:k.smer||'ka',st:k.st==null?null:k.st}:{ug:g}});
  l.forEach(function(w,i){var p=i?l[i-1]:x,d=dz(w);delete d.kor;delete d.nas;delete d.zat;d.uz=p;d.kraj=str;str==='R'?staviUg(d,p,w,t[i]):staviUg(d,w,p,t[i])});S.spojevi=S.spojevi.filter(function(q){return l.indexOf(q.a)<0&&l.indexOf(q.b)<0})}
+/* mesto plusa: kraj zida {w,s}, ugao {w,n}, ivica vrata ili prozora {w,el,iv} ili tačka {t} */
+function ivicaX(id,iv,w){var e=nadji(id);if(!e||e.zid!==w)return null;var a=el(e);return iv==='R'?a.x2:a.x1}
+function mestoP(q,pl){if(q.t)return q.t;if(q.el){var p=pl[q.w],x=ivicaX(q.el,q.iv,q.w)||0;return[p.O[0]+p.u[0]*x,p.O[1]+p.u[1]*x]}return q.n?pl[q.n].O:q.s==='R'?krajP(pl[q.w]):pl[q.w].O}
 function samZa(w,s,O,u,pl){var p=pl[w],E=s==='R'?krajP(p):p.O,v=[O[0]-E[0],O[1]-E[1]],z=function(q){return Math.round(q*1000)/1000};return{w:w,s:s,x:z(v[0]*p.u[0]+v[1]*p.u[1]),y:z(v[0]*p.n[0]+v[1]*p.n[1]),g:z(Math.atan2(u[0]*p.n[0]+u[1]*p.n[1],u[0]*p.u[0]+u[1]*p.u[1])*180/Math.PI)}}
 function samUz(w,c,pl){var p=pl[w],q=pl[c],E=krajP(p),r=function(a){return Math.pow(a[0]-q.O[0],2)+Math.pow(a[1]-q.O[1],2)};return samZa(w,r(E)<r(p.O)?'R':'L',q.O,q.u,pl)}
 function noviIdSobe(){return 1+S.sobe.reduce(function(a,q){return Math.max(a,q.id)},0)}
@@ -950,10 +953,10 @@ function obrisiBilo(w){var os=S.elementi.filter(function(e){return e.zid===w});
   izb=null;izEl=null;zid=kz()[0];miran=true;mapa();akt='zid.'+zid+'.sirina'});
  return''}
 /* a i b: {w,s} slobodan kraj ili {w,n} ugao. Novi zid ide pravo od jednog do drugog; vraća {id} ili {greska} */
-function spojiKrajeve(a,b){var pl=plan(),T=function(q){return q.t?q.t:q.n?pl[q.n].O:q.s==='R'?krajP(pl[q.w]):pl[q.w].O},R=null,L=null;if(!b.t&&!a.n&&!b.n&&a.s!==b.s){R=a.s==='R'?a:b;L=a.s==='R'?b:a}
+function spojiKrajeve(a,b,tol){var pl=plan(),T=function(q){return mestoP(q,pl)},R=null,L=null;if(!b.t&&!a.n&&!b.n&&!a.el&&!b.el&&a.s!==b.s){R=a.s==='R'?a:b;L=a.s==='R'?b:a}
  if(R&&R.w===L.w)return{greska:'To su dva kraja istog zida. Izaberite drugi plus.'};
- var zak=b.t&&!a.n?a:null;if(b.t){if(zak&&a.s==='L'){a=b;b=zak}}else if(!R&&(a.n?0:a.s==='L')||!R&&b.s==='R'){var t=a;a=b;b=t}
- var A=T(R||a),B=T(L||b),v=[B[0]-A[0],B[1]-A[1]],W=Math.round(Math.sqrt(v[0]*v[0]+v[1]*v[1]));if(W<100)return{greska:'Ta dva mesta su već jedno uz drugo.'};var id=noviId();if(!id)return{greska:'Najviše 35 zidova u jednom poslu.'};
+ var zak=b.t&&!a.n&&!a.el?a:null;if(b.t){if(zak&&a.s==='L'){a=b;b=zak}}else if(!R&&(a.n?0:a.s==='L')||!R&&b.s==='R'){var t=a;a=b;b=t}
+ var A=T(R||a),B=T(L||b),v=[B[0]-A[0],B[1]-A[1]],W=Math.round(Math.sqrt(v[0]*v[0]+v[1]*v[1]));if(W<100)return{greska:'Ta dva mesta su već jedno uz drugo.'};var uzZid=[a,b].some(function(q){if(!q.el)return false;var p=pl[q.w];return Math.abs(v[0]*p.n[0]+v[1]*p.n[1])<50});if(uzZid)return{greska:'Oba mesta su na istom zidu. Izaberite drugi plus.'};var id=noviId();if(!id)return{greska:'Najviše 35 zidova u jednom poslu.'};
  var u=[v[0]/W,v[1]/W],glv=zak||R||(a.n?{w:a.n}:a);pl[id]={O:A,u:u,n:[u[1],-u[0]],r:{W0:W}};
  prom(function(){var z=novZid(W),d={id:id},qn=sobaZida(glv.w);z.visina.est=visZ(glv.w);S.zidovi[id]=z;d.oc=W;
   /* zid od kraja postojećeg do nađenog ćoška */if(zak){var rv=function(q){return q.ug!=='kosi'||q.st>6&&q.st<354},gz=zak.s==='R'?ugSaPlana(zak.w,id,pl,.15):ugSaPlana(id,zak.w,pl,.15);if(rv(gz)){d.uz=zak.w;d.kraj=zak.s;S.dod.push(d);zak.s==='R'?staviUg(d,zak.w,id,gz):staviUg(d,id,zak.w,gz);return}}
@@ -961,19 +964,25 @@ function spojiKrajeve(a,b){var pl=plan(),T=function(q){return q.t?q.t:q.n?pl[q.n
   if(isti){d.uz=R.w;d.kraj='R';d.ug='90';d.zat=L.w;S.uglovi[R.w+id]=kota(1000);S.dod.push(d);return}
   /* zid koji bi se vratio preko postojećeg ne ulazi u niz, samo stoji na mestu */var ravan=function(q){return q.ug!=='kosi'||q.st>6&&q.st<354},moze=R&&ravan(ugSaPlana(R.w,id,pl))&&ravan(ugSaPlana(id,L.w,pl));
   var spusti=function(M,o){S.sobe=S.sobe.filter(function(q){return q!==M});if(M.deo==null)S.sobe.forEach(function(q){if(q.deo===M.id)q.deo=sobaId(sobaZida(o))})};
-  if(moze&&qL&&qL.sl&&!pot(qL,R.w)){d.uz=R.w;d.kraj='R';S.dod.push(d);staviUg(d,R.w,id,ugSaPlana(R.w,id,pl));var l=lanac(L.w);prevezi(l,id,'R',pl);spusti(qL,R.w);return}
-  if(moze&&qR&&qR.sl&&!pot(qR,L.w)){d.uz=L.w;d.kraj='L';S.dod.push(d);staviUg(d,id,L.w,ugSaPlana(id,L.w,pl));var k=lanac(R.w).reverse();prevezi(k,id,'L',pl);spusti(qR,L.w);return}
-  d.kor=true;d.ug='90';S.dod.push(d);S.sobe.push({id:noviIdSobe(),ime:(qn||{}).ime||S.prostorija,kor:id,par:null,el:null,sl:samZa(glv.w,!R&&a.n||glv.s==='L'?'L':'R',A,u,pl),deo:sobaId(qn),deb:kota(120)})});
+  if(moze&&qL&&qL.sl&&!pot(qL,R.w)){d.uz=R.w;d.kraj='R';S.dod.push(d);staviUg(d,R.w,id,ugSaPlana(R.w,id,pl,tol));var l=lanac(L.w);prevezi(l,id,'R',pl);spusti(qL,R.w);return}
+  if(moze&&qR&&qR.sl&&!pot(qR,L.w)){d.uz=L.w;d.kraj='L';S.dod.push(d);staviUg(d,id,L.w,ugSaPlana(id,L.w,pl,tol));var k=lanac(R.w).reverse();prevezi(k,id,'L',pl);spusti(qR,L.w);return}
+  d.kor=true;d.ug='90';S.dod.push(d);S.sobe.push({id:noviIdSobe(),ime:(qn||{}).ime||S.prostorija,kor:id,par:null,el:null,sl:naIvici(samZa(glv.w,!R&&(a.n||a.el)||glv.s==='L'?'L':'R',A,u,pl),a),deo:sobaId(qn),deb:kota(120)})});
  prom(function(){izb=null;izEl=null;miran=true;zid=id;mapa();akt='zid.'+id+'.sirina'});ist.pop();return{id:id,W:W}}
+/* zid vezan za ivicu vrata ili prozora prati tu ivicu i kad se njena mera promeni */
+function naIvici(sl,q){if(q.el){sl.el=+q.el;sl.iv=q.iv}return sl}
+/* novi zid od ivice vrata ili prozora u pravcu v; zid stoji sa spoljne strane otvora */
+function dodajOd(a,v,niz){var id=noviId(),pl=plan();if(!id){javi('Najviše 35 zidova u jednom poslu.');return null}var A=mestoP(a,pl),L=a.iv==='L',u=L?[-v[0],-v[1]]:v,W=2000,O=L?[A[0]+v[0]*W,A[1]+v[1]*W]:A,qn=sobaZida(a.w);pl[id]={O:O,u:u,n:[u[1],-u[0]],r:{W0:W}};
+ prom(function(){var z=novZid(W),d={id:id,kor:true,ug:'90',nas:L?'L':'R'},sl=naIvici(samZa(a.w,'L',A,u,pl),a);if(L)sl.z=1;z.visina.est=visZ(a.w);if(niz){d.niz=true;z.visina=kota(1100);z.debz=kota(100)}S.zidovi[id]=z;S.dod.push(d);S.sobe.push({id:noviIdSobe(),ime:(qn||{}).ime||S.prostorija,kor:id,par:null,el:null,sl:sl,deo:sobaId(qn),deb:kota(120)});izb=null;izEl=null;miran=false;zid=id;mapa();akt='zid.'+id+'.sirina'});return id}
 /* ćošak meren iz dva poznata ugla: a i b su plusevi, da i db mere do istog ćoška; str = -1 je druga strana */
-function nadjiCosak(a,b,da,db,str){var pl=plan(),T=function(q){return q.n?pl[q.n].O:q.s==='R'?krajP(pl[q.w]):pl[q.w].O},A=T(a),B=T(b),v=[B[0]-A[0],B[1]-A[1]],c=Math.sqrt(v[0]*v[0]+v[1]*v[1]);if(c<100)return{greska:'Ta dva mesta su jedno uz drugo. Izaberite drugi plus.'};
+function nadjiCosak(a,b,da,db,str){var pl=plan(),T=function(q){return mestoP(q,pl)},A=T(a),B=T(b),v=[B[0]-A[0],B[1]-A[1]],c=Math.sqrt(v[0]*v[0]+v[1]*v[1]);if(c<100)return{greska:'Ta dva mesta su jedno uz drugo. Izaberite drugi plus.'};
  var g=!(da>0)&&!(db>0);if(!(da>0))da=db>0?Math.max(db,Math.abs(db-c)+c*.2):c*.85;if(!(db>0))db=g?c*.85:Math.max(Math.abs(da-c)+c*.15,Math.min(da+c*.9,Math.sqrt(da*da+c*c)*.8));
  var x=(da*da-db*db+c*c)/2/c,h2=da*da-x*x;if(h2<=0)return{greska:'cc',c:Math.round(c),A:A,B:B};var h=Math.sqrt(h2),u=[v[0]/c,v[1]/c],n=[u[1],-u[0]],z=0;[a,b].forEach(function(q){[q.w,q.n].forEach(function(w){if(w)z+=pl[w].n[0]*n[0]+pl[w].n[1]*n[1]})});var k=(z<-.01?-1:1)*(str||1);
  return{A:A,B:B,c:Math.round(c),h:h,P:[A[0]+u[0]*x+n[0]*h*k,A[1]+u[1]*x+n[1]*h*k],ua:Math.acos(Math.max(-1,Math.min(1,x/da)))*180/Math.PI,ub:Math.acos(Math.max(-1,Math.min(1,(c-x)/db)))*180/Math.PI}}
 /* zidovi do nađenog ćoška: z = 'oba', '1' ili '2'; dužina je izmerena, pa odmah važi */
 function dodajCosak(a,b,da,db,str,z){var q=nadjiCosak(a,b,da,db,str);if(q.greska)return q;var l=[],mer=function(id,v){S.zidovi[id].sirina.m=[{v:v,raw:v,src:'ćošak'}];S.zidovi[id].sirina.est=v;S.zidovi[id].sirina.ok=true;delete dz(id).oc},g=function(t){while(l.length){obrisiBilo(l.pop());ist.pop()}return t};
+ if(/^[LR]:/.test(z)){var rk=spojiKrajeve({w:z.slice(2),s:z[0]},{t:q.P});return rk.greska?rk:{l:[rk.id],W:rk.W}}
  var r1=spojiKrajeve(z==='2'?b:a,{t:q.P});if(r1.greska)return r1;l.push(r1.id);mer(r1.id,z==='2'?db:da);
- if(z==='oba'){var p1=plan()[r1.id],E1=krajP(p1),ds=function(t){return Math.pow(t[0]-q.P[0],2)+Math.pow(t[1]-q.P[1],2)},s=ds(p1.O)<ds(E1)?'L':'R',r2=spojiKrajeve({w:r1.id,s:s},b);if(r2.greska)return g(r2);l.push(r2.id);mer(r2.id,db)}
+ if(z==='oba'){var p1=plan()[r1.id],E1=krajP(p1),ds=function(t){return Math.pow(t[0]-q.P[0],2)+Math.pow(t[1]-q.P[1],2)},s=ds(p1.O)<ds(E1)?'L':'R',r2=spojiKrajeve({w:r1.id,s:s},b,.15);/* mesto je izmereno: ugao se ne zaokružuje na 90 */if(r2.greska)return g(r2);l.push(r2.id);mer(r2.id,db)}
  mapa();return{l:l}}
 /* vrata kroz koja se ulazi u drugu prostoriju ne smeju da nestanu */
 function vezan(id){return S.sobe.some(function(q){return q.par===+id||q.el===+id})}
@@ -1248,7 +1257,7 @@ var MO={
  potvrdiEl:function(id){prom(function(){nadji(id).pot=true})},
  brisiEl:function(id){if(izlazi(id).length)return'Iz stuba '+nadji(id).oz+' polazi zidić. Prvo obrišite njega.';if(vezan(id))return'Kroz '+nadji(id).oz+' se ulazi u drugu prostoriju. Prvo obrišite nju.';prom(function(){S.elementi=S.elementi.filter(function(e){return e.id!==+id})});return''},
  dodajZid:function(w,s,ug,op){dodajZid(w,s,ug,op);return zid},dodajGr:function(w,n,k,st,niz){izb={w:w,n:n,niz:niz};dodajGr(k,st);return zid},novaSoba:function(id){novaSoba(id);return zid},
- obrisiZid:obrisiBilo,spojiKrajeve:spojiKrajeve,nadjiCosak:nadjiCosak,dodajCosak:dodajCosak,ugao:function(u){return uglo(u)*180/Math.PI},spoji:function(k,l){izb={w:l};spoji(k)},zatvori:function(l){dodajZid(l,'R','zat');return zid},
+ obrisiZid:obrisiBilo,spojiKrajeve:spojiKrajeve,nadjiCosak:nadjiCosak,dodajCosak:dodajCosak,dodajOd:dodajOd,mestoP:mestoP,ugao:function(u){return uglo(u)*180/Math.PI},spoji:function(k,l){izb={w:l};spoji(k)},zatvori:function(l){dodajZid(l,'R','zat');return zid},
  spojSa:spojSa,spojiSa:function(w,n){prom(function(){S.spoj=S.spoj||{};if(n)S.spoj[w]=n;else delete S.spoj[w]})},
  foto:function(w,v){if(v===undefined)return foto[w];if(v)foto[w]=v;else delete foto[w]},slike:function(){return foto},
  podesi:function(f){f(POD);cuvajP();lzS().forEach(function(k){if(!k.m.length)k.est=POD.deb});mapa()},vratiKat:function(){POD.kat=osnovna().kat;cuvajP()},
