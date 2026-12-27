@@ -9416,6 +9416,7 @@ async function paketProjekta(p, { saSlikama = true } = {}) {
     if (model) krojna = saRucnim(krojna, p);
     const sl = saSlikama ? await slike.zaProjekat(p.id) : [];
     const osn = osnovaZaSketchUp(p, model);
+    if (model) model = (await import("./grupe.js")).grupisiZaSketchup(model);   // cokle, radne ploče i deko lajsne u svojim grupama, deko maske uz svoj korpus
     return { format: "mist-app-projekat", verzija: 2, aplikacija: VERZIJA, sacuvano: new Date().toISOString(), projekat: osn ? { ...p, prostor: { ...p.prostor, osnova: osn } } : p,
         slike: await Promise.all(sl.map(async s => ({ datum: s.datum, podatak: await uDataUrl(s.blob) }))), model, krojnaLista: krojna, ponuda };
 }

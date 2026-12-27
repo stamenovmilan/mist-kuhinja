@@ -152,7 +152,7 @@ export function stablo({ ploce, grupe }) {
         if (Math.abs(k) > 15 ? k < 0 : f[1] > 0) f = f.map(x => -x); Object.assign(g, osaGrupe(g.ploce, f)); }
     let vrh = grupe.filter(g => !g.rod && g.ploce.length);
     // omotač (cela kuhinja u jednoj grupi, i kad su pored nje drugi elementi) nije element: u spisku su njegovi elementi, a ploče direktno u njemu (radna, cokla, maske) svaka za sebe
-    const omotac = g => { const d = deca(g.id).filter(x => x.ploce.length && !/fiok/i.test(x.naziv)); if (d.length < 2) return false;
+    const omotac = g => { const d = deca(g.id).filter(x => x.ploce.length && !/fiok/i.test(x.naziv)); if (d.length && /^(Cokle|Radne ploče|Deko lajsne|Deko maske ispod bokseva)$/.test(g.naziv)) return true; if (d.length < 2) return false;   // zbirne grupe iz aplikacije (2.56): svaki zid posebno
         return /^mist |kuhinj|prostorij/i.test(g.naziv) || d.filter(x => x.ploce.length > 2).length > 1 && Math.max(g.ok[1] - g.ok[0], g.ok[3] - g.ok[2], g.ok[5] - g.ok[4]) > 130; };
     const raspusti = g => !omotac(g) ? [g] : [...deca(g.id).filter(x => x.ploce.length).flatMap(raspusti), ...ploce.filter(x => x.g === g.id).map(x => { const s = { id: "p" + ploce.indexOf(x), naziv: x.naziv, rod: null, ploce: [x] }; return Object.assign(s, osaGrupe(s.ploce)); })];
     vrh = vrh.flatMap(raspusti);

@@ -1220,7 +1220,7 @@ Nova verzija je učitana (restart nije potreban).")
       # jedinice modela: svaki korpus (ili ceo stub sa svoja tri korpusa) – potpis = sadržaj; izmena iz aplikacije menja samo jedinice čiji se potpis promenio
       jedinice = []
       m["elementi"].each do |el|
-        id = el["grupa"] ? "stub|#{el['zid']}|#{el['kljuc'] || el['grupa']}" : "el|#{el['zid']}|#{el['kljuc'] || el['naziv']}"
+        id = el["zajednicka"] ? "grupa|#{el['grupa']}" : el["grupa"] ? "stub|#{el['zid']}|#{el['kljuc'] || el['grupa']}" : "el|#{el['zid']}|#{el['kljuc'] || el['naziv']}"
         j = jedinice.find { |x| x[:id] == id }
         if j then j[:elementi] << el else jedinice << { id: id, elementi: [el] } end
       end
@@ -1229,7 +1229,9 @@ Nova verzija je učitana (restart nije potreban).")
       jedinice.each do |x|
         x0 = x[:elementi][0]["x"].to_f
         x[:potpis] = Digest::MD5.hexdigest(JSON.generate(x[:elementi]))
-        x[:oblik] = Digest::MD5.hexdigest(JSON.generate(x[:elementi].map { |el| el.merge("x" => (el["x"].to_f - x0).round(2)) }))
+        # zbirna grupa (cokle, radne ploče, deko lajsne) ide preko više zidova: u oblik ulazi i položaj tih zidova
+        zbirna = x[:elementi][0]["zajednicka"] ? x[:elementi].map { |el| q = zidovi[el["zid"]] || {}; [q["pocetak"], q["pravac"], q["normala"]] }.uniq : []
+        x[:oblik] = Digest::MD5.hexdigest(JSON.generate(x[:elementi].map { |el| el.merge("x" => (el["x"].to_f - x0).round(2)) } + zbirna))
         z = zidovi[x[:elementi][0]["zid"]] || {}
         x[:poz] = JSON.generate([z["pocetak"], z["pravac"], z["normala"], x0.round(2)])
       end
@@ -1276,7 +1278,7 @@ Nova verzija je učitana (restart nije potreban).")
         if stub                                      # Stub: jedna grupa „Stub …“, u njoj tri korpusa (svaki svoja grupa sa frontovima)
           roditelj = ents.add_group
           roditelj.name = stub.to_s
-          roditelj.set_attribute("mist", "vrsta", "stub")
+          roditelj.set_attribute("mist", "vrsta", jed[:elementi][0]["zajednicka"] ? "zbirna" : "stub")
           roditelj.set_attribute("mist", "kljuc", jed[:elementi][0]["kljuc"].to_s) if jed[:elementi][0]["kljuc"]
           roditelj.set_attribute("mist", "id", jed[:id]); roditelj.set_attribute("mist", "potpis", jed[:potpis])
           roditelj.set_attribute("mist", "oblik", jed[:oblik]); roditelj.set_attribute("mist", "poz", jed[:poz])
