@@ -7,9 +7,8 @@ export function staSada(p, korak, telo, spreman) {
     const q = s => telo.querySelector(s), kuh = p.vrsta !== "garderober" && p.vrsta !== "spoljni", mer = q(".traka-merenja"), dm = mer && (mer.querySelector("button.glavno") || mer.querySelector("button"));
     if (p.zakljucano) return { t: "Projekat je zaključan. Možete samo da gledate i štampate.", gotovo: true };
     if (korak === "podaci") {
-        const pr = q('.polje input[type="text"]'), vis = q('.polje.jedinica input[data-broj]');
+        const pr = q('.polje input[type="text"]');
         if (!String(p.naziv || "").trim() && pr) return { t: "Upišite naziv.", el: pr.closest(".polje") };
-        if (p.vrsta === "garderober" && !p.visina && vis) return { t: "Upišite visinu prostora ili izmerite prostor.", el: vis.closest(".polje") };
         return { gotovo: true, t: "Podaci su upisani." };
     }
     if (korak === "mere" && kuh && !q(".mera-forma") && !q(".pogledi")) {   // prvi deo: slike i zidovi
@@ -19,7 +18,8 @@ export function staSada(p, korak, telo, spreman) {
         return { t: dm ? `Izmerite prostor: dodirnite „${cist(dm)}“.` + (z ? " Ili izaberite zidove ispod." : "") : "Izmerite prostor ili dodajte slike.", el: mer };
     }
     if (korak === "mere") {
-        if (!kuh) return p.merenje ? { gotovo: true, t: "Mere su preuzete iz merenja." } : { t: dm ? `Dodirnite „${cist(dm)}“ ili upišite mere ispod.` : "Upišite mere prostora.", el: mer };
+        if (!kuh && p.merenje) return { gotovo: true, t: "Mere su preuzete iz merenja." };
+        if (!kuh && (p.vrsta === "garderober" ? (p.garderober || {}).prostor : p.mereProstora || {})?.potvrdjeno && q(".mere-rez")) return { gotovo: true, t: "Mere su potvrđene." };
         const pod = q(".podesavanja-kuhinje"), f = q(".mera-forma"), gl = [...telo.querySelectorAll("button.glavno")].filter(b => !b.closest(".traka-merenja")).pop();
         const upo = pod && pod.querySelector(".upozorenje-mera");
         if (upo) return { t: `Pročitajte upozorenje. Ispravite ga ili dodirnite „${cist(gl)}“.`, el: upo };
@@ -30,10 +30,10 @@ export function staSada(p, korak, telo, spreman) {
     }
     if (korak === "raspored" || korak === "korpusi") return kuh && !spreman ? { t: "Prevucite svoje korpuse na zid, pa kliknite „Dopuni“. Ostatak slaže aplikacija.", el: q(".sl-paleta") } : { gotovo: true, t: "Proverite raspored. Dodirnite deo koji menjate." };
     if (korak === "dezeni") {
-        const d = p.dezeni || {}, red = t => { const b = [...telo.querySelectorAll(".izbor-rez b, button b")].find(x => x.textContent.trim() === t); return b && b.closest(".izbor-rez, button"); };
-        if (kuh && !d.front) return { t: "Izaberite dezen frontova.", el: red("Frontovi") };
-        if (kuh && !d.radna) return { t: "Izaberite dezen radne ploče.", el: red("Radna ploča") };
-        if (p.vrsta === "garderober" && !d.front) return { t: "Izaberite dezen frontova.", el: (q(".izbor-rez") || telo).closest(".karta") };
+        const d = p.dezeni || {}, red = u => q(`[data-uloga="${u}"]`);   // isti spisak u svim vrstama projekata
+        if ((kuh || p.vrsta === "garderober") && !d.front) return { t: "Izaberite dezen frontova.", el: red("frontD") };
+        if (kuh && d.tip === "dvobojna" && !d.gornji) return { t: "Izaberite dezen visećih frontova.", el: red("frontG") };
+        if (kuh && !d.radna) return { t: "Izaberite dezen radne ploče.", el: red("radna") };
         return { gotovo: true, t: "Proverite dezene. Dodirnite deo koji menjate." };
     }
     if (korak === "okov" || korak === "delovi") return { gotovo: true, t: "Proverite okov i količine." };
