@@ -1539,3 +1539,5 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .struja-red > span:nth-child(2) { flex: 1; }
 .struja-red > span:last-child { flex: 0 0 auto; font-size: 13px; }
 .struja-red.aktivan { outline: 2px solid #d2322d; }
+.selco-table { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin: 8px 0; }
+.selco-tabla { width: 100%; height: auto; display: block; border-radius: 6px; }
