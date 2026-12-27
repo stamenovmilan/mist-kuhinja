@@ -2316,10 +2316,21 @@ Nova verzija je učitana (restart nije potreban).")
         posalji_mere_dijalogu
         return
       end
-      @dlg_mere = UI::HtmlDialog.new(dialog_title: "MiSt – Promeni mere korpusa", preferences_key: "MiSt_Promena_mera", width: 460, height: 720,
+      @dlg_mere = UI::HtmlDialog.new(dialog_title: "MiSt – Promeni mere korpusa", preferences_key: "MiSt_Promena_mera_2", width: 860, height: 660,
                                      min_width: 360, min_height: 460, resizable: true, style: UI::HtmlDialog::STYLE_UTILITY)
       @dlg_mere.add_action_callback("spremno") { |_c, _a| posalji_mere_dijalogu }
       @dlg_mere.add_action_callback("ucitaj") { |_c, _a| posalji_mere_dijalogu }
+      # ceo prozor bez klizača: strana javi koliko mesta joj treba (2.7.1)
+      @dlg_mere.add_action_callback("mesto") do |_c, visina|
+        begin
+          h = visina.to_i.clamp(460, 2000)
+          sirina = @dlg_mere.respond_to?(:get_size) ? @dlg_mere.get_size[0].to_i : 860
+          @dlg_mere.set_size([sirina, 360].max, h)
+          @dlg_mere.center
+        rescue StandardError
+          nil
+        end
+      end
       @dlg_mere.add_action_callback("primeni_pa_predji") { |_c, json| primeni_pa_predji(json) }
       @dlg_mere.add_action_callback("primeni") do |_c, json|
         begin
@@ -2357,12 +2368,11 @@ Nova verzija je učitana (restart nije potreban).")
       button{background:#1b3a7d;color:#fff;border:1px solid rgba(169,198,255,.26);border-radius:10px;padding:8px 6px;font:inherit;font-size:13px;cursor:pointer}
       button.akt{background:#ffc629;border-color:#ffc629;color:#17202e;font-weight:600} button.glavno{background:#ffc629;color:#17202e;font-weight:700;width:100%;font-size:15px;padding:12px;margin-top:10px}
       table{width:100%;border-collapse:collapse;font-size:13px} td{padding:3px 4px;border-bottom:1px solid rgba(169,198,255,.18)} td.b{text-align:right;white-space:nowrap}
-      .nova,.ok{color:#9fd6a8} .greska{color:#ff9a90} #slika{display:grid;grid-template-columns:3fr 2fr;gap:8px;margin-top:8px} svg{width:100%;height:160px;background:#0b1c45;border-radius:10px} svg text{fill:#b9ccf2}
+      .nova,.ok{color:#9fd6a8} .greska{color:#ff9a90} @media (min-width:700px){.dve{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start} .dve #tabele table{margin-top:0!important}} #slika{display:grid;grid-template-columns:3fr 2fr;gap:8px;margin-top:8px} svg{width:100%;height:160px;background:#0b1c45;border-radius:10px} svg text{fill:#b9ccf2}
       </style></head><body>
       <h1>📏 Promeni mere korpusa</h1>
       <div class="sitno">Kliknite sledeći korpus u modelu: upisane mere se primene, a prozor sam pređe na njega.</div>
       <div id="sadrzaj" class="karta">Učitavam…</div>
-      <button onclick="sketchup.ucitaj('')">↻ Učitaj izabrani korpus</button>
       <script>
       let P = null;
       const ST = { S: "levo", V: "dole", D: "pozadi" };   // šta ostaje na mestu; važi i za sledeći korpus
@@ -2380,18 +2390,20 @@ Nova verzija je učitana (restart nije potreban).")
         const ima = P && !P.greska && $("s") && MERE.some(([id, k]) => { const v = broj(id); return v != null && Math.abs(v - P[k]) > 0.05; });
         if (ima) sketchup.primeni_pa_predji(JSON.stringify(nove())); else sketchup.ucitaj("");
       };
+      // prozor se poveća koliko treba da se sve vidi bez klizača, najviše do visine ekrana
+      const mesto = () => { const v = Math.ceil(document.documentElement.scrollHeight); if (v <= innerHeight + 1) return; const okvir = outerHeight - innerHeight; sketchup.mesto(String(Math.min(screen.availHeight || 2000, v + (okvir > 0 && okvir < 120 ? okvir : 45)))); };
       const biraj = (g, v) => { ST[g] = v; osvezi(); };
       function crtaj() {
         const el = $("sadrzaj"), por = P && P.poruka ? `<span class="${P.poruka[0] === "⚠" ? "greska" : "ok"}">${esc(P.poruka)}</span>` : "";
         if (!P || P.greska) { el.innerHTML = `<span class="greska">${P ? esc(P.greska) : ""}</span>${por ? `<div style="margin-top:6px">${por}</div>` : ""}`; return; }
         el.innerHTML = `<b>${esc(P.naziv || "Korpus")}</b> <span class="sitno">· ${P.delova} delova</span>
-          <div id="slika"></div>
+          <div class="dve"><div><div id="slika"></div>
           <div class="tri">${MERE.map(([id, k, , ime]) => `<div><label for="${id}">${ime} (mm)</label><input id="${id}" value="${f(P[k])}" inputmode="decimal" autocomplete="off" onfocus="this.select()" oninput="osvezi()" onchange="saberi(this)" onkeydown="if(event.key==='Enter'){saberi(this);primeni()}"></div>`).join("")}</div>
           <div class="sitno" style="margin-top:4px">Može i račun: 200+18 ili 600-18.</div>
           <label style="margin-top:10px"><b>Šta ostaje na mestu</b></label><div class="tri" style="margin-top:0">${MERE.map(q => `<div class="cipovi" id="c${q[2]}"></div>`).join("")}</div>
-          <button class="glavno" onclick="primeni()">✓ Primeni nove mere</button><div id="por" class="sitno" style="margin-top:6px">${por}</div>
-          <div id="tabele"></div>`;
-        osvezi();
+          <button class="glavno" onclick="primeni()">✓ Primeni nove mere</button><div id="por" class="sitno" style="margin-top:6px">${por}</div></div>
+          <div id="tabele"></div></div>`;
+        osvezi(); requestAnimationFrame(mesto);
       }
       function saberi(e) { const v = racun(e.value); if (v != null) e.value = f(v); osvezi(); }
       // pogled: stari obris isprekidano, nov korpus pun, zelena linija = strana koja ostaje; ax/ay: -1 početak, 0 sredina, 1 kraj

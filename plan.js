@@ -28,6 +28,12 @@ export function predlogBoksa(slob, vrhMax, topovi = []) {
     if (mesta < BOKS_H_MIN || slob - mesta < 30) return r(pod);                  // nema mesta za boks, ili je prozor prenizak: iznad njega ide korpus pa boks
     return r(pod > mesta || mesta - pod < 17.7 ? mesta : pod);                   // previsok boks se smanji; ako između ne staje korpus, boks se spušta do prozora
 }
+// boks kad je izabrana visina visećih (28.12.): ostatak od pločica do plafona; ako je prozor na putu, boks se zadrži iznad njega
+export function boksUzViseci(slob, vrhMax, topovi, viseci) {
+    const top = Math.max(0, ...topovi), mesta = vrhMax - top - 2 - 1.8; let b = slob - viseci;
+    if (top && mesta >= BOKS_H_MIN && slob - mesta >= 30 && (b > mesta || mesta - b < 17.7)) b = mesta;
+    return Math.round(Math.min(Math.max(BOKS_H_MIN, slob - 30), Math.max(BOKS_H_MIN, b)) * 10) / 10;
+}
 // Niše uređaja (🔌 Uređaji, 21.12.): mere u mm (š × v × d), u = uređaj je u kuhinji. Standard se menja u Uređajima (Sačuvaj kao standard).
 export const NISE_STD = [["rerna", "Rerna", 560, 595, 550, "stub"], ["kompaktna", "Kompaktna / parna rerna", 560, 455, 550, "stub"], ["mikro", "Mikrotalasna", 560, 380, 350, "stub"], ["kafa", "Aparat za kafu", 560, 455, 550, "stub"], ["grejna", "Grejna fioka", 560, 140, 550, "stub"],
     ["frizider", "Frižider ugradni", 560, 1780, 550, "visoki"], ["zamrzivac", "Zamrzivač ugradni", 600, 820, 550, "pult"], ["vinska", "Vinska vitrina", 600, 820, 550, "pult"], ["masina", "Mašina za sudove", 600, 820, 550, "pult"], ["ves", "Mašina za veš ugradna", 600, 820, 580, "pult"],
@@ -56,7 +62,7 @@ export function postaviMere(o = {}) {
     const boks = !!o.boksevi && o.gornji !== false;
     let gv = (o.gornjiVisina ?? "plafon") === "plafon" ? (boks ? ERGONOMIJA.gornjiVisina : vrhMax > 0 ? vrhMax - dno : 90) : ogranici(o.gornjiVisina, 40, 130, ERGONOMIJA.gornjiVisina);
     if (boks && vrhMax > 0) { const slob = vrhMax - dno - MASKA_BOKSA, bh = Number(o.boksVisina) > 0 ? Math.min(Math.max(BOKS_H_MIN, slob - 30), Math.max(BOKS_H_MIN, Number(o.boksVisina)))
-        : predlogBoksa(slob, vrhMax, o.boksIznadProzora === "da" ? (o.prozori || []).filter(p => p && p.sirina > 0 && boksNaZidu(o, p.zid)).map(p => (Number(p.parapet) || 90) + (Number(p.visina) || 140)) : []); gv = slob - bh; }   // boks 1/3 prostora iznad pločica (350–500 mm), viseći ostatak
+        : (tp => o.visecaUzBoks > 0 ? boksUzViseci(slob, vrhMax, tp, o.visecaUzBoks) : predlogBoksa(slob, vrhMax, tp))(o.boksIznadProzora === "da" ? (o.prozori || []).filter(p => p && p.sirina > 0 && boksNaZidu(o, p.zid)).map(p => (Number(p.parapet) || 90) + (Number(p.visina) || 140)) : []); gv = slob - bh; }   // boks 1/3 prostora iznad pločica (350–500 mm), viseći ostatak
     if (vrhMax > 0) gv = Math.min(gv, vrhMax - dno);
     STANDARD.gornjiVisina = Math.round(Math.max(30, gv) * 10) / 10;
     const bv = Math.round(((vrhMax > 0 ? vrhMax : dno + STANDARD.gornjiVisina + MASKA_BOKSA + 35) - dno - STANDARD.gornjiVisina - MASKA_BOKSA) * 10) / 10;

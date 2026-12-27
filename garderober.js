@@ -51,7 +51,7 @@ export const COKLA_MERE = [4, 25];                                       // dozv
 export const coklaG = o => { const v = Number((o || {}).cokla); return v >= COKLA_MERE[0] && v <= COKLA_MERE[1] ? v : G.cokla; };   // visina cokle ovog garderobera (podešavanja ili Raspored), inače 100 mm
 // Pravilo korisnika 28.12.: krilo običnih vrata je 400–600 mm (i na slepom uglu). o.krila46 = garderober složen po tom pravilu; stariji ostaju kakvi su dok se ne prebace
 export const KRILO = [40, 60];
-export const MASKE_UGLA_G = [[1.8, "18"], [3, "30"], [5, "50"], [0, "nema"]];
+export const MASKE_UGLA_G = [[0, "nema"], [1.8, "18"], [3, "30"], [3.6, "36"], [5, "50"]];   // 30 ostaje samo ranije izabrano
 export const maskaUglaG = o => (o || {}).krila46 && MASKE_UGLA_G.some(([v]) => v === o.ugaoMaska) ? o.ugaoMaska : G.razmakUgla;
 const TEZINA_BEZ = 1.5;                                                  // klizna vrata i otvorene police nemaju krilo na šarkama: korpus oko 750 mm
 // podela zida po krilima: S = slobodna dužina, saUglom = i vrata slepog ugla su jedno krilo; spec(i) = { fiks, krila, bez }

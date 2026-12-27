@@ -166,7 +166,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
         s.el("rect", { x: X(0), y: y(GORNJI_DNO), width: z.duzina * S, height: (GORNJI_DNO - RADNA_VRH) * S, fill: B.plocice, stroke: "none" });
         for (let c = 0; c < z.duzina; c += 20) s.el("line", { x1: X(c), x2: X(c), y1: y(GORNJI_DNO), y2: y(RADNA_VRH), stroke: B.fuga, "stroke-width": .6 });
         // visine od poda (iste idu u SketchUp): gornji počinju na vrhu pločica, radna ploča na donjoj ivici
-        if (z === plan.zidovi[0]) natpisi.push([X(z.duzina / 2), (y(GORNJI_DNO) + y(RADNA_VRH)) / 2 + 4, `gornji od ${mm(GORNJI_DNO)} · radna ${mm(RADNA_VRH)} (od poda)`]);
+        if (z === plan.zidovi[0] && !opts.instalacije) natpisi.push([X(z.duzina / 2), (y(GORNJI_DNO) + y(RADNA_VRH)) / 2 + 4, `gornji od ${mm(GORNJI_DNO)} · radna ${mm(RADNA_VRH)} (od poda)`]);
         for (let v = RADNA_VRH; v < GORNJI_DNO; v += 10) s.el("line", { x1: X(0), x2: X(z.duzina), y1: y(v), y2: y(v), stroke: B.fuga, "stroke-width": .6 });
         }
         s.el("line", { x1: X(0) - 10, x2: X(z.duzina) + 10, y1: y(0), y2: y(0), stroke: B.linija, "stroke-width": 1.5 });
@@ -428,6 +428,8 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
         s.el("text", { x: kx + 3, y: (y(a) + y(b)) / 2, "font-size": 10, fill: B.kota, transform: `rotate(-90 ${kx + 3} ${(y(a) + y(b)) / 2})`, "text-anchor": "middle" }, t);
     });
     crtajNatpise(s, natpisi, 10);
+    s.mera = { S, x0: 30 + podL * S, y0: y(0) };
+    s.uZid = (cx, cy) => { const m = s.getScreenCTM(); if (!m) return null; const p = new DOMPoint(cx, cy).matrixTransform(m.inverse()); if (p.y < 0 || p.y > y(0) + 30) return null; let o = 30 + podL * S; for (const z of plan.zidovi) { const x = (p.x - o) / S; if (x >= -10 && x <= z.duzina + 10) return { zid: z.kljuc, x: Math.max(0, Math.min(z.duzina, x)) }; o += (z.duzina + razmak) * S; } return null; };   // za providnu podlogu instalacija
     return s;
 }
 // Natpis dezena na frontu: šifra na beloj pločici, da se čita preko teksture

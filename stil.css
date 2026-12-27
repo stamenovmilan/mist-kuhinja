@@ -1739,8 +1739,24 @@ main { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
 .na-zid-klizac { display: flex; align-items: stretch; gap: 6px; } .na-zid-strel { flex: 0 0 38px; padding: 0; min-height: 78px; font-size: 1.6rem; border-radius: 12px; }
 .na-zid-red { flex: 1; min-width: 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; } .na-zid-red::-webkit-scrollbar { display: none; } .na-zid-red > .na-zid { flex: 0 0 104px; touch-action: pan-x; }
 @media (max-width: 899px) { .pregled-merenja { gap: 8px; } .pregled-merenja .prostor-slika, .pregled-merenja .pm-desno .crtez { height: 29vh; } .na-zid-red > .na-zid { flex-basis: 84px; } .na-zid-strel { flex-basis: 30px; } }
-/* korak Projekat bez crteža: levo kupac i naziv, desno podešavanja ovog projekta (27.12.) */
-@media (min-width: 1000px) {
-    .ekran-telo[data-korak="podaci"]:not(:has(> .crtez-levo)) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); grid-template-rows: max-content; align-items: start; align-content: start; gap: 12px 18px; }
-    .ekran-telo[data-korak="podaci"]:not(:has(> .crtez-levo)) > * { grid-column: 1; grid-row: auto; min-width: 0; margin-top: 0; } .ekran-telo[data-korak="podaci"]:not(:has(> .crtez-levo)) > .majstor { grid-column: 2; grid-row: 1 / span 6; }
-}
+/* korak Projekat (27.12.): kupac i naziv u jednom redu gore, meniji ispod preko cele strane; u meniju crtež pa polje */
+.pj-mreza { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 14px; align-items: start; }
+.pj-par { min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 10px; border: 1px solid var(--ivica); border-radius: 14px; background: var(--bg); }
+.pj-par .pojam-mesto { background: #0b1c44; border-radius: 12px; } .pj-par .pojam { max-width: 480px; max-height: none; height: 290px; margin: 0 auto; } .pj-par .ilu { display: none; } .pj-par .ps-polja:has(> :only-child) { grid-template-columns: minmax(0, 1fr); } .pj-par p { margin: 2px 0; }
+.pojam .pj-providno { fill-opacity: .4; } .pojam .pj-m.pj-providno { stroke: #FFC629; stroke-width: 1.5; } .pojam .pj-km { stroke: #FFC629; stroke-width: 1.6; } .pojam .pj-kl { stroke: #6fc3ff; stroke-width: 1.6; } .pojam .pj-tanko { stroke-dasharray: 3 3; opacity: .7; }
+.obr-uvecanje { margin: 6px 0; } .majstor-grupa > .iz-red + .iz-red { margin-top: 0; }
+@media (min-width: 1000px) { .ekran-telo[data-korak="podaci"] { display: flex; flex-direction: column; gap: 10px; } .ekran-telo[data-korak="podaci"] > * { flex: 0 0 auto; width: 100%; box-sizing: border-box; margin-top: 0; } }
+.pojam .pj-sv { fill: #fff; fill-opacity: .22; } .pojam .pj-te { fill: #000; fill-opacity: .24; } .pojam .pj-zid { fill: #1b3272; } .pojam .pj-pod { fill: #14265a; } .pojam .pj-prazno { fill: #ff5a4f; fill-opacity: .5; } .pojam .pj-tacka { fill: #fff; } .pojam .pj-kr { stroke: #fff; stroke-width: 3; } .pojam .pj-tamno { fill: #0b1c44; font-weight: 700; } .pojam polygon { stroke: #0b1c44; stroke-width: .7; stroke-linejoin: round; }
+/* ručice u željama kupca: slika, naziv i mere */
+.ru-slika { flex: none; display: block; width: 92px; } .slika-rucice { display: block; width: 100%; height: auto; border-radius: 8px; } .ru-red { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; margin: 0 0 6px; padding: 6px 8px; text-align: left; border: 1px solid var(--ivica); border-radius: 12px; background: var(--karta2); color: inherit; font: inherit; cursor: pointer; }
+.ru-red small, .ru-izabrana small { display: block; font-weight: 400; } .ru-red.izabrana { border: 2px solid #FFC629; } .ru-izabrana { display: flex; align-items: center; gap: 10px; min-width: 0; } .ru-izabrana .ru-slika { width: 66px; } .ru-napomena { margin: 4px 0 8px; }
+.zelje-otvaranje { min-width: 0; } .zelje-otvaranje > .iz-red { margin: 0; padding: 4px 0; border-bottom: 1px solid var(--ivica); min-height: 55px; } .zelje-otvaranje .iz-red > .iz-desno { flex: 0 0 58%; width: 58%; min-width: 0; box-sizing: border-box; } .zelje-otvaranje select { width: 100%; }
+.sl-izabran { padding: 10px 12px; border: 2px solid #FFC629; border-radius: 12px; background: var(--karta2); } .sl-izabran > b { display: block; margin-bottom: 4px; font-size: 1.05rem; }
+.inst-spreda svg { display: block; width: 100%; height: auto; max-height: 66vh; } @media (max-width: 700px) { .inst-spreda svg { max-height: none; } }
+.inst-podloga :is(rect, polygon, path, circle) { fill-opacity: .16; } .inst-podloga text { fill-opacity: .55; }
+.inst-podloga .otvaranje { display: none; } .inst-podloga * { stroke-opacity: .7; }
+/* nacrt spreda: desno isti meni za ubacivanje kao u „Složi odozgo“ */
+.mesto-ponude { flex: 0 0 auto; min-width: 0; } .crtez-omot:not(.sa-ponudom) > .mesto-ponude { display: none; } .ponuda-nacrta .cipovi { margin: 0 0 6px; flex-wrap: nowrap; gap: 5px; } .bira-mesto, .bira-mesto svg * { cursor: copy !important; } .bira-mesto { outline: 2px dashed #FFC629; outline-offset: -2px; }
+.uputstvo-ponude { margin: 6px 0; font-weight: 700; }
+@media (min-width: 900px) { .crtez-omot.sa-ponudom { position: relative; padding-right: 142px; } .sa-ponudom > .mesto-ponude { position: absolute; right: 0; top: 0; bottom: 0; width: 132px; } .ponuda-nacrta { position: absolute; inset: 0; max-height: calc(100dvh - 170px); display: flex; flex-direction: column; } .ponuda-nacrta .cip { flex: 1; padding: 6px 4px; font-size: 13px; } .ponuda-nacrta .sl-paleta { flex: 1 1 0; min-height: 0; max-height: none; } }
+@media (max-width: 899px) { .ponuda-nacrta .sl-paleta { flex-direction: row; overflow: auto hidden; max-height: none; padding: 0 0 6px; } .ponuda-nacrta .sl-paleta .sl-plocica { flex: 0 0 84px; width: auto; touch-action: pan-x; } }
