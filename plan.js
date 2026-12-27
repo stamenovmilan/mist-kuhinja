@@ -906,12 +906,14 @@ function zavrsi(zidovi, o, rucno) {
     const L = zidovi.length > 1;
     const bz = o.bokseviZid && o.bokseviZid !== "svi" ? [o.bokseviZid] : Array.isArray(o.bokseviZidovi) && o.bokseviZidovi.length ? o.bokseviZidovi : null;   // izbor u ⚙ Raspored ima prednost nad merama
     const nz = z => bezVisecih(o, z.kljuc), imaBoks = z => !!z && STANDARD.boksevi && !nz(z) && (!bz || bz.includes(z.kljuc));   // boksevi samo na izabranim zidovima
-    for (const z of zidovi) for (const q of ["ugaoBezBokseva", "krajBezBokseva", "ugaoBezBoksevaK", "krajBezBoksevaP", "boksDoZida", "boksDoZidaK", "podBoksomPocetak", "podBoksomKraj", "viseciNizi", "boksUgaoP", "boksUgaoK"]) z[q] = false;
+    for (const z of zidovi) for (const q of ["ugaoBezBokseva", "krajBezBokseva", "ugaoBezBoksevaK", "krajBezBoksevaP", "boksDoZida", "boksDoZidaK", "podBoksomPocetak", "podBoksomKraj", "viseciNizi", "boksUgaoP", "boksUgaoK", "ugaoMaskaKratka"]) z[q] = false;
     // susedni zid bez bokseva (izbor o.boksUgao): "ispod" – boksevi idu do zida, svi viseći tog zida ostaju ispod; "ugaoni" – nizak je samo viseći u uglu; "front" – boksevi staju na frontu visećih (do vrha)
     const boksUgao = STANDARD.boksevi && ["ispod", "ugaoni"].includes(o.boksUgao) ? o.boksUgao : "front";
     // po uglu: z i s susedni zidovi; „drugi“ = slepi je na s, pa red zida z staje pre ugla (K = isti slučaj na kraju / početku zida)
     for (const { z, s, drugi } of ugloviPlana(zidovi)) {
         if (nz(z) || nz(s)) { if (imaBoks(z)) z.boksDoZidaK = true; if (imaBoks(s)) s.boksDoZida = true; continue; }   // uz nizak zid red ide do kraja
+        // maska ispod bokseva pokriva ugao do susednog zida; ako je tamo prozor uz ugao (visok do bokseva), staje na lice visećih da ne uđe u njegov okvir
+        if (imaBoks(z) && okviriProzora(s, o).some(q => q.z1 + DEKO + PROZOR_LAJSNA + 15 > gornjiDno() + STANDARD.gornjiVisina && q.a - DEKO < 0.3 + STANDARD.boksDubina + DEKO)) z.ugaoMaskaKratka = true;
         if (imaBoks(z) && imaBoks(s)) { z.boksUgaoK = true; s.boksUgaoP = true; continue; }   // boksevi na oba zida: bez slepog ugla, u uglu maska 50 mm na oba zida (izbor korisnika 21.12.)
         if (imaBoks(z) === imaBoks(s)) continue;
         if (boksUgao === "front") { if (imaBoks(s)) s[drugi ? "krajBezBoksevaP" : "ugaoBezBokseva"] = true; else z[drugi ? "ugaoBezBoksevaK" : "krajBezBokseva"] = true; }
@@ -919,7 +921,11 @@ function zavrsi(zidovi, o, rucno) {
     }
     if (boksUgao === "ispod") for (const z of zidovi) z.viseciNizi = !imaBoks(z);
     for (const z of zidovi) { z.ugaoGornjiBezP = false; z.ugaoGornjiBezK = false; }
-    for (const { z, s } of ugloviPlana(zidovi)) if (nz(z) || nz(s) || (o.bezUgaonogGornjeg || []).includes(z.kljuc + "|" + s.kljuc)) { z.ugaoGornjiBezK = true; s.ugaoGornjiBezP = true; }   // uklonjen ugaoni viseći (izbor korisnika): susedni viseći ide do zida
+    const naUglu = ({ z, s, drugi }) => { const w = drugi ? s : z, d = drugi ? z : s, sir = UGAO.gornjiSirina + 6, dub = (drugi ? z.krajGornji : s.pocetakGornji) || 0, g = q => q.z1 > gornjiDno() + 0.05;   // ugaoni viseći bi stajao u okviru prozora (na svom zidu ili bokom na susednom)
+        return okviriProzora(w, o).some(q => g(q) && (drugi ? q.a < sir : q.b > w.duzina - sir)) || okviriProzora(d, o).some(q => g(q) && (drugi ? q.b > d.duzina - dub + 0.05 : q.a < dub - 0.05)); };
+    for (const u of ugloviPlana(zidovi)) { const { z, s } = u; if (nz(z) || nz(s) || naUglu(u) || (o.bezUgaonogGornjeg || []).includes(z.kljuc + "|" + s.kljuc)) { z.ugaoGornjiBezK = true; s.ugaoGornjiBezP = true;
+        const { drugi } = u, w = drugi ? s : z, d = drugi ? z : s, dub = (drugi ? z.krajGornji : s.pocetakGornji) || 0, g = q => q.z1 > gornjiDno() + 0.05;   // prozor ide u sam ugao: viseći susednog zida ne ide do zida (bio bi ispred prozora), već počinje na uobičajenom mestu, sa maskom ugla
+        if (dub && okviriProzora(w, o).some(q => g(q) && (drugi ? q.a - DEKO < dub : q.b + DEKO > w.duzina - dub)) && !okviriProzora(d, o).some(q => g(q) && (drugi ? q.b > d.duzina - dub + 0.05 : q.a < dub - 0.05))) { d[drugi ? "ugaoGornjiBezK" : "ugaoGornjiBezP"] = false; d[drugi ? "krajGornji" : "pocetakGornji"] = r1(pocetakGornjegUgla(w.kljuc) + DEKO + 0.2); } } }   // maska ugla ispred lica maske prozora   // uklonjen ugaoni viseći (izbor korisnika): susedni viseći ide do zida
     const oSvi = o, niskiUgao = new Set(ugloviPlana(zidovi).flatMap(({ z, s }) => nz(z) || nz(s) ? [z.kljuc + "K", s.kljuc + "P"] : []));
     for (const z of zidovi) {
         const o = nz(z) ? { ...oSvi, gornji: false } : { ...oSvi, visecDoP: niskiUgao.has(z.kljuc + "P"), visecDoK: niskiUgao.has(z.kljuc + "K") };   // na niskom zidu nema visećih
@@ -936,7 +942,7 @@ function zavrsi(zidovi, o, rucno) {
         // gornje bočne deko maske: iznad svake donje (niske) deko maske, kad ima gornjih – visine gornjeg + 18 mm (do vrha položene deko lajsne)
         if (o.gornji !== false) z.donjiRed.filter(e => e.deko && !e.visoki && !e.rucna && !e.uzVisoki && !(e.krajKuhinje && STANDARD.zavrsnaMaska !== "obe")).forEach(d => {
             const imaSused = x => z.gornjiRed.some(g => Math.abs(g.x - (x + d.sirina)) < 0.5 || Math.abs(g.x + g.sirina - x) < 0.5), xz = z.visiL > 0 && d === z.donjiRed[0] ? r1(d.x - z.visiL) : z.visiD > 0 && d === z.donjiRed[z.donjiRed.length - 1] ? r1(d.x + z.visiD) : d.x, xm = imaSused(xz) ? xz : d.x;   // viseći preko bočnih pločica: i maska ide do zida
-            if (imaSused(xm) && !z.gornjiRed.some(g => (g.prozorMaska || NOVA && g.iznadProzora) && Math.min(g.x + DEKO, xm + d.sirina) - Math.max(g.x, xm) > 0.05)) z.gornjiRed.push({ deko: true, gornjiDeko: true, tip: "DEKO", naziv: "Bočna deko maska (gornji)", vrsta: "Bočna deko maska", sirina: DEKO, x: xm, zid: z.kljuc,
+            if (imaSused(xm) && !okviriProzora(z, o).some(q => q.z1 > gornjiDno() + 0.05 && q.a < xm + DEKO - 0.05 && q.b > xm + 0.05) && !z.gornjiRed.some(g => (g.prozorMaska || NOVA && g.iznadProzora) && Math.min(g.x + DEKO, xm + d.sirina) - Math.max(g.x, xm) > 0.05)) z.gornjiRed.push({ deko: true, gornjiDeko: true, tip: "DEKO", naziv: "Bočna deko maska (gornji)", vrsta: "Bočna deko maska", sirina: DEKO, x: xm, zid: z.kljuc,
                 zOd: STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak, visina: STANDARD.gornjiVisina + DEKO_LAJSNA_DEB, dubina: STANDARD.gornjiDubina, frontCount: 0, drawerCount: 0, shelfCount: 0, kol: 1 });
         });
         if (o.gornji !== false) uzakUzSporet(z, o);
@@ -971,7 +977,7 @@ function zavrsi(zidovi, o, rucno) {
     return {
         uloge: Array.isArray(o.ulogeZidova) && o.ulogeZidova.length === zidovi.length ? Object.fromEntries(zidovi.map((z, i) => [z.kljuc, o.ulogeZidova[i]])) : null,
         oblik: zidovi.length > 2 ? "U" : L ? "L" : "ravna", duzina: zidovi[0].duzina, duzina2: L ? zidovi[1].duzina : null, duzina3: zidovi.length > 2 ? zidovi[2].duzina : null, visinaProstora: o.visinaProstora || null, opcije: o,
-        zidovi: zidovi.map(z => ({ kljuc: z.kljuc, naziv: z.naziv, duzina: z.duzina, ...(z.uzL != null ? { ...(z.zubL || z.zubD ? { zubL: z.zubL, zubD: z.zubD } : {}), uzL: z.uzL, uzD: z.uzD, bezMasine: !!z.bezMasine, ...(z.neStaje ? { neStaje: true } : {}) } : {}), pocetak: z.pocetak || 0, frizDoZida: !!z.frizDoZida, pocetakGornji: z.pocetakGornji, ...(z.krajUgla > 0 ? { krajUgla: z.krajUgla, krajGornji: z.krajGornji } : {}), zauzeto: z.zauzeto, donjiRed: z.donjiRed, gornjiRed: z.gornjiRed, praznaGornja: z.praznaGornja || [], ...(z.bezBokseva ? { bezBokseva: true } : {}), ...(z.ugaoBezBokseva ? { ugaoBezBokseva: true } : {}), ...(z.krajBezBokseva ? { krajBezBokseva: true } : {}), ...Object.fromEntries(["ugaoBezBoksevaK", "krajBezBoksevaP", "boksUgaoP", "boksUgaoK", "boksDoZidaK", "boksDoZida", "podBoksomPocetak", "podBoksomKraj", "viseciNizi"].filter(q => z[q]).map(q => [q, true])) })),
+        zidovi: zidovi.map(z => ({ kljuc: z.kljuc, naziv: z.naziv, duzina: z.duzina, ...(z.uzL != null ? { ...(z.zubL || z.zubD ? { zubL: z.zubL, zubD: z.zubD } : {}), uzL: z.uzL, uzD: z.uzD, bezMasine: !!z.bezMasine, ...(z.neStaje ? { neStaje: true } : {}) } : {}), pocetak: z.pocetak || 0, frizDoZida: !!z.frizDoZida, ...(NOVA && z.ugaoGornjiBezP ? { ugaoGornjiBezP: true } : {}), ...(NOVA && z.ugaoGornjiBezK ? { ugaoGornjiBezK: true } : {}), ...(z.ugaoMaskaKratka ? { ugaoMaskaKratka: true } : {}), pocetakGornji: z.pocetakGornji, ...(z.krajUgla > 0 ? { krajUgla: z.krajUgla, krajGornji: z.krajGornji } : {}), zauzeto: z.zauzeto, donjiRed: z.donjiRed, gornjiRed: z.gornjiRed, praznaGornja: z.praznaGornja || [], ...(z.bezBokseva ? { bezBokseva: true } : {}), ...(z.ugaoBezBokseva ? { ugaoBezBokseva: true } : {}), ...(z.krajBezBokseva ? { krajBezBokseva: true } : {}), ...Object.fromEntries(["ugaoBezBoksevaK", "krajBezBoksevaP", "boksUgaoP", "boksUgaoK", "boksDoZidaK", "boksDoZida", "podBoksomPocetak", "podBoksomKraj", "viseciNizi"].filter(q => z[q]).map(q => [q, true])) })),
         elementi: [...sve.filter(e => !e.prazno), ...gornjiSvi],
         porukeZona,
         praznine: sve.filter(e => e.prazno),
@@ -1026,13 +1032,18 @@ function zameniGornje(z, o, ispodBoksa) {
     z.gornjiRed.sort((a, b) => a.x - b.x);
 }
 // Preklapanje korpusa sa prozorom (dozvoljeno, ali se prikazuje crveno): [{ zid, x0, x1, z0, z1, sta, mm }]
+// Okvir prozora (korisnik 28.12.): 20 mm oko prozora sa svih strana mora da ostane slobodno – nijedna maska ni korpus ne ulaze
+const okviriProzora = (z, o) => !NOVA ? [] : ((o && o.prozori) || []).filter(p => p && p.zid === z.kljuc && p.sirina > 0).map(p => { const od = Number(p.parapet ?? 90); return { a: r1(p.x - PROZOR_RAZMAK), b: r1(p.x + p.sirina + PROZOR_RAZMAK), z0: od, z1: r1(od + (Number(p.visina) || 140) + PROZOR_RAZMAK) }; });
 export function preklapanjaProzora(plan) {
     const out = [], r = v => Math.round(v * 10) / 10, radna = STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina;
     for (const p of ((plan.opcije || {}).prozori || []).filter(q => q && q.sirina > 0)) {
         const z = plan.zidovi.find(q => q.kljuc === p.zid); if (!z) continue;
         const p0 = Number(p.parapet ?? 90), p1 = p0 + (Number(p.visina) || 140), dod = (e, a, b, sta) => {
             const x0 = Math.max(p.x, e.x), x1 = Math.min(p.x + p.sirina, e.x + e.sirina), z0 = Math.max(p0, a), z1 = Math.min(p1, b);
-            if (x1 - x0 > 0.2 && z1 - z0 > 0.05) out.push({ zid: z.kljuc, naziv: z.naziv, x0, x1, z0, z1, sta, mm: Math.round((z1 - z0) * 10) }); };
+            if (x1 - x0 > 0.2 && z1 - z0 > 0.05) { out.push({ zid: z.kljuc, naziv: z.naziv, x0, x1, z0, z1, sta, mm: Math.round((z1 - z0) * 10) }); return; }
+            if (!NOVA || sta === "donji red" || sta === "vertikalna fioka") return;   // slobodan okvir 20 mm sa strane i iznad prozora
+            const u0 = Math.max(p.x - PROZOR_RAZMAK, e.x), u1 = Math.min(p.x + p.sirina + PROZOR_RAZMAK, e.x + e.sirina), v0 = Math.max(p0, a), v1 = Math.min(p1 + PROZOR_RAZMAK, b);
+            if (u1 - u0 > 0.05 && v1 - v0 > 0.05) out.push({ zid: z.kljuc, naziv: z.naziv, x0: u0, x1: u1, z0: v0, z1: v1, sta, okvir: true, mm: Math.round(Math.min(u1 - u0, v1 - v0) * 10) }); };
         for (const e of z.donjiRed) {
             if (e.vertFioka) dod(e, e.zOd, e.zOd + e.visina, "vertikalna fioka");
             else if (e.prazno && !e.maska && !e.sporet && !e.stub) dod(e, 0, e.frizVisina || 186, "frižider");
@@ -1042,7 +1053,7 @@ export function preklapanjaProzora(plan) {
         for (const e of z.gornjiRed) if (!e.deko) dod(e, e.zOd ?? gornjiDno(), (e.zOd ?? gornjiDno()) + e.visina, e.boks ? "boks" : "viseći");
     }
     const spoj = out.sort((a, b) => a.zid.localeCompare(b.zid) || a.sta.localeCompare(b.sta) || a.x0 - b.x0).reduce((a, q) => { const v = a[a.length - 1];   // susedni korpusi iste visine: jedno polje
-        if (v && v.zid === q.zid && v.sta === q.sta && v.mm === q.mm && Math.abs(v.z0 - q.z0) < 0.1 && q.x0 - v.x1 < 2.5) v.x1 = q.x1; else a.push(q); return a; }, []);
+        if (v && v.zid === q.zid && v.sta === q.sta && !v.okvir === !q.okvir && v.mm === q.mm && Math.abs(v.z0 - q.z0) < 0.1 && q.x0 - v.x1 < 2.5) v.x1 = q.x1; else a.push(q); return a; }, []);
     return spoj.map(q => ({ ...q, x0: r(q.x0), x1: r(q.x1), z0: r(q.z0), z1: r(q.z1) }));
 }
 // Raspored bokseva po zidu (izbor korisnika): o.boksRed = { A: [[60, 60], [80]] } – nizovi širina, po jedan za svaki neprekinuti deo reda
@@ -1066,6 +1077,9 @@ function dodajBokseve(z, o = {}) {
     let od = z.krajBezBoksevaP ? r(0.3 + zubPre(z) + STANDARD.gornjiDubina + 1.8) : pocetakBokseva(z);
     if (z.boksUgaoP) od = Math.max(od, r(ravanU + zubPre(z)));
     let kraj = krajBokseva(z); if (z.boksUgaoK) kraj = Math.min(kraj, r(z.duzina - ravanU - zubPosle(z)));   // sledeći zid bez bokseva: boksevi staju na frontu njegovih visećih (do vrha)
+    // iznad ovih mesta nema boksa: visok prozor sa okvirom i korpus iznad prozora koji ide do vrha
+    const zab = [...okviriProzora(z, o).filter(q => q.z1 > zB - MASKA_BOKSA + 0.05).map(q => [q.a, q.b]), ...(NOVA ? z.gornjiRed.filter(g => !g.boks && (g.iznadProzora || g.prozorDno || g.prozorMaska) && (g.zOd ?? gornjiDno()) + g.visina > zB - MASKA_BOKSA + 0.05).map(g => [g.x, r(g.x + g.sirina)]) : [])];
+    const slobodno = (x1, x2) => !zab.some(([a, b]) => a < x2 - 0.05 && b > x1 + 0.05), iseci = () => { for (const [a, b] of zab) for (let i = lista.length - 1; i >= 0; i--) { const q = lista[i]; if (a >= q.x + q.w - 0.05 || b <= q.x + 0.05) continue; const lv = r(a - q.x), ds = r(q.x + q.w - b); lista.splice(i, 1, ...[lv >= 15 ? { ...q, w: lv } : null, ds >= 15 ? { ...q, x: b, w: ds } : null].filter(Boolean)); } };
     const lista = [];
     // preuzak boks (< 400 mm): ceo neprekinuti niz bokseva se deli na jednake (isti broj bokseva, npr. 224 + 478 → 2 × 351); bez suseda ostaje uzak (ispod 150 mm se ne pravi)
     for (const g of [...z.gornjiRed, ...(z.praznaGornja || []).map(q => q.g)].filter(g => (!g.deko || g.prednjaMaska) && !g.boks && !g.podKosinom && !g.iznadFrizidera && (g.zOd ?? gornjiDno()) + g.visina <= gornjiDno() + STANDARD.gornjiVisina + 0.5).sort((a, b) => a.x - b.x)) {   // korpus iznad visokog prozora već ide do vrha – bez boksa
@@ -1083,6 +1097,7 @@ function dodajBokseve(z, o = {}) {
         const delovi = [levo >= 15 ? { ...b, w: levo } : null, desno >= 15 ? { ...b, x: r(a2), w: desno } : null].filter(Boolean);
         lista.splice(i, 1, ...delovi);
     }
+    iseci();
     for (const n of nizoviBokseva(lista)) {
         if (!n.some(b => b.w < GORNJI_MIN - 0.05)) continue;
         const uk = r(n.reduce((a, b) => a + b.w, 0)); let k = n.length; while (k > 1 && uk / k < GORNJI_MIN - 0.05) k--;
@@ -1094,9 +1109,9 @@ function dodajBokseve(z, o = {}) {
     if ((o.boksPodela || "jednako") === "jednako") {                    // niz uz ugao ide do maske (bez praznog mesta i bez komadića) i deli se na jednake
         const zbir = n => n.reduce((a, b) => a + b.w, 0), jednako = n => { const uk = r(zbir(n)); let k = n.length; while (uk / k > BOKS_MAX + 0.05) k++; const w = r(uk / k), x0 = n[0].x, g = n[0].g; lista.splice(lista.indexOf(n[0]), n.length, ...Array.from({ length: k }, (_, j) => ({ x: r(x0 + j * w), w: j === k - 1 ? r(uk - w * (k - 1)) : w, g: (n.find(b => x0 + j * w >= b.x - 0.05 && x0 + j * w < b.x + b.w - 0.05) || n[0]).g, jed: true }))); };
         if (z.boksUgaoK || (z.krajGornji || 0) > 0 || z.boksDoZidaK) { let s = nizoviBokseva(lista); while (s.length > 1 && zbir(s[s.length - 1]) < GORNJI_MIN) { const m = s.pop(); lista.splice(lista.indexOf(m[0]), m.length); }
-            const n = s[s.length - 1], p = n && n[n.length - 1]; if (p && kraj < Infinity && kraj - (p.x + p.w) < 100) { p.w = r(kraj - p.x); jednako(n); } }
+            const n = s[s.length - 1], p = n && n[n.length - 1]; if (p && kraj < Infinity && kraj - (p.x + p.w) < 100 && slobodno(p.x + p.w, kraj)) { p.w = r(kraj - p.x); jednako(n); } }
         if (z.boksUgaoP || (z.pocetakGornji || 0) > 0 || z.boksDoZida) { let s = nizoviBokseva(lista); while (s.length > 1 && zbir(s[0]) < GORNJI_MIN) { const m = s.shift(); lista.splice(lista.indexOf(m[0]), m.length); }
-            const n = s[0], p = n && n[0]; if (p && p.x - od < 100) { p.w = r(p.w + p.x - od); p.x = od; jednako(n); } }
+            const n = s[0], p = n && n[0]; if (p && p.x - od < 100 && slobodno(od, p.x)) { p.w = r(p.w + p.x - od); p.x = od; jednako(n); } }
     }
     { const p = lista[lista.length - 1], f = p && kraj < Infinity ? r(kraj - p.x - p.w) : 0; if (f > 0 && ((z.ugaoBezBoksevaK && f < 5) || (z.boksDoZidaK && f < 60))) p.w = r(p.w + f); }   // do zida / fronta visećih u desnom uglu
     for (let i = 0; i < lista.length; i++) { const b = lista[i]; if (b.w > BOKS_MAX) { const p = r(b.w / 2); lista.splice(i, 1, { ...b, w: p }, { ...b, x: r(b.x + p), w: r(b.w - p), drugi: true }); } }   // produžen do zida, a širi od 1200 mm: dva boksa
@@ -1364,7 +1379,7 @@ function spojiUskeGornje(z, o) {
         i = -1;
     }
     // front ne sme da bude uži od 297 mm: tako uzak viseći je otvorena polica
-    if (NOVA) for (const g of z.gornjiRed) if (obican(g) && !g.otvoren && g.sirina < 29.95) Object.assign(g, { otvoren: true, frontCount: 0, dubina: Math.round((STANDARD.gornjiDubina + 2.1) * 10) / 10, odZida: -0.3, naziv: `Otvorena polica gornja ${g.sirina}`, vrsta: "Otvorena polica – gornja" });
+    if (NOVA) for (const g of z.gornjiRed) if ((obican(g) || g.iznadProzora && !g.boks) && !g.otvoren && g.sirina < 29.95) Object.assign(g, { otvoren: true, frontCount: 0, dubina: Math.round((STANDARD.gornjiDubina + 2.1) * 10) / 10, odZida: -0.3, naziv: `Otvorena polica gornja ${g.sirina}`, vrsta: "Otvorena polica – gornja" });
 }
 // Pravilo korisnika: obični gornji širi od 100 cm deli se na jednake korpuse (krilo gornjeg do ~50 cm; npr. 125,4 → 2 × 62,7)
 export let GORNJI_DELI_PREKO = 80;
@@ -1403,6 +1418,8 @@ function podeliSirokeGornje(z, o) {
 }
 // Prozor na zidu: gornji korpusi koji idu do prozora staju 20 mm od bočne strane prozora (skraćuju se, najmanje 150 mm, inače otpadaju),
 // a iznad prozora (ako ima mesta) idu korpusi od 20 mm iznad prozora do linije gornjih, celom širinom između korpusa pored prozora.
+// visoki sa svojim maskama je jedan blok (maska i korpus ne smeju da se računaju na suprotne strane prozora)
+const blokoviVisokih = z => !NOVA ? z.donjiRed : z.donjiRed.filter(e => e.visoki || e.tip === "PLAKAR" || e.kolona || e.frizRam).sort((p, q) => p.x - q.x).reduce((a, e) => { const v = a[a.length - 1]; if (v && e.x - v.x - v.sirina < 0.5) v.sirina = r1(e.x + e.sirina - v.x); else a.push({ x: e.x, sirina: e.sirina, visoki: true }); return a; }, []);
 function okoProzora(z, o) {
     const gDno = gornjiDno(), vrhG = gDno + STANDARD.gornjiVisina, vrhSve = STANDARD.boksevi ? vrhG + MASKA_BOKSA + STANDARD.boksVisina : vrhG;   // visok prozor: korpus iznad ide do vrha kuhinje (linija vrha bokseva)
     for (const p of (o.prozori || []).filter(p => p && p.zid === z.kljuc && p.sirina > 0)) {
@@ -1414,15 +1431,16 @@ function okoProzora(z, o) {
             if (g.x + g.sirina <= a0 + 0.05 || g.x >= b0 - 0.05) { novi.push(g); continue; }
             // ugao i korpus iznad frižidera ostaju; korpus iznad prozora ide samo do njih
             if (g.deko || g.ugao || g.iznadFrizidera) { if (!g.deko) { novi.push(g); if (g.x + g.sirina / 2 < sredina) a = Math.max(a, g.x + g.sirina); else b = Math.min(b, g.x); } continue; }
-            const levo = Math.round((a - g.x) * 10) / 10, desno = Math.round((g.x + g.sirina - b) * 10) / 10;
+            const la = NOVA ? a0 : a, db = NOVA ? b0 : b, levo = Math.round((la - g.x) * 10) / 10, desno = Math.round((g.x + g.sirina - db) * 10) / 10;
             if (g.aspirator) bezAsp = true;                                       // ploča ispod prozora: gornji aspirator ne može
             if (levo >= 15) { const n = gornjiEl(o, levo, g.x, false); n.zid = z.kljuc; n.doProzora = true; novi.push(n); }
-            if (desno >= 15) { const n = gornjiEl(o, desno, b, false); n.zid = z.kljuc; n.doProzora = true; novi.push(n); }
+            if (desno >= 15) { const n = gornjiEl(o, desno, db, false); n.zid = z.kljuc; n.doProzora = true; novi.push(n); }
         }
         for (const g of novi) if (!g.deko && (g.ugao || g.iznadFrizidera)) { const k = g.x + g.sirina; if (g.x + g.sirina / 2 < sredina) { if (k > a - DEKO + 0.05 && k <= a + 0.05) a = k + DEKO; } else if (g.x < b + DEKO - 0.05 && g.x >= b - 0.05) b = g.x - DEKO; }   // ovi se ne sužavaju: maska prozora staje uz njih, ne u njih (27.12.)
-        const uL = (z.pocetakGornji || 0) > 0 ? z.pocetakGornji : 0, uD = (z.krajGornji || 0) > 0 ? z.duzina - z.krajGornji : z.duzina;   // viseći sa susednog zida: prozor do ugla ne pomera maske u njih (27.12.)
-        if (uL && a - DEKO < uL) a = uL + DEKO; if (uD < z.duzina && b + DEKO > uD) b = uD - DEKO; for (const e of z.donjiRed) if (e.visoki || e.tip === "PLAKAR" || e.kolona || e.frizRam) { const k = e.x + e.sirina; if (e.x + e.sirina / 2 < sredina) { if (k > a - DEKO + 0.05) a = k + DEKO; } else if (e.x < b + DEKO - 0.05) b = e.x - DEKO; }
-        a = Math.round(a * 10) / 10; b = Math.round(b * 10) / 10; if (b - a < 1) continue;
+        const uL = (z.pocetakGornji || 0) > 0 && !(NOVA && z.ugaoGornjiBezP) ? z.pocetakGornji : 0, uD = (z.krajGornji || 0) > 0 && !(NOVA && z.ugaoGornjiBezK) ? z.duzina - z.krajGornji : z.duzina;   // viseći sa susednog zida: prozor do ugla ne pomera maske u njih (27.12.)
+        if (uL && a - DEKO < uL) a = uL + DEKO; if (uD < z.duzina && b + DEKO > uD) b = uD - DEKO; for (const e of blokoviVisokih(z)) if (e.visoki || e.tip === "PLAKAR" || e.kolona || e.frizRam) { const k = e.x + e.sirina; if (e.x + e.sirina / 2 < sredina) { if (k > a - DEKO + 0.05) a = k + DEKO; } else if (e.x < b + DEKO - 0.05) b = e.x - DEKO; }
+        const bezL = NOVA && a > a0 + 0.05, bezD = NOVA && b < b0 - 0.05; if (bezL) a -= DEKO; if (bezD) b += DEKO;   // u okviru nema mesta za masku prozora: red iznad prozora ide do suseda
+        a = Math.round(a * 10) / 10; b = Math.round(b * 10) / 10; if (b - a < 1) { if (NOVA) z.gornjiRed = novi.sort((x, y) => x.x - y.x); continue; }
         // korpusi do prozora (najbliži sa obe strane): deko maska 18 mm na strani prozora – prozor ostaje slobodan
         // maske prozora: ako iznad prozora ima korpusa – samo do njih (korpusi iznad prozora prelaze preko maski); inače do deko lajsne
         const od = Math.round((top + PROZOR_RAZMAK) * 10) / 10, vrh = od + DEKO + PROZOR_LAJSNA + 15 > vrhG && !z.viseciNizi ? vrhSve : vrhG, h = Math.round((vrh - od - DEKO - PROZOR_LAJSNA) * 10) / 10, iznad = h >= 15 && b - a >= 15;
@@ -1438,10 +1456,10 @@ function okoProzora(z, o) {
         // maska je 20 mm od prozora, najbliži korpus se proširi / suzi do maske (bez razmaka)
         // deko maske uvek sa obe strane prozora (gde ima mesta do zida); uz masku najbliži korpus se proširi / suzi, a preuzak (< 150 mm) se ukloni
         let mL = false, mD = false;
-        if (a - DEKO >= -0.05) { mL = true;
+        if (a - DEKO >= -0.05 && !bezL) { mL = true;
             if (L && a - DEKO - L.x >= 15) zamena(L, gornjiEl(o, Math.round((a - DEKO - L.x) * 10) / 10, L.x, false)); else if (L && L.x + L.sirina > a - DEKO + 0.05) novi.splice(novi.indexOf(L), 1);
             novi.push(maska(a - DEKO)); }
-        if (b + DEKO <= z.duzina + 0.05) { mD = true;
+        if (b + DEKO <= z.duzina + 0.05 && !bezD) { mD = true;
             if (R && R.x + R.sirina - b - DEKO >= 15) zamena(R, gornjiEl(o, Math.round((R.x + R.sirina - b - DEKO) * 10) / 10, b + DEKO, false)); else if (R && R.x < b + DEKO - 0.05) novi.splice(novi.indexOf(R), 1);
             novi.push(maska(b)); }
         // iznad prozora: donja deko maska 18 mm (20 mm iznad prozora) preko bočnih maski, na njoj korpusi; od vrha korpusa do deko lajsne 9 mm
@@ -1625,7 +1643,7 @@ export function planIzRasporeda(raspored, o) {
 }
 // Sačuvaj raspored (samo donji red) da bi se širine mogle menjati pojedinačno
 export function rasporedIzPlana(plan) {
-    return { zidovi: plan.zidovi.map(z => ({ kljuc: z.kljuc, naziv: z.naziv, duzina: z.duzina, ...(z.uzL != null ? { ...(z.zubL || z.zubD ? { zubL: z.zubL, zubD: z.zubD } : {}), uzL: z.uzL, uzD: z.uzD } : {}), pocetak: z.pocetak, frizDoZida: !!z.frizDoZida, pocetakGornji: z.pocetakGornji, krajUgla: z.krajUgla || 0, krajGornji: z.krajGornji ?? null,
+    return { zidovi: plan.zidovi.map(z => ({ kljuc: z.kljuc, naziv: z.naziv, duzina: z.duzina, ...(z.uzL != null ? { ...(z.zubL || z.zubD ? { zubL: z.zubL, zubD: z.zubD } : {}), uzL: z.uzL, uzD: z.uzD } : {}), pocetak: z.pocetak, frizDoZida: !!z.frizDoZida, ...(NOVA && z.ugaoGornjiBezP ? { ugaoGornjiBezP: true } : {}), ...(NOVA && z.ugaoGornjiBezK ? { ugaoGornjiBezK: true } : {}), ...(z.ugaoMaskaKratka ? { ugaoMaskaKratka: true } : {}), pocetakGornji: z.pocetakGornji, krajUgla: z.krajUgla || 0, krajGornji: z.krajGornji ?? null,
         donjiRed: z.donjiRed.map(e => { const { x, zid, ...ostalo } = e; return ostalo; }) })) };
 }
 // Promena širine jednog donjeg elementa (naziv prati širinu)

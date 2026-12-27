@@ -295,7 +295,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         const bk = z.gornjiRed.filter(e => e.boks).sort((a, b) => a.x - b.x), segB = [];
         for (const e of bk) { const p = segB[segB.length - 1]; if (p && e.x - p[1] < 0.5) p[1] = e.x + e.sirina; else segB.push([e.x, e.x + e.sirina]); }
         { const rU = 0.3 + STANDARD.boksDubina + RAZMAK_BOKSA + 1.8;           // ugao sa boksevima na oba zida (izbor korisnika 21.12.): maska ispod bokseva pokriva rupu u uglu
-            if (z.boksUgaoK && segB.length && Math.abs(segB[segB.length - 1][1] - (z.duzina - rU - zubN)) < 0.5) segB[segB.length - 1][1] = z.duzina - BOKS_OD_ZIDA - (z.zubD || 0);   // do 50 mm od susednog zida
+            if (z.boksUgaoK && segB.length && Math.abs(segB[segB.length - 1][1] - (z.duzina - rU - zubN)) < 0.5) segB[segB.length - 1][1] = z.ugaoMaskaKratka ? z.duzina - LES - zubN - STANDARD.gornjiDubina - 2 * D - PROZOR_LAJSNA : z.duzina - BOKS_OD_ZIDA - (z.zubD || 0);   // do 50 mm od susednog zida
             if (z.boksUgaoP && segB.length && Math.abs(segB[0][0] - rU - zubP) < 0.5) segB[0][0] = rU + zubP - RAZMAK_BOKSA; }   // do lica fronta susednog zida
         for (const [a, b] of segB) { const n = Math.max(1, Math.ceil((b - a) / DEKO_LAJSNA_KOMAD - 1e-9)), k = (b - a) / n, zB = bk[0].zOd;
             for (let i = 0; i < n; i++) { const box = [a + i * k, i === n - 1 ? b : a + (i + 1) * k, 5, LES + STANDARD.boksDubina + zubO + D, zB - MASKA_BOKSA, zB].map(v => Math.round(v * 100) / 100);
@@ -326,7 +326,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                     return { naziv: "deko maska iznad frižidera", mat: "deko", box: bm, kant: kantStrane(bm, "deko maska", ["+y"], KANTOVI.abs) }; })] });
         }
         // gornji ugao: deko maska 18 mm između gornjeg slepog (susedni zid) i prvog gornjeg ovog zida – dubina korpusa + 20, visina gornjeg + lajsna
-        for (const [xb, podB] of [(z.pocetakGornji || 0) > 0 ? [z.pocetakGornji, z.podBoksomPocetak] : null, (z.krajGornji || 0) > 0 ? [z.duzina - z.krajGornji + D, z.podBoksomKraj] : null].filter(Boolean)) {
+        for (const [xb, podB] of [(z.pocetakGornji || 0) > 0 && !z.ugaoGornjiBezP ? [z.pocetakGornji, z.podBoksomPocetak] : null, (z.krajGornji || 0) > 0 && !z.ugaoGornjiBezK ? [z.duzina - z.krajGornji + D, z.podBoksomKraj] : null].filter(Boolean)) {
             if (!z.gornjiRed.some(g => !g.deko)) break;
             if (z.gornjiRed.some(g => g.ugaoLKrak && Math.min(Math.abs(g.x - xb), Math.abs(g.x + g.sirina - xb + D)) < 1)) continue;   // L ugaoni: bez maske
             const gh = STANDARD.gornjiVisina + (z.bezBokseva && !z.viseciNizi && !podB ? MASKA_BOKSA + STANDARD.boksVisina : 0);                // do vrha korpusa – deko lajsna ide preko maske

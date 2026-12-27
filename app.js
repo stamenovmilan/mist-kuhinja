@@ -48,7 +48,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.55.1";
+const VERZIJA = "2.55.2";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -4473,7 +4473,7 @@ const dugmeVrata = posle => h("button", { class: "cip" + (PREGLED.bezVrata ? " a
 
 function upozorenjeProzora(plan) {
     const l = preklapanjaProzora(plan); if (!l.length) return null;
-    const po = new Map(); l.forEach(q => { const k = `${q.sta}${plan.zidovi.length > 1 ? ` (${q.naziv.toLowerCase()})` : ""}`; po.set(k, Math.max(po.get(k) || 0, q.mm)); });
+    const po = new Map(); l.forEach(q => { const k = `${q.sta}${q.okvir ? " u slobodnom okviru od 20 mm" : ""}${plan.zidovi.length > 1 ? ` (${q.naziv.toLowerCase()})` : ""}`; po.set(k, Math.max(po.get(k) || 0, q.mm)); });
     return h("p", { class: "opis upozorenje", style: "margin:4px 0" }, "⚠ U zoni prozora (crveno na crtežu): " + [...po].map(([k, v]) => `${k} ${v}mm`).join(", ") + ". Dozvoljeno je – proverite da li tako želite.");
 }
 // ✋ Prevlačenje korpusa na nacrtu spreda (traženo 25.12.): uhvati donji korpus i povuci levo ili desno. Mirno držanje i dalje otvara kružni meni, dva prsta su zum, a povlačenje praznog mesta pomera crtež.
