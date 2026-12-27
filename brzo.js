@@ -48,7 +48,7 @@ export function otvoriBrzo(k, B, o) {   // B: lista iz k.brzoListe; nova ulazi u
     const broj = e => { const v = Number(String(e.value).trim().replace(",", ".")); return isFinite(v) ? v : 0; };
     const procitaj = () => { if (polja.D) Object.assign(x, { duzina: broj(polja.D) / 10, sirina: broj(polja.S) / 10, kom: Math.round(broj(polja.K)), naziv: polja.N.value.trim() }); };
     function crtajUnos() {
-        const ulaz = (v, a = {}) => h("input", { type: "text", inputmode: "decimal", autocomplete: "off", value: v, onfocus: e => e.target.select(), ...a }), svoje = trakeZa(x.dz); if (!svoje.includes(traka)) traka = IVICE.map(s => x.kant[s]).find(t => svoje.includes(t)) || svoje[0] || "";
+        const ulaz = (v, a = {}) => h("input", { type: "text", inputmode: "decimal", autocomplete: "off", value: v, onfocus: e => e.target.select(), ...a, type: "number" }), svoje = trakeZa(x.dz); if (!svoje.includes(traka)) traka = IVICE.map(s => x.kant[s]).find(t => svoje.includes(t)) || svoje[0] || "";
         polja = { D: ulaz(x.duzina ? mm(x.duzina) : ""), S: ulaz(x.sirina ? mm(x.sirina) : ""), K: ulaz(x.kom, { inputmode: "numeric" }), N: h("input", { type: "text", maxlength: 60, value: x.naziv, placeholder: "npr. polica" }) };
         const red = [polja.D, polja.S, polja.K, polja.N]; red.forEach((e, i) => e.addEventListener("keydown", ev => { if (ev.key !== "Enter") return; ev.preventDefault(); if (i < 2) red[i + 1].focus(); else dodaj(); }));
         const skica = h("div"), crtajSkicu = () => skica.replaceChildren(o.skicaPloce({ duzina: broj(polja.D) || 60, sirina: broj(polja.S) || 40, kant: x.kant }, o.imaPravac(x.dz), bojaTrake)); polja.D.addEventListener("input", crtajSkicu); polja.S.addEventListener("input", crtajSkicu); crtajSkicu();
@@ -110,7 +110,7 @@ export function otvoriBrzo(k, B, o) {   // B: lista iz k.brzoListe; nova ulazi u
             b.push({ naslov: `${t.materijal} (${d.reduce((a, r) => a + r.kom, 0)} kom)`, uzTabelu: true }, { tekst: opisTable(t), vel: 18 }, { tabela: { vel: 19, zaglavlje: ["Br.", "Naziv", "Dužina", "Širina", "Kom", "Duž. gore", "Duž. dole", "Šir. levo", "Š. desno"], kolone: [[60, false], [320, false], [110, true], [110, true], [70, true], [102, true], [102, true], [102, true], [104, true]], redovi: d.map(r => [r.broj, r.naziv + (r.napomena ? ` (${r.napomena})` : ""), mm(r.duzina), mm(r.sirina), r.kom, ...IVICE.map(s => oz(r.kant[s]))]) } });
             for (let i = 0; i < t.table; i++) { const e = document.createElement("div"); e.innerHTML = crtezTable(t, i, red); b.push({ naslov: `Tabla ${i + 1} od ${t.table} · ${t.materijal}`, slika: await o.svgSlika(e.firstChild, 1600), maxH: 640 }); } }
         b.push({ tekst: "Zeleno je korisni višak, šrafirano je otpad. Obojena ivica dela je kant traka.", vel: 18, boja: "#555" });
-        o.sacuvajBlob(await (await o.pdf()).pdfDokument({ naslov: imeB(), podnaslov: k.naziv || "", logo: await o.logo(), blokovi: b }), o.ime("pdf", imeB()), () => o.wintable(lista, B.mere), "✂️ Za formatizer, sa nalepnicama");
+        o.sacuvajBlob(await (await o.pdf()).pdfDokument({ naslov: imeB(), podnaslov: k.naziv || "", logo: await o.logo(), blokovi: b }), o.ime("pdf", imeB()), () => o.wintable(lista, B.mere), "✂️ Za softver obrade, sa nalepnicama");
     }
     async function excel({ lista, table }) {
         const { xlsx } = await import("./excel.js");

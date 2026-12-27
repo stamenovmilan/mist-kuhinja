@@ -700,7 +700,8 @@ function javi(t){if(MOT){javi.z=t;return}var p=$('por2');p.textContent=t;p.style
 function nadji(id){for(var i=0;i<S.elementi.length;i++)if(S.elementi[i].id===+id)return S.elementi[i];return null}
 
 /* ---------- čitanje unosa ---------- */
-function citaj(s,d){var m=/^(\d+)(?:[.,](\d+))?(mm|cm|m)?$/i.exec(s);if(!m)return null;
+function citaj(s,d){if(/^\d[\d.,]*([+\-\u2212\u2013]\d[\d.,]*)*[+\-\u2212\u2013]?$/.test(s)&&/[+\-\u2212\u2013]/.test(s)){var zb=(s.replace(/[\u2212\u2013]/g,'-').match(/[+\-]?\d[\d.,]*/g)||[]).reduce(function(a,q){return a+Number(q.replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'))},0);if(!(zb>=0))return null;s=String(Math.round(zb*10)/10)}   // 200+18 = 218
+ var m=/^(\d+)(?:[.,](\d+))?(mm|cm|m)?$/i.exec(s);if(!m)return null;
  var n=parseFloat(m[1]+(m[2]?'.'+m[2]:'')),dec=m[2]?m[2].length:0,f={mm:1,cm:10,m:1000},u=function(v){return v>=d.min&&v<=d.max},R=function(v){return Math.round(v*10)/10};
  if(m[3])return{v:R(n*f[m[3].toLowerCase()])};
  var red=!dec?[POD.jed]:dec>=3?['m',POD.jed]:dec===2?[POD.jed==='cm'&&n>20?'cm':'m',POD.jed]:[POD.jed,'cm','m'];

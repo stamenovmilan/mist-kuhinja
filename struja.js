@@ -46,7 +46,7 @@ export function predlogKuhinje(plan, m = {}) {
 const kom0 = plan => { for (const z of plan.zidovi) { const e = (z.donjiRed || []).filter(e => e.tip === "DONJI" && pun(e) && !uredjaj(e) && !e.hasSink && !e.ugao && !e.ploca).sort((a, b) => b.sirina - a.sirina)[0]; if (e) return [z.kljuc, e]; } return null; };
 export function predlogGarderobera(plan) {
     const out = []; let tv = 0;
-    for (const z of plan.zidovi) { const l = z.korpusi.filter(k => !k.slepi && k.vrsta !== "tv"); if (l.length) out.push({ id: "led" + z.kljuc, zid: z.kljuc, x: r1(l[0].x + OD_STRANICE), z: r1(plan.H - 12), vrsta: "led", naziv: "LED u korpusima" });
+    for (const z of plan.zidovi) { const l = z.korpusi.filter(k => !k.slepi && k.vrsta !== "tv"); if (l.length) out.push({ id: "led" + z.kljuc, zid: z.kljuc, x: r1(l[0].x + OD_STRANICE), z: r1((l[0].T != null ? l[0].visK : plan.H) - 12), vrsta: "led", naziv: "LED u korpusima" });
         for (const k of z.korpusi) if (k.vrsta === "tv") { const s = k.x + k.sirina / 2, v = r1((plan.cokla || 10) + k.tvDonja + Math.min(45, k.tvOtvor / 2)), n = tv++ ? tv : ""; out.push({ id: "tvU" + n, zid: z.kljuc, x: r1(s - 6), z: v, vrsta: "dupla", naziv: "TV niša" }, { id: "tvA" + n, zid: z.kljuc, x: r1(s + 6), z: v, vrsta: "tv", naziv: "TV antena i internet" }); } }
     return out;
 }
@@ -60,7 +60,7 @@ export function stavkeStruje(plan, izbor = {}, m = {}) {
 }
 export function obrisi(plan, zid) {                                        // korpusi zida kao pravougaonici: [x0, x1, z0, z1, naziv]
     const z = plan.zidovi.find(q => q.kljuc === zid), out = []; if (!z) return out;
-    if (plan.tip === "garderober") return z.korpusi.map(k => [k.x, k.x + k.sirina, plan.cokla || 10, plan.H, k.slepi ? "Ugao" : k.vrsta === "tv" ? "TV niša" : `Korpus ${k.i + 1}`]);
+    if (plan.tip === "garderober") return z.korpusi.map(k => [k.x, k.x + k.sirina, plan.cokla || 10, k.T != null ? k.visK : plan.H, k.slepi ? "Ugao" : k.vrsta === "tv" ? "TV niša" : `Korpus ${k.i + 1}`]);
     const sl = plan.zidovi.length > 1 ? z.kljuc : "", N = STANDARD.nogice, vR = N + STANDARD.donjiVisina, dno = vR + STANDARD.radnaDebljina + STANDARD.razmak; let n = 0;
     for (const e of z.donjiRed || []) { if (e.deko || e.maska || e.stub && !pun(e)) { if (!e.deko) n++; continue; } n++; out.push([e.x, e.x + e.sirina, e.prazno ? 0 : N, e.prazno ? (e.frizRam || e.frizider ? Number(e.frizVisina) || 186 : 85) : e.tip === "PLAKAR" ? N + e.visina : vR, `${sl}D${n}`, e.hasSink ? "sudopera" : e.frizRam || e.frizider || e.vrataPoVisini ? "frižider" : e.masina ? "mašina" : e.sporet ? "šporet" : e.rerna ? "rerna" : e.mikrotalasna ? "mikro" : e.ploca ? "ploča" : ""]); }
     n = 0; for (const e of z.gornjiRed || []) { if (e.deko) continue; n++; out.push([e.x, e.x + e.sirina, e.zOd ?? dno, (e.zOd ?? dno) + e.visina, `${sl}G${n}`, e.aspirator ? "aspirator" : ""]); }

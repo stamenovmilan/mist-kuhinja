@@ -1,5 +1,6 @@
 // Link za proveru mera (28.12.): kupac bez prijave vidi izmeren prostor i uz svaku meru označi „Tačno“ ili upiše svoju.
 // U linku su samo mere zidova i onoga što je na njima: bez imena, telefona, adrese i cena. Odgovor se vraća porukom; mere u aplikaciji se same ne menjaju.
+import { izracunaj } from "./racun.js";
 export const DANA_PROVERE = 30; const DAN = 864e5, r = Math.round;
 const uB64 = b => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const izB64 = t => { let s = t.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
@@ -60,7 +61,7 @@ async function otvori(mesto) {
     const cuvaj = () => { try { localStorage.setItem(KLJ, JSON.stringify(o)); } catch (e) { } stanje(); }, dno = el("div", { class: "pr-dno" });
     const redMere = i => { const [, sta, mera, kako, v] = l[i], red = el("div", { class: "pr-mera", "data-mera": i });
         const crtaj = fokus => { const jeste = o[i] === true, svoja = typeof o[i] === "number" || o[i] === "x"; red.className = "pr-mera" + (jeste ? " da" : svoja ? " ne" : "");
-            const polje = svoja ? el("input", { type: "tel", inputmode: "numeric", "aria-label": `Vaša mera u milimetrima: ${sta}, ${mera}`, placeholder: "npr. " + v, value: typeof o[i] === "number" ? o[i] : null, oninput: ev => { const n = Number(ev.target.value.replace(/\D/g, "")); o[i] = n > 0 && n < 1e5 ? n : "x"; cuvaj(); } }) : null;
+            const polje = svoja ? el("input", { type: "tel", inputmode: "numeric", "aria-label": `Vaša mera u milimetrima: ${sta}, ${mera}`, placeholder: "npr. " + v, value: typeof o[i] === "number" ? o[i] : null, oninput: ev => { const n = Math.round(Number(izracunaj(ev.target.value.replace(/mm/gi, "").replace(/\.(?=\d{3}(\D|$))/g, "")) || 0)); o[i] = n > 0 && n < 1e5 ? n : "x"; cuvaj(); } }) : null;
             red.replaceChildren(el("div", { class: "pr-sta" }, el("span", {}, `${sta}: ${mera}`), el("b", {}, `${v} mm`), el("small", {}, kako)), el("div", { class: "pr-dugmad" }, el("button", { type: "button", "aria-pressed": String(jeste), onclick: () => { o[i] = jeste ? undefined : true; cuvaj(); crtaj(); } }, "✓ Tačno"), el("button", { type: "button", "aria-pressed": String(svoja), onclick: () => { o[i] = svoja ? undefined : "x"; cuvaj(); crtaj(!svoja); } }, "Nije tačno")), svoja ? el("label", { class: "pr-unos" }, "Vaša mera (mm)", polje) : "");
             if (fokus && polje) polje.focus(); };
         crtaj(); return red; };

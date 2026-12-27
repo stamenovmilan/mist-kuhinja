@@ -1,5 +1,6 @@
 // Merenje prostora ugrađeno u aplikaciju (2.22.0): jedno pitanje ili jedna mera po ekranu, sa crtežom, strelicama i objašnjenjem.
 // Računica i zapis su iz merenje/index.html (nevidljiv okvir „#motor“), pa stara merenja i SketchUp dodatak ostaju isti.
+import { saberi, samoTraka } from "./racun.js";
 import { visinePlocica, zumSlike, crtezMere, teloZida, crtezPlana, crtez3D, najboljiUgao, maliPlan, SLICICE } from "./merac-crtez.js";
 
 const mmT = v => { const s = String(Math.round(Math.abs(v) * 10) / 10).split("."); return (v < 0 ? "−" : "") + s[0].replace(/\B(?=(\d{3})+$)/g, ".") + (s[1] ? "," + s[1] : ""); };
@@ -125,7 +126,7 @@ export async function pokreniMerac(o) {
         const gore = naOpak(x) != null; let up = naVi(M.uput(x)); if (gore) { up = up.replace(/poda/, "plafona").replace(/ Ako ide od samog.*$/, ""); if (z === "D" && M.jedna(e)) up = up.replace("donje ivice", "gornje ivice"); } op.innerHTML = up;                                       // tekst iz računice: naše rečenice sa <b>, bez korisnikovog unosa
         // mesto gde je stvar spuštena na zid odmah stoji u polju kao okvirna mera; „Dalje“ je potvrđuje (korisnik 25.12.)
         const mesna = e && !e.par && !ima && !x.d.opc && !x.d.blago && /^(L|R|X|D|G|Y|H1|H2)$/.test(z), okvirna = mesna ? Math.max(0, Math.round(pv(x, M.val(x)) / 10) * 10) : null;
-        const polje = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", "aria-label": imeMere(x) + ", mm", placeholder: okv ? "≈ " + mmT(pv(x, M.val(x))) : "mera", value: ima ? mmT(pv(x, M.val(x))) : mesna ? mmT(okvirna) : "" });
+        const polje = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", "aria-label": imeMere(x) + ", mm", placeholder: okv ? "≈ " + mmT(pv(x, M.val(x))) : "mera", value: ima ? mmT(pv(x, M.val(x))) : mesna ? mmT(okvirna) : "" }); samoTraka(polje);
         let menjano = false; polje.addEventListener("input", () => { menjano = true; stani(); ok.textContent = "✓ Dalje"; });
         polje.addEventListener("focus", () => { if (ekranMere.samo) return; stani(); ok.textContent = "✓ Dalje"; polje.select(); }); polje.className = "merac-aktivno"; polje.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); potvrdi(); } });
         const posle = () => e ? daljeEl(e) : dalje();
@@ -166,7 +167,7 @@ export async function pokreniMerac(o) {
     const skiniPl = w => { izmeni(() => { M.S().zidovi[w].pl.on = false; }); oznaci("pl" + w); poruka(`Pločice na zidu ${w} su obrisane.`); };
     let plN = null;                                                       // ono što je u prozoru, u zapis ide tek na „U redu“
     const PL_POLJA = { P1L: ["Donja ivica od poda", 1, 4000], P1R: ["Donja ivica od poda, desno", 1, 4000], P2L: ["Gornja ivica od poda", 50, 5000], P2R: ["Gornja ivica od poda, desno", 50, 5000], X1: ["Početak od levog ugla", 0, 12000], X2: ["Kraj od levog ugla", 10, 12000], deb: ["Debljina sa lepkom", 3, 80] };
-    const brT = v => String(Math.round(v * 10) / 10).replace(".", ","), izT = t => { const s = String(t).replace(/\s|mm/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."); return /^\d+(\.\d+)?$/.test(s) ? +s : null; };
+    const brT = v => String(Math.round(v * 10) / 10).replace(".", ","), izT = t => { const s = String(saberi(t)).replace(/\s|mm/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."); return /^\d+(\.\d+)?$/.test(s) ? +s : null; };
     const plSaZida = w => { const p = M.S().zidovi[w].pl, v = {}; const jed = !M.POD().dvaP, uzmi = k => brT(M.val({ k: p[k], d: { p: k === "deb" ? "max" : "mid" } }));
         for (const k of Object.keys(PL_POLJA)) if (p[k] && p[k].m.length) v[k] = uzmi(k); if (p.on) { for (const k of ["P1L", "P2L", "deb"]) if (!v[k]) v[k] = uzmi(k); if (!p.celom) for (const k of ["X1", "X2"]) if (!v[k]) v[k] = uzmi(k); if (!jed) for (const [k, q] of [["P1R", "P1L"], ["P2R", "P2L"]]) if (!v[k]) v[k] = v[q]; }   // i mera koja nije posebno upisana, a po njoj se pločice crtaju, vidi se u polju
         return { vrsta: p.odPoda && p.doPlafona ? "do plafona" : p.odPoda ? "od poda" : "pojas", stanje: p.stanje, celom: p.celom, gore: false, desno: false, v }; };
@@ -198,7 +199,7 @@ export async function pokreniMerac(o) {
             for (const s of ["L", "R"]) { const p = `zid.${a}.boc.${s}`, x = n.boc[s] && M.km(p); if (x && !M.gotova(x)) mera(p, b.deb); }
             tok().plZ = a; oznaci("pl" + a); poruka(`✓ Pločice su na zidu ${a}`); nazad();
         };
-        const redPolja = k => { const p = polja[k] = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", "data-pl": k, "aria-label": plIme(n, k) + ", mm", placeholder: "mera", value: n.v[k] || "" });
+        const redPolja = k => { const p = polja[k] = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", "data-pl": k, "aria-label": plIme(n, k) + ", mm", placeholder: "mera", value: n.v[k] || "" }); samoTraka(p);
             p.addEventListener("input", () => { n.v[k] = p.value; menjano = true; osveziVis(); }); p.addEventListener("focus", () => { aktivno = k; p.select(); });
             p.addEventListener("keydown", ev => { if (ev.key !== "Enter") return; ev.preventDefault(); const i = red.indexOf(k); if (i === red.length - 1 || !menjano && red.every(q => polja[q].value)) uRedu(); else { polja[red[i + 1]].focus(); } });
             return h("label", { class: "merac-plmera" }, h("span", {}, plIme(n, k)), p, h("small", {}, "mm")); };

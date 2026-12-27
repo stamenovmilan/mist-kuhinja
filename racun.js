@@ -13,6 +13,10 @@ export function poljeRacun(e) {
     Object.defineProperty(e, "value", { configurable: true, get: () => izracunaj(tekstPolja(e)) ?? "", set: x => SVOJ.set.call(e, x) });
     return e;
 }
+// polje koje broj čita samo (Merenje): dobija samo traku sa + i − na telefonu; saberi pretvara „200+18“ u „218“
+export const saberi = t => { const s = String(t).replace(/\s/g, "").replace(/[–−]/g, "-"); if (!/\d[+-]/.test(s) || !/^[\d.,+-]+$/.test(s)) return t; const r = izracunaj(s.replace(/\.(?=\d{3}(\D|$))/g, "")); return r == null || Number(r) < 0 ? t : r.replace(".", ","); };
+export const samoTraka = e => { e.dataset.racun = ""; return e; };
+const imaTraku = e => jeRacun(e) || !!(e && e.dataset && e.dataset.racun != null);
 const ispisi = e => { const t = tekstPolja(e), r = izracunaj(t); if (r != null && r !== t) SVOJ.set.call(e, r); else if (r == null) SVOJ.set.call(e, ""); };
 addEventListener("change", ev => { if (jeRacun(ev.target)) ispisi(ev.target); }, true);
 const korak = (e, n) => { const v = Number(e.value) || 0, k = Number(e.step) || 1, g = (a, d) => e.hasAttribute(a) && e.getAttribute(a) !== "" ? Number(e.getAttribute(a)) : d; SVOJ.set.call(e, String(Math.round(Math.min(g("max", 1e9), Math.max(g("min", -1e9), v + n * k)) * 1000) / 1000)); e.dispatchEvent(new Event("input", { bubbles: true })); e._strelica = true; };
@@ -25,7 +29,7 @@ addEventListener("change", ev => { if (jeRacun(ev.target)) ev.target._javljeno =
 // telefon: tastatura sa ciframa često nema + i −, pa iznad nje stoji traka sa ta dva dugmeta i rezultatom
 let traka = null, polje = null;
 const mesto = () => { const v = window.visualViewport; if (traka && v) traka.style.bottom = Math.max(0, innerHeight - v.height - v.offsetTop) + "px"; };
-const rezultat = () => { if (!traka || !polje) return; const t = tekstPolja(polje), r = izracunaj(t); traka.lastChild.textContent = /\d\s*[+\-−–]\s*\d/.test(t) && r != null ? `= ${r}` : "npr. 200+18"; };
+const rezultat = () => { if (!traka || !polje) return; const t = tekstPolja(polje), r = jeRacun(polje) ? izracunaj(t) : saberi(t); traka.lastChild.textContent = /\d\s*[+\-−–]\s*\d/.test(t) && r != null ? `= ${r}` : "npr. 200+18"; };
 function napraviTraku() {
     traka = document.createElement("div"); traka.className = "racun-traka"; traka.hidden = true;
     for (const [z, n] of [["+", "plus"], ["−", "minus"]]) { const b = document.createElement("button"); b.type = "button"; b.textContent = z; b.setAttribute("aria-label", n); b.tabIndex = -1;
@@ -33,6 +37,6 @@ function napraviTraku() {
     traka.append(document.createElement("span")); for (const d of ["pointerdown", "pointerup", "mousedown", "click", "touchstart", "touchend"]) traka.addEventListener(d, ev => { ev.stopPropagation(); if (d === "mousedown") ev.preventDefault(); });
     document.body.append(traka); if (window.visualViewport) for (const d of ["resize", "scroll"]) visualViewport.addEventListener(d, mesto);
 }
-addEventListener("focusin", ev => { if (!jeRacun(ev.target) || !matchMedia("(pointer: coarse)").matches) return; if (!traka) napraviTraku(); polje = ev.target; traka.hidden = false; document.body.classList.add("ima-racun"); mesto(); rezultat(); });
+addEventListener("focusin", ev => { if (!imaTraku(ev.target) || !matchMedia("(pointer: coarse)").matches) return; if (!traka) napraviTraku(); polje = ev.target; traka.hidden = false; document.body.classList.add("ima-racun"); mesto(); rezultat(); });
 addEventListener("focusout", ev => { if (traka && ev.target === polje) { polje = null; traka.hidden = true; setTimeout(() => { if (!polje) document.body.classList.remove("ima-racun"); }, 250); } });
 addEventListener("input", ev => { if (ev.target === polje) rezultat(); });

@@ -1552,3 +1552,9 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .zelja { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; } .zelja input { width: 22px; height: 22px; margin: 0; flex: none; }
 .zelje-spisak { margin: 6px 0 10px; } .zelje-spisak p { margin: 3px 0; overflow-wrap: anywhere; } .zelje-spisak .zelje-kom { white-space: pre-wrap; }
 @media (max-width: 600px) { .zelje-grupe { columns: 2; column-gap: 8px; } .zelje fieldset { padding: 4px 6px 6px; } .zelja { gap: 7px; font-size: .88rem; line-height: 1.2; } }
+/* korpus garderobera kao red koji se otvara; padajući meniji; čuvanje krojne liste */
+.red-korpusa { border: 1px solid var(--ivica); border-radius: 12px; margin: 6px 0; padding: 0 10px; } .red-korpusa[open] { padding-bottom: 10px; }
+.red-korpusa > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-height: 48px; cursor: pointer; } .red-korpusa > summary::before { content: "▸"; } .red-korpusa[open] > summary::before { content: "▾"; }
+.meni-korpusa { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; } .meni-korpusa .polje { margin: 0; min-width: 0; } .meni-korpusa select { width: 100%; min-height: 44px; }
+.tri-mere input:disabled { opacity: .55; }
+.izvoz-meni { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 10px 12px; margin: 6px 0; border: 1px solid var(--ivica); border-radius: 12px; } .izvoz-meni > div { display: flex; gap: 8px; } .izvoz-meni select { flex: 1; min-width: 0; min-height: 46px; } .izvoz-meni .glavno { flex: none; margin: 0; }
