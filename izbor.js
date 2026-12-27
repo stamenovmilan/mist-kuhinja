@@ -28,8 +28,17 @@ export function napraviIzbor(h) {
         if (op.length === 1) return h("div", { class: "iz-red" }, naslov ? h("span", { class: "iz-pitanje" }, naslov) : null, h("button", { type: "button", class: "cip" + (isto(op[0][0], sada) ? " aktivan" : ""), ...(x.atr || (x.k != null ? { "data-k": x.k, "data-v": String(op[0][0]) } : {})), onclick: () => upisi(op[0][0]) }, op[0][1]));
         return meni(naslov, op, sada, upisi, x);
     };
-    // više izabranih iz jedne grupe: red se otvori, a u njemu su kvačice
-    const vise = (naslov, sazetak, ...stavke) => h("details", { class: "iz-vise" }, h("summary", { class: "iz-red" }, h("span", { class: "iz-pitanje" }, naslov), h("span", { class: "iz-desno iz-kao-meni" }, sazetak)), h("div", { class: "iz-stavke" }, ...stavke));
+    // više izabranih iz jedne grupe: spisak sa kvačicama se spusti preko ostalih redova (oni ostaju na mestu), „OK“ ga zatvara
+    const vise = (naslov, sazetak, ...stavke) => {
+        const zatvori = () => { d.open = false; }, ok = h("button", { type: "button", class: "glavno iz-ok", onclick: zatvori }, "OK"), kutija = h("div", { class: "iz-stavke" }, h("div", { class: "iz-kvacice" }, ...stavke), ok), van = e => { if (!d.isConnected) document.removeEventListener("pointerdown", van, true); else if (!d.contains(e.target)) zatvori(); };
+        const d = h("details", { class: "iz-vise", onkeydown: e => { if (e.key === "Escape" && d.open) { e.preventDefault(); e.stopPropagation(); zatvori(); d.firstElementChild.focus(); } }, ontoggle: () => {
+            document.removeEventListener("pointerdown", van, true); if (!d.open) return; document.addEventListener("pointerdown", van, true);
+            let o = d.parentElement; while (o && !/auto|scroll/.test(getComputedStyle(o).overflowY)) o = o.parentElement;   // okvir koji se skroluje: spisak staje u njega, nadole ili nagore
+            const p = o ? o.getBoundingClientRect() : { top: 0, bottom: innerHeight }, g = d.getBoundingClientRect(), dole = Math.min(p.bottom, innerHeight) - g.bottom - 10, gore = g.top - Math.max(p.top, 0) - 10, visina = kutija.scrollHeight + 4, naGore = dole < visina && gore > dole;
+            d.classList.toggle("nagore", naGore); kutija.style.maxHeight = Math.max(170, naGore ? gore : dole) + "px";
+        } }, h("summary", { class: "iz-red" }, h("span", { class: "iz-pitanje" }, naslov), h("span", { class: "iz-desno iz-kao-meni" }, sazetak)), kutija);
+        return d;
+    };
     // broj komada: 0…n, po potrebi prva stavka „automatski“
     const komada = (naslov, sada, od, naj, upisi, x = {}) => { const g = Math.max(naj, Number(sada) || 0), l = Array.from({ length: g - od + 1 }, (_, i) => [od + i, String(od + i)]);
         return meni(naslov, x.auto ? [["", x.auto], ...l] : l, sada, upisi, x); };

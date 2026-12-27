@@ -1701,3 +1701,35 @@ main { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
 .struja-red[data-stanje] small { white-space: normal; overflow: visible; }
 @media (min-width: 1000px) and (min-height: 520px) { .ekran-telo[data-korak="spoljni"] .karta-kuhinje .crtez-omot > svg { width: 100%; max-height: calc(100cqh - 170px); } }
 .struja-red[data-stanje] > span:nth-child(2) { flex: 1 1 0; min-width: 0; }
+
+/* ----- 20 dezena klizi celom širinom gornje trake; meni je na sredini, verzija i oblačić skroz desno (29.12.) ----- */
+.traka .hrast-traka, body:has(nav.koraci) .hrast-traka, body:has(#nazad:not([hidden])) .hrast-traka { left: 0; right: 0; top: 0; bottom: 0; height: auto; border-radius: 0; background: #17202E; }
+.traka .hrast-traka i { height: 100%; width: calc(100% + 4400px); background: url(ikone/dezeni-traka.jpg) 0 0 / 4400px 100px repeat-x; animation: dezeni-klize 200s linear infinite; }
+@keyframes dezeni-klize { to { transform: translateX(-4400px); } }
+@media (prefers-reduced-motion: reduce) { .traka .hrast-traka i { animation: none; } }
+.traka .brend { flex: 0 1 auto; padding: 3px 12px; border-radius: 12px; background: #0B1D4A; color: #fff; }
+.traka .mreza { order: 5; } .traka #verzija { order: 6; background: #0B1D4A; color: #fff; padding: 4px 8px; } .traka #nazad, #gore-dugmad { order: 3; } .traka .cena-gore { order: 2; }
+.traka .cena-gore, .traka #nazad, .traka:not(:has(.cena-gore:not([hidden]))):not(:has(#nazad:not([hidden]))) #gore-dugmad { margin-left: auto; }
+.traka .cena-gore:not([hidden]) ~ #nazad { margin-left: 0; }
+.traka #gore-koraci nav.koraci { background: #0B1D4A; border-radius: 10px; }
+@media (min-width: 701px) {
+    .traka:has(.donja-traka) .mreza { margin-left: auto; } .traka:has(.donja-traka) .mreza[hidden] + #verzija { margin-left: auto; }
+    .traka #gore-dugmad:has(.donja-traka) { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; }
+}
+@media (max-width: 700px) { .traka #gore-dugmad:has(.donja-traka) { order: 8; margin: 0; } .traka:has(.donja-traka) .mreza { margin-left: auto; } .traka:has(.donja-traka) .mreza[hidden] + #verzija { margin-left: auto; } .traka .brend { padding: 2px 8px; } }
+.traka:not(:has(.donja-traka)) .mreza { margin-left: 0 !important; }
+.traka:not(:has(.cena-gore:not([hidden]))) #gore-dugmad:has(.donji-red) { margin-left: auto; }
+@media (max-width: 700px) { .traka:has(.donji-red) .brend { flex: 1 1 60px; } .traka:has(.donji-red) .mreza:not(.nema):not(.ceka) { display: none; } }
+.zbirna-stampa:not([open]) > :not(summary) { display: none; } .zbirna-stampa > summary { padding: 4px 12px; border: 1px solid var(--ivica); border-radius: 12px; }
+
+/* ----- više izbora: spisak se spusti preko ostalih redova, ništa se ne pomera (27.12.) ----- */
+.iz-vise { position: relative; } .iz-vise[open] { z-index: 20; }
+.iz-vise > .iz-stavke { position: absolute; z-index: 20; top: calc(100% - 4px); right: 0; width: max(58%, min(330px, 100%)); box-sizing: border-box; display: flex; flex-direction: column; padding: 6px 12px 10px; border: 2px solid var(--hrast); border-radius: 14px; background: var(--karta); box-shadow: 0 12px 34px rgba(0,0,0,.45); }
+.iz-vise.nagore > .iz-stavke { top: auto; bottom: calc(100% - 4px); }
+.iz-kvacice { flex: 1 1 auto; min-height: 0; overflow-y: auto; } .iz-ok { flex: 0 0 auto; width: 100%; margin-top: 8px; }
+.iz-kao-meni { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 28px; }
+.zelje-grupe:has(> .iz-vise) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 20px; columns: auto; } .zelje-grupe > .iz-red { margin: 0; padding: 4px 0; border-bottom: 1px solid var(--ivica); min-height: 55px; }
+.zelje-grupe .iz-red > .iz-desno { flex: 0 0 58%; width: 58%; min-width: 0; } .zelje-grupe .iz-desno select { width: 100%; }
+@media (min-width: 1000px) { .zelje-grupe:has(> .iz-vise) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1000px) { .zelje:has(.iz-vise) { min-height: min(700px, 74vh); } }
+.iz-kvacice .iz-red { min-height: 50px; border-bottom: 1px solid var(--ivica); margin: 0 0 4px; } .iz-kvacice .iz-mm { display: flex; align-items: center; gap: 8px; } .iz-mm input { flex: 1; min-width: 0; width: 100%; min-height: 42px; box-sizing: border-box; padding: 4px 10px; border: 1px solid var(--ivica); border-radius: 12px; background: var(--polje); color: var(--tx); font: inherit; }
