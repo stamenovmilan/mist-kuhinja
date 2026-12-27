@@ -188,6 +188,7 @@ export const BEZ_CENE = new Set(["Montaž kit", "Preklopni mehanizam cipelara, 1
 export const ledIzbor = o => { const l = o.ledO || {}; return { ...l, boja: l.boja || "", upravljanje: l.upravljanje || (o.ledDaljinski ? "daljinski" : "prekidac"), kol: Math.max(1, Math.round(Number(l.kol) || 1)) }; };
 // okov: Map artikal → { kol, jed, naziv? }. Dodaje kabal, napajanje i upravljanje uz LED traku; vraća { kupac, izrada } (tekst) ili null kad LED-a nema
 export function primeniLed(okov, o = {}) {
+    if (o.rucicaOpis) for (const [k, x] of okov) if (k === ARTIKLI.rucice[0]) x.dodatak = ` · ${o.rucicaOpis}`;   // izabran model ručice ide u naziv (nabavka i obračun)
     const t = okov.get(LED_T), l = ledIzbor(o); if (!t || !(t.kol > 0)) return null;
     const rgb = l.boja === "rgb", art = rgb ? LED_RGB : LED_T, izm = (o.okovIzmene || {})[art], m = izm != null ? Number(izm) || 0 : t.kol; if (!(m > 0)) return null;
     const boja = l.boja === "druga" ? String(l.bojaTekst || "").trim() : l.boja ? (rgb ? "RGB" : LED_BOJE.find(q => q[0] === l.boja)[1]) : "", stavi = (artikal, kol, jed = "kom", dodatak = "") => { if (kol > 0) okov.set(artikal, { artikal, naziv: artikal, kol, jed, dodatak }); };

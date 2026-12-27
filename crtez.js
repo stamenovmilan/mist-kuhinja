@@ -4,7 +4,7 @@
 //  • crtajPerspektiva(…, "skica")  – perspektiva kao tehnički crtež: svetla pozadina, crvene kote, bez uređaja
 //  • crtajPerspektiva(…, "render") – 3D render: senčenje, uređaji (sudopera, ploča, rerna, aspirator, frižider), pločice, bela pozadina
 import { imaPod, jeNizak, napraviNiske } from "./nizizid.js";
-import { SLEPI_IZLAZ, ugloviPlana, radnaDoZida, STANDARD, MONTAZA_GORE, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, maskaDubina, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba, vrstaPlocica, plociceIzaZida, plociceFrizZida, zoneZida, kosineZida, visinaPolica } from "./plan.js";
+import { slepiDeo, ugloviPlana, radnaDoZida, STANDARD, MONTAZA_GORE, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, maskaDubina, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba, vrstaPlocica, plociceIzaZida, plociceFrizZida, zoneZida, kosineZida, visinaPolica } from "./plan.js";
 const imaOblogu = (plan, opts) => !!(opts && opts.obloga && plan.opcije && plan.opcije.obloga);   // nema pločica: obloga zida od iverice
 import { mestaSarki, brojSarki } from "./pregled3d.js";
 import { visineFrontovaFioka, vrataFrizidera } from "./obracun.js";
@@ -236,7 +236,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             }
             const vH = e.tip === "PLAKAR" ? e.visina + STANDARD.nogice : RADNA_VIS;
             // slepi korpus: slepi front (fiksan) je 50 mm širi od slepog dela, a vrata za toliko uža (otvaranje)
-            const slepo = e.ugaoL ? e.ugaoL.krak * S : e.slepoCm ? (e.slepoCm + (e.tip === "DONJI" ? SLEPI_IZLAZ : 0)) * S : 0, ugaoDesno = !!slepo && (e.slepoDesno ?? e.zid === "A");   // jedna vrata: šarke levo; pored slepog ugla do zida – kao u 3D
+            const slepo = e.ugaoL ? e.ugaoL.krak * S : e.slepoCm ? (e.tip === "DONJI" ? slepiDeo(e) : e.slepoCm) * S : 0, ugaoDesno = !!slepo && (e.slepoDesno ?? e.zid === "A");   // jedna vrata: šarke levo; pored slepog ugla do zida – kao u 3D
             const ruckaL = ruckaLevo(e, ugaoDesno);
             if (slepo) s.el("rect", { x: ugaoDesno ? x + w - slepo : x, y: y(vH), width: slepo, height: (vH - STANDARD.nogice) * S, fill: bezV ? B.unutra : e.tip === "DONJI" ? fE(e, front, fD) : B.korpus, stroke: B.linija, "stroke-width": 1.4 });
             const fx = ugaoDesno ? x : x + slepo, fw = w - slepo, fy = y(vH), fh = (vH - STANDARD.nogice) * S;

@@ -338,7 +338,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
             if (RAZMAK_UGLA < 0.05 || !z.donjiRed.some(e => !e.prazno)) break;   // bez maske u uglu
             if (z.donjiRed.some(e => e.ugaoLKrak && Math.min(Math.abs(e.x - xb), Math.abs(e.x + e.sirina - xb + RAZMAK_UGLA)) < 1)) continue;   // L ugaoni: bez spoja
             const yF = LES + DZ + T, xa = xb - RAZMAK_UGLA, gl = z.donjiRed.some(e => e.hvat), zz = [NOG, NOG + STANDARD.donjiVisina - (gl ? HVAT.zazor : 0)], zzP = [NOG, NOG + STANDARD.donjiVisina - (gl ? mereGole(z.donjiRed.find(e => e.hvat)).L : 0)];
-            elementi.push({ naziv: `Spoj ugla – razmak ${RAZMAK_UGLA * 10} mm (${z.naziv})`, zid: z.kljuc, x: 0, sirina: RAZMAK_UGLA, delovi: ugaoPloca() ? [{ naziv: "maska ugla (uspravna, dezen fronta)", mat: "front", box: [xa, xb, yF + D - UGAO_PLOCA_SIR, yF + D, ...zz].map(v => Math.round(v * 100) / 100), kant: svi4(KANTOVI.abs) }] : [
+            elementi.push({ naziv: `Spoj ugla – razmak ${RAZMAK_UGLA * 10} mm (${z.naziv})`, zid: z.kljuc, x: 0, sirina: RAZMAK_UGLA, delovi: ugaoPloca() ? Array.from({ length: ugaoPloca() }, (_, i) => ({ naziv: "maska ugla (uspravna, dezen fronta)", mat: "front", box: [xa + i * D, i === ugaoPloca() - 1 ? xb : xa + (i + 1) * D, yF + D - UGAO_PLOCA_SIR, yF + D, ...zz].map(v => Math.round(v * 100) / 100), kant: svi4(KANTOVI.abs) })) : [
                 { naziv: "rasponka ugla – prednja (dezen fronta)", mat: "front", box: [xa, xb, yF, yF + D, ...zz].map(v => Math.round(v * 100) / 100), kant: svi4(KANTOVI.abs) },
                 { naziv: "rasponka ugla – zadnja (boja korpusa)", mat: "korpus", box: [xa, xb, yF - D, yF, ...zzP].map(v => Math.round(v * 100) / 100), kant: {} }] });
         }
