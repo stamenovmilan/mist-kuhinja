@@ -258,7 +258,7 @@ export function uMere(p, niz, odg = {}) {
     const zone = {}, SVOJE = ["prozor", "vrata", "otvorz", "stub", "radijator", "kosina"];
     for (const e of els) { const q = e.zona; if (!q || SVOJE.includes(e.tip) || !deo(e).sirina) continue;
         const uZid = e.grupa === "otvor", zz = broj(e.zazor);
-        (zone[slovo(e.zid)] = zone[slovo(e.zid)] || []).push({ s: e.sifra, o: e.oznaka, ime: e.ime, tip: e.tip, x1: cm(q.x1), x2: cm(q.x2), y1: cm(q.y1), y2: cm(q.y2), d0: cm(broj(e.od_zida) - zz), d1: uZid ? 0.1 : cm((e.viri == null ? 0 : broj(e.viri)) + zz), st: q.stranica === false, po: q.polica === false, le: q.lesonit === "otvor" ? "otvor" : q.lesonit === false ? "ne" : "da" }); }
+        (zone[slovo(e.zid)] = zone[slovo(e.zid)] || []).push({ s: e.sifra, o: e.oznaka, ime: e.ime, tip: e.tip, x1: cm(q.x1), x2: cm(q.x2), y1: cm(q.y1), y2: cm(q.y2), i1: cm(e.x1), i2: cm(e.x2), d0: cm(broj(e.od_zida) - zz), d1: uZid ? 0.1 : cm((e.viri == null ? 0 : broj(e.viri)) + zz), st: q.stranica === false, po: q.polica === false, le: q.lesonit === "otvor" ? "otvor" : q.lesonit === false ? "ne" : "da" }); }
     // kosina po zidu (cm, razmak je već u tačkama): gornja linija do koje sme lajsna ide od (x1, h1) do (x2, h2)
     const kosine = {};
     for (const e of els) if (e.tip === "kosina" && e.zona && e.zona.tacke && deo(e).sirina) { const [a, b] = e.zona.tacke; if (b[0] > a[0]) (kosine[slovo(e.zid)] = kosine[slovo(e.zid)] || []).push({ o: e.oznaka, ime: e.ime, x1: a[0] / 10, x2: b[0] / 10, h1: a[1] / 10, h2: b[1] / 10 }); }

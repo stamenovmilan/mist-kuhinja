@@ -1,6 +1,6 @@
 // 🧠 Pametan raspored (korisnik 27.12.): program sam proba sve razumne rasporede, odbaci neispravne i izabere najbolji.
 // 1) proveriPlan = strogi kontrolor: ista pravila za svaki raspored, ma kako je nastao. 2) najboljiRaspored = pretraga. Ono što je korisnik izabrao (drzi) ne menja se.
-import { napraviPlan, preklapanjaProzora, porukePoMerenju, startZida, krajZida, STANDARD } from "./plan.js";
+import { napraviPlan, preklapanjaProzora, porukePoMerenju, startZida, krajZida, STANDARD, SLEPI_IZLAZ, FRONT_MIN, FRONT_MAX, stranaNaInstalaciji } from "./plan.js";
 import { zraciZidova, vrstaElementa } from "./slaganje.js";
 const mm = v => `${Math.round(v * 10)} mm`, r1 = v => Math.round(v * 10) / 10;
 export const PRAVILA_RASPOREDA = { sudoperaPloca: 40, plocaVisoki: 30, plocaZid: 30, sudoperaZid: 15, vrataUgla: 30, najuzi: 30, maska: 5, prolaz: 120, prolazDobar: 130, radnaPovrs: [60, 120] };   // cm
@@ -19,14 +19,16 @@ export function proveriPlan(plan, o = plan.opcije || {}) {
         const red = z.donjiRed, s = startZida(z), k = krajZida(z), duz = r1(red.reduce((a, e) => a + e.sirina, 0) - (k - s));
         // 2. red staje u zid, bez preklapanja
         if (duz > 0.15 || z.neStaje) losa("mesto", `${z.naziv}: donji korpusi su duži od zida${duz > 0.15 ? ` za ${mm(duz)}` : ""}.`); else if (duz < -0.5 && !z.donjiRed.some(e => e.stub)) losa("rupa", `${z.naziv}: ostaje rupa od ${mm(-duz)}.`);
+        for (const [r2, sta] of [[red, "donji"], [z.gornjiRed || [], "viseći"]]) for (const { e, str, ime, d } of stranaNaInstalaciji(z, r2, o)) losa("instalacija", `${z.naziv}: ${str} stranica (${e.naziv}, ${sta}) ${d < 0 ? "seče instalaciju" : `je samo ${mm(d)} od instalacije`} – ${ime}. Treba najmanje 20 mm.`);
         for (const e of red) {
             if (e.deko || e.stub) continue;
             if (!(e.sirina > 0) || !Number.isFinite(e.sirina)) losa("mera", `${opisE(e)}: širina nije ispravna.`);
-            if (e.prazno && e.maska) { if (e.sirina > 15) losa("maska", `${z.naziv}: maska je široka ${mm(e.sirina)}.`); else if (e.sirina > P.maska) slabo("maska", 25, `${z.naziv}: maska je široka ${mm(e.sirina)}.`); continue; }
-            if (e.ugao) { const v = e.sirina - (e.slepoCm || 60) - 5; if (v < 12) losa("ugao", `Vrata ugaonog korpusa su široka samo ${mm(v)}.`); else if (v < P.vrataUgla) slabo("ugao", 20, `Vrata ugaonog korpusa su široka ${mm(v)}.`); continue; }
+            if (e.praznina) { losa("prazno", `${z.naziv}: ostaje prazno ${mm(e.sirina)}, jer nijedan korpus ne sme da se širi.`); continue; } if (e.prazno && e.maska) { if (e.sirina > 15) losa("maska", `${z.naziv}: maska je široka ${mm(e.sirina)}.`); else if (e.sirina > P.maska) slabo("maska", 25, `${z.naziv}: maska je široka ${mm(e.sirina)}.`); continue; }
+            if (e.ugao) { const v = e.sirina - (e.slepoCm || 60) - SLEPI_IZLAZ; if (v < 29.9) losa("ugao", `Vrata ugaonog korpusa su široka samo ${mm(v)}.`); else if (v < P.vrataUgla) slabo("ugao", 20, `Vrata ugaonog korpusa su široka ${mm(v)}.`); continue; }
             if (e.hasSink && e.sirina < 60) losa("sudopera", "Korpus sudopere je uži od 600 mm."); else if (e.hasSink && e.sirina < 78) slabo("sudopera", 6, "Korpus sudopere je uži od 800 mm.");
             if (!visok(e) && !e.masina && !e.zica && !e.sporet && e.sirina < 15) losa("uzak", `${opisE(e)} ima samo ${mm(e.sirina)}.`); else if (!visok(e) && !e.masina && !e.zica && e.sirina < P.najuzi) slabo("uzak", 10, `${opisE(e)} ima ${mm(e.sirina)}.`);
             if (e.frontCount === 1 && !visok(e) && !e.masina && e.sirina > 60.5) slabo("vrata", 12, `${opisE(e)}: jedna vrata su široka ${mm(e.sirina)}.`);
+            if (o.sirenje !== false) { const n = e.frontCount || (e.drawerCount ? 1 : 0), f = n && !e.zica && !e.masina && !e.rerna && !e.vertFioka && !e.kolona && !e.vrataPoVisini && (e.tip === "DONJI" || e.tip === "PLAKAR") ? e.sirina / n - 0.3 : 0; if (f && (f < FRONT_MIN - 0.06 || f > FRONT_MAX + 0.06)) losa("front", `${opisE(e)}: front je širok ${mm(f)}, a treba od 297 do 597 mm.`); }
             if (e.kosinaSmeta) losa("kosina", `${opisE(e)} ne staje pod kosinu.`);
         }
         const g = (z.gornjiRed || []).filter(e => !e.boks).sort((a, b) => a.x - b.x), dno = STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak;   // preklapanje samo ako se seku i po visini (maska iznad prozora prolazi ispod visećeg)

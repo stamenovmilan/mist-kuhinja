@@ -30,7 +30,7 @@ export function staSada(p, korak, telo, spreman) {
         if (spreman && p.ai && p.ai.izabran) return { gotovo: true, t: "Mere su potvrđene." };
         return { t: `Proverite mere, pa dodirnite „${gl ? cist(gl) : "Dalje"}“.`, el: gl };
     }
-    if (korak === "raspored" || korak === "korpusi") return kuh && !spreman ? { t: "Prevucite korpuse na zid, pa kliknite „Gotovo“. Ostatak dopunjava aplikacija.", el: q(".sl-paleta") } : { gotovo: true, t: "Proverite raspored. Dodirnite deo koji menjate." };
+    if (korak === "raspored" || korak === "korpusi") return kuh && !spreman ? { t: "Prevucite svoje korpuse na zid, pa kliknite „Dopuni“. Ostatak slaže aplikacija.", el: q(".sl-paleta") } : { gotovo: true, t: "Proverite raspored. Dodirnite deo koji menjate." };
     if (korak === "dezeni") {
         const d = p.dezeni || {}, red = t => { const b = [...telo.querySelectorAll(".izbor-rez b, button b")].find(x => x.textContent.trim() === t); return b && b.closest(".izbor-rez, button"); };
         if (kuh && !d.front) return { t: "Izaberite dezen frontova.", el: red("Frontovi") };

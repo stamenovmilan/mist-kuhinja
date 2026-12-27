@@ -1,6 +1,6 @@
 // Model kuhinje po pločama (svaka ploča = kvadar sa materijalom i kantom po ivicama) – za SketchUp (OpenCutList) i krojnu listu.
 // Jedinice: cm. Koordinate ploče su u okviru zida: x duž zida (od levog kraja), y od zida ka prostoriji, z od poda.
-import { PROZOR_LAJSNA, FRIZ_KRACE, zazorZida, zubZida, zubPre, zubPosle, STANDARD, BOKS_OD_ZIDA, DEKO_LAJSNA_DEB, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, deloviStuba, NISA_MIKRO, RAZMAK_UGLA, odmakDoMaske, oblogaZida, OBLOGA_DEB, OBLOGA_KOMAD, vrhKuhinje, MASKA_BOKSA, pocetakBokseva, krajBokseva, vfMere, korpusDubinaZida, radnaZida, radnaDoZida, ugloviPlana, plociceIzaZida, plociceFrizZida, visinaPolica } from "./plan.js";
+import { PROZOR_LAJSNA, FRIZ_KRACE, zazorZida, zubZida, zubPre, zubPosle, STANDARD, BOKS_OD_ZIDA, DEKO_LAJSNA_DEB, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, deloviStuba, NISA_MIKRO, RAZMAK_UGLA, RAZMAK_BOKSA, UGAO_PLOCA_SIR, ugaoPloca, odmakDoMaske, oblogaZida, OBLOGA_DEB, OBLOGA_KOMAD, vrhKuhinje, MASKA_BOKSA, pocetakBokseva, krajBokseva, vfMere, korpusDubinaZida, radnaZida, radnaDoZida, ugloviPlana, plociceIzaZida, plociceFrizZida, visinaPolica } from "./plan.js";
 import { napraviOblogu } from "./obloga.js";
 import { napraviNiske } from "./nizizid.js";
 import { napraviSlobodne } from "./slobodan.js";
@@ -94,7 +94,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         const svi = [...z.donjiRed.map((x, i) => [x, `${z.kljuc}:d:${i}`]), ...z.gornjiRed.map((x, i) => [x, `${z.kljuc}:g:${i}`])]
             .flatMap(([x, kl]) => (x.kolona ? deloviStuba(x) : [x]).map(y => { y.__kljuc = kl; return y; }));
         for (const e of svi) {
-            if (e.prazno && !e.maska || e.ugaoLKrak) continue;                 // krak L ugaonog je deo ugaonog
+            if (e.prazno && !e.maska || e.praznina || e.ugaoLKrak) continue;                 // krak L ugaonog je deo ugaonog
             const L = [], gornji = e.tip === "GORNJI" && !e.uStubu, dekoMat = (gornji && !e.boksDonji) || e.gornjiDeko ? "dekoGornji" : "deko", frontMat = e.staklo ? "staklo" : gornji && mat.gornji && !e.boksDonji ? "frontGornji" : "front";
             // fioka: delovi jedne fioke (kutija + dno + front) nose oznaku fioke → u SketchUp-u jedna grupa „Fioka N“ u grupi korpusa
             const oznakaFioke = naziv => { if (/^fioka ispod rerne/.test(naziv)) return "ispod rerne"; const m = String(naziv).match(/^fioka (\d+)/); return m ? m[1] : null; };
@@ -245,6 +245,8 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 if (radnaDoZida(plan.opcije, uL) !== z.kljuc) delRadne[0][0] = radnaZida(zPre.kljuc) + plociceIzaZida(zPre.kljuc); else if ((z.pocetak || 0) > 0) delRadne[0][0] = r1c(zazorZida() + (z.uzL || 0)); }
             if (delRadne.length && uD) { const d = delRadne[delRadne.length - 1]; if ((z.krajUgla || 0) > 0 ? Math.abs(d[1] - (z.duzina - z.krajUgla)) < 0.5 : zadU.ugao && Math.abs(d[1] - zadU.x - zadU.sirina) < 0.5) {
                 if (radnaDoZida(plan.opcije, uD) !== z.kljuc) d[1] = z.duzina - radnaZida(zPos.kljuc) - plociceIzaZida(zPos.kljuc); else if ((z.krajUgla || 0) > 0) d[1] = r1c(z.duzina - zazorZida() - (z.uzD || 0)); } }
+            if (delRadne.length && prviU && prviU.ugao && prviU.odUgla && prviU.slepoDesno === false && Math.abs(delRadne[0][0] - prviU.x) < 0.5) delRadne[0][0] = r1c(delRadne[0][0] - prviU.odUgla);   // ugaoni odmaknut od ugla: radna ploča ide do zida
+            if (delRadne.length && zadU && zadU.ugao && zadU.odUgla && zadU.slepoDesno !== false) { const d = delRadne[delRadne.length - 1]; if (Math.abs(d[1] - zadU.x - zadU.sirina) < 0.5) d[1] = r1c(d[1] + zadU.odUgla); }
             for (const [xa, xb] of delRadne) dod("radna ploča", "radna", [xa, xb, T, radnaZida(z.kljuc) + T, zr, zr + STANDARD.radnaDebljina], { d1: KANTOVI.absRadna });   // uz lice pločica (pločice od poda)
             const delCokle = []; let tek = null;
             for (const e of z.donjiRed) {
@@ -292,21 +294,21 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         // boksevi: horizontalna deko maska 18 mm između gornjih i bokseva – od prednje ivice fronta bokseva do 50 mm od zida; komadi do 2700 mm
         const bk = z.gornjiRed.filter(e => e.boks).sort((a, b) => a.x - b.x), segB = [];
         for (const e of bk) { const p = segB[segB.length - 1]; if (p && e.x - p[1] < 0.5) p[1] = e.x + e.sirina; else segB.push([e.x, e.x + e.sirina]); }
-        { const rU = 0.3 + STANDARD.boksDubina + RAZMAK_UGLA + 1.8;           // ugao sa boksevima na oba zida (izbor korisnika 21.12.): maska ispod bokseva pokriva rupu u uglu
+        { const rU = 0.3 + STANDARD.boksDubina + RAZMAK_BOKSA + 1.8;           // ugao sa boksevima na oba zida (izbor korisnika 21.12.): maska ispod bokseva pokriva rupu u uglu
             if (z.boksUgaoK && segB.length && Math.abs(segB[segB.length - 1][1] - (z.duzina - rU - zubN)) < 0.5) segB[segB.length - 1][1] = z.duzina - BOKS_OD_ZIDA - (z.zubD || 0);   // do 50 mm od susednog zida
-            if (z.boksUgaoP && segB.length && Math.abs(segB[0][0] - rU - zubP) < 0.5) segB[0][0] = rU + zubP - RAZMAK_UGLA; }   // do lica fronta susednog zida
+            if (z.boksUgaoP && segB.length && Math.abs(segB[0][0] - rU - zubP) < 0.5) segB[0][0] = rU + zubP - RAZMAK_BOKSA; }   // do lica fronta susednog zida
         for (const [a, b] of segB) { const n = Math.max(1, Math.ceil((b - a) / DEKO_LAJSNA_KOMAD - 1e-9)), k = (b - a) / n, zB = bk[0].zOd;
             for (let i = 0; i < n; i++) { const box = [a + i * k, i === n - 1 ? b : a + (i + 1) * k, 5, LES + STANDARD.boksDubina + zubO + D, zB - MASKA_BOKSA, zB].map(v => Math.round(v * 100) / 100);
                 dod("deko maska ispod bokseva", bk.some(e => e.boksDonji) ? "deko" : "dekoGornji", box, kantStrane(box, "deko maska", ["+y", ...(i === 0 ? ["-x"] : []), ...(i === n - 1 ? ["+x"] : [])], KANTOVI.abs)); } }
         // boksevi u uglu: razmak 50 mm do fronta bokseva susednog zida, napred deko maska (dezen gornjih)
         const bkP = bk[bk.length - 1], ugB = [];
-        const ravanU = 0.3 + STANDARD.boksDubina + RAZMAK_UGLA + 1.8;   // boksevi na oba zida (izbor korisnika 21.12.): maska 50 mm u ravni fronta na oba zida, bez slepog ugla
+        const ravanU = 0.3 + STANDARD.boksDubina + RAZMAK_BOKSA + 1.8;   // boksevi na oba zida (izbor korisnika 21.12.): maska 50 mm u ravni fronta na oba zida, bez slepog ugla
         if (bk.length && (z.boksUgaoP ? Math.abs(bk[0].x - ravanU - zubP) < 0.5 : (z.pocetakGornji || 0) > 0 && !z.ugaoBezBokseva && !z.boksDoZida && Math.abs(bk[0].x - pocetakBokseva(z)) < 0.5)) ugB.push(bk[0].x);
-        if (bk.length && (z.boksUgaoK ? Math.abs(bkP.x + bkP.sirina - (z.duzina - ravanU - zubN)) < 0.5 : (z.krajGornji || 0) > 0 && !z.ugaoBezBoksevaK && !z.boksDoZidaK && Math.abs(bkP.x + bkP.sirina - krajBokseva(z)) < 0.5)) ugB.push(-(bkP.x + bkP.sirina + RAZMAK_UGLA));   // negativno = kraj zida: ta strana se produžava
+        if (bk.length && (z.boksUgaoK ? Math.abs(bkP.x + bkP.sirina - (z.duzina - ravanU - zubN)) < 0.5 : (z.krajGornji || 0) > 0 && !z.ugaoBezBoksevaK && !z.boksDoZidaK && Math.abs(bkP.x + bkP.sirina - krajBokseva(z)) < 0.5)) ugB.push(-(bkP.x + bkP.sirina + RAZMAK_BOKSA));   // negativno = kraj zida: ta strana se produžava
         for (const xs of ugB) {                                         // maska u uglu: prednja (dezen fronta) + iza nje zadnja (dezen korpusa), 50 mm, kant sa sve 4 strane (izbor korisnika 21.12.)
             const xb = Math.abs(xs), prod = xs < 0 && z.boksUgaoK ? 2 * D : 0, yF = LES + STANDARD.boksDubina + zubO, zB = bk[0].zOd, r2 = v => Math.round(v * 100) / 100;   // jedna strana produžena 36 mm (dve ploče drugog zida) da se maske spoje
-            const fM = bk.some(e => e.boksDonji) ? "front" : mat.gornji ? "frontGornji" : "front", x0 = xb - RAZMAK_UGLA, x1 = xb + prod, zz = [zB - MASKA_BOKSA, zB + STANDARD.boksVisina];
-            elementi.push({ naziv: `Deko maska bokseva u uglu (${z.naziv})`, zid: z.kljuc, x: 0, sirina: RAZMAK_UGLA, delovi: [
+            const fM = bk.some(e => e.boksDonji) ? "front" : mat.gornji ? "frontGornji" : "front", x0 = xb - RAZMAK_BOKSA, x1 = xb + prod, zz = [zB - MASKA_BOKSA, zB + STANDARD.boksVisina];
+            elementi.push({ naziv: `Deko maska bokseva u uglu (${z.naziv})`, zid: z.kljuc, x: 0, sirina: RAZMAK_BOKSA, delovi: [
                 { naziv: "deko maska bokseva u uglu – prednja (dezen fronta)", mat: fM, box: [x0, x1, yF, yF + D, ...zz].map(r2), kant: svi4(KANTOVI.abs) },
                 { naziv: "maska bokseva u uglu – zadnja (dezen korpusa)", mat: "korpus", box: [x0, x1, yF - D, yF, ...zz].map(r2), kant: svi4(KANTOVI.abs) }] });
         }
@@ -333,10 +335,10 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         }
         // spoj sa slepim uglom (zid koji počinje od ugla): razmak 50 mm, napred maska u dezenu fronta (ABS), iza maska u boji korpusa (PVC)
         for (const xb of [(z.pocetak || 0) > 0 ? z.pocetak : 0, (z.krajUgla || 0) > 0 ? z.duzina - z.krajUgla + RAZMAK_UGLA : 0].filter(x => x > 0)) {
-            if (!z.donjiRed.some(e => !e.prazno)) break;
+            if (RAZMAK_UGLA < 0.05 || !z.donjiRed.some(e => !e.prazno)) break;   // bez maske u uglu
             if (z.donjiRed.some(e => e.ugaoLKrak && Math.min(Math.abs(e.x - xb), Math.abs(e.x + e.sirina - xb + RAZMAK_UGLA)) < 1)) continue;   // L ugaoni: bez spoja
             const yF = LES + DZ + T, xa = xb - RAZMAK_UGLA, gl = z.donjiRed.some(e => e.hvat), zz = [NOG, NOG + STANDARD.donjiVisina - (gl ? HVAT.zazor : 0)], zzP = [NOG, NOG + STANDARD.donjiVisina - (gl ? mereGole(z.donjiRed.find(e => e.hvat)).L : 0)];
-            elementi.push({ naziv: `Spoj ugla – razmak ${RAZMAK_UGLA * 10} mm (${z.naziv})`, zid: z.kljuc, x: 0, sirina: RAZMAK_UGLA, delovi: [
+            elementi.push({ naziv: `Spoj ugla – razmak ${RAZMAK_UGLA * 10} mm (${z.naziv})`, zid: z.kljuc, x: 0, sirina: RAZMAK_UGLA, delovi: ugaoPloca() ? [{ naziv: "maska ugla (uspravna, dezen fronta)", mat: "front", box: [xa, xb, yF + D - UGAO_PLOCA_SIR, yF + D, ...zz].map(v => Math.round(v * 100) / 100), kant: svi4(KANTOVI.abs) }] : [
                 { naziv: "rasponka ugla – prednja (dezen fronta)", mat: "front", box: [xa, xb, yF, yF + D, ...zz].map(v => Math.round(v * 100) / 100), kant: svi4(KANTOVI.abs) },
                 { naziv: "rasponka ugla – zadnja (boja korpusa)", mat: "korpus", box: [xa, xb, yF - D, yF, ...zzP].map(v => Math.round(v * 100) / 100), kant: {} }] });
         }

@@ -4,7 +4,7 @@
 //  • crtajPerspektiva(…, "skica")  – perspektiva kao tehnički crtež: svetla pozadina, crvene kote, bez uređaja
 //  • crtajPerspektiva(…, "render") – 3D render: senčenje, uređaji (sudopera, ploča, rerna, aspirator, frižider), pločice, bela pozadina
 import { imaPod, jeNizak, napraviNiske } from "./nizizid.js";
-import { ugloviPlana, radnaDoZida, STANDARD, MONTAZA_GORE, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, maskaDubina, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba, vrstaPlocica, plociceIzaZida, plociceFrizZida, zoneZida, kosineZida, visinaPolica } from "./plan.js";
+import { SLEPI_IZLAZ, ugloviPlana, radnaDoZida, STANDARD, MONTAZA_GORE, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, maskaDubina, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba, vrstaPlocica, plociceIzaZida, plociceFrizZida, zoneZida, kosineZida, visinaPolica } from "./plan.js";
 const imaOblogu = (plan, opts) => !!(opts && opts.obloga && plan.opcije && plan.opcije.obloga);   // nema pločica: obloga zida od iverice
 import { mestaSarki, brojSarki } from "./pregled3d.js";
 import { visineFrontovaFioka, vrataFrizidera } from "./obracun.js";
@@ -218,6 +218,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
                 continue;
             }
             if (e.prepreka) continue;                                 // vrata i radijator (Prostor): crtaju se iza, iz opcija
+            if (e.praznina) { s.el("rect", { x, y: y(RADNA_VIS), width: w, height: RADNA_VIS * S, fill: "none", stroke: "#c62828", "stroke-dasharray": "5 4" }); continue; }
             if (e.prazno && !e.maska) {
                 const fv = e.frizVisina || 186, fs = (e.frizSirina || e.sirina - 2) * S;   // frižider na sredini niše
                 s.el("rect", { x: x + (w - fs) / 2, y: y(fv), width: fs, height: fv * S, fill: "none", stroke: B.tanka, "stroke-dasharray": "6 5" });
@@ -235,7 +236,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             }
             const vH = e.tip === "PLAKAR" ? e.visina + STANDARD.nogice : RADNA_VIS;
             // slepi korpus: slepi front (fiksan) je 50 mm širi od slepog dela, a vrata za toliko uža (otvaranje)
-            const slepo = e.ugaoL ? e.ugaoL.krak * S : e.slepoCm ? (e.slepoCm + (e.tip === "DONJI" ? 5 : 0)) * S : 0, ugaoDesno = !!slepo && (e.slepoDesno ?? e.zid === "A");   // jedna vrata: šarke levo; pored slepog ugla do zida – kao u 3D
+            const slepo = e.ugaoL ? e.ugaoL.krak * S : e.slepoCm ? (e.slepoCm + (e.tip === "DONJI" ? SLEPI_IZLAZ : 0)) * S : 0, ugaoDesno = !!slepo && (e.slepoDesno ?? e.zid === "A");   // jedna vrata: šarke levo; pored slepog ugla do zida – kao u 3D
             const ruckaL = ruckaLevo(e, ugaoDesno);
             if (slepo) s.el("rect", { x: ugaoDesno ? x + w - slepo : x, y: y(vH), width: slepo, height: (vH - STANDARD.nogice) * S, fill: bezV ? B.unutra : e.tip === "DONJI" ? fE(e, front, fD) : B.korpus, stroke: B.linija, "stroke-width": 1.4 });
             const fx = ugaoDesno ? x : x + slepo, fw = w - slepo, fy = y(vH), fh = (vH - STANDARD.nogice) * S;
@@ -535,7 +536,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         const pom = gore ? (e.iznadFrizidera && e.dubina <= 58.5 ? TFz(z) + DEKO_MASKA_DUB - e.dubina : 0)        // korpus iznad frižidera: front u ravni sa maskama
             : (e.vrataPoVisini || e.frizMaska) ? TFz(z)                                                          // ugradni frižider i njegove maske naležu na pločice
             : TPz(z) > 0 && e.tip !== "PLAKAR" && !(e.deko && e.visoki) ? TPz(z) : 0;
-        const dub = e.vertFioka ? DEKO_MASKA_DUB : gore ? (e.boks ? e.dubina + (e.odZida || 0) : e.iznadFrizidera || e.bojler ? e.dubina : e.gornjiDeko ? (e.bojlerMaska ? e.dubina : GD + (e.zubDub || 0)) + 2.3 : GD + (e.zubDub || 0)) : e.tip === "PLAKAR" ? DEKO_MASKA_DUB : e.deko ? maskaDubina(e) : D;   // visoki: front u ravni sa prednjom ivicom deko maski
+        const dub = e.vertFioka ? DEKO_MASKA_DUB : gore ? (e.boks ? e.dubina + (e.odZida || 0) : e.iznadFrizidera || e.bojler ? e.dubina : e.uzVisoki ? DEKO_MASKA_DUB : e.gornjiDeko ? (e.bojlerMaska ? e.dubina : GD + (e.zubDub || 0)) + 2.3 : GD + (e.zubDub || 0)) : e.tip === "PLAKAR" ? DEKO_MASKA_DUB : e.deko ? maskaDubina(e) : D;   // visoki: front u ravni sa prednjom ivicom deko maski
         const z0 = e.vertFioka ? e.zOd : gore ? (e.zOd ?? GORNJI_DNO) : e.deko ? 0 : STANDARD.nogice, z1 = e.vertFioka ? e.zOd + e.visina : gore ? (e.zOd ?? GORNJI_DNO) + e.visina : e.tip === "PLAKAR" || (e.deko && e.visoki) ? STANDARD.nogice + e.visina : RADNA_VIS;
         if (L && z === zidA) {
             const y1 = z.duzina - e.x;
@@ -557,6 +558,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
     for (const z of plan.zidovi) {
         for (const e of z.donjiRed) {
             if (!e.prazno) dodaj(e, z, false);
+            else if (e.praznina) continue;
             else if (e.maska) {
                 if (L && z === zidA) { const y1 = z.duzina - e.x; kutije.push({ e: { ...e, maskaPloca: true }, x0: D - 2, x1: D, y0: y1 - e.sirina, y1, z0: STANDARD.nogice, z1: RADNA_VIS, frontX: true, gore: false }); }
                 else if (z === zidC) kutije.push({ e: { ...e, maskaPloca: true }, x0: Bd - D, x1: Bd - D + 2, y0: e.x, y1: e.x + e.sirina, z0: STANDARD.nogice, z1: RADNA_VIS, frontXm: true, gore: false });
