@@ -1,8 +1,8 @@
 // Računanje u poljima za mere (28.12.): 200+18 postaje 218, 218-18 postaje 200 – važi za svako brojčano polje u aplikaciji.
-// Polje se pravi preko h(…, { type: "number" }); ovde postaje obično polje, a ko god pročita .value dobija gotov broj (nedovršen račun = prazno, kao i ranije kod broja).
+// Polje se pravi preko h(…, { type: "number" }); ovde postaje obično polje, a ko god pročita .value dobija gotov broj (nedovršen račun „200+“ = 200).
 const SVOJ = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value"), tekstPolja = e => SVOJ.get.call(e);
 export function izracunaj(t) {                                             // "200+18" → "218"; samo brojevi, + i − ; null = nije račun ni broj
-    const s = String(t).replace(/\s+/g, "").replace(/,/g, ".").replace(/[–−]/g, "-"); if (s === "") return "";
+    const s = String(t).replace(/\s+/g, "").replace(/,/g, ".").replace(/[–−]/g, "-").replace(/(\d)[+-]$/, "$1"); if (s === "") return "";   // „200+“ bez drugog broja ostaje 200
     if (!/^[+-]?(\d+\.?\d*|\.\d+)([+-](\d+\.?\d*|\.\d+))*$/.test(s)) return null;
     if (/^-?\d+(\.\d+)?$/.test(s)) return s;
     return String(Math.round(s.match(/[+-]?[\d.]+/g).reduce((a, q) => a + Number(q), 0) * 1000) / 1000);
@@ -33,6 +33,6 @@ function napraviTraku() {
     traka.append(document.createElement("span")); for (const d of ["pointerdown", "pointerup", "mousedown", "click", "touchstart", "touchend"]) traka.addEventListener(d, ev => { ev.stopPropagation(); if (d === "mousedown") ev.preventDefault(); });
     document.body.append(traka); if (window.visualViewport) for (const d of ["resize", "scroll"]) visualViewport.addEventListener(d, mesto);
 }
-addEventListener("focusin", ev => { if (!jeRacun(ev.target) || !matchMedia("(pointer: coarse)").matches) return; if (!traka) napraviTraku(); polje = ev.target; traka.hidden = false; mesto(); rezultat(); });
-addEventListener("focusout", ev => { if (traka && ev.target === polje) { polje = null; traka.hidden = true; } });
+addEventListener("focusin", ev => { if (!jeRacun(ev.target) || !matchMedia("(pointer: coarse)").matches) return; if (!traka) napraviTraku(); polje = ev.target; traka.hidden = false; document.body.classList.add("ima-racun"); mesto(); rezultat(); });
+addEventListener("focusout", ev => { if (traka && ev.target === polje) { polje = null; traka.hidden = true; setTimeout(() => { if (!polje) document.body.classList.remove("ima-racun"); }, 250); } });
 addEventListener("input", ev => { if (ev.target === polje) rezultat(); });

@@ -11,6 +11,7 @@ const izvorBez = id => `https://raw.githubusercontent.com/${vlasnik()}/${REPO}/m
 export async function imaPages() { try { return (await fetch(`https://${vlasnik().toLowerCase()}.github.io/${REPO}/robots.txt?t=${Date.now()}`, { cache: "no-store" })).ok; } catch (e) { return false; } }
 // kratak link bez GitHub-a (traženo 24.12.): ceo model je u adresi, a javni servis za skraćivanje čuva samo tu adresu (oblik i dezeni, bez cena i podataka kupca). Bez ključa; ako jedan servis ne radi, ide sledeći.
 export const adresaSaKodom = kod => `${APLIKACIJA}3d/#k=${kod}`;
+export const adresaProvere = kod => `${APLIKACIJA}provera.html#k=${kod}`;
 export const SKRACIVACI = [["is.gd", u => ["https://is.gd/create.php", { format: "simple", url: u }]], ["v.gd", u => ["https://v.gd/create.php", { format: "simple", url: u }]], ["da.gd", u => ["https://da.gd/s", { url: u }]]];
 // spoo.me (korisnik 25.12., stari servisi odbijaju dugačke adrese): bez ključa, prima do 8192 znaka, slanje u telu zahteva pa dužina ne smeta
 export const NAJDUZA_ADRESA = 8192;

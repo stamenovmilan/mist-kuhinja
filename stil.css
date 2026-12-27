@@ -1541,3 +1541,7 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .struja-red.aktivan { outline: 2px solid #d2322d; }
 .selco-table { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin: 8px 0; }
 .selco-tabla { width: 100%; height: auto; display: block; border-radius: 6px; }
+.sl-senka.lose { background: #B3261E; color: #fff; width: 160px; margin-left: -80px; } .sl-senka i { margin-top: 4px; font-style: normal; line-height: 1.25; }
+.odgovor-kupca { margin: 10px 0; padding: 10px 12px; border-left: 4px solid #FFC629; } .odgovor-kupca p { margin: 4px 0; }
+/* traka „+ −“ na telefonu ne sme da pokrije poslednje dugme (28.12.) */
+.ima-racun .list-telo, .ima-racun #ekran { padding-bottom: 84px; }
