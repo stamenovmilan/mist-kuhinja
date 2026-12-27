@@ -790,7 +790,7 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
     .ekran-telo[data-korak]:not([data-korak="dezeni"]) > .rasiri { height: calc(100dvh - 160px); }
     .ikona-dugme { min-width: 28px; min-height: 28px; font-size: .82rem; }
     /* projekat iz SketchUp-a: skica zauzima celu visinu i oko 70 % širine, sve tri skice se vide cele bez skrolovanja */
-    .ekran-telo[data-korak="spoljni"] { container-type: size; column-gap: 10px; grid-template-columns: minmax(0, 1fr) clamp(320px, 29%, 480px); }
+    .ekran-telo[data-korak="spoljni"] { column-gap: 10px; grid-template-columns: minmax(0, 1fr) clamp(320px, 29%, 480px); }
     .ekran-telo[data-korak="spoljni"] > .karta-skice { height: calc(100cqh - 6px); max-height: none; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
     .karta-skice > h2, .ekran-telo[data-korak="spoljni"] > .karta-skice > .opis { display: none; }
     .ekran-telo[data-korak="spoljni"] > .karta-skice > .skica-3d-red { flex: 1 1 0; min-height: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -1861,3 +1861,26 @@ body.prozor-izdvojen .list-vrh { cursor: default !important; } body.prozor-izdvo
 @media (max-width: 899px) { .uz-plan .merac-glava > .merac-mini3:not(.vece) { flex: 0 0 66px; padding: 2px; border-width: 1px; border-radius: 9px; } }
 /* 1 ili 3 merenja, ispod polja za meru (28.12.) */
 .broj-merenja { margin-top: 8px; } .tri-unos button { white-space: nowrap; } .tri-unos[hidden] { display: none; }
+/* ===== Merenje na računaru (28.12.): alatke | tlocrt i 3D | zidovi ===== */
+.merac .list-telo.studio { display: grid; grid-template-columns: 92px minmax(0, 1fr) clamp(290px, 25vw, 372px); gap: 10px; padding: 4px 12px 12px; overflow: hidden; align-items: stretch; }
+.merac .list-telo.studio > * { max-width: none; width: auto; margin: 0; min-height: 0; }
+.st-alati { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; scrollbar-width: thin; }
+.st-alati > button { flex: none; flex-direction: column; gap: 2px; min-height: 54px; padding: 5px 3px; border-radius: 11px; font-size: .72rem; font-weight: 600; line-height: 1.12; white-space: normal; text-align: center; }
+.st-alati i { font-style: normal; font-size: 1.15rem; line-height: 1; } .st-alati > button.aktivan { background: #FFC629; color: #17202E; border-color: #FFC629; }
+.st-crtezi { display: flex; flex-direction: column; gap: 8px; min-width: 0; } .st-vrh { display: flex; align-items: center; gap: 6px; flex: none; }
+.st-birac { display: flex; border: 1px solid var(--ivica); border-radius: 12px; overflow: hidden; } .st-birac button { border: 0; border-radius: 0; min-height: 40px; padding: 4px 14px; gap: 7px; font-size: .92rem; } .st-birac button + button { border-left: 1px solid var(--ivica); } .st-birac button.aktivan { background: #FFC629; color: #17202E; }
+.st-korak { min-height: 40px; min-width: 42px; padding: 4px 10px; font-size: 1.15rem; border-radius: 12px; } .st-korak.siroko { font-size: .88rem; margin-left: auto; } .st-korak:disabled { opacity: .35; }
+.st-poruka { background: #1f6fe5; color: #fff; border-radius: 10px; padding: 6px 12px; font-weight: 700; font-size: .92rem; } .st-poruka[hidden] { display: none; }
+.st-okna { flex: 1; min-height: 0; display: flex; } .st-okno { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #fff; border-radius: 14px; flex: 1 1 0; }
+.st-okna.oba .st-d2 { flex: 0 0 calc(var(--omer) * 100% - 5px); } .st-okna[class~="3d"] .st-d2, .st-okna[class~="2d"] .st-d3, .st-okna:not(.oba) .st-pregrada { display: none; }
+.st-pregrada { flex: 0 0 10px; cursor: col-resize; touch-action: none; display: grid; place-items: center; } .st-pregrada::before { content: ""; width: 4px; height: 54px; border-radius: 3px; background: var(--ivica); } .st-pregrada:hover::before { background: #FFC629; }
+.st-ime { position: absolute; left: 12px; top: 8px; z-index: 1; color: #5b6b82; font-weight: 700; font-size: .8rem; pointer-events: none; }
+.merac .st-okno > .merac-plan, .merac .st-okno > .merac-3d { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; margin: 0; padding: 0; background: none; border: 0; } .merac .st-okno svg.merac-crtez { width: 100%; height: 100%; max-height: none; border-radius: 0; }
+.st-desno { display: flex; flex-direction: column; overflow: hidden; } .st-sred { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; scrollbar-width: thin; } .st-sred > * { flex: none; } .st-sred h2 { font-size: 1.25rem; margin: 0; } .st-sred .merac-opis { font-size: .95rem; line-height: 1.32; } .st-sred .slika-mere > svg { width: 100%; height: auto; max-height: 26vh; }
+.st-desno > .merac-dno { position: static; flex: none; padding-bottom: 0; }
+.st-panel { display: flex; flex-direction: column; gap: 7px; } .st-panel h3 { margin: 4px 0 0; font-size: 1rem; color: var(--istak); }
+.st-zidovi { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .st-zidovi button { justify-content: flex-start; min-height: 40px; min-width: 0; padding: 4px 9px; gap: 7px; border-radius: 10px; font-size: .88rem; } .st-zidovi button.aktivan { border-color: #FFC629; background: var(--blaga-zuta); } .st-zidovi b { color: var(--istak); } .st-zidovi span { flex: 1; min-width: 0; text-align: left; font-size: .72rem; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; } .st-zidovi em { display: block; font-style: normal; font-size: .9rem; font-weight: 600; } .st-zidovi i { flex: none; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--mu); } .st-zidovi i.da { background: #4cc36a; border-color: #4cc36a; }
+.st-polje { display: grid; grid-template-columns: 1fr 104px 24px; align-items: center; gap: 8px; font-size: .92rem; } .st-polje input { min-width: 0; min-height: 38px; padding: 4px 10px; border-radius: 10px; font-weight: 700; } .st-polje:has(input[inputmode=text]) { grid-template-columns: auto 1fr; } .st-polje:has(input[inputmode=text]) small { display: none; } .st-polje small { color: var(--mu); }
+.st-dugmad { display: flex; flex-wrap: wrap; gap: 6px; } .st-dugmad button { flex: 1 1 auto; min-height: 40px; padding: 4px 10px; font-size: .88rem; border-radius: 11px; } .st-dugmad button.opasno { flex: 0 0 44px; }
+/* uži prozor u SketchUp-u: tlocrt iznad, 3D ispod */
+@media (max-width: 1240px) { .st-okna.oba { flex-direction: column; } .st-pregrada { cursor: row-resize; } .st-pregrada::before { width: 54px; height: 4px; } .merac .list-telo.studio { grid-template-columns: 82px minmax(0, 1fr) 300px; } }
