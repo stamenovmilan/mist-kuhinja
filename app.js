@@ -2539,14 +2539,6 @@ window.mistMerenjeIzSketchupa = async (tekst, id) => {
 };
 const nepotvrdjenoTekst = (z, zidovi) => { const l = [...zidovi.map(k => z.zidovi[k]).filter(x => !x.potvrdjeno).map(x => "ceo zid " + x.sifra.slice(4)), ...Mer.naZidovima(z, zidovi).filter(e => !e.potvrdjeno).map(e => `${e.ime} (${e.oznaka}, zid ${e.zid})`)];
     return l.length ? h("p", { class: "opis upozorenje" }, `⚠ Nije potvrđeno u merenju: ${l.join(", ")}. Na crtežu je isprekidano.`) : h("p", { class: "opis" }, "✓ Sve mere na ovim zidovima su potvrđene."); };
-// projekti kupca napravljeni po ovom merenju i šta je u svakom promenjeno (odluka 8)
-function projektiMerenja(k) {
-    const el = h("div");
-    (async () => { const z = k.merenjeStana.zapis, l = (k.vrsta === "kupac" ? await stavkeKupca(k.id) : [k]).filter(x => x.merenje && x.merenje.id === z.id && x.merenje.osnova); if (!l.length) return;
-        el.append(h("section", { class: "karta" }, h("b", {}, "Projekti po ovom merenju"), ...l.map(x => { const raz = promenaMerenja(x, k), n = raz ? raz.length : 0;
-            return h("div", { class: "red", style: "align-items:center" }, h("span", { style: "flex:1" }, `${x.naziv || "projekat"} (zid ${opisZidova(x.merenje)}) – ${n ? `${n === 1 ? "1 promena" : "promena: " + n}${x.merenje.zadrzano === (z.revizija || 0) ? ", zadržane stare mere" : ""}` : "✓ mere su iste"}`), n ? h("button", { class: "glavno", onclick: async () => { const p = await projekti.uzmi(x.id); pitanoZaPromenu.add(`${p.id}:${z.revizija || 0}`); location.hash = `#/p/${p.id}/raspored`; await new Promise(r => setTimeout(r, 600)); otvoriPromenu(p, k); } }, "Pogledaj izmene ›") : null); }))); })().catch(e => console.error(e));
-    return el;
-}
 // levo prostor (3D se okreće mišem ili prstom, ili pogled odozgo), desno mere izabranog zida (25.12.)
 // izmeren prostor sa dugmadima 3D i Pogled odozgo; okreće se mišem ili prstom, klik na zid → naZid(w); izabrani() = obojeni zidovi (pregled merenja i izbor zidova za projekat)
 function slikaProstora(z, izabrani, naZid) {
@@ -2596,8 +2588,8 @@ function pregledMerenja(me, k, prvi) {
 }
 // pregled celog merenja kod kupca
 function otvoriMerenje(k, prvi) {
-    const me = k.merenjeStana, z = me.zapis;
-    const l = otvoriList("📐 Merenje – " + (k.naziv || "kupac"), h("p", { class: "opis" }, opisMerenja(me) + ` · učitano ${datum(me.ucitano)} (${me.izvor})`), nepotvrdjenoTekst(z, sviZidovi(z)), projektiMerenja(k),
+    const me = k.merenjeStana;
+    const l = otvoriList("📐 Merenje – " + (k.naziv || "kupac"),    // odmah ispod naslova: 3D / Pogled odozgo i prozori; podaci o reviziji i projektima se ovde ne pišu (27.12.)
         pregledMerenja(me, k, prvi),
         h("p", { class: "sitno" }, "Mere i zidove menjate dugmetom „Izmeni“ kod kupca."),
         h("button", { class: "opasno", onclick: () => obrisiMerenje(k) }, "🗑 Obriši merenje")); l.classList.add("sirok-pregled");
