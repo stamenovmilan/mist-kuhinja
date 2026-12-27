@@ -213,15 +213,4 @@ export function crtajProvidno(plan, stavke, { kamera = null, izabranaInst = null
         el(g, "circle", { cx: X, cy: y, r: r0, fill: boja, stroke: izabranaInst === q.id ? "#17202E" : "#fff", "stroke-width": izabranaInst === q.id ? 4 : 2 }); el(g, "text", { x: X, y: y + r0 * .38, "text-anchor": "middle", "font-size": r0 * 1.1, "font-weight": 700, fill: "#fff", "font-family": "system-ui, sans-serif" }, q.br ? String(q.br) : "•"); el(g, "title", {}, q.naziv); }
     return s;
 }
-/** Tlocrt prostora: zidovi sa merama, otvori i brojevi tačaka. zidovi iz modela: { kljuc, pocetak, pravac, normala, duzina, naziv } */
-export function tlocrtStruje(zidovi, stavke, otvori = {}) {
-    const s = document.createElementNS(NS, "svg"), P = (z, x, y) => [z.pocetak[0] + z.pravac[0] * x + z.normala[0] * y, z.pocetak[1] + z.pravac[1] * x + z.normala[1] * y], t = zidovi.flatMap(z => [P(z, 0, 0), P(z, z.duzina, 0), P(z, 0, 90), P(z, z.duzina, 90)]), a = Math.min(...t.map(q => q[0])) - 60, b = Math.max(...t.map(q => q[0])) + 60, c = Math.min(...t.map(q => q[1])) - 60, d = Math.max(...t.map(q => q[1])) + 45, f = (b - a) / 48;
-    s.setAttribute("viewBox", `${a} ${c} ${b - a} ${d - c}`); el(s, "rect", { x: a, y: c, width: b - a, height: d - c, fill: "#fff" });
-    const F = { "font-family": "system-ui, sans-serif", "text-anchor": "middle" };
-    for (const z of zidovi) { const lin = (x0, x1, y, o) => { const [p, q] = [P(z, x0, y), P(z, x1, y)]; el(s, "line", { x1: p[0], y1: p[1], x2: q[0], y2: q[1], ...o }); };
-        lin(0, z.duzina, -5, { stroke: "#4b5563", "stroke-width": 10 }); for (const q of otvori[z.kljuc] || []) { lin(q.x, q.x + q.sirina, -5, { stroke: "#fff", "stroke-width": 8 }); lin(q.x, q.x + q.sirina, -5, { stroke: "#6b7280", "stroke-width": 1 }); const m0 = P(z, q.x + q.sirina / 2, -14), uu = Math.abs(z.pravac[1]) > 0.5; el(s, "text", { x: m0[0], y: m0[1], "font-size": f * 0.8, fill: "#374151", ...(uu ? { transform: `rotate(-90 ${m0[0]} ${m0[1]})` } : {}), ...F }, `${q.naziv} ${mm(q.sirina)}`); }
-        const u = Math.abs(z.pravac[1]) > 0.5, m1 = P(z, z.duzina / 2, -32); el(s, "text", { x: m1[0], y: m1[1], "font-size": f * 1.1, "font-weight": 700, fill: "#d2322d", ...(u ? { transform: `rotate(-90 ${m1[0]} ${m1[1]})` } : {}), ...F }, `${z.naziv} ${mm(z.duzina)}`);
-        const red = stavke.filter(q => q.zid === z.kljuc); let pr = [-99, -99]; for (const q of red) { const r = q.x - pr[0] < f * 1.7 ? (pr[1] + 1) % 4 : 0; pr = [q.x, r]; const k = P(z, q.x, 24 + r * f * 1.7); lin(q.x, q.x, 0, {}); const n = P(z, q.x, 0); el(s, "line", { x1: n[0], y1: n[1], x2: k[0], y2: k[1], stroke: "#94a3b8", "stroke-width": 0.5 }); znakStruje(s, q, k[0], k[1], f * 0.75); } }
-    return s;
-}
 export const redoviTabele = (stavke, L) => stavke.map(q => [String(q.br), q.naziv + (q.vrsta !== "led" && VRSTE_STRUJE[q.vrsta] && !pocetnaNaziv(q.naziv).startsWith(VRSTE_STRUJE[q.vrsta][0]) ? ` – ${VRSTE_STRUJE[q.vrsta][0].toLowerCase()}` : ""), mm(q.x), mm(L - q.x), mm(q.z), q.uElementu]);
