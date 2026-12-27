@@ -49,7 +49,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.57.0";
+const VERZIJA = "2.58.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -1596,7 +1596,7 @@ async function noviGarderober(k) { const p = await prazanGarderober(k), me = k.m
 async function prazanGarderober(k) {
     const s = podesavanja();
     const p = { id: noviId(), vrsta: "garderober", naziv: await sledeciNaziv(k, "Garderober"), visina: null, napravljen: new Date().toISOString(),
-        majstorVazi: true, garderober: garderoberMajstora({ ...JSON.parse(JSON.stringify(OPCIJE_GARDEROBERA)), krila46: true, stubKrati: true }), dezeni: { front: null, kantKorpusa: "w908", ...dezenKorpusaNov() }, ceneOpcije: { procenat: s.procenat } };
+        majstorVazi: true, garderober: garderoberMajstora({ ...JSON.parse(JSON.stringify(OPCIJE_GARDEROBERA)), krila46: true, stubKrati: true, maskaRavno: true }), dezeni: { front: null, kantKorpusa: "w908", ...dezenKorpusaNov() }, ceneOpcije: { procenat: s.procenat } };
     podaciKupcaUStavku(k, p);
     return p;
 }
@@ -8163,7 +8163,7 @@ async function ekranGarderober(p, korak) {
     const i = KORACI_G.findIndex(([k]) => k === korak);
     const nav = metarKoraka(KORACI_G, korak, k => `#/p/${p.id}/${k}`, j => j === 0 || !!p.visina);
     const cip = (naslov, obj, kljuc, opcije, posle) => h("div", { class: "deko-red" }, h("span", { class: "sitno" }, naslov),
-        ...opcije.map(([v, t]) => h("button", { class: "cip" + (String(obj[kljuc]) === String(v) ? " aktivan" : ""), onclick: () => { obj[kljuc] = v; if (posle) posle(); osvezi(); } }, ilu({ gornji: "gornjiKorpus", rucice: "gRucice" }[kljuc] || kljuc, v), t)));
+        ...opcije.map(([v, t]) => h("button", { class: "cip" + (String(kljuc === "maskaRavno" ? !!obj[kljuc] : obj[kljuc]) === String(v) ? " aktivan" : ""), onclick: () => { obj[kljuc] = v; if (posle) posle(); osvezi(); } }, ilu({ gornji: "gornjiKorpus", rucice: "gRucice" }[kljuc] || kljuc, v), t)));
     const mmPolje = (naslov, obj, kljuc, attrs = {}) => saIlu(h("label", { class: "polje jedinica" }, naslov, h("input", { type: "number", inputmode: "numeric", value: obj[kljuc] ? Math.round(obj[kljuc] * 10) : "", ...attrs,
         onchange: e => { const v = Number(e.target.value); obj[kljuc] = v > 0 ? v / 10 : null; osvezi(); } }), h("span", {}, "mm")), iluMesto(kljuc, obj[kljuc], { oblik: obj.oblik === "L" ? "L" : "ravna" }));
     const izborUgla = () => izborUglaG(g, (t, l, sad, fn) => h("div", { class: "deko-red" }, h("span", { class: "sitno" }, t), ...l.map(([v, n]) => h("button", { class: "cip" + (v === sad ? " aktivan" : ""), onclick: () => { fn(v); osvezi(); } }, n))));
@@ -8188,6 +8188,7 @@ async function ekranGarderober(p, korak) {
                     h("p", { class: "sitno" }, "Pojedinačni korpus može biti plići: upišite mu dubinu u Rasporedu. Vrata ostaju u ravni, krati se pozadi."),
                     (g.prostor || {}).stubSirina > 0 || (g.prostor || {}).stub2Sirina > 0 ? cip("Korpus kod stuba", g, "stubKrati", [[true, "krati se pozadi"], [false, "useca se oko stuba"]]) : null,
                     standardIliUnos({ naslov: "Visina cokle", kljuc: "cokla", std: G.cokla, sada: g.cokla || G.cokla, min: 6, max: 20, upisi: v => { g.cokla = v; osvezi(); } }),
+                    g.vrata === "klizna" && (g.levo !== "vidna" || g.desno !== "vidna") ? cip("Deko maska uz zid", g, "maskaRavno", [[true, "u ravni sa vratima"], [false, "19 mm ispred vrata"]]) : null,
                     cip("Leva strana", g, "levo", [["zid", `uz zid (deko maska ${Math.round((G.bocnaLajsna + (g.vrata === "klizna" ? G.mehanizam : 0)) * 10)} mm)`], ["vidna", "vidna (deko maska, cela dubina)"]]),
                     cip("Desna strana", g, "desno", [["zid", `uz zid (deko maska ${Math.round((G.bocnaLajsna + (g.vrata === "klizna" ? G.mehanizam : 0)) * 10)} mm)`], ["vidna", "vidna (deko maska, cela dubina)"]]),
                     h("p", { class: "sitno" }, "Vidna strana: deko maska ide po celoj dubini (3 mm lesonit + korpus + 20 mm vrata). Uz zid: vidi se samo prednja strana, pa je deko maska uska i šrafi se iznutra."),

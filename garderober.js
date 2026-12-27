@@ -395,9 +395,10 @@ export function modelGarderobera(plan, mat = {}, ceneKanta = {}) {
         // bočne deko lajsne / maske, gornja lajsna, cokla, donja lajsna (klizni), klizna krila, spoj ugla
         const L = [], dod = (naziv, m, b, kant) => L.push({ naziv, mat: m, box: b.map(r2), kant: { ...kant } });   // kopija: naziv trake se posle upisuje po dezenu, zajednički podatak ne sme da se menja
         const ks = z.korpusi.filter(k => !k.slepi), segs = z.segmenti || [];
+        const yFm = klizni && o.maskaRavno ? r2(Math.min(yF, yK + 1 + D + 1.5 + D)) : yF;   // maska uz zid u ravni spoljnih kliznih vrata (korisnik 27.12.); bez toga je 19 mm ispred
         const bocna = (x, kl) => z => z === "vidna"
             ? dod("bočna deko maska", "front", [x, x + D, 0, yF + G.LES * 0, 0, H], svi4(KANTOVI.abs))
-            : dod("bočna deko maska (uz zid)", "front", [x, x + D, yF - (kl ? G.bocnaLajsna + G.mehanizam : G.bocnaLajsna), yF, 0, H], poDuzini);
+            : dod("bočna deko maska (uz zid)", "front", [x, x + D, yFm - (kl ? G.bocnaLajsna + G.mehanizam : G.bocnaLajsna), yFm, 0, H], poDuzini);
         const kl = z.kosine || [], raw = (a, b) => linijaK(kl, a, b), poslednja = () => L[L.length - 1];
         const krajnja = (x, klz, vrsta) => { bocna(x, klz)(vrsta); const f = raw(x, x + D), d = poslednja(); if (!f) return; const g = [Math.min(H, f(x)), Math.min(H, f(x + D))]; if (Math.min(...g) > H - 0.05) return; if (Math.min(...g) < 10) { L.pop(); return; }
             d.kos = [0, g[0], 0, g[1]].map(r2); d.box[5] = r2(Math.max(...g)); d.koso = "gornja ivica pod uglom kosine"; };
