@@ -1489,7 +1489,7 @@ async function primeniNovaPravila() {
     if (n) poruka(`🔄 Nova pravila (v${VERZIJA}) su primenjena na ${n} ${n === 1 ? "nezavršen projekat" : "nezavršenih projekata"} – završeni ostaju zaključani.`);
 }
 // kartica „Avans i isporuka“: avans 70% uplaćen (datum), datum isporuke, projekat završen
-// 💬 želje i napomene kupca (28.12.): upisuju se kod kupca i važe za sve njegove projekte; u projektu se otvara isti prozor
+// 💬 želje i napomene kupca (28.12.): upisuju se kod kupca i važe za sve njegove projekte
 const zeljeProjekta = async p => p.kupacId ? ((await projekti.uzmi(p.kupacId)) || {}).zelje : p.zelje;
 function karticaZelja(k) {
     const spisak = h("div", { class: "zelje-spisak" }), dugme = h("button", { class: "glavno", "data-zelje": "", onclick: () => otvoriZelje(k, pisi) }), pisi = () => { const z = k.zelje || {}, ima = imaZelja(z); dugme.textContent = ima ? "✎ Izmeni želje i napomene" : "＋ Upiši želje i napomene";
@@ -2188,7 +2188,7 @@ function korakPodaci(p) {
         const levo = p.vrsta ? null : crtezLevo();
         return h("div", {}, levo || "",
             h("section", { class: "karta" },
-                h("p", { class: "opis" }, `👤 Kupac: ${p.kupacNaziv || "–"} · telefon: ${p.telefon || "–"} · ${opisLokacije(p.lokacija)}`, " ", h("a", { href: `#/k/${p.kupacId}` }, "izmeni kod kupca")), h("div", { class: "red" }, dugmeZelje(p)),
+                h("p", { class: "opis" }, `👤 Kupac: ${p.kupacNaziv || "–"} · telefon: ${p.telefon || "–"} · ${opisLokacije(p.lokacija)}`, " ", h("a", { href: `#/k/${p.kupacId}` }, "izmeni kod kupca")),
                 h("button", { onclick: async () => { const k = await izaberiKupca(p.naziv || ikonaStavke(p), p.kupacId); if (!k || k.id === p.kupacId) return; podaciKupcaUStavku(k, p); await projekti.sacuvaj(p); poruka(`👤 Stavka je prebačena kod kupca „${k.naziv}“.`); prikazi(); } }, "👤 Promeni kupca (izaberi sa liste)"),
                 h("label", { class: "polje" }, p.vrsta === "garderober" ? "Naziv garderobera" : "Naziv stavke", naziv),
                 p.vrsta === "garderober" ? h("label", { class: "polje jedinica" }, "Visina prostora za garderober (od poda do plafona)", visina, h("span", {}, "mm")) : null,   // kuhinja: visina se pita u koraku Mere
@@ -8847,7 +8847,7 @@ function karticaStampe(p, m, zadnji) {
         ...dugmadCnc(dok, p, [p]),
         ...(imaStruju(p.__kuhinja ? p.__kuhinja.p : p) ? [dok("⚡", "Za električara – prostor sa merama", "osnova i svaki zid sa merama: utičnice, LED, prekidač, voda i odvod", () => stampaStruje(p))] : []),
         dok("🛠", "Montaža", p.vrsta === "spoljni" || p.vrsta === "garderober" ? "nacrt sa merama, elementi redom, napomene za montažu" : "nacrt spreda sa merama, mere prostora, elementi, uređaji i niše, napomene", () => stampaMontaze(p, m, zadnji())),
-        h("h2", {}, "Komentar i podsetnik"), dugmeZelje(p),
+        h("h2", {}, "Komentar i podsetnik"), p.kupacId ? null : dugmeZelje(p),   // želje se upisuju samo kod kupca (27.12.); stari projekti bez kupca zadržavaju dugme
         h("label", { class: "polje" }, "💬 Komentar (ide u ponudu za kupca)", h("textarea", { rows: 3, style: "width:100%", oninput: e => { p.komentar = e.target.value; sacuvaj(); } }, p.komentar || "")),
         h("label", { class: "polje" }, "📌 Podsetnik (obračun i nabavka)", h("textarea", { rows: 3, style: "width:100%", oninput: e => { p.podsetnik = e.target.value; sacuvaj(); } }, p.podsetnik || "")),
         h("p", { class: "opis" }, `Kupac: ${p.kupacNaziv || p.naziv || "–"} · telefon: ${p.telefon || "–"} · rok: ${p.rok || "–"} (menja se u koraku 1). Kontakt i napomena za PDF: ⚙ Podešavanja${s.kontaktPDF ? " (" + s.kontaktPDF + ")" : ""}.`));
