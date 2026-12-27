@@ -265,6 +265,7 @@ const NABAVKA = {
     "Vertikalna lajsna za vrata 2,7m": [GARD, "vertikalna lajsna (rukohvat) za klizno krilo, dužina 2,7 m", "2 po krilu", "boja"]
 };
 // marka i usporivač iz 🔧 Podešavanja majstora: menjaju opis u porudžbini (cena je u cenovniku)
+export const MARKE_OKOVA = ["GTV", "Blum", "Hettich", "Häfele", "Grass", "FGV", "Samet", "Salice", "Titus"];   // brendovi za padajući meni; ostali se upisuju
 let MARKA = "GTV", USPORIVAC = true;
 export function primeniMarku(m = {}) { MARKA = (m && m.marka) || "GTV"; USPORIVAC = !(m && m.usporivac === "ne"); }
 const poMarki = t => { const r = String(t || "").replace(/\bGTV\b/g, () => MARKA); return USPORIVAC ? r : r.replace(/SA USPORIVAČEM \(soft close\)/g, "BEZ USPORIVAČA"); };
