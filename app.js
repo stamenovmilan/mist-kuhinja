@@ -14,6 +14,7 @@ import { podesavanja, sacuvajPodesavanja, osveziKurs, procitajKurs, nazivKursa }
 import { primeniIzradu, NACINI_IZRADE, ZAZORI_IZRADE, IZRADA_PODRAZUMEVANO } from "./izrada.js";
 import * as Mer from "./merenje.js";
 import { crtajZidMerenja, crtajPlanProstora } from "./merenje-prikaz.js";
+import { birajBroj, brojMerenja } from "./trimere.js";
 import { poveziLaser, laserPodrzan, laserPovezan, naMeru, primiMeru, poznatLaser } from "./laser.js";
 import { deloviIzCsv, okovIzDelova, obracunSpoljni, OPIS_PRAVILA, PRAVILA_OSNOVNA, jeSpojen, donjaPloca, jePloca, jeOgledalo, krojnaSpoljnog, sistemS, golaS, kosinaS, saKosinom, saKorenom, spojeniPregled, kant242, godS, poGodu, postaviGod } from "./spoljni.js";
 import { cenovnik, ceneArtikala, sacuvajCenovnik, vratiPodrazumevani, sinhronizujCenovnik, naziviArtikala, posaljiArtikalNaGithub } from "./cenovnik.js";
@@ -3575,7 +3576,7 @@ function karticaMera(p, sl = [], rez = null, dr = null) {   // rez: samo jedno p
             const cilj = u => { ulazi.forEach(x => x.classList.toggle("laser-cilj", x === u)); laserCilj = u; };
             ulazi.forEach(u => u.addEventListener("focus", () => cilj(u)));
             if (ulazi.length) cilj(ulazi[0]);
-            const saLasera = mm => { if (!(ulazi[0] && ulazi[0].isConnected)) return; const u = ulazi.includes(laserCilj) ? laserCilj : ulazi[0]; if (!u) return; u.value = mm; u.dispatchEvent(new Event("input")); poruka("📡 " + mm + "mm"); const i = ulazi.indexOf(u); if (ulazi[i + 1]) cilj(ulazi[i + 1]); }; saLasera.spreman = () => !!(ulazi[0] && ulazi[0].isConnected); saLasera.jednom = () => /^(voda|struja|led|stub|aspirator|prozor|vrata|radijator|plocice|zub)/.test(kk.k); naMeru(saLasera);
+            const saLasera = mm => { if (!(ulazi[0] && ulazi[0].isConnected)) return; const u = ulazi.includes(laserCilj) ? laserCilj : ulazi[0]; if (!u) return; u.value = mm; u.dispatchEvent(new Event("input")); poruka("📡 " + mm + "mm"); const i = ulazi.indexOf(u); if (ulazi[i + 1]) cilj(ulazi[i + 1]); }; saLasera.spreman = () => !!(ulazi[0] && ulazi[0].isConnected); const vrMere = /^(voda|struja|led|stub|aspirator|prozor|vrata|radijator|plocice|zub)/.test(kk.k) ? "stvar" : "zid"; saLasera.jednom = () => brojMerenja(vrMere) === 1; naMeru(saLasera);
             const laserDugme = imaLaser() && ulazi.length ? h("button", { class: "cip laser", onclick: async e => { const b = e.currentTarget; try { b.textContent = "📡 …"; const ime = await ukljuciLaser(); b.textContent = "📡 " + ime; } catch (er) { b.textContent = "📡 Bosch laser"; if (er.name !== "NotFoundError") poruka("Laser: " + er.message); } } }, laserPovezan() ? "📡" : "📡 laser") : null;
 const zid = kk.zid ? izborRed("Na zidu", ZIDOVI_MERA(m), m[kk.zid] || "A", v => { m[kk.zid] = v; sacuvaj(); crtaj(); }, { k: kk.zid, slika: saSlikom("zid", { oblik: m.oblik }) }) : null;
             const kIzb = kk.izborKljuc || kk.k;                                  // izbor može da ide u posebno polje (npr. pločice od poda uz mere pločica)
@@ -3590,7 +3591,7 @@ const slIzb = kl => saSlikom(kl, { oblik: m.oblik, uloge: m.uloge });
                 zid, izbor, ...(kk.k === "prozorOd" && !m.prozorSirina ? [h("p", { class: "opis" }, "Na slikama nije viđen prozor. Ako ga ima, upišite udaljenost.")] : []),
                 ...(kk.standard && polja.length ? [h("div", { class: "standard-red" }, h("button", { class: "cip" + (m[kk.standard[0]] === kk.standard[1] ? " aktivan" : ""), onclick: () => { m[kk.standard[0]] = kk.standard[1]; m.potvrdjeno = false; sacuvaj(); crtaj(); } }, kk.standard[2]), polja[0]), ...polja.slice(1)]   // standardna mera jednim dodirom, pored polje za drugu meru
                     : [polja.length > 1 ? h("div", { class: "tri" }, ...polja) : polja[0] || null]), ...izbori,
-                h("div", { class: "red" }, laserDugme,
+                ulazi.length ? birajBroj(vrMere) : null, h("div", { class: "red" }, laserDugme,
                     m.korak > 0 && !rez ? h("button", { onclick: () => { m.korak--; sacuvaj(); crtaj(); } }, "‹ Prethodna") : null,
                     kk.nema ? h("button", { onclick: () => { if (kk.ukloni) kk.ukloni(); else (kk.polja || []).forEach(([kl]) => m[kl] = kl === "prozorSirina" ? 0 : null); dalje(); } }, kk.nema) : null,
                     kk.dodaj ? h("button", { onclick: () => { kk.dodaj[1](); dalje(false); } }, kk.dodaj[0]) : null),

@@ -1859,3 +1859,5 @@ body.prozor-izdvojen .list-vrh { cursor: default !important; } body.prozor-izdvo
 @media (min-width: 900px) { .merac .dve-kolone > .merac-plan.merac-levo > svg { width: 100%; height: 100%; max-height: calc(100vh - 110px); } .merac .dve-kolone .merac-desno .slika-mere > svg { width: 100%; height: auto; max-height: 34vh; } }
 @media (max-width: 899px) { .uz-plan > .merac-plan > svg { max-height: 21vh; } .uz-plan .slika-mere > svg { max-height: 21vh; } .merac .uz-plan { gap: 8px; } .merac .uz-plan h2 { font-size: 1.2rem; } .uz-plan .merac-opis { font-size: .95rem; line-height: 1.3; } .uz-plan .merac-posle { display: none; } .uz-plan > .merac-plan > .zum-dugmad { position: absolute; margin: 0; } }
 @media (max-width: 899px) { .uz-plan .merac-glava > .merac-mini3:not(.vece) { flex: 0 0 66px; padding: 2px; border-width: 1px; border-radius: 9px; } }
+/* 1 ili 3 merenja, ispod polja za meru (28.12.) */
+.broj-merenja { margin-top: 8px; } .tri-unos button { white-space: nowrap; } .tri-unos[hidden] { display: none; }
