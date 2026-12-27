@@ -1521,3 +1521,5 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 
 .pametno { display: flex; flex-direction: column; gap: 10px; } .pametno-predlog { border: 1px solid var(--linija, #ccc); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; } .pametno-predlog.prvi { border: 2px solid var(--hrast); }
 .pametno-slika svg { width: 100%; height: auto; max-height: 300px; pointer-events: none; } .pametno .dobro { color: #7be39a; font-weight: 600; } .pametno p { margin: 0; }
+
+.tri-mere { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .tri-mere .polje { margin: 0; }

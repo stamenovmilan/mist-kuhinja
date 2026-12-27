@@ -44,6 +44,7 @@ export function postaviMere(o = {}) {
     NISE = o.nise || {};
     STANDARD.zavrsnaMaska = ["cela", "donji"].includes(o.zavrsnaMaska) ? o.zavrsnaMaska : "obe";   // završna maska na kraju kuhinje (izbor korisnika 21.12.): obe (donja + viseća) / cela (od poda do vrha) / donji (samo donja)
     STANDARD.povisenje = povisenje(o);                                          // gola: lajsna prelazi preko mašine i rerne → korpusi viši za visinu lajsne
+    STANDARD.nogice = Number(o.cokla) > 0 ? Number(o.cokla) : 10;                // visina cokle (izbor korisnika 28.12.): radna ploča ostaje na svojoj visini, menja se visina korpusa
     const radna = ogranici(o.radnaVisina, 80, 100, ERGONOMIJA.radnaVisina) + STANDARD.povisenje;     // standard 850 mm; prema pločicama 800–1000 mm
     STANDARD.donjiVisina = Math.round((radna - STANDARD.nogice - STANDARD.radnaDebljina) * 10) / 10;   // korpus = radna visina − sokla − ploča
     STANDARD.razmak = ogranici(o.razmak, 30, 100, ERGONOMIJA.razmak);         // standard 600 mm = visina pločica (izmerene pločice: tačno, 300–1000 mm)
