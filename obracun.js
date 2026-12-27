@@ -319,7 +319,8 @@ export function obracunaj(plan, mat, cene, o = {}) {
     const oz = {}; if ((mat.oblogeZida || mat.niskiZidovi) && o.oblogaKuhinje) try { Object.assign(oz, merilaObloge(o.oblogaKuhinje(plan, mat))); } catch (e) { console.error(e); }   // 🧱 obloge zida (24.12.)
     let slob = []; if (mat.slobodni && o.slobodniKuhinje) try { slob = o.slobodniKuhinje(plan, mat); } catch (e) { console.error(e); }   // ⬜ elementi po meri
     { const q = merilaSlobodnih(slob), v = (k, s) => (q[k] || {})[s] || 0; korpusM2 += v("korpus", "m2"); ledjaM2 += v("hdf", "m2"); frontDonjiM2 += v("front", "m2"); if (q.frontGornji) frontGornjiM2 += q.frontGornji.m2; dekoM2 += v("cokla", "m2");
-        korpusKant += v("korpus", "pvc"); frontKant += v("front", "abs") + v("frontGornji", "abs"); dekoKant += v("cokla", "pvc") + v("cokla", "abs"); }
+        korpusKant += v("korpus", "pvc"); frontKant += v("front", "abs") + v("frontGornji", "abs"); dekoKant += v("cokla", "pvc") + v("cokla", "abs");
+        for (const [k, w] of Object.entries(q)) if (/^dz:/.test(k)) { const d = Object.values(mat.sankDz || {}).find(x => x.s === k.slice(3)); if (!d) continue; (poElementu[d.s] = poElementu[d.s] || { d, m2: 0 }).m2 += w.m2; frontKant += w.abs; dekoKant += w.pvc; } }
     // ploče izbačene iz liste (🗑) i ploče u drugom dezenu (🎨 samo taj deo): m² po materijalu modela (kuhinja, 21.12.)
     const pd = o.plocaDelta || {}, nn = v => Math.max(0, v);
     for (const [k, v] of Object.entries(pd)) { if (k === "dodatno" || !v) continue;

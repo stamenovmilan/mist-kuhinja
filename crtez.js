@@ -184,6 +184,9 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             s.el("rect", { x: X(p.x), y: y(p1), width: p.sirina * S, height: (p1 - p0) * S, fill: p.vrsta === "vrata" ? "rgba(201,167,122,.35)" : "rgba(242,242,240,.8)", stroke: p.vrsta === "vrata" ? "#6b4f2a" : "#8a8f96", "stroke-width": 1.2, "stroke-dasharray": "6 3" });
             natpisi.push([X(p.x + p.sirina / 2), y((p0 + p1) / 2), `${p.vrsta} ${mm(p.sirina)}`]);
         }
+        for (const q of ((plan.opcije || {}).sank || []).filter(q => q.zid === z.kljuc)) {   // 🍸 šank od zida: gledano spreda vidi se njegov kraj
+            const a = Math.max(0, q.x0), b = Math.min(z.duzina, q.x1); if (b - a < 2) continue; s.el("rect", { x: X(a), y: y(q.visina), width: (b - a) * S, height: q.visina * S, fill: "rgba(255,198,41,.22)", stroke: "#b88a00", "stroke-width": 1.4, "stroke-dasharray": q.staje ? null : "6 3" });
+            s.el("line", { x1: X(a), x2: X(b), y1: y(q.visina - 3.6), y2: y(q.visina - 3.6), stroke: "#b88a00", "stroke-width": 1 }); natpisi.push([X((a + b) / 2), y(q.staje ? q.visina / 2 : q.visina + 8), `šank ${mm(q.visina)}`]); }
         for (const p of ((plan.opcije || {}).stubovi || []).filter(p => p && !p.vrsta && (p.zid || "A") === z.kljuc && p.sirina > 0)) {   // stub u zidu (od poda do plafona, iza korpusa): sivo, šrafirano
             s.el("rect", { x: X(p.x), y: y(H), width: p.sirina * S, height: H * S, fill: "#d9d4cc", stroke: "#7b7369", "stroke-width": 1.2, "stroke-dasharray": "6 3" });
             for (let c = 10; c < H + p.sirina; c += 18) { const x0 = Math.max(0, c - H), x1 = Math.min(p.sirina, c); if (x1 > x0) s.el("line", { x1: X(p.x + x0), y1: y(c - x0), x2: X(p.x + x1), y2: y(c - x1), stroke: "#b5ada2", "stroke-width": .7 }); }

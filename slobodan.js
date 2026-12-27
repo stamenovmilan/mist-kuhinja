@@ -3,6 +3,7 @@
 import { KANTOVI, kantStrane, merePloce } from "./model3d.js";
 import { kutijaFioke, visinaStraniceFioke, visineFrontovaFioka, KONSTR } from "./obracun.js";
 import { G } from "./garderober.js";
+import { jeSank, nazivSanka, sankElementi } from "./sank.js";
 import { mestaRasponki, RASPONKA_LEDJA } from "./usek.js";
 const r2 = v => Math.round(v * 100) / 100, svi4 = k => ({ d1: k, d2: k, s1: k, s2: k });
 export const SLOBODAN_PODRAZ = { police: 1, vrata: 0, fioke: 0, visi: false, zOd: 145 };
@@ -22,7 +23,7 @@ export const CIPELAR_PODRAZ = { cipelar: true, sirina: 80, visina: 120, dubina: 
 export const MEHANIZMI_CIPELARA = [["", "Bez mehanizma", "police"], ["p1", "Preklopni, 1 red", "dubina od 190 mm", 19, 30], ["p2", "Preklopni, 2 reda", "dubina od 260 mm", 26, 36], ["p3", "Preklopni, 3 reda", "dubina od 310 mm", 31, 40], ["izvlacni", "Izvlačni", "dubina od 500 mm", 50], ["rotirajuci", "Rotirajući 360°", "širina od 600, dubina od 400 mm", 40]];
 // izvlačni i rotirajući se ne nude (korisnik 28.12.); cipelar na kom su već izabrani ostaje isti
 export const ponudaMehanizama = sada => MEHANIZMI_CIPELARA.filter(([v]) => !/^(izvlacni|rotirajuci)$/.test(v) || v === sada);
-export const nazivSlobodnog = s => s.cipelar ? `Cipelar po meri ${Math.round(s.sirina * 10)}×${Math.round(s.visina * 10)}${s.mehanizam ? " – " + (MEHANIZMI_CIPELARA.find(q => q[0] === s.mehanizam) || [, ""])[1].toLowerCase() : ""}` : `${s.visi ? "Viseći element" : "Element"} po meri ${Math.round(s.sirina * 10)}×${Math.round(s.visina * 10)}`;
+export const nazivSlobodnog = s => jeSank(s) ? nazivSanka(s) : s.cipelar ? `Cipelar po meri ${Math.round(s.sirina * 10)}×${Math.round(s.visina * 10)}${s.mehanizam ? " – " + (MEHANIZMI_CIPELARA.find(q => q[0] === s.mehanizam) || [, ""])[1].toLowerCase() : ""}` : `${s.visi ? "Viseći element" : "Element"} po meri ${Math.round(s.sirina * 10)}×${Math.round(s.visina * 10)}`;
 // 🎭 maske cipelara (28.12.): upisana širina i visina su sve zajedno, korpus se smanji. Vidna strana: ploča 18 mm cele dubine; uz zid: 7 mm zazora i uska ploča spreda (kao garderober).
 export const STRANE_MASKE = [["vidna", "vidna strana, maska cele dubine"], ["zid", "uz zid, uska maska spreda"], ["bez", "bez maske"]];
 export const stranaMaske = (s, k) => s.cipelar && s.maske ? s[k] || "vidna" : "bez", zauzimaMaska = v => v === "vidna" ? G.D : v === "zid" ? r2(G.D + G.zazorZid) : 0;
@@ -41,7 +42,7 @@ export function slobodanElement(s, rb = 0, opc = {}) {
     if (lajsna) dod("gornja deko lajsna", [mL, W - mD, Math.max(0, Dub - G.lajsnaGore), Dub, H - G.D, H], duz);
     return el;
 }
-function korpusSlobodnog(s, rb = 0, { gornji = false } = {}) {
+export function korpusSlobodnog(s, rb = 0, { gornji = false } = {}) {
     s = { ...SLOBODAN_PODRAZ, ...(s.cipelar ? { police: null } : {}), ...s }; const meh = s.cipelar && MEHANIZMI_CIPELARA.find(q => q[0] && q[0] === s.mehanizam), preklop = meh && /^p/.test(meh[0]);
     if (meh) s = { ...s, police: 0, fioke: 0, vrata: preklop ? 0 : meh[0] === "izvlacni" ? 1 : s.vrata || 2 };
     else if (s.cipelar && s.police == null) s.police = Math.max(1, Math.round((Number(s.visina) - coklaSlobodnog(s) - 3.6 + 1.8) / 18.8) - 1);
@@ -89,7 +90,12 @@ function korpusSlobodnog(s, rb = 0, { gornji = false } = {}) {
     if (nv) { const w = W / nv, zv = z0 + hs; if (w > 60.05) poruke.push(`Vrata su široka ${Math.round((w - FUGA) * 10)} mm. Bolje je najviše 600 mm, dodaj još jedna vrata.`); if (w < 15) ne("Vrata su preuska: smanji broj vrata."); for (let i = 0; i < nv; i++) put(meh && meh[0] === "izvlacni" ? "front izvlačnog dela" : "vrata", front, [i * w + FUGA / 2, (i + 1) * w - FUGA / 2, yF, yF + D, zv + FUGA / 2, vrh - FUGA / 2], svi4(KANTOVI.abs)); }
     return el;
 }
-export const napraviSlobodne = (lista, zidovi, opc) => (lista || []).map((s, i) => slobodanElement({ ...s, zid: zidovi.some(z => z.kljuc === s.zid) ? s.zid : (zidovi[0] || {}).kljuc }, i + 1, opc));
+// šank stoji u svom okviru: on se dodaje među zidove modela ({ sank: true }), pa ga 3D i SketchUp postave kao i ostalo
+export function napraviSlobodne(lista, zidovi, opc) {
+    const pravi = zidovi.filter(z => !z.sank); let brS = 0;
+    return (lista || []).flatMap((s, i) => { const zid = pravi.find(z => z.kljuc === s.zid) || pravi[0]; if (!jeSank(s) || !zid) return [slobodanElement({ ...s, zid: (zid || {}).kljuc }, i + 1, opc)];
+        const q = sankElementi(s, zid, ++brS, opc); if (!zidovi.some(z => z.kljuc === q.zid.kljuc)) zidovi.push(q.zid); return q.elementi; });
+}
 // prvo slobodno mesto na zidu za element (zauzeto: iz zauzetoNaZidu); kad nema mesta, ide iza poslednjeg i dobija se staje: false
 export function mestoNaZidu(s, zauzeto = [], duzina = 0) {
     const a = s.visi ? Number(s.zOd) || 0 : 0, b = s.visi ? a + Number(s.visina) : Number(s.visina), l = zauzeto.filter(q => q.z0 < b - 0.1 && q.z1 > a + 0.1).sort((p, q) => p.x0 - q.x0); let x = 0;
@@ -104,4 +110,5 @@ export function merilaSlobodnih(elementi) {
     return o;
 }
 // delovi u obliku projekta iz SketchUp-a: okov se broji istim pravilima (okovIzDelova)
-export const deloviSlobodnih = elementi => elementi.flatMap(e => e.delovi.map(d => { const q = [...merePloce(d)].sort((a, b) => b - a); return { naziv: d.naziv, element: e.naziv, kol: 1, duzina: q[0], sirina: q[1], debljina: q[2], materijal: d.mat, kant: {} }; }));
+export const deloviSlobodnih = elementi => elementi.flatMap(e => e.delovi.map(d => { const q = [...merePloce(d)].sort((a, b) => b - a); if (d.box && /^fioka .*bočna/.test(d.naziv)) { const dub = r2(d.box[3] - d.box[2]), i = q.findIndex(v => Math.abs(v - dub) < 0.02); if (i > 0) q.unshift(...q.splice(i, 1)); }   // dužina bočne fioke je njena dubina, i kad je fioka viša nego dublja (po njoj ide klizač)
+    return { naziv: d.naziv, element: e.naziv, kol: 1, duzina: q[0], sirina: q[1], debljina: q[2], materijal: d.mat, kant: {} }; }));

@@ -79,6 +79,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
     const elementi = [], dzEl = {};
     plan.zidovi.forEach(z => [...z.donjiRed, ...z.gornjiRed].forEach(e => { if (e.dezenLica) dzEl[e.dezenLica.s] = e.dezenLica; }));
     if (Object.keys(dzEl).length) mat = { ...mat, dz: { ...(mat.dz || {}), ...dzEl } };
+    for (const d of Object.values(mat.sankDz || {})) mat = { ...mat, dz: { ...(mat.dz || {}), [d.s]: d } };   // 🍸 dezen šanka
     if (mat.lajsna) mat = { ...mat, dz: { ...(mat.dz || {}), [mat.lajsna.s]: mat.lajsna } };
     const lajsnaMat = mat.lajsna ? "dz:" + mat.lajsna.s : "front", gero = geroZid(plan.zidovi), golaAlu = aluBoja(plan.zidovi), aluMat = golaAlu === "crna" ? "aluCrna" : "alu";
     const { golaProfil, golaLajsna, geroLajsna, geruj } = lajsneSistema(lajsnaMat, aluMat);
@@ -363,7 +364,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         const T = plociceIzaZida(el.zid), pom = T > 0 && el.delovi.length && el.delovi.every(d => !d.box || d.box[2] >= T - 0.01) && Math.min(...el.delovi.filter(d => d.box).map(d => d.box[4])) < 100 ? T : 0;
         if (el.kljuc) { if (el.delovi.some(d => d.mat === "korpus")) porukeUseka.push(...useciElement(el.delovi, P, el.x, el.sirina, { pomak: pom, naziv: el.naziv })); else el.delovi.filter(d => /maska/.test(d.naziv) && d.box[1] - d.box[0] < D + 0.1).forEach(d => { const b = d.box; d.box = [b[0] + el.x, b[1] + el.x, ...b.slice(2)]; useciPlocu(d, P, pom); d.box = [r2z(d.box[0] - el.x), r2z(d.box[1] - el.x), ...d.box.slice(2)]; }); }
         else { pomeriOblogu(el, P, /^obloga zida$/); for (const d of el.delovi) if (/^radna ploča|^deko maska ispod bokseva|^bočna deko maska|^deko maska/.test(d.naziv)) useciPlocu(d, P, d.mat === "radna" ? T : 0); } }
-    if (mat.slobodni) elementi.push(...napraviSlobodne(mat.slobodni, zidovi, { gornji: !!mat.gornji }));   // ⬜ elementi po meri
+    if (mat.slobodni) elementi.push(...napraviSlobodne(mat.slobodni, zidovi, { gornji: !!mat.gornji, sank: mat.sankMat, dub: Object.fromEntries(plan.zidovi.map(z => [z.kljuc, dubinaRedaS(z)])), T: Object.fromEntries(plan.zidovi.map(z => [z.kljuc, plociceIzaZida(z.kljuc)])) }));   // ⬜ elementi po meri
     if (mat.niskiZidovi) elementi.push(...napraviNiske(mat.niskiZidovi, zidovi, (plan.opcije || {}).visinaProstora || 260));   // zid niži od ostalih: ploča i letvice do plafona
     if (mat.oblogeZida) {                                                    // 🧱 obloge zida (24.12.): samo slobodan deo zida; prazna mesta (frižider, šporet) se preskaču
         const nise = Object.fromEntries(plan.zidovi.map(z => [z.kljuc, (z.donjiRed || []).filter(e => e.prazno && !e.maska).map(e => ({ x0: e.x, x1: e.x + e.sirina, z0: 0, z1: e.frizRam || e.frizider || /friž/i.test(e.naziv || "") ? (Number(e.frizVisina) || 186) + 5 : 86 }))]));
@@ -375,6 +376,12 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
 }
 // Materijali (dezeni) i kant trake modela: svaka ploča dobija kant u dezenu svog materijala (front, deko: PVC u dezenu), korpus PVC, radna ABS 2/42.
 // Zajedničko za kuhinju i garderober (menja d.kant u imena kant traka).
+// zidovi u prostoru: početak, pravac i normala (gledano odozgo)
+export function zidoviPlana(plan) {
+    const uloge = plan.uloge || Object.fromEntries(plan.zidovi.map((z, i) => [z.kljuc, plan.zidovi.length === 1 ? "nazad" : plan.zidovi.length === 2 ? ["levo", "nazad"][i] : ["levo", "nazad", "desno"][i]])), duz = k => (plan.zidovi.find(z => z.kljuc === k) || {}).duzina || 0, kZad = Object.keys(uloge).find(k => uloge[k] === "nazad"), Wz = kZad ? duz(kZad) : 300;
+    return plan.zidovi.map(z => { const u = uloge[z.kljuc] || "nazad"; return { kljuc: z.kljuc, naziv: z.naziv, uloga: u, duzina: z.duzina, pocetak: u === "levo" ? [0, z.duzina] : u === "desno" ? [Wz, 0] : [0, 0], pravac: u === "levo" ? [0, -1] : u === "desno" ? [0, 1] : [1, 0], normala: u === "levo" ? [1, 0] : u === "desno" ? [-1, 0] : [0, 1] }; });
+}
+export const dubinaRedaS = z => (z.donjiRed || []).length ? (Number((STANDARD.dubineZidova || {})[z.kljuc]) || 60) + plociceIzaZida(z.kljuc) : 0;   // dokle od zida ide donji red (ivica radne ploče)
 export function materijaliIKantovi(elementi, mat, ceneKanta = {}) {
     const slikaUrl = u => { if (!u) return null; try { return new URL(u, typeof location !== "undefined" ? location.href : "https://stamenovmilan.github.io/mist-kuhinja/").href; } catch (e) { return u; } };   // SketchUp dodatak skida sliku sa pune adrese (i za uzorke iz aplikacije)
     const slikaD = d => slikaUrl(d && (d.slika ? d.slika + "?god=1" : d.img));   // slika dezena (?god=1: okrenuta, god levo-desno – SketchUp skida novu) sa GitHub-a (1024 px), a ako je nema – sa Pinoles-a

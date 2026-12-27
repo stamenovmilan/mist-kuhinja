@@ -1,4 +1,5 @@
 import { korpusOdozgo } from "./tlocrt.js";
+import { crtajSankOdozgo } from "./sank.js";
 import { napraviIzbor } from "./izbor.js";
 // 🧩 „Složi odozgo“ za sve ostale vrste izrade (korisnik 27.12.): garderober, TV set, cipelar, obloga, jedan korpus i projekti iz SketchUp-a.
 // Isti izgled i isti pokreti kao kod kuhinje (slaganje.js). Šta koja vrsta sme da menja, daje app.js preko „podaci“ i funkcija.
@@ -13,7 +14,7 @@ export function slicicaO(v) {
     return s;
 }
 // podaci: { zidovi: [{ kljuc, naziv, duzina, pocetak, pravac, normala }], stavke: [{ id, zid, x, sirina, dubina, naziv, moze }], okvir: [{ x0, x1, y0, y1, naziv }], prozori }
-export function crtajOdozgo({ zidovi, stavke, okvir = [], prozori = [] }, izabran) {
+export function crtajOdozgo({ zidovi, stavke, okvir = [], prozori = [], sank = [], naSank }, izabran) {
     const s = S("svg", { class: "sl-tlocrt", role: "group", "aria-label": "Prostor gledano odozgo" }), po = new Map(zidovi.map(z => [z.kljuc, z])), T = (z, x, d) => [z.pocetak[0] + z.pravac[0] * x + z.normala[0] * d, z.pocetak[1] + z.pravac[1] * x + z.normala[1] * d];
     const sve = [...zidovi.flatMap(z => [T(z, 0, 0), T(z, z.duzina, 0), T(z, 0, 110), T(z, z.duzina, 110)]), ...okvir.flatMap(o => [[o.x0, o.y0], [o.x1, o.y1]])], X = sve.map(q => q[0]), Y = sve.map(q => q[1]), x0 = Math.min(...X) - 34, y0 = Math.min(...Y) - 34, W = Math.max(...X) + 34 - x0, H = Math.max(...Y) + 34 - y0; s.setAttribute("viewBox", [x0, y0, W, H].map(r1).join(" ")); const f = Math.max(9, W / 42);
     const cetvor = (z, a, b, d0, d1, at, u = s) => S("polygon", { points: [T(z, a, d0), T(z, b, d0), T(z, b, d1), T(z, a, d1)].map(q => q.map(r1).join(",")).join(" "), ...at }, u);
@@ -25,6 +26,8 @@ export function crtajOdozgo({ zidovi, stavke, okvir = [], prozori = [] }, izabra
     // plići preko dubljih, da se svaki vidi i može da se uhvati
     for (const e of [...stavke].sort((a, b) => (b.dubina || 0) - (a.dubina || 0))) { const z = po.get(e.zid); if (!z) continue; const g = S("g", { class: "sl-el" + (e.moze ? " moj" : " prepreka") + (e.id === izabran ? " izabran" : ""), "data-sl": e.moze ? e.id : null, ...(e.moze ? { tabindex: 0, role: "button", "aria-label": e.naziv } : {}) }, s), d = Math.max(9, e.dubina || 9);
         if (e.kor) korpusOdozgo(g, (x, y) => T(z, x, y), { a: e.x, b: e.x + e.sirina, d1: d, pozadi: e.pozadi > 0 ? e.pozadi : 0.5, ...e.kor }); else cetvor(z, e.x, e.x + e.sirina, e.pozadi > 0 ? e.pozadi : 0.5, d, {}, g); const o0 = e.pozadi > 0 ? e.pozadi : 0; natpis(z, e.x + e.sirina / 2, d > 30 ? o0 + (d - o0) * 0.38 : d / 2, e.naziv, {}, g, d > 14 ? e.sirina : e.sirina * 0.7); if (d > 30) natpis(z, e.x + e.sirina / 2, o0 + (d - o0) * 0.72, String(Math.round(e.sirina * 10)), { class: "sl-sir" }, g, e.sirina); }
+    { const vb = [x0, y0, x0 + W, y0 + H]; for (const [q, i] of sank) for (const [x, y] of crtajSankOdozgo(S, korpusOdozgo, s, q, zidovi, {}, { "data-sank": i, tabindex: 0, role: "button", "aria-label": "Šank" })) { vb[0] = Math.min(vb[0], x - 20); vb[1] = Math.min(vb[1], y - 20); vb[2] = Math.max(vb[2], x + 20); vb[3] = Math.max(vb[3], y + 20); }
+        if (sank.length) { s.setAttribute("viewBox", [vb[0], vb[1], vb[2] - vb[0], vb[3] - vb[1]].map(r1).join(" ")); s.addEventListener("click", ev => { const g = ev.target.closest("[data-sank]"); if (g && naSank) naSank(Number(g.dataset.sank)); }); } }
     s.uZid = (cx, cy) => { const m = s.getScreenCTM(); if (!m) return null; const p = new DOMPoint(cx, cy).matrixTransform(m.inverse()); let naj = null;
         for (const z of zidovi) { const a = p.x - z.pocetak[0], b = p.y - z.pocetak[1], x = a * z.pravac[0] + b * z.pravac[1], d = a * z.normala[0] + b * z.normala[1], van = Math.max(0, -x, x - z.duzina); if (d < -45 || d > 130 || van > 45) continue; const r = Math.abs(d - 30) + van; if (!naj || r < naj.r) naj = { zid: z.kljuc, x: Math.min(z.duzina, Math.max(0, x)), r }; } return naj; };
     return s;
