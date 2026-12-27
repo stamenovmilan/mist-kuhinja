@@ -95,7 +95,7 @@ let brojListe = 0, stanjeIst = history.state;
 function otvoriList(naslov, ...sadrzaj) {
     const vecOtvoren = document.querySelector(".list");
     document.querySelectorAll(".list:not(.ed-el)").forEach(l => l.remove());   // editor elementa ostaje ispod (izbor dezena se vraća u njega)
-    const l = h("div", { class: "list" },
+    const l = h("div", { class: "list" + (/^🖨 Štampa/.test(naslov) ? " u-dve" : "") },
         h("div", { class: "list-vrh" }, h("b", {}, naslov), h("button", { onclick: () => { l.remove(); if (l.zatvori) l.zatvori(); } }, "✓ Gotovo")),
         h("div", { class: "list-telo" }, ...sadrzaj.flat().filter(x => x != null)));
     document.body.append(l);
@@ -1791,15 +1791,16 @@ async function ekranKupac(id) {
             karticaZbirneStampe(k, stavke, () => rezultati, () => prevoz)));
         pisiPrevoz();
     };
+    const isporukaEl = h("div", { class: "kup-isporuka" }, karticaIsporuke(k, sacuvaj));   // dok nema ponude, popunjava treću kolonu
     ekran.replaceChildren(h("button", { class: "zupcanik", "aria-label": "Podešavanja", onclick: otvoriPodesavanja }, "⚙"), h("div", { class: "ekran-telo", "data-korak": "kupac" },
-        h("section", { class: "karta" }, h("h2", {}, "👤 Kupac"),
+        // računar: tri kolone, u svakoj kartice jedna ispod druge bez praznina; telefon: sve jedno ispod drugog (redosled je u stilu)
+        h("div", { class: "kup-kol" }, h("section", { class: "karta kup-podaci" }, h("h2", {}, "👤 Kupac"),
             unos("Ime i prezime kupca / naziv projekta", "naziv", { placeholder: "npr. Petrović" }),
             h("div", { class: "dve" }, unos("Telefon kupca", "telefon", { type: "tel", placeholder: "npr. 064 123 4567" }), unos("Rok isporuke (piše u izveštajima)", "rok", { placeholder: ROK_TEKST })),
             blokLok),
-        karticaZelja(k),
-        karticaIsporuke(k, sacuvaj),
-        h("div", { class: "merenje-kupca" }, ...bez(karticaMerenja(k), izvrsenoMerenje(k))),
-        saOpisom(h("section", { class: "karta" }, h("h2", {}, "Šta radimo"),
+        h("div", { class: "kup-zelje" }, karticaZelja(k)),
+        h("div", { class: "merenje-kupca" }, ...bez(karticaMerenja(k), izvrsenoMerenje(k)))),
+        h("div", { class: "kup-kol" }, h("div", { class: "kup-sta" }, saOpisom(h("section", { class: "karta" }, h("h2", {}, "Šta radimo"),
             h("div", { class: "red" },
                 h("button", { class: "glavno", "data-prostor": "", onclick: async () => { await projekti.sacuvaj(k); ekranProstor.odmah = k.merenjeStana ? null : k.id; location.hash = `#/prostor/${k.id}`; } }, "＋ Ceo prostor 🏠"),
                 h("button", { class: "glavno", onclick: async () => { await projekti.sacuvaj(k); noviProjekat(k); } }, "＋ Kuhinja 🍴"),
@@ -1811,10 +1812,10 @@ async function ekranKupac(id) {
                 h("button", { class: "glavno", onclick: () => dodajDrugo(k) }, "＋ Drugo (iz SketchUp-a) 📐"),
                 dugmeBrzo(k)),
             h("p", { class: "opis opis-dela", "aria-live": "polite" }, "„Ceo prostor“: izmerite prostoriju, pa na zidovima birate šta gde ide i dokle. Za jedan komad dodirnite šta pravite."),
-            stavke.length ? null : h("p", { class: "opis" }, "Dodajte kuhinju, garderober, jedan korpus po ručno upisanim merama ili nešto drugo iz SketchUp-a (može više puta, npr. dva garderobera i kuhinja)."))),
+            stavke.length ? null : h("p", { class: "opis" }, "Dodajte kuhinju, garderober, jedan korpus po ručno upisanim merama ili nešto drugo iz SketchUp-a (može više puta, npr. dva garderobera i kuhinja).")))),
         h("section", { class: "karta karta-projekti", "data-sekcija": "projekti" }, h("h2", { class: "naslov-zut" }, "Projekti" + (stavke.length + brzih.length ? ` (${stavke.length + brzih.length})` : "")),   // svi projekti ovog kupca u svojoj sekciji (traženo 25.12.)
-            stavke.length + brzih.length ? listaEl : h("p", { class: "opis" }, "Ovaj kupac još nema projekata.")),
-        cenaEl),
+            stavke.length + brzih.length ? listaEl : h("p", { class: "opis" }, "Ovaj kupac još nema projekata.")), stavke.length ? isporukaEl : null),
+        h("div", { class: "kup-kol" }, stavke.length ? null : isporukaEl, h("div", { class: "kup-cena" }, cenaEl))),
         h("div", { class: "dno-omot" }, h("div", { class: "donji-red" }, h("a", { class: "dugme", href: "#/" }, "‹ Projekti"), h("span"))));
     if (stavke.length) crtajCenu();
     if (!co.kmRucno && co.km == null && navigator.onLine !== false) { if (k.lokacija) upisiKm(++redPuta); else if (adr.grad.trim() && adr.ulica.trim() && !adr.nema) poAdresi(); }   // upisano bez interneta: računa se kad se kupac otvori

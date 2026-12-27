@@ -395,7 +395,6 @@ nav.koraci, .dno-omot, .donji-red { flex-shrink: 0; }
     .ekran-telo[data-korak="prostor"] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: max-content; overflow-y: auto; align-items: start; }
     .ekran-telo[data-korak="prostor"] > * { grid-column: auto; }
     .ekran-telo[data-korak="kupac"] { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: max-content; overflow-y: auto; align-items: start; }
-    .ekran-telo[data-korak="kupac"] > .merenje-kupca { grid-row: span 2; }
     .ekran-telo[data-korak="kupac"] > * { grid-column: auto; }
     .ekran-telo[data-korak="kupac"] .lista-projekata { grid-template-columns: minmax(0, 1fr); overflow: visible; }
     /* Garderober: crtež levo preko cele visine, kontrole desno */
@@ -1591,3 +1590,28 @@ input[type="checkbox"]:not(.kvacica):focus-visible { outline: 2px solid var(--hr
 .sl-pods .iz-slika { display: none; }
 @media (max-width: 420px) { .iz-slika svg.ilu { width: 44px; height: 31px; } .iz-desno { flex-basis: 60%; gap: 6px; } }
 .ps-opis > summary:has(+ .sitno) { font-size: .8rem; color: var(--mu); }
+/* ===== Što manje praznog prostora (28.12.2026.) ===== */
+.kup-kol { display: contents; } .kup-kol > * { flex: 0 0 auto; min-width: 0; } .kup-kol > div:empty { display: none; }
+.kup-podaci { order: 1; } .kup-zelje { order: 2; } .kup-isporuka { order: 3; } .merenje-kupca { order: 4; } .kup-sta { order: 5; } .kup-kol > .karta-projekti { order: 6; } .kup-cena { order: 7; }
+@media (min-width: 1000px) and (min-height: 520px) {
+    /* kupac: tri kolone, kartice bez rupa između */
+    .ekran-telo[data-korak="kupac"] > .kup-kol { display: flex; flex-direction: column; gap: 10px; } .kup-kol > *, .kup-kol > div > .karta { order: 0 !important; margin: 0; }
+    /* početna i jedan korpus: cela širina ekrana */
+    .ekran-telo:not([data-korak]), .ekran-telo.pocetna:not([data-korak]) { max-width: none; }
+    .ekran-telo.pocetna .lista-projekata { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+    .ekran-telo > .jedan-korpus { min-height: 100%; } .jedan-raspored { grid-template-columns: minmax(0, 1fr) clamp(380px, 36%, 640px); }
+    .jedan-pregled svg:not(.slicica-korpusa) { max-height: calc(100dvh - 330px) !important; min-height: 260px; }
+    /* prozori: visoki koliko sadržaj, a dugački idu u dve kolone */
+    .list:not(.list-siroka):not(.ed-el):not(.merac):not(.list-kupac):not(:has(.dezeni-skrol, .p3-raspored, .dve-kolone, .list-dve)) { bottom: auto; max-height: 92vh; }
+    .list:has(> .list-telo > .zelje), .list:has(> .list-telo > .rg) { width: min(1240px, 96vw); }
+    .zelje { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 2.4fr); gap: 0 20px; align-items: start; } .zelje-levo { position: sticky; top: 0; } .zelje-levo textarea { min-height: 38vh; }
+    .zelje-grupe:has(> .iz-vise) { columns: 2; column-gap: 20px; } .zelje-grupe > .iz-vise { break-inside: avoid; }
+    .rg { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 1.8fr); grid-auto-rows: max-content; gap: 6px 18px; align-items: start; } .rg > .rg-naslov { grid-column: 1; }
+    .rg > .rg-sadrzaj { grid-column: 2; grid-row: 1 / span 8; } .rg > :not(.rg-naslov):not(.rg-sadrzaj) { grid-column: 1; }
+    .list:has(.nise-red) { width: min(1240px, 96vw); } .list-telo > div:has(> .karta .nise-red) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+    .list:has(> .list-telo > .struja) { width: min(1500px, 96vw); } .struja { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(340px, 1fr); grid-auto-rows: max-content; gap: 8px 16px; align-items: start; }
+    .struja > * { grid-column: 2; margin: 0; } .struja > .struja-crtez { grid-column: 1; grid-row: 1 / span 10; } .struja-crtez svg { max-height: 78vh; }
+    .list:not(.ed-el):has(.okov-lista), .list.u-dve { width: min(1240px, 96vw); }
+    .list:not(.ed-el) .okov-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; } .list:not(.ed-el) .okov-red:nth-child(even) { background: none; } .list:not(.ed-el) .okov-red:nth-child(2) { border-top: none; }
+    .list.u-dve .list-telo > div { display: block; columns: 2; column-gap: 20px; } .list.u-dve .list-telo > div > * { break-inside: avoid; margin-bottom: 8px; } .list.u-dve .list-telo > div > h3, .list.u-dve .list-telo > div > h2 { break-after: avoid; }
+}

@@ -31,6 +31,6 @@ export function prozorZelja({ h, zelje, sacuvaj }) {
     const opis = g => { const l = uzmi(z, g); return l.length ? l.join(", ") : "ništa nije izabrano"; };
     pisi();
     return h("div", { class: "zelje" },
-        h("label", { class: "polje" }, "💬 Komentar: želje i napomene kupca", h("textarea", { rows: 4, "data-zelje-tekst": "", placeholder: "npr. hoće svetlu kuhinju, mašina za sudove levo od sudopere, bez ručica na visećim", oninput: e => { z.tekst = e.target.value; javi(); } }, z.tekst || "")),
-        broj, h("div", { class: "zelje-grupe" }, ...GRUPE_ZELJA.map(([g, t, l]) => vise(t, opis(g), ...l.map(x => izbor(g, x))))));
+        h("div", { class: "zelje-levo" }, h("label", { class: "polje" }, "💬 Komentar: želje i napomene kupca", h("textarea", { rows: 4, "data-zelje-tekst": "", placeholder: "npr. hoće svetlu kuhinju, mašina za sudove levo od sudopere, bez ručica na visećim", oninput: e => { z.tekst = e.target.value; javi(); } }, z.tekst || "")),
+        broj), h("div", { class: "zelje-grupe" }, ...GRUPE_ZELJA.map(([g, t, l]) => vise(t, opis(g), ...l.map(x => izbor(g, x))))));
 }
