@@ -1529,3 +1529,13 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .racun-traka[hidden] { display: none; }
 .racun-traka button { width: 72px; min-height: 44px; font-size: 24px; font-weight: 700; padding: 0; margin: 0; }
 .racun-traka span { font-size: 17px; font-weight: 700; margin-left: 6px; }
+
+/* ⚡ struja: crtež zida sa tačkama i spisak */
+.struja-crtez { overflow: hidden; border: 1px solid var(--linija, #c9d0db); border-radius: 10px; background: #fff; }
+.struja-crtez svg { display: block; width: 100%; max-height: 66vh; }
+.struja-crtez .znak-struje { touch-action: none; }
+.struja-red { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; margin: 4px 0; }
+.struja-red > b { flex: 0 0 auto; min-width: 26px; padding: 3px 0; border-radius: 13px; color: #fff; text-align: center; font-size: 13px; }
+.struja-red > span:nth-child(2) { flex: 1; }
+.struja-red > span:last-child { flex: 0 0 auto; font-size: 13px; }
+.struja-red.aktivan { outline: 2px solid #d2322d; }
