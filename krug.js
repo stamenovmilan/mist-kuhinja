@@ -1,3 +1,4 @@
+import { poljeRacun } from "./racun.js";
 // Kružni meni korpusa (24.12.2026.): drži korpus (ili desni klik) → krug oko prsta, izabrani deo se širi u sledeći prsten. Isto za sve vrste projekata.
 // Meni ne zna ništa o projektu: izvor = { naslov, mera, opcije: async () => [stavka] ili null }.
 // stavka: { t, z, i (ikona), boja, slika, akt, deca: [stavka] } | { …, unos: { naslov, mm, min, max, primeni(cm) } } | { …, uradi, kraj (zatvori pre radnje) }
@@ -110,7 +111,7 @@ function unos(u) {
     O.koren.querySelectorAll(".krug-unos").forEach(x => x.remove());
     const f = document.createElement("form"); f.className = "krug-unos";
     f.innerHTML = `<label><span></span><input type="number" inputmode="numeric" step="1"></label><p role="alert"></p><button class="glavno">Potvrdi</button>`;
-    f.querySelector("span").textContent = u.naslov + " (mm)"; const v = f.querySelector("input"); v.value = u.mm;
+    f.querySelector("span").textContent = u.naslov + " (mm)"; const v = poljeRacun(f.querySelector("input")); v.value = u.mm;
     f.onsubmit = e => { e.preventDefault(); const mm = Math.round(Number(v.value)); if (!(mm >= u.min && mm <= u.max)) { f.querySelector("p").textContent = `Upišite meru od ${u.min} do ${u.max} mm.`; return; } f.remove(); izvrsi(() => u.primeni(mm / 10)); };
     O.koren.append(f); v.focus(); v.select();
 }

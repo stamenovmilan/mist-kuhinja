@@ -7,7 +7,7 @@ export function staSada(p, korak, telo, spreman) {
     const q = s => telo.querySelector(s), kuh = p.vrsta !== "garderober" && p.vrsta !== "spoljni", mer = q(".traka-merenja"), dm = mer && (mer.querySelector("button.glavno") || mer.querySelector("button"));
     if (p.zakljucano) return { t: "Projekat je zaključan. Možete samo da gledate i štampate.", gotovo: true };
     if (korak === "podaci") {
-        const pr = q('.polje input[type="text"]'), vis = q('.polje.jedinica input[type="number"]');
+        const pr = q('.polje input[type="text"]'), vis = q('.polje.jedinica input[data-broj]');
         if (!String(p.naziv || "").trim() && pr) return { t: "Upišite naziv.", el: pr.closest(".polje") };
         if (p.vrsta === "garderober" && !p.visina && vis) return { t: "Upišite visinu prostora ili izmerite prostor.", el: vis.closest(".polje") };
         return { gotovo: true, t: "Podaci su upisani." };
@@ -58,13 +58,13 @@ export function trakaSada(h, { uzmi, korak, telo, spreman, sledeci, adresa }) {
 }
 
 // ⌨ Mere (25.12.): prvo prazno polje je odmah aktivno, a Enter prelazi na sledeće (i kad se ekran posle upisa ponovo iscrta)
-const poljaMera = telo => [...telo.querySelectorAll("input[type=number]")].filter(u => !u.disabled && u.offsetParent && !/druga mera/.test(u.placeholder) && !u.hasAttribute("data-unos"));   // „druga mera“ nije obavezna, pa se preskače
+const poljaMera = telo => [...telo.querySelectorAll("input[data-broj]")].filter(u => !u.disabled && u.offsetParent && !/druga mera/.test(u.placeholder) && !u.hasAttribute("data-unos"));   // „druga mera“ nije obavezna, pa se preskače
 export const aktiviraj = u => { if (!u) return; u.focus(); try { u.select(); } catch (e) { /* neka polja nemaju izbor teksta */ } };
 let kljucAktivne = null;
 export function aktivnaMera(telo, korak, id) {
     const kl = id + "/" + korak, novo = kl !== kljucAktivne; kljucAktivne = kl; if (korak === "podaci" && novo) setTimeout(() => { const u = telo.querySelector("[data-visina-prostora]"); if (u && u.isConnected && u.value === "" && !document.querySelector(".list") && !telo.contains(document.activeElement)) aktiviraj(u); }, 60);
     if (korak !== "mere") return;
-    telo.addEventListener("keydown", ev => { if (ev.key !== "Enter" || ev.defaultPrevented || !ev.target.matches("input[type=number]")) return; ev.preventDefault(); const i = poljaMera(telo).indexOf(ev.target); ev.target.blur();
+    telo.addEventListener("keydown", ev => { if (ev.key !== "Enter" || ev.defaultPrevented || !ev.target.matches("input[data-broj]")) return; ev.preventDefault(); const i = poljaMera(telo).indexOf(ev.target); ev.target.blur();
         setTimeout(() => { const t = telo.isConnected ? telo : document.querySelector(".ekran-telo"); if (t) aktiviraj(poljaMera(t)[i + 1]); }, 150); });
     if (novo) setTimeout(() => { if (!telo.isConnected || document.querySelector(".list") || telo.contains(document.activeElement)) return; const l = poljaMera(telo); aktiviraj(l.find(u => u.value === "") || l[0]); }, 60);
 }

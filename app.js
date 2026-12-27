@@ -8,6 +8,7 @@ import { crtajSpreda, crtajOtvore, crtajKosi, crtajBocno, crtajPerspektiva, crta
 import { saDodatim, postaviRadnuDuz, obracunaj, okovKorpusa, imaGola, imaLedja, kmPutem, BARSKI, OTPAD, PROCENTI_ZARADE } from "./obracun.js";
 import { engleski } from "./ai-besplatno.js";
 import { ai, planIzAnalize } from "./ai.js";
+import { poljeRacun } from "./racun.js";
 import { podesavanja, sacuvajPodesavanja, osveziKurs, procitajKurs, nazivKursa } from "./podesavanja.js";
 import { primeniIzradu, NACINI_IZRADE, ZAZORI_IZRADE, IZRADA_PODRAZUMEVANO } from "./izrada.js";
 import * as Mer from "./merenje.js";
@@ -72,6 +73,7 @@ const h = (tag, attrs = {}, ...deca) => {
         else if (v === true) e.setAttribute(k, "");
         else if (v !== false && v != null) e.setAttribute(k, v);
     }
+    if (tag === "input" && attrs && attrs.type === "number") poljeRacun(e);   // u svako polje za mere može račun: 200+18
     if (tag === "img" && attrs && GOD_USP.has(String(attrs.src))) e.src = GOD_USP.get(String(attrs.src));   // slika sa sajta proizvođača: prikazuje se naša sa GitHub-a, god levo-desno (traženo 22.12.)
     deca.flat().forEach(d => d != null && e.append(d instanceof Node ? d : document.createTextNode(d)));
     return e;
@@ -3324,7 +3326,7 @@ function karticaMera(p, sl = [], rez = null) {   // rez: samo jedno pitanje u pr
             return;
         }
         telo.replaceChildren(pogledi, crtez, ...bez(kraj || !sl.length ? null : slikeDeo), deo);
-        const kljM = kraj ? "kraj" : kk.k; if (kljM !== crtaj.mera && !kraj) { const akt = () => { const l = [...deo.querySelectorAll("input[type=number]")]; if (l.length && !(kk.izbor && matchMedia("(pointer: coarse)").matches)) aktiviraj(l.find(u => u.value === "") || l[0]); }; if (telo.isConnected) akt(); else setTimeout(akt, 60); }   // mera je odmah aktivna za kucanje
+        const kljM = kraj ? "kraj" : kk.k; if (kljM !== crtaj.mera && !kraj) { const akt = () => { const l = [...deo.querySelectorAll("input[data-broj]")]; if (l.length && !(kk.izbor && matchMedia("(pointer: coarse)").matches)) aktiviraj(l.find(u => u.value === "") || l[0]); }; if (telo.isConnected) akt(); else setTimeout(akt, 60); }   // mera je odmah aktivna za kucanje
         crtaj.mera = kljM;
     }
     crtaj();
