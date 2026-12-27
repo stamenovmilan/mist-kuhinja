@@ -213,4 +213,16 @@ export function crtajProvidno(plan, stavke, { kamera = null, izabranaInst = null
         el(g, "circle", { cx: X, cy: y, r: r0, fill: boja, stroke: izabranaInst === q.id ? "#17202E" : "#fff", "stroke-width": izabranaInst === q.id ? 4 : 2 }); el(g, "text", { x: X, y: y + r0 * .38, "text-anchor": "middle", "font-size": r0 * 1.1, "font-weight": 700, fill: "#fff", "font-family": "system-ui, sans-serif" }, q.br ? String(q.br) : "•"); el(g, "title", {}, q.naziv); }
     return s;
 }
+/** Spisak materijala za prvu stranu štampe (28.12.): tačna vrsta, za šta je i na kojim brojevima, koliko komada. Vraća redove [šta, za šta, kom] */
+const MATERIJAL = {
+    uticnica: "Šuko utičnica, jednostruka\n230 V, 16 A, sa uzemljenjem, ugradna sa doznom", dupla: "Šuko utičnica, dupla\n230 V, 16 A, sa uzemljenjem, ugradna sa doznom",
+    prekidac: "Prekidač, jednopolni (obični)\n230 V, 10 A, ugradni sa doznom", led: "Izvod kabla za LED napajanje\n230 V, slobodan kabl oko 500 mm", tv: "Priključnica za TV antenu i internet\nkoaksijalni i mrežni (RJ45) priključak, ugradna sa doznom",
+    voda: "Priključak za vodu, topla i hladna\n2 ugaona ventila 1/2″; hladna sa izlazom za mašinu, ako mašina postoji", odvod: "Odvod\ncev Ø 50 mm" };
+const plocaMat = n => /šporet/i.test(n) ? "Priključak za šporet" : "Priključak za ploču za kuvanje", napon = n => /trofazn/i.test(n) ? "400 V, trofazni" : /monofazn/i.test(n) ? "230 V, monofazni, poseban vod" : "400 V (trofazni) ili 230 V, prema uputstvu uređaja";
+export function materijalStruje(stavke, popup = null) {
+    const g = new Map(); for (const q of stavke) { const ime = q.vrsta === "trofazna" ? `${plocaMat(q.naziv)}\n${napon(q.naziv)}, priključna kutija sa stezaljkama` : MATERIJAL[q.vrsta] || (VRSTE_STRUJE[q.vrsta] || [q.naziv])[0]; if (!g.has(ime)) g.set(ime, []); g.get(ime).push(q); }
+    const l = [...g].map(([ime, k]) => { const za = new Map(); for (const q of k) { const n = q.naziv.replace(/ \((trofazna|monofazna, poseban vod)\)$/, ""); za.set(n, [...(za.get(n) || []), q.br]); } return [ime, [...za].map(([n, b]) => `${n} (br. ${b.join(", ")})`).join("; "), String(k.length)]; });
+    const pop = stavke.filter(q => /pop-up/i.test(q.naziv)); if (pop.length) l.push([`Pop-up šuko, ${popup === "horizontalni" ? "horizontalni" : "vertikalni"}\nugrađuje se u radnu ploču`, `priključuje se na br. ${pop.map(q => q.br).join(", ")}`, String(pop.length)]);
+    return l;
+}
 export const redoviTabele = (stavke, L) => stavke.map(q => [String(q.br), q.naziv + (q.vrsta !== "led" && VRSTE_STRUJE[q.vrsta] && !pocetnaNaziv(q.naziv).startsWith(VRSTE_STRUJE[q.vrsta][0]) ? ` – ${VRSTE_STRUJE[q.vrsta][0].toLowerCase()}` : ""), mm(q.x), mm(L - q.x), mm(q.z), q.uElementu]);
