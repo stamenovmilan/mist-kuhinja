@@ -994,7 +994,7 @@ function zavrsi(zidovi, o, rucno) {
     const sve = zidovi.flatMap(z => z.donjiRed), gornjiSvi = zidovi.flatMap(z => z.gornjiRed);
     // slepi front (28.12.): od spoja sa maskom do vrata mora da bude isto koliko i od spoja do susednog korpusa; računa se od prednje ravni frontova susednog zida
     if (V4) zidovi.forEach((z, i) => z.donjiRed.forEach(e => { if (!e.ugao || e.ugaoL || !e.slepoCm) return; const desno = e.slepoDesno !== false, s = zidovi[desno ? i + 1 : i - 1]; if (!s) { delete e.slepiFront; return; }
-        const c = Math.max(0, desno ? z.duzina - e.x - e.sirina : e.x); e.slepiFront = Math.round((pocetakUgla(s.kljuc) - RAZMAK_UGLA - c + SLEPI_IZLAZ) * 100) / 100; }));
+        const c = desno ? z.duzina - e.x - e.sirina : e.x; e.slepiFront = Math.round(Math.min(pocetakUgla(s.kljuc) - RAZMAK_UGLA - c + SLEPI_IZLAZ, e.sirina - 15) * 100) / 100; }));   // kad red ne staje na zid, vrata ostaju bar oko 150 mm
     return {
         uloge: Array.isArray(o.ulogeZidova) && o.ulogeZidova.length === zidovi.length ? Object.fromEntries(zidovi.map((z, i) => [z.kljuc, o.ulogeZidova[i]])) : null,
         oblik: zidovi.length > 2 ? "U" : L ? "L" : "ravna", duzina: zidovi[0].duzina, duzina2: L ? zidovi[1].duzina : null, duzina3: zidovi.length > 2 ? zidovi[2].duzina : null, visinaProstora: o.visinaProstora || null, opcije: o,
