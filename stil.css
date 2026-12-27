@@ -1846,6 +1846,7 @@ body.prozor-izdvojen .list-vrh { cursor: default !important; } body.prozor-izdvo
 .merac-glava > .merac-mini3 { flex: 0 0 132px; } .merac-glava:has(> .merac-mini3.vece) { flex-direction: column; align-items: stretch; } .merac-glava > .merac-mini3.vece { flex: none; width: 100%; }
 .merac-ugao-je { margin: 0; text-align: center; font-size: 1.15rem; font-weight: 700; color: var(--istak); } .merac-ugao-je:empty { display: none; }
 .merac-cipovi button.aktivan { border-color: var(--hrast); background: var(--blaga-zuta); }
+.plus-gde { display: none; } .plus-gde.vidi { display: inline; }
 .plus-cilj { animation: plus-cilj 1.2s ease-in-out infinite; } @keyframes plus-cilj { 50% { opacity: .15; } } @media (prefers-reduced-motion: reduce) { .plus-cilj { animation: none; } }
 @media (min-width: 900px) { .merac .dve-kolone > .merac-levo.merac-par > .merac-slika { align-self: stretch; display: flex; align-items: center; } .merac .dve-kolone > .merac-levo.merac-par > .merac-slika > svg { width: 100%; height: 100%; max-height: calc(100vh - 110px); } }
 @media (max-width: 899px) { .merac-plan > .zum-dugmad, .merac-zidslika > .zum-dugmad, .merac-3d:not(.prostor-slika) > .zum-dugmad { position: static; justify-content: flex-end; margin-top: 6px; } }

@@ -1487,7 +1487,7 @@ Nova verzija je učitana (restart nije potreban).")
       tacke = tacke.map { |a, b| [(a - mx).round(3), (b - mz).round(3)] }
       dim = [tacke.map(&:first).max, y1 - y0, tacke.map(&:last).max].map { |v| v.round(2) }
       naziv = d["naziv"].to_s.strip
-      kljuc = [naziv, dim, tacke, d["mat"], (d["kant"] || {}).values_at("d1", "d2", "s1", "s2"), "k1"].to_s
+      kljuc = [naziv, dim, tacke, d["mat"], (d["kant"] || {}).values_at("d1", "d2", "s1", "s2"), "k1", *(d["pravac"] == "h" ? ["h"] : [])].to_s
       defn = definicije[kljuc] ||= begin
         df = Sketchup.active_model.definitions.add(naziv)
         lice = df.entities.add_face(tacke.map { |a, b| [a.cm, 0, b.cm] })
@@ -1495,6 +1495,7 @@ Nova verzija je učitana (restart nije potreban).")
         lice.pushpull(dim[1].cm)
         kant(df, d, dim, [1, 0], [0, -1], mats, true)
         df.set_attribute("mist", "mat", d["mat"].to_s)
+        df.set_attribute("mist", "pravac", "h") if d["pravac"] == "h"
         df.set_attribute("mist", "kljuc_def", kljuc)
         df.set_attribute("mist", "ocl", 1)
         df
@@ -1545,6 +1546,7 @@ Nova verzija je učitana (restart nije potreban).")
       naziv = d["naziv"].to_s.strip
       naziv = "ploča" if naziv.empty?
       kljuc = [naziv, dim, d["mat"], (d["kant"] || {}).values_at("d1", "d2", "s1", "s2"), "v3"]
+      kljuc << "god h" if d["pravac"] == "h"                  # god okrenut u aplikaciji: posebna komponenta (dodatak 2.9.0)
       useci = (d["useci"].is_a?(Array) ? d["useci"] : []).map { |u| [u["z0"].to_f - z0, u["z1"].to_f - z0, u["dub"].to_f].map { |v| v.round(2) } }.sort
       kljuc << useci unless useci.empty?
       # usek pozadi (stub, zubić u zidu): [x od leve ivice, x do, dubina od zida]
@@ -1579,6 +1581,7 @@ Nova verzija je učitana (restart nije potreban).")
         # dezen ploče ide na komponentu (instancu), ne na površine – tako ga OpenCutList i Paint Bucket menjaju; površine kanta nose kant
         kant(df, d, dim, [1, 0], [0, -1], mats)                # kant u osama komponente (lokalna y ide od prednje ivice ka zidu)
         df.set_attribute("mist", "mat", d["mat"].to_s)
+        df.set_attribute("mist", "pravac", "h") if d["pravac"] == "h"
         df.set_attribute("mist", "kljuc_def", kljuc)
         df.set_attribute("mist", "ocl", 1)                    # dezen na komponenti (novi način)
         df
@@ -2708,6 +2711,69 @@ Nova verzija je učitana (restart nije potreban).")
       end
     end
     # ---------- klik na ploču: dezen i trake ----------
+    # Pravac goda ploče, isto pravilo kao krojna lista u aplikaciji: { "osa" => vektor u modelu, "duz" => god ide po dužini } ili nil (jednobojno / ne zna se).
+    # Ploče iz aplikacije: frontovi i maske naviše, ležeći delovi od zida ka prostoru, radna ploča duž zida. Ostale ploče: po crvenoj osi, kao OpenCutList.
+    def god_ploce(defn, tr, ose, mat, naziv)
+      return nil if mat && mat.get_attribute(OCL, "grained") == false
+      sve = [X_AXIS, Y_AXIS, Z_AXIS]
+      tip = defn.get_attribute("mist", "mat").to_s
+      if tip.empty?
+        i = { "d" => 0, "s" => 1 }[osa_x(ose)]
+        return nil unless i
+        t = naziv.gsub(/\([^)]*\)/, "")                        # široki front koji stoji uspravno: god naviše
+        if t =~ /front|klapn|vrata/i && t !~ /bočn|bocn|zadnj|dno|leđ|ledj|mask|lajsn|cokl|korpus/i && (ose[0][0] - ose[1][0]).to_f > 0.12
+          v = ose[1][1].transform(tr)
+          i = 1 if v.length > 0 && (v.z.to_f / v.length.to_f).abs > 0.99
+        end
+      else
+        d = sve.map { |o| m = ose.find { |_, q| q.parallel?(o) }; m ? m[0].to_f : 0.0 }
+        return nil if d.include?(0.0)
+        deb = d.index(d.min)
+        vodoravno = defn.get_attribute("mist", "pravac").to_s == "h"
+        osa = if tip == "radna" || (deb == 2 && naziv =~ /lajsna/i) then d[0] >= d[1] ? 0 : 1
+              elsif deb == 2 then vodoravno ? 0 : 1
+              elsif deb.zero? then vodoravno ? 1 : 2
+              else vodoravno ? 0 : 2
+              end
+        i = ose[0][1].parallel?(sve[osa]) ? 0 : 1
+        t = mat ? mat.get_attribute(OCL, "std_sizes").to_s.scan(/\d+/).map(&:to_f).first(2).sort : []
+        t = [2070.0, 2800.0] unless t.size == 2 && t[0] > 0     # po godu ne staje na tablu, a okrenuto staje: krojna lista je okreće
+        a, b = ose[i][0].to_f * 25.4, ose[1 - i][0].to_f * 25.4
+        i = 1 - i if tip != "radna" && (a > t[1] + 0.05 || b > t[0] + 0.05) && b <= t[1] + 0.05 && a <= t[0] + 0.05
+      end
+      { "osa" => ose[i][1].transform(tr), "duz" => i.zero? }
+    end
+
+    # linije goda na jednoj velikoj strani: [[od, do], …] u modelu, samo unutar ploče (i oko otvora); srednja najduža nosi strelice
+    def linije_goda(petlje, osa)
+      t = petlje.first
+      g = osa.clone.normalize
+      n = nil
+      t.each_index { |k| w = (t[(k + 1) % t.size] - t[k]) * g; n = w if w.length > 0 && (n.nil? || w.length > n.length) }
+      return [[], []] unless n
+      s = (n.normalize * g).normalize
+      p0 = t[0]
+      uv = petlje.map { |p| p.map { |q| w = q - p0; [(w % g).to_f, (w % s).to_f] } }
+      vmin, vmax = uv[0].map(&:last).minmax
+      br = [[((vmax - vmin) * 25.4 / 55).round, 3].max, 13].min
+      br += 1 if br.even?
+      tacka = ->(u, v) { Geom::Point3d.new(p0.x + g.x * u + s.x * v, p0.y + g.y * u + s.y * v, p0.z + g.z * u + s.z * v) }
+      duzi = []
+      br.times do |k|
+        v = vmin + (vmax - vmin) * (k + 0.5) / br
+        x = uv.flat_map { |p| p.each_index.map { |j| a, b = p[j], p[(j + 1) % p.size]; (a[1] > v) == (b[1] > v) ? nil : a[0] + (b[0] - a[0]) * (v - a[1]) / (b[1] - a[1]) } }.compact.sort
+        x.each_slice(2) { |a, b| duzi << [a, b, v, k] if b && b - a > 0.4 }
+      end
+      return [[], []] if duzi.empty?
+      sr = duzi.select { |q| q[3] == br / 2 }.max_by { |q| q[1] - q[0] } || duzi.max_by { |q| q[1] - q[0] }
+      kraj = ->(a, b, d) { r = (b - a) * d; [a + r, b - r] }
+      linije = duzi.map { |q| a, b = kraj.(q[0], q[1], q.equal?(sr) ? 0.03 : 0.08 + 0.05 * (q[3] % 2)); [tacka.(a, q[2]), tacka.(b, q[2])] }
+      a, b = kraj.(sr[0], sr[1], 0.03)
+      h = [(b - a) * 0.12, (vmax - vmin) * 0.16, 3.0].min
+      strelice = [[a, 1], [b, -1]].flat_map { |u, z| [1, -1].map { |w| [tacka.(u, sr[2]), tacka.(u + z * h, sr[2] + w * h * 0.6)] } }
+      [linije, strelice]
+    end
+
     # put: [grupa/komponenta, …, ploča] od modela do ploče; tr: ploča → model. Ista pravila kao učitavanje u aplikaciju (ploce_3d), ništa se ne menja.
     def podaci_ploce(put, tr)
       e = put.last
@@ -2733,7 +2799,9 @@ Nova verzija je učitana (restart nije potreban).")
         str.first(2).each { |f| ivice << { "broj" => ivice.size + 1, "vrsta" => vrsta, "mera" => mm[i], "traka" => ima.(f) ? f.material.display_name : nil, "tacke" => poli.(f) } }
       end
       d2 = druga_strana(velike, mat_e, mat)
-      osn.merge("ploca" => true, "mere" => mm, "dezen" => (ogl || mat) ? (ogl || mat).display_name : "", "boja" => ogl || mat, "druga" => ogl ? nil : d2, "ivice" => ivice, "strane" => velike.map { |f| poli.(f) })
+      osn.merge("ploca" => true, "mere" => mm, "dezen" => (ogl || mat) ? (ogl || mat).display_name : "", "boja" => ogl || mat, "druga" => ogl ? nil : d2, "ivice" => ivice, "strane" => velike.map { |f| poli.(f) },
+                "god" => god_ploce(defn, tr, ose, ogl || mat, ime.(e)), "bez_goda" => ogl ? true : (mat && mat.get_attribute(OCL, "grained") == false),
+                "petlje" => velike.map { |f| [f.outer_loop, *f.loops.reject(&:outer?)].map { |l| l.vertices.map { |v| v.position.transform(tr) } } })
     end
 
     def mera_tekst(v) v == v.round ? v.round.to_s : v.to_s.sub(".", ",") end
@@ -2744,12 +2812,17 @@ Nova verzija je učitana (restart nije potreban).")
       pod = [d["element"], d["mere"] && d["mere"].map { |v| mera_tekst(v) }.join(" × ") + " mm"].compact.reject(&:empty?).join(" · ")
       r << [pod, :opis] unless pod.empty?
       r << ["Dezen: " + (d["dezen"].empty? ? "nema (ploča nije obojena)" : d["dezen"]), d["dezen"].empty? ? :upozorenje : :dezen]
+      if d["god"] && !d["bez_goda"]
+        r << ["God: po #{d['god']['duz'] ? 'dužoj' : 'kraćoj'} strani, #{mera_tekst(d['mere'][d['god']['duz'] ? 0 : 1])} mm (linije na ploči)", :god]
+      elsif d["ploca"]
+        r << [d["bez_goda"] ? "God: nema (jednobojno)" : "God: smer nije određen", :bez]
+      end
       r << ["Druga strana: " + d["druga"], :upozorenje] if d["druga"]
       return r << ["Ovo nije obična ploča (poseban oblik ili više delova u istoj grupi).", :upozorenje] unless d["ploca"]
       if d["ivice"].none? { |i| i["traka"] }
         r << ["Trake: nema ni na jednoj ivici", :bez]
       else
-        d["ivice"].each { |i| r << ["#{i['broj']}  #{i['vrsta']} #{mera_tekst(i['mera'])} mm: #{i['traka'] || 'bez trake'}", i["traka"] ? :traka : :bez] }
+        d["ivice"].each { |i| r << ["#{i['broj']}  #{i['vrsta']} ivica #{mera_tekst(i['mera'])} mm: #{i['traka'] || 'bez trake'}", i["traka"] ? :traka : :bez, i["broj"]] }
       end
       r
     end
@@ -2766,7 +2839,7 @@ Nova verzija je učitana (restart nije potreban).")
 
     # Alat: klik na ploču pokazuje natpis (dezen, trake) i obeležava ivice sa trakom; model se ne menja
     class PodaciAlat
-      BOJE = { naslov: [255, 255, 255], opis: [190, 182, 170], dezen: [240, 200, 120], traka: [130, 225, 160], bez: [170, 165, 158], upozorenje: [255, 150, 130] }.freeze
+      BOJE = { naslov: [255, 255, 255], opis: [190, 182, 170], dezen: [240, 200, 120], traka: [130, 225, 160], god: [255, 214, 90], bez: [170, 165, 158], upozorenje: [255, 150, 130] }.freeze
 
       def activate
         MiSt::Kuhinja.alat_podaci(self)
@@ -2827,6 +2900,7 @@ Nova verzija je učitana (restart nije potreban).")
         view.line_width = 2
         view.drawing_color = Sketchup::Color.new(31, 111, 181)
         (@d["strane"] || []).each { |t| view.draw2d(GL_LINE_LOOP, na.(t)) }
+        god(view, na)
         imaju = @d["ivice"].any? { |i| i["traka"] }
         @d["ivice"].each do |i|
           t = na.(i["tacke"])
@@ -2845,12 +2919,26 @@ Nova verzija je učitana (restart nije potreban).")
       private
 
       def uputstvo
-        Sketchup.status_text = "MiSt: kliknite na ploču – pokazuje dezen i trake. Esc sklanja natpis, još jednom Esc gasi alat."
+        Sketchup.status_text = "MiSt: kliknite na ploču – pokazuje dezen, trake (zeleni krug sa brojem) i smer goda. Esc sklanja natpis, još jednom Esc gasi alat."
       end
 
-      def krug(view, t, i)
-        cx = t.sum(&:x) / t.size
-        cy = t.sum(&:y) / t.size
+      # smer goda: linije na strani ploče koja gleda ka korisniku
+      def god(view, na)
+        return if !@d["god"] || @d["bez_goda"] || (@d["petlje"] || []).empty?
+        oko = view.camera.eye
+        petlje = @d["petlje"].min_by { |p| t = p[0]; Geom::Point3d.new(t.sum { |q| q.x.to_f } / t.size, t.sum { |q| q.y.to_f } / t.size, t.sum { |q| q.z.to_f } / t.size).distance(oko).to_f }
+        linije, strelice = MiSt::Kuhinja.linije_goda(petlje, @d["god"]["osa"])
+        return if linije.empty?
+        [[5, [40, 28, 12, 150]], [2, [255, 198, 41]]].each do |w, b|      # tamna podloga: vidi se i na svetlom i na tamnom dezenu
+          view.line_width = w
+          view.drawing_color = Sketchup::Color.new(*b)
+          view.draw2d(GL_LINES, na.((linije + strelice).flatten(1)))
+        end
+      end
+
+      def krug(view, t, i, cx = nil, cy = nil)
+        cx ||= t.sum(&:x) / t.size
+        cy ||= t.sum(&:y) / t.size
         k = (0...20).map { |a| Geom::Point3d.new(cx + 10 * Math.cos(a * Math::PI / 10), cy + 10 * Math.sin(a * Math::PI / 10), 0) }
         view.drawing_color = i["traka"] ? Sketchup::Color.new(30, 130, 70) : Sketchup::Color.new(120, 115, 108)
         view.draw2d(GL_POLYGON, k)
@@ -2869,8 +2957,8 @@ Nova verzija je učitana (restart nije potreban).")
       end
 
       def natpis(view)
-        red = 20
-        w = @redovi.map { |t, v| sirina(view, t, v == :naslov) }.max + 24
+        red = 22
+        w = @redovi.map { |t, v, _| sirina(view, t, v == :naslov) }.max + 24
         w += 22 if @d["boja"]
         h = @redovi.size * red + 16
         x = [[@mesto[0] + 26, view.vpwidth - w - 8].min, 8].max
@@ -2881,7 +2969,7 @@ Nova verzija je učitana (restart nije potreban).")
         view.line_width = 2
         view.drawing_color = Sketchup::Color.new(210, 169, 100)
         view.draw2d(GL_LINE_LOOP, p4.(x, y, x + w, y + h))
-        @redovi.each_with_index do |(t, v), i|
+        @redovi.each_with_index do |(t, v, broj), i|
           tx = x + 12
           ty = y + 8 + i * red
           if t.start_with?("Dezen:") && @d["boja"]
@@ -2889,6 +2977,11 @@ Nova verzija je učitana (restart nije potreban).")
             view.drawing_color = Sketchup::Color.new(c.red, c.green, c.blue)
             view.draw2d(GL_POLYGON, p4.(tx, ty + 1, tx + 14, ty + 15))
             tx += 20
+          end
+          if broj                                              # isti zeleni krug sa brojem kao na ploči
+            krug(view, nil, { "traka" => v == :traka, "broj" => broj }, tx + 9, ty + 8)
+            t = t.sub(/\A\d+\s+/, "")
+            tx += 26
           end
           pisi(view, tx, ty, t, BOJE[v], v == :naslov)
         end
