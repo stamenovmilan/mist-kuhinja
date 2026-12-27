@@ -644,6 +644,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
     const tp = pts => pts.map(p => T(...p).map(v => v.toFixed(1)).join(",")).join(" ");
     const duz3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) || 1;
     const poli = (pts, fill, extra = {}) => {
+        if (opts.instalacije) return s.el("polygon", { points: tp(pts), fill: "#b9c7da", "fill-opacity": .1, stroke: "#5b6b82", "stroke-width": .8, "stroke-opacity": .55, "stroke-linejoin": "round" });   // providna kuhinja: vide se instalacije iza korpusa
         if (fill && fill.dezen) fill = pts.length < 4 ? fill.rezerva : fill.h ? s.uzorakLice(fill.dezen, T(...pts[0]), T(...pts[3]), T(...pts[1]), duz3(pts[0], pts[3]), duz3(pts[0], pts[1])) : s.uzorakLice(fill.dezen, T(...pts[0]), T(...pts[1]), T(...pts[3]), duz3(pts[0], pts[1]), duz3(pts[0], pts[3]));   // h: dezen vodoravno
         return s.el("polygon", { points: tp(pts), fill, stroke: render ? "rgba(0,0,0,.35)" : B.linija, "stroke-width": render ? .6 : 1.1, "stroke-linejoin": "round", ...extra });
     };
@@ -1019,6 +1020,22 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         razmestiKote(s);
         crtajNatpise(s, natpisi3d.map(([x, yy, t]) => [x, yy, t]), 13);
     }
+    // 🔌 instalacije preko providne kuhinje: zeleno je u redu, crveno smeta korpusu ili frontu; opts.instalacije = [{ id, zid, x, z, br, naziv, stanje, kl }]
+    if (opts.instalacije) {
+        const crveni = new Set(opts.instalacije.filter(q => q.stanje === "lose" && q.kl).map(q => q.kl));
+        for (const b of kutije) if (b.kl && crveni.has(b.kl)) for (const [pts, k] of lica(b)) s.el("polygon", { points: tp(pts), "data-smeta": b.kl, fill: "#dc2626", "fill-opacity": k === prednja(b) ? .2 : .07, stroke: "#dc2626", "stroke-width": 1.6, "stroke-linejoin": "round" });
+        const r0 = Math.max(9, (maxX - minX) * S / 88) * (opts.krupno || 1), stavljeno = [];
+        for (const q of opts.instalacije) {
+            const z = plan.zidovi.find(w => w.kljuc === q.zid); if (!z) continue;
+            const [x, y] = T(...(z === zidA ? [0, z.duzina - q.x, q.z] : z === zidC ? [Bd, q.x, q.z] : [q.x, 0, q.z])); let X = x, Y = y;
+            for (let i = 0; i < 8 && stavljeno.some(p => Math.hypot(p[0] - X, p[1] - Y) < r0 * 2.05); i++) { X = x + r0 * 2.1 * (i % 2 ? -1 : 1) * (1 + (i >> 1)); }   // brojevi se ne preklapaju; crtica vodi do tačnog mesta
+            stavljeno.push([X, Y]); const boja = q.stanje === "lose" ? "#dc2626" : "#15803d", g = s.el("g", { class: "znak-instalacije", "data-struja": q.id, "data-stanje": q.stanje, style: "cursor:pointer" });
+            if (X !== x) s.el("line", { x1: x, y1: y, x2: X, y2: Y, stroke: boja, "stroke-width": 1.5 }, null, g); s.el("circle", { cx: x, cy: y, r: 2.5, fill: boja }, null, g);
+            s.el("circle", { cx: X, cy: Y, r: r0, fill: boja, stroke: opts.izabranaInst === q.id ? "#17202E" : "#fff", "stroke-width": opts.izabranaInst === q.id ? 4 : 2 }, null, g);
+            s.el("text", { x: X, y: Y + r0 * .38, "text-anchor": "middle", "font-size": r0 * 1.1, "font-weight": 700, fill: "#fff", "font-family": "system-ui, sans-serif" }, q.br ? String(q.br) : "•", g);
+            s.el("title", {}, q.naziv, g);
+        }
+    }
     // obeležavanje korpusa (prelaz preko ploče u listi „Ploče po dezenu i kant“): skriven zeleni okvir svakog korpusa, prikazuje se po data-kl
     for (const b of kutije) if (b.kl && !/-1$/.test(b.kl)) {
         const g = s.el("g", { "data-kl": b.kl, style: "display:none", "pointer-events": "none" });
@@ -1195,7 +1212,7 @@ export function crtajProstor(m, aktivna = null, potvrdjene = new Set()) {
 }
 
 // 3D prostor (pre predloga): pod i zidovi u perspektivi, prozor, voda, struja i kote; aktivna mera je crvena, potvrđene zelene.
-export function crtajProstor3D(m, aktivna = null, potvrdjene = new Set()) {
+export function crtajProstor3D(m, aktivna = null, potvrdjene = new Set(), kamera = null) {
     const U = m.oblik === "U", vise = m.oblik === "L" || U, H = Math.max(200, m.visina || 260);
     const ulP = Array.isArray(m.uloge) && m.uloge.length ? m.uloge : U ? ["levo", "nazad", "desno"] : vise ? ["levo", "nazad"] : ["nazad"];
     const duzP = [m.duzina || 300, m.duzina2 || 240, m.duzina3 || 240];
@@ -1203,7 +1220,9 @@ export function crtajProstor3D(m, aktivna = null, potvrdjene = new Set()) {
     const Dl = ulP.includes("levo") ? duzP[ulP.indexOf("levo")] : 0, Dr = ulP.includes("desno") ? duzP[ulP.indexOf("desno")] : 0;
     const dub = Math.max(Dl, Dr, 160);
     const kam = { x: W / 2, y: dub + Math.max(260, W * 0.85), z: H * 0.62, f: 700 };
-    const P = (X, Y, Z) => { const d = Math.max(40, kam.y - Y); return [(X - kam.x) * kam.f / d, -(Z - kam.z) * kam.f / d]; };
+    if (kamera) { const u = Math.max(-1.15, Math.min(1.15, kamera.ugao || 0)), R = kam.y - dub / 2; Object.assign(kam, { u, x: W / 2 + R * Math.sin(u), y: dub / 2 + R * Math.cos(u), z: kamera.visina || kam.z }); }   // okretanje prostora prstom ili mišem (28.12.)
+    const cu = Math.cos(kam.u || 0), su = Math.sin(kam.u || 0);
+    const P = (X, Y, Z) => { const dx = X - kam.x, dy = Y - kam.y, d = Math.max(40, -dx * su - dy * cu); return [(dx * cu - dy * su) * kam.f / d, -(Z - kam.z) * kam.f / d]; };
     // zidovi: s = udaljenost od levog kraja zida (gledano iz prostora), h = visina
     // zidovi po ulozi (levo / nazad / desno), redom A, B, C; dužina svakog zida iz mera
     const duzine = [m.duzina || 300, m.duzina2 || 240, m.duzina3 || 240];
@@ -1235,7 +1254,7 @@ export function crtajProstor3D(m, aktivna = null, potvrdjene = new Set()) {
     // pod
     s.el("polygon", { points: tp([[0, 0, 0], [W, 0, 0], [W, dub, 0], [0, dub, 0]]), fill: B.pod, stroke: B.tanka, "stroke-width": .8 });
     // zidovi (bočni pa čeoni)
-    const zid = z => { const zv = z.t(0, 0)[1] !== 0 || z.t(z.duz, 0)[1] !== 0; s.el("polygon", { points: tp([z.t(0, 0), z.t(z.duz, 0), z.t(z.duz, H), z.t(0, H)]), fill: zv ? B.zidLevo : B.zidZad, stroke: B.linija, "stroke-width": 1.2 }); };
+    const zid = z => { const zv = z.t(0, 0)[1] !== 0 || z.t(z.duz, 0)[1] !== 0; s.el("polygon", { points: tp([z.t(0, 0), z.t(z.duz, 0), z.t(z.duz, H), z.t(0, H)]), fill: zv ? B.zidLevo : B.zidZad, stroke: B.linija, "stroke-width": 1.2, ...(kamera && zv && (kam.x < 0 && z.n[0] > 0 || kam.x > W && z.n[0] < 0) ? { "fill-opacity": .25 } : {}) }); };   // zid između posmatrača i prostora je providan
     zidovi.filter(z => z.t(0, 0)[1] !== 0 || z.t(z.duz, 0)[1] !== 0).forEach(zid);
     zidovi.filter(z => !(z.t(0, 0)[1] !== 0 || z.t(z.duz, 0)[1] !== 0)).forEach(zid);
     const naZidu = zk => zidovi.find(z => z.k === (vise ? (zk || "A") : "A"));

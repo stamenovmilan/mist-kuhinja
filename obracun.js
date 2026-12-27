@@ -384,7 +384,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     }
     if (gerovano > 0) okov.set(GEROVANJE, { naziv: "Gerovanje frontova", kol: gerovano, jed: "kom" });
     if (golaAlu) golaUOkov(okov, { L: komL, U: komU }, golaAlu, cene);
-    if ((plan.opcije || {}).popupSuko) okov.set("Pop up šuko utičnica", { naziv: "Pop-up šuko utičnica u radnoj ploči", kol: 1, jed: "kom" });
+    if ((plan.opcije || {}).popupSuko) okov.set("Pop up šuko utičnica", { naziv: `Pop-up šuko utičnica u radnoj ploči${plan.opcije.popupVrsta ? ` (${plan.opcije.popupVrsta})` : ""}`, kol: 1, jed: "kom" });
     let dihtN = 0; if (o.deloviKuhinje) try { dihtN = dihtKom(o.deloviKuhinje(plan, mat)); } catch (e) { console.error(e); }
     if (!dihtN && donjaDuz > 0) dihtN = Math.ceil((donjaDuz + 120) / 400);   // bez nacrta: dužina + dve strane od 60 cm
     if (dihtN > 0) okov.set("Ugaona lajsna za radnu ploču 4m", { naziv: "Al diht lajsna za radnu ploču 4 m", kol: dihtN, jed: "kom" });
@@ -402,9 +402,9 @@ export function obracunaj(plan, mat, cene, o = {}) {
     }
     samoBarski(okov);
     const nemaCene = [];
-    if (stakloM2 > 0) { const eur = Number(o.stakloEur) || 0;                 // cena po m² iz Podešavanja; dok nije upisana, stavka je u spisku „bez cene“
+    if (stakloM2 > 0) { const eur = Number(o.stakloEur) || 0;                 // cena po m² iz obračuna projekta; dok nije upisana, stavka je u spisku „bez cene“
         if (eur > 0) dodaj("Ostali materijali", "Staklo i ogledala", stakloM2, "m²", eur * (Number(o.kurs) || 117.2), { opis: "Staklena vrata visećih: alu ram + staklo" });
-        else nemaCene.push(`Staklena vrata – alu ram + staklo ${stakloM2.toFixed(2).replace(".", ",")} m² (upišite cenu u Podešavanjima)`); }
+        else nemaCene.push(`Staklena vrata – alu ram + staklo ${stakloM2.toFixed(2).replace(".", ",")} m² (upišite cenu u Obračunu)`); }
     for (const [art, r] of okov) {
         if (UREDJAJI.has(art)) continue;               // uređaji idu samo u napomenu, ne u cenu
         const c = cene[art] ?? cene[art.replace(/ \(po paru\)$/, " (po paru)")] ?? (/^Amortizer \d+N$/.test(art) ? cene["Amortizer"] : undefined);   // amortizer 60N / 80N: cena „Amortizer“ iz cenovnika

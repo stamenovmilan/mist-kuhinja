@@ -1,41 +1,37 @@
 import { poljeRacun } from "./racun.js";
-// Kružni meni korpusa (24.12.2026.): drži korpus (ili desni klik) → krug oko prsta, izabrani deo se širi u sledeći prsten. Isto za sve vrste projekata.
+// Kružni meni korpusa (24.12.2026.): desni klik na korpus (na telefonu dva dodira) → krug oko prsta, izabrani deo se širi u sledeći prsten. Isto za sve vrste projekata.
 // Meni ne zna ništa o projektu: izvor = { naslov, mera, opcije: async () => [stavka] ili null }.
 // stavka: { t, z, i (ikona), boja, slika, akt, deca: [stavka] } | { …, unos: { naslov, mm, min, max, primeni(cm) } } | { …, uradi, kraj (zatvori pre radnje) }
 const NS = "http://www.w3.org/2000/svg";
 const E = (t, a = {}, ...d) => { const e = document.createElementNS(NS, t); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); e.append(...d.filter(x => x != null)); return e; };
 const IKONE = { ledja: "M-9 -10H9V10H-9ZM-9 -5H9M-9 5H9M-4 -5V5M4 -5V5", ogledalo: "M-7 -11H7V11H-7ZM-3 -1L3 -7M-3 6L4 -1", obloga: "M-10 -10H10V10H-10ZM-6 -10V10M-2 -10V10M2 -10V10M6 -10V10", letvice: "M-11 -11H11V-8H-11ZM-11 8H11V11H-11ZM-9 -8V8M-4.5 -8V8M0 -8V8M4.5 -8V8M9 -8V8", ploca: "M-11 -2H8V3H-11ZM-11 -2L-7 -7H12L8 -2M12 -7V-2L8 3", editor: "M-10 10L-8 3L4 -9L9 -4L-3 8ZM1 -6L6 -1", mere: "M-11 5H11M-11 1V9M11 1V9M-6 -9V-1M0 -9V-1M6 -9V-1M-11 -5H11", front: "M-9 -10H9V10H-9ZM0 -10V10M-3 -1V3M3 -1V3", dezen: "M-10 9V-9H10V9ZM-5 -9C-2 -3 -7 3 -4 9M2 -9C5 -3 0 3 3 9",
     rucica: "M-10 -5H10M-7 -5V1M7 -5V1M-7 1H7", unutra: "M-9 -10H9V10H-9ZM-9 -3H9M-9 4H9", kant: "M-10 7H10V3H-10ZM-10 3L-4 -7H16L10 3", okov: "M-9 0A5 5 0 1 0 1 0A5 5 0 1 0 -9 0M1 0H11M11 -4V4", gotovo: "M-9 1L-3 7L10 -7", deko: "M-3 -11H3V10H-3ZM-10 -5H-3M-10 -5V10H-3M10 -5H3M10 -5V10H3", dodaj: "M-9 -10H9V8H-9ZM0 -6V4M-5 -1H5", ukloni: "M-9 -6H9M-3 -6V-9H3V-6M-7 -6L-6 10H6L7 -6M-2 -2V6M2 -2V6", spoji: "M-11 -8H-1V8H-11ZM11 -8H1V8H11ZM-7 0H7M-4 -3L-7 0L-4 3M4 -3L7 0L4 3", podeli: "M-11 -8H11V8H-11ZM0 -11V-6M0 -3V3M0 6V11", pomeri: "M-11 0H11M-7 -4L-11 0L-7 4M7 -4L11 0L7 4", jos: "M-8 0H-7.9M0 0H.1M8 0H8.1" };
-const DRZI = 400, POLUPRECNIK = 186;
+const POLUPRECNIK = 186;
 let O = null, proslo = 0;   // otvoren meni; vreme zatvaranja (klik koji stiže posle puštanja prsta se ne računa)
 export const krugOtvoren = () => !!O;
 export function zatvoriKrug() { if (!O) return; O.koren.remove(); O = null; proslo = Date.now(); }
 
 // el: crtež; nadji(e) → oznaka korpusa ili null; otvori(oznaka) → Promise izvora ili null
+// Otvara se samo desnim klikom, a na telefonu sa dva brza dodira (28.12.); levi klik i jedan dodir samo biraju korpus.
+let dodir = null;                                                         // prvi dodir; pamti se i kad se crtež u međuvremenu nacrta ponovo
 export function drzanje(el, nadji, otvori) {
-    let p0 = null, taj = 0, kr = null;
-    const stani = () => { clearTimeout(taj); if (kr) kr.remove(); kr = null; p0 = null; };
-    const pokreni = async (id, x, y, dole) => { const st = { dole }, pusti = () => { st.dole = false; }; addEventListener("pointerup", pusti, { once: true });
-        try { const izvor = await otvori(id); if (izvor) await otvoriKrug(izvor, x, y, () => st.dole); } finally { removeEventListener("pointerup", pusti); } };
+    let p0 = null, proguta = 0;
+    const pokreni = async (id, x, y) => { proguta = Date.now(); const izvor = await otvori(id); if (izvor) await otvoriKrug(izvor, x, y); };
     el.classList.add("krug-drzi");
     el.addEventListener("pointerdown", e => {
-        if (p0) { stani(); return; }                                      // drugi prst: zum
-        if (e.button === 1 || O) return;
-        const id = nadji(e); if (id == null) return;
-        const x = e.clientX, y = e.clientY, meta = e.target, pid = e.pointerId; p0 = [x, y, e.button, id];
-        if (e.button) return;
-        taj = setTimeout(() => { kr = E("svg", { class: "krug-ceka" }, E("circle", { cx: x, cy: y, r: 34, transform: `rotate(-90 ${x} ${y})` })); document.body.append(kr);
-            taj = setTimeout(() => { const k = kr; kr = null; stani(); if (navigator.vibrate) navigator.vibrate(12);
-                try { if (meta.hasPointerCapture && meta.hasPointerCapture(pid)) meta.releasePointerCapture(pid); } catch (g) { }
-                meta.dispatchEvent(new PointerEvent("pointercancel", { pointerId: pid, bubbles: true }));     // crtež više ne okreće / ne pomera
-                pokreni(id, x, y, true).finally(() => k && k.remove()); }, DRZI - 120); }, 120);
+        if (p0) { p0 = null; dodir = null; return; }                          // drugi prst: zum
+        if (e.button === 1 || O || (e.button === 0 && e.pointerType !== "touch")) return;
+        const id = nadji(e); if (id == null) { dodir = null; return; }
+        p0 = [e.clientX, e.clientY, e.button, id];
     }, true);
-    const pomeraj = e => { if (p0 && Math.hypot(e.clientX - p0[0], e.clientY - p0[1]) > 10) stani(); };
-    el.addEventListener("pointermove", pomeraj, true);
-    el.addEventListener("pointercancel", stani, true);
-    el.addEventListener("pointerup", e => { const q = p0; stani(); if (q && q[2] === 2 && e.button === 2) pokreni(q[3], q[0], q[1], false); }, true);
+    el.addEventListener("pointermove", e => { if (p0 && Math.hypot(e.clientX - p0[0], e.clientY - p0[1]) > 10) p0 = null; }, true);
+    el.addEventListener("pointercancel", () => { p0 = null; }, true);
+    el.addEventListener("pointerup", e => { const q = p0; p0 = null; if (!q) return;
+        if (q[2] === 2) { if (e.button === 2) pokreni(q[3], q[0], q[1]); return; }
+        const pre = dodir; dodir = [Date.now(), q[0], q[1]];
+        if (pre && dodir[0] - pre[0] < 420 && Math.hypot(q[0] - pre[1], q[1] - pre[2]) < 34) { dodir = null; if (navigator.vibrate) navigator.vibrate(12); pokreni(q[3], q[0], q[1]); } }, true);
     el.addEventListener("contextmenu", e => e.preventDefault());
-    el.addEventListener("click", e => { if (O || Date.now() - proslo < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
+    for (const v of ["click", "dblclick"]) el.addEventListener(v, e => { if (O || Date.now() - proslo < 350 || Date.now() - proguta < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
 }
 
 const isecak = (r1, r2, a, b) => { const t = (r, u) => `${(r * Math.cos(u)).toFixed(2)} ${(r * Math.sin(u)).toFixed(2)}`, v = b - a > Math.PI ? 1 : 0, ceo = b - a > 6.28 ? b - 0.001 : b;

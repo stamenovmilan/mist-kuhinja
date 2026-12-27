@@ -1,4 +1,4 @@
-// ⚡ Struja (28.12.): gde treba utičnica, dovod ili prekidač – predlog po rasporedu, crtež po zidovima i podaci za PDF električara. Mere u cm: x od levog kraja zida, z od poda.
+// 🔌 Instalacije (28.12.): gde treba utičnica, dovod ili prekidač – predlog po rasporedu, crtež po zidovima i podaci za PDF električara. Mere u cm: x od levog kraja zida, z od poda.
 // Odluke korisnika: ugradni uređaj ima utičnicu u susednom korpusu (za svaki može „iza uređaja“); od poda: uređaji dole i ploča 300, iznad radne 1100, aspirator 2000, samostojeći frižider 300 mm.
 // izbor = p.struja: { [id]: { gde, x, z, skini } , dodate: [{ id, zid, x, z, vrsta, naziv }] }
 import { STANDARD } from "./plan.js";
@@ -66,13 +66,38 @@ export function obrisi(plan, zid) {                                        // ko
     n = 0; for (const e of z.gornjiRed || []) { if (e.deko) continue; n++; out.push([e.x, e.x + e.sirina, e.zOd ?? dno, (e.zOd ?? dno) + e.visina, `${sl}G${n}`, e.aspirator ? "aspirator" : ""]); }
     return out;
 }
+/** Provera instalacija (28.12.): šta nije u redu i zašto. Vraća Map id → { t: razlog, kl: ključ korpusa koji smeta }. Ono čega nema u Mapi je u redu (zeleno). prostor(zid) = prostorZida */
+export function proveraInstalacija(plan, stavke, prostor = () => ({})) {
+    const out = new Map(), pola = 4, N = STANDARD.nogice, vR = N + STANDARD.donjiVisina, vRD = vR + STANDARD.radnaDebljina, dno = vRD + STANDARD.razmak, gard = plan.tip === "garderober";
+    for (const z of plan.zidovi) {
+        const pr = prostor(z.kljuc) || {}, moje = stavke.filter(q => q.zid === z.kljuc), sl = plan.zidovi.length > 1 ? z.kljuc : "", K = []; let n = 0;
+        if (gard) for (const k of z.korpusi) K.push({ a: k.x, b: k.x + k.sirina, d: plan.cokla || 10, g: k.T != null ? k.visK : plan.H, ime: k.slepi ? "ugaonog korpusa" : `korpusa ${k.i + 1}`, front: k.vrsta !== "tv", tv: k.vrsta === "tv" });
+        else for (const [red, slovo, ozn] of [[z.donjiRed || [], "D", "d"], [z.gornjiRed || [], "G", "g"]]) { n = 0; red.forEach((e, i) => { if (!e.deko) n++; if (e.deko || e.maska || e.stub && !pun(e) || e.prazno) return; const d = ozn === "g" ? e.zOd ?? dno : N;
+            K.push({ a: e.x, b: e.x + e.sirina, d, g: ozn === "g" || e.tip === "PLAKAR" ? d + e.visina : vR, ime: `korpusa ${sl}${slovo}${n}`, kl: `${z.kljuc}:${ozn}:${i}`, front: !e.otvoren, sud: !!e.hasSink, dole: ozn === "d" && e.tip !== "PLAKAR", deli: (e.delovi || []).map(q => d + (q.z0 || 0)).filter(v => v > d + 1) }); }); }
+        const lose = (q, t, k) => { if (!out.has(q.id)) out.set(q.id, { t, kl: k && k.kl }); };
+        for (const q of moje) {
+            const cev = q.vrsta === "voda" || q.vrsta === "odvod", w = Math.max(pola, (q.sir || 0) / 2), u = K.filter(k => q.z > k.d && q.z < k.g), P = (l, x0 = "x", s = "sirina") => (l || []).find(p => q.x > p[x0] - 2 && q.x < p[x0] + p[s] + 2);
+            const pz = (pr.prozori || []).find(p => q.x > p.x - 2 && q.x < p.x + p.sirina + 2 && q.z > (p.parapet ?? 90) - 2 && q.z < (p.parapet ?? 90) + (p.visina || 140) + 2); if (pz) lose(q, "Nalazi se u prozoru. Pomerite je pored ili ispod prozora.");
+            const vr = P(pr.vrata); if (vr && q.z < (vr.visina || 205) + 2) lose(q, "Nalazi se u otvoru vrata.");
+            if (cev && !gard && K.some(k => k.sud) && !K.some(k => k.sud && q.x > k.a + 2 && q.x < k.b - 2)) lose(q, "Nije iza sudopere. Pomerite sudoperu ili produžite priključak.", K.find(k => k.sud));
+            for (const k of u) { const l = q.x - k.a, d = k.b - q.x; if (l > -w && l < 1.8 + 2 + w || d > -w && d < 1.8 + 2 + w) { const naj = Math.min(Math.abs(l), Math.abs(d)); lose(q, `Seče stranicu ${k.ime} ili je preblizu (${Math.round(naj * 10)} mm od ivice). Od stranice treba bar 20 mm do utičnice.`, k); } }
+            if (q.vrsta !== "led") for (const k of K) if (q.x > k.a && q.x < k.b) { if (k.dole && q.z > vR - w && q.z < vRD + w) lose(q, "Seče radnu ploču.", k); for (const [v, t] of [[k.d, "dno"], [k.g, "vrh"], ...(k.deli || []).map(v => [v, "pregradu"])]) if (!(k.dole && t === "vrh") && Math.abs(q.z - v) < w) lose(q, `Seče ${t} ${k.ime}.`, k); }
+            if (/^gore/.test(q.id) || q.vrsta === "prekidac") { const k = u.find(k => k.front && q.x > k.a && q.x < k.b); if (k) lose(q, `Zaklonjena je frontom ${k.ime}, pa ne može da se koristi. Pomerite je na slobodan zid.`, k); }
+            const s = moje.find(p => p !== q && p.br < q.br && Math.abs(p.x - q.x) < 7 && Math.abs(p.z - q.z) < 7 && !(cev && (p.vrsta === "voda" || p.vrsta === "odvod"))); if (s) lose(q, `Preklapa se sa tačkom ${s.br}. Treba bar 80 mm između sredina.`);
+        }
+    }
+    return out;
+}
+/** Već izmerene utičnice i priključci na zidu kao tačke (za proveru i prikaz) */
+export const tackePostojecih = (zid, l, stavke) => (l || []).map((q, i) => ({ id: `postoji:${zid}:${i}`, zid, x: r1((q.x1 + q.x2) / 2), z: r1((q.y1 + q.y2) / 2), sir: r1(q.x2 - q.x1), vrsta: VRSTE_STRUJE[q.tip] ? q.tip : q.tip === "duo" ? "dupla" : "uticnica", naziv: `${q.ime || "Utičnica"}${q.o ? ` (${q.o})` : ""}`, postoji: true })).filter(q => !stavke.some(s => s.izMerenja && s.zid === zid && Math.abs(s.x - q.x) < 5 && Math.abs(s.z - q.z) < 8));
+export const BOJA_STANJA = { dobro: "#15803d", lose: "#dc2626" };
 const gdeJe = (plan, q) => { const e = obrisi(plan, q.zid).find(b => q.x > b[0] && q.x < b[1] && q.z > b[2] - 0.1 && q.z < b[3]); return e ? e[4] + (e[5] ? ` (${e[5]})` : "") : "na zidu"; };
 
 const NS = "http://www.w3.org/2000/svg", mm = v => String(Math.round(v * 10));
 const el = (s, t, a, x) => { const e = document.createElementNS(NS, t); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); if (x != null) e.textContent = x; s.append(e); return e; };
 /** Znak na crtežu: krug u boji vrste sa brojem; K = koliko jedinica crteža ide u 1 cm */
 export function znakStruje(s, q, x, y, r, { izabran = false, naKlik = null } = {}) {
-    const [, boja] = VRSTE_STRUJE[q.vrsta] || VRSTE_STRUJE.uticnica, g = el(s, "g", { class: "znak-struje", "data-struja": q.id, ...(naKlik ? { style: "cursor:pointer", role: "button", tabindex: 0, "aria-label": `${q.br}. ${q.naziv}` } : {}) });
+    const boja = BOJA_STANJA[q.stanje] || (VRSTE_STRUJE[q.vrsta] || VRSTE_STRUJE.uticnica)[1], g = el(s, "g", { class: "znak-struje", "data-struja": q.id, "data-stanje": q.stanje || null, ...(naKlik ? { style: "cursor:pointer", role: "button", tabindex: 0, "aria-label": `${q.br}. ${q.naziv}` } : {}) });
     if (naKlik) el(g, "circle", { cx: x, cy: y, r: r * 2, fill: "transparent" });
     if (izabran) el(g, "circle", { cx: x, cy: y, r: r * 1.6, fill: "none", stroke: "#d2322d", "stroke-width": r * 0.22 });
     if (q.vrsta === "led" || q.vrsta === "prekidac" || q.vrsta === "tv") el(g, "rect", { x: x - r, y: y - r, width: 2 * r, height: 2 * r, rx: r * 0.25, fill: boja, stroke: "#fff", "stroke-width": r * 0.18 }); else el(g, "circle", { cx: x, cy: y, r, fill: boja, stroke: "#fff", "stroke-width": r * 0.18 });

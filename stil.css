@@ -1116,53 +1116,53 @@ body.tamno .koraci b { background-color: #8F9BAF; } body.tamno .koraci .predjen 
 /* ----- Tamni crteži (merenje, raspored, 3D). Boje se menjaju samo na ekranu: PDF i slike za slanje ostaju na belom papiru. Dezeni i frontovi ostaju u svojoj boji. ----- */
 body.tamno .crtez, body.tamno .skica-3d, body.tamno .p3-okvir { background: transparent; }
 body.tamno .crtez { border: 1px solid var(--ivica); }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) rect[fill="#fbfaf7"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) rect[fill="#ffffff"]:first-of-type { fill: transparent; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [fill="#eeebe6"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [fill="#f6f1e9"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [fill="#eee"] { fill: rgba(120,165,255,.10); }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [fill="#e6e2dc"] { fill: rgba(120,165,255,.07); }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [fill="#e9e5df"] { fill: rgba(120,165,255,.05); }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [fill="#f1efeb"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [fill="#e4ecef"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [fill="#dfe6e8"] { fill: rgba(150,190,255,.16); }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [fill="#d9d4cc"] { fill: #5F86CF; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [stroke="#d9d4cc"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [stroke="#c3cfd4"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [stroke="#a9b8bf"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [stroke="#9fb0b5"] { stroke: #5F86CF; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [fill="#eeebe6"][stroke],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [fill="#e6e2dc"][stroke],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [fill="#f6f1e9"][stroke="#5a4e42"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [stroke="#3a3530"][stroke-width="2.5"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [stroke="#3d352d"] { stroke: #FFFFFF; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text { paint-order: stroke; stroke: #0F2F73; stroke-width: .28em; stroke-linejoin: round; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#3a3530"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#4a4038"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#4a4238"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#555"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#333"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#2a2622"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#55575b"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#5d6167"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#8d867e"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#8a8780"] { fill: #FFFFFF; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#d2322d"],
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#c01818"] { fill: #FF9A90; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) line[stroke="#d2322d"] { stroke: #FF7F74; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#2f7d32"] { fill: #8FD69A; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) line[stroke="#2f7d32"] { stroke: #8FD69A; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#1f5fa8"] { fill: #9CC0F5; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) line[stroke="#1f5fa8"] { stroke: #9CC0F5; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#b25a00"] { fill: #F5B273; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) line[stroke="#b25a00"] { stroke: #F5B273; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#c06d12"] { fill: #F5B273; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#2b7bd1"] { fill: #9CC8F5; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#5b8db3"] { fill: #A9CDE8; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#6b4f2a"] { fill: #E3C592; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#9a7410"] { fill: #F2D06B; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#7a4a00"] { fill: #FFC629; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner) svg:not(.ilu) rect[fill="rgba(255,255,255,.85)"] { fill: rgba(10,28,72,.88); stroke: #5F86CF; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) rect[fill="#fbfaf7"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) rect[fill="#ffffff"]:first-of-type { fill: transparent; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [fill="#eeebe6"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [fill="#f6f1e9"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [fill="#eee"] { fill: rgba(120,165,255,.10); }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [fill="#e6e2dc"] { fill: rgba(120,165,255,.07); }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [fill="#e9e5df"] { fill: rgba(120,165,255,.05); }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [fill="#f1efeb"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [fill="#e4ecef"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [fill="#dfe6e8"] { fill: rgba(150,190,255,.16); }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [fill="#d9d4cc"] { fill: #5F86CF; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [stroke="#d9d4cc"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [stroke="#c3cfd4"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [stroke="#a9b8bf"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [stroke="#9fb0b5"] { stroke: #5F86CF; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [fill="#eeebe6"][stroke],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [fill="#e6e2dc"][stroke],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [fill="#f6f1e9"][stroke="#5a4e42"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [stroke="#3a3530"][stroke-width="2.5"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [stroke="#3d352d"] { stroke: #FFFFFF; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text { paint-order: stroke; stroke: #0F2F73; stroke-width: .28em; stroke-linejoin: round; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#3a3530"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#4a4038"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#4a4238"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#555"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#333"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#2a2622"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#55575b"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#5d6167"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#8d867e"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#8a8780"] { fill: #FFFFFF; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#d2322d"],
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#c01818"] { fill: #FF9A90; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) line[stroke="#d2322d"] { stroke: #FF7F74; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#2f7d32"] { fill: #8FD69A; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) line[stroke="#2f7d32"] { stroke: #8FD69A; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#1f5fa8"] { fill: #9CC0F5; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) line[stroke="#1f5fa8"] { stroke: #9CC0F5; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#b25a00"] { fill: #F5B273; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) line[stroke="#b25a00"] { stroke: #F5B273; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#c06d12"] { fill: #F5B273; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#2b7bd1"] { fill: #9CC8F5; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#5b8db3"] { fill: #A9CDE8; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#6b4f2a"] { fill: #E3C592; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#9a7410"] { fill: #F2D06B; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#7a4a00"] { fill: #FFC629; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner) svg:not(.ilu):not(.crtez-struje) rect[fill="rgba(255,255,255,.85)"] { fill: rgba(10,28,72,.88); stroke: #5F86CF; }
 body.tamno .crtez-jedan { background: transparent; border-radius: 8px; }
 body.tamno :is(.crtez, .crtez-jedan, .skica-kontejner) svg[style*="background:#fff"] { background: transparent !important; }
 body.tamno :is(.crtez, .crtez-jedan, .skica-kontejner) rect[fill="#555"] { fill: #8F9BAF; }
@@ -1173,26 +1173,26 @@ body.tamno :is(.crtez, .skica-3d, .crtez-jedan, .p3-okvir) { border: 1px solid #
   linear-gradient(rgba(150,190,255,.07) 1px, transparent 1px) 0 0/100% 17.6px, linear-gradient(90deg, rgba(150,190,255,.07) 1px, transparent 1px) 0 0/17.6px 100%,
   radial-gradient(ellipse 90% 75% at 50% 42%, #17479F 0%, #113479 55%, #0C2356 100%); }
 body.tamno .crtez .crtez, body.tamno .p3-okvir .p3-okvir { background: none; border: 0; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [stroke="#3a3530"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [stroke="#5a4a3a"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [stroke="#7a5a32"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [stroke="#8d867e"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [stroke="#bbb"] { stroke: #EAF1FF; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) line[stroke="#d2322d"] { stroke: #CFE0FF; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) text[fill="#d2322d"] { fill: #FFFFFF; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) rect[rx="1.5"][fill="#3a3530"] { fill: #FFC629; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) line[stroke="#3a3530"][stroke-linecap="round"] { stroke: #FFC629; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [fill="#e6e1d8"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [fill="#f4f2ee"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [fill="#f4f1ec"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [fill="#e8e2d8"] { fill: rgba(120,165,255,.18); }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) .otvaranje { display: inline; stroke: #A9C6FF; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [stroke="#3a3530"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [stroke="#5a4a3a"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [stroke="#7a5a32"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [stroke="#8d867e"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [stroke="#bbb"] { stroke: #EAF1FF; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) line[stroke="#d2322d"] { stroke: #CFE0FF; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) text[fill="#d2322d"] { fill: #FFFFFF; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) rect[rx="1.5"][fill="#3a3530"] { fill: #FFC629; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) line[stroke="#3a3530"][stroke-linecap="round"] { stroke: #FFC629; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [fill="#e6e1d8"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [fill="#f4f2ee"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [fill="#f4f1ec"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [fill="#e8e2d8"] { fill: rgba(120,165,255,.18); }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) .otvaranje { display: inline; stroke: #A9C6FF; }
 /* ploča bez izabranog dezena je plava; kad se dezen izabere, crta se u dezenu, sa tamnim linijama */
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) :is(rect, polygon)[fill^="url(#pr"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [fill="#d9c4a0"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) [fill="#efe8dc"] { fill: #2C5BB4; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) polygon:is([fill="#f4f2ee"], [fill="#e6e1d8"]) { fill: #24509F; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu).ima-dezen :is(rect, polygon):not([fill="none"])[stroke="#3a3530"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu).ima-dezen :is(rect, polygon):not([fill="none"])[stroke="#5a4a3a"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu).ima-dezen line[stroke="#3a3530"]:not([stroke-width="1.5"]):not([stroke-linecap="round"]) { stroke: #17202E; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu).ima-dezen [fill="#e6e1d8"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu).ima-dezen [fill="#f4f2ee"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu).ima-dezen [fill="#f4f1ec"] { fill: #EDEBE6; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu).ima-dezen rect[rx="1.5"][fill="#3a3530"] { stroke: #17202E; stroke-width: .6; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu).ima-dezen .otvaranje { stroke: #0B1C45; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) .sarka { display: inline; stroke: #FFC629; } body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu).ima-dezen .sarka { stroke: #B36B00; } body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu).crtez-garderobera .sarka { stroke: #FFC629; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) :is(rect, polygon)[fill^="url(#pr"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [fill="#d9c4a0"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) [fill="#efe8dc"] { fill: #2C5BB4; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) polygon:is([fill="#f4f2ee"], [fill="#e6e1d8"]) { fill: #24509F; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje).ima-dezen :is(rect, polygon):not([fill="none"])[stroke="#3a3530"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje).ima-dezen :is(rect, polygon):not([fill="none"])[stroke="#5a4a3a"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje).ima-dezen line[stroke="#3a3530"]:not([stroke-width="1.5"]):not([stroke-linecap="round"]) { stroke: #17202E; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje).ima-dezen [fill="#e6e1d8"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje).ima-dezen [fill="#f4f2ee"], body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje).ima-dezen [fill="#f4f1ec"] { fill: #EDEBE6; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje).ima-dezen rect[rx="1.5"][fill="#3a3530"] { stroke: #17202E; stroke-width: .6; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje).ima-dezen .otvaranje { stroke: #0B1C45; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) .sarka { display: inline; stroke: #FFC629; } body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje).ima-dezen .sarka { stroke: #B36B00; } body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje).crtez-garderobera .sarka { stroke: #FFC629; }
 /* boja linija prema dezenu ispod njih (klase dodaje linije.js) */
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) .na-tamnom { stroke: #FFFFFF !important; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) .na-svetlom { stroke: #101B33 !important; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) .sarka.na-tamnom { stroke: #FFC629 !important; }
-body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu) .sarka.na-svetlom { stroke: #8A4B00 !important; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) .na-tamnom { stroke: #FFFFFF !important; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) .na-svetlom { stroke: #101B33 !important; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) .sarka.na-tamnom { stroke: #FFC629 !important; }
+body.tamno :is(.crtez, .crtez-jedan, .crtez-omot, .skica-3d-red, .skica-kontejner, .p3-okvir) svg:not(.ilu):not(.crtez-struje) .sarka.na-svetlom { stroke: #8A4B00 !important; }
 /* mali crteži pitanja i ploče: bele linije na plavom umesto bele pločice */
 body.tamno svg.ilu, body.tamno .korpus-plocica svg.slicica-korpusa { filter: grayscale(1) invert(1) brightness(1.25); mix-blend-mode: screen; }
 body.tamno :is(.aktivan, .izabran, .glavno) > svg.ilu, body.tamno :is(.aktivan, .izabran, .glavno) svg.slicica-korpusa { filter: grayscale(1); mix-blend-mode: multiply; }
@@ -1569,7 +1569,7 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .iz-desno { flex: 0 1 58%; min-width: 0; max-width: 340px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .iz-desno select { flex: 1 1 auto; width: 100%; min-width: 0; min-height: 42px; margin: 0; padding: 6px 8px; font-size: .92rem; text-overflow: ellipsis; }
 .iz-slika { flex: none; display: flex; } .iz-slika[hidden] { display: none; } .iz-slika svg.ilu { width: 52px; height: 36px; background: #fff; border-radius: 6px; padding: 1px; margin: 0; }
-.iz-slika svg:not(.ilu) { width: 52px; height: 36px; } .iz-dezen { width: 34px; height: 34px; border-radius: 6px; object-fit: cover; } .iz-slika .led-uzorak { width: 26px; height: 26px; margin: 0; }
+.iz-slika svg:not(.ilu):not(.crtez-struje) { width: 52px; height: 36px; } .iz-dezen { width: 34px; height: 34px; border-radius: 6px; object-fit: cover; } .iz-slika .led-uzorak { width: 26px; height: 26px; margin: 0; }
 .sl-prek.iz-prek { width: 100%; min-height: 46px; margin: 4px 0; padding: 4px 0; font-size: .92rem; font-weight: 600; line-height: 1.25; white-space: normal; border-radius: 0; }
 .sl-prek > span { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
 .sl-prek[aria-checked="true"] i { background: #FFC629; } .sl-prek[aria-checked="true"] i::after { left: 21px; background: #17202E; }
@@ -1623,3 +1623,80 @@ input[type="checkbox"]:not(.kvacica):focus-visible { outline: 2px solid var(--hr
 /* crteži pojmova u podešavanjima */
 .pojam { display: block; width: 100%; max-width: 440px; max-height: 250px; margin: 6px auto; background: #0b1c44; border-radius: 12px; font-family: var(--slova); } .pojam text { fill: #fff; font-size: 13px; }
 .pojam .pj-k { fill: #2b4f9c; stroke: #dfe8ff; stroke-width: 1; } .pojam .pj-r, .pojam .pj-z { fill: #b9ccf5; } .pojam .pj-f { fill: #eef3ff; } .pojam .pj-m { fill: #FFC629; } .pojam .pj-l { fill: #6fc3ff; } .pojam .pj-s { fill: #ff9d6b; } .pojam .pj-kota { stroke: #fff; stroke-width: 1; } .pojam .pj-tm { fill: #FFC629; font-weight: 700; } .pojam .pj-tl { fill: #6fc3ff; font-weight: 700; } .pojam .pj-ts { fill: #ff9d6b; font-weight: 700; }
+
+/* 🔌 pogled Instalacije: providna kuhinja levo, spisak sa strane (28.12.) */
+.crtez.rasiri.sa-instalacijama, .sa-instalacijama { display: block; overflow: auto; }
+.inst-pogled { display: grid; gap: 8px; }
+.inst-crtez .struja-crtez { margin-bottom: 8px; }
+.inst-3d svg { display: block; width: 100%; max-height: 62vh; touch-action: none; }
+.inst-desno, .struja-desno { min-width: 0; }
+.inst-zbir { margin: 6px 0; padding: 6px 10px; border-radius: 10px; background: #dcfce7; color: #14532d; font-weight: 700; } .inst-zbir.lose { background: #fee2e2; color: #991b1b; }
+.inst-zid { display: block; margin: 8px 0 2px; }
+.struja-red[data-stanje] > b { background: #15803d; } .struja-red[data-stanje="lose"] > b { background: #dc2626; } .struja-red[data-stanje="lose"] { border-color: #dc2626; }
+.struja-red small { display: block; font-weight: 400; } .struja-red .struja-razlog { color: #b91c1c; font-weight: 600; } body.tamno .struja-red .struja-razlog { color: #ffb4ab; }
+.struja-red > span:nth-child(2) { min-width: 0; white-space: normal; }
+@media (min-width: 900px) {
+    .struja.struja-u-pogledu, .inst-pogled { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 10px; align-items: start; }
+    .struja.struja-u-pogledu > * { grid-column: auto; } .inst-pogled, .struja.struja-u-pogledu { height: 100%; } .inst-desno, .struja-desno { max-height: 100%; overflow-y: auto; }
+    .struja-red { min-height: 0; padding: 5px 8px; font-size: .84rem; }
+}
+/* objašnjenje iza znaka pitanja, prihvatanje poruke */
+.pomoc-znak { flex: 0 0 auto; width: 28px; min-width: 28px; height: 28px; min-height: 28px; padding: 0; border-radius: 50%; font-weight: 800; line-height: 1; }
+.naslov-pomoc { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
+.greska-raspored { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--ivica); } .greska-raspored p { margin: 0; } .greska-raspored > button { flex: 0 0 auto; }
+@media (max-width: 480px) { .greska-raspored { flex-wrap: wrap; } }
+.filtrirano.zatvoren > .deo-trake { display: none !important; } .filtrirano.zatvoren .dezen-strelica { transform: rotate(-90deg); }
+
+/* ----- Gornja traka: znak → početna, naslov → kupac, koraci, pa dugmad stranice desno; dole nema ničega (28.12.) ----- */
+.traka { flex-wrap: wrap; justify-content: flex-start; row-gap: 4px; }
+.na-pocetnu { flex: 0 0 auto; display: block; border-radius: 9px; } .na-pocetnu img { display: block; width: 34px; height: 34px; border-radius: 9px; }
+.traka .brend { flex: 1 1 60px; min-width: 0; max-width: none; overflow: hidden; } .traka .brend span { min-width: 0; overflow: hidden; } .traka .brend small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#gore-dugmad, #gore-koraci { min-width: 0; } #gore-dugmad:empty, #gore-koraci:empty { display: none; }
+#gore-koraci { order: 9; flex: 1 0 100%; } #gore-koraci nav.koraci { position: static; transform: none; width: 100%; max-width: none; margin: 0; }
+#gore-dugmad { flex: 0 1 auto; } #gore-dugmad .donji-red { position: static; padding: 0; gap: 6px; flex-wrap: wrap; justify-content: flex-end; background: none; } #gore-dugmad .donji-red > span:empty { display: none; }
+#gore-dugmad .donji-red :is(.dugme, button) { min-height: 36px; padding: 4px 14px; font-size: .9rem; width: auto; margin: 0; white-space: nowrap; }
+#gore-dugmad .donja-traka { margin: 0; padding: 3px 6px; max-width: none; width: auto; gap: 4px; border-radius: 16px; box-shadow: none; } #gore-dugmad .donja-traka > * { min-height: 40px; padding: 0 10px; }
+.traka .hrast-traka, body:has(nav.koraci) .hrast-traka, body:has(#nazad:not([hidden])) .hrast-traka { left: 78%; }
+main { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+@media (max-width: 700px) {
+    .traka { gap: 6px; padding-left: 8px; padding-right: 8px; } .na-pocetnu img { width: 32px; height: 32px; }
+    #gore-dugmad .donji-red :is(.dugme, button) { min-height: 34px; padding: 3px 9px; font-size: .82rem; }
+    body:has(#gore-dugmad .donji-red) #verzija { display: none; }
+    #gore-dugmad:has(.donja-traka) { order: 8; flex: 1 0 100%; } #gore-dugmad .donja-traka { width: 100%; }
+}
+@media (min-width: 1250px) and (min-height: 520px) {
+    #gore-koraci { order: 0; flex: 1 1 520px; max-width: 900px; margin: 0 auto; } .traka .brend { flex: 0 1 auto; max-width: 22vw; } #gore-dugmad { margin-left: 0; }
+    .traka:not(:has(#gore-koraci > *)) .cena-gore, .traka:not(:has(#gore-koraci > *)):not(:has(.cena-gore:not([hidden]))) .mreza { margin-left: auto; }
+}
+@media (min-width: 701px) and (max-width: 1249px) { .traka .brend { flex: 1 1 120px; } }
+
+/* ----- Raspored: alati uvek na vrhu, i na telefonu; ostalo se skroluje ispod (28.12.) ----- */
+.ekran-telo > .alati-vrh { position: sticky; top: 0; z-index: 6; order: -1; display: flex !important; flex-wrap: nowrap; gap: 6px; overflow-x: auto; padding: 2px 0 5px; background: var(--bg); scrollbar-width: thin; }
+.ekran-telo[data-korak] > .alati-vrh > button { flex: 1 0 auto; min-height: 40px; min-width: 70px; padding: 3px 9px; font-size: .76rem; flex-direction: column; }
+@media (min-width: 1000px) and (min-height: 520px) {
+    .ekran-telo[data-korak] > .alati-vrh { grid-column: 1 / -1; grid-row: 1; order: 0; }
+    .ekran-telo[data-korak] > .alati-vrh > button { flex-direction: row; gap: 6px; min-height: 34px; font-size: .84rem; }
+    .ekran-telo[data-korak="spoljni"]:has(> .alati-vrh) > .karta-skice { grid-row: 2 / -1; top: 46px; height: calc(100cqh - 54px); }
+    .ekran-telo[data-korak]:not([data-korak="dezeni"]) > .rasiri { height: calc(100dvh - 112px); }
+    .ekran-telo[data-korak] > .crtez-levo { height: calc(100dvh - 130px); }
+    .karta-kuhinje .crtez-omot > .crtez.rasiri { height: max(240px, calc(100dvh - 300px)); }
+    .karta-kuhinje .crtez-omot > .crtez.rasiri.sa-instalacijama { height: max(300px, calc(100dvh - 190px)); }
+    .inst-crtez, .struja-levo { min-height: 0; max-height: 100%; overflow: auto; } .inst-3d svg, .struja-levo .struja-crtez svg { max-height: calc(100dvh - 215px); }
+}
+
+/* ★ želje kupca kao preporuka (28.12.) */
+.zelja-kupca { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -2px 0 8px; padding: 5px 10px; border-radius: 10px; background: rgba(255,198,41,.16); border: 1px solid #FFC629; font-size: .84rem; font-weight: 600; } .zelja-kupca .cip { flex: 0 0 auto; background: #FFC629; color: #17202E; }
+.traka-zelja { flex: 0 0 auto; margin: 0 0 6px; padding: 5px 12px; border-radius: 12px; border: 1px solid #FFC629; } .traka-zelja > summary { cursor: pointer; font-weight: 700; } .traka-zelja .cipovi { margin: 6px 0 2px; flex-wrap: wrap; } .traka-zelja a.cip { text-decoration: none; }
+.zelje-dezeni { margin: 8px 0; } .zelje-dezeni img { width: 44px; height: 32px; object-fit: cover; border-radius: 6px; }
+.okov-spisak > summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; } .okov-spisak > summary::before { content: "›"; font-size: 1.3rem; transition: transform .15s; } .okov-spisak[open] > summary::before { transform: rotate(90deg); } .okov-spisak > summary > b { flex: 1; }
+@media (max-width: 1249px) { .traka .hrast-traka { bottom: auto; height: 46px; } }
+@media (min-width: 1000px) and (min-height: 520px) { .ekran-telo[data-korak="mere"]:not([data-korak="dezeni"]) > .rasiri { height: calc(100dvh - 164px); } }
+
+.crtez-struje.ilu { max-width: none; }
+.struja-red[data-stanje] { justify-content: flex-start; }
+.ekran-telo[data-korak="spoljni"] .karta-kuhinje .crtez-omot > .crtez.rasiri { height: max(240px, calc(100cqh - 158px)); }
+@media (min-width: 1000px) and (min-height: 520px) { .ekran-telo[data-korak="spoljni"] .karta-kuhinje .crtez-omot > .crtez.rasiri:is(.sa-instalacijama, *) { height: max(240px, calc(100cqh - 158px)); } body:has(.traka-zelja) .ekran-telo[data-korak="mere"]:not([data-korak="dezeni"]) > .rasiri { height: calc(100dvh - 206px); } }
+@media (max-width: 999px) { .ekran-telo[data-korak="spoljni"] .karta-kuhinje .crtez-omot > .crtez.rasiri { height: auto; }
+    .ekran-telo[data-korak] > .alati-vrh > button { flex: 1 1 0; min-width: 56px; padding: 3px 2px; font-size: .66rem; line-height: 1.1; white-space: normal; gap: 1px; } .ekran-telo > .alati-vrh { gap: 4px; } }
+.struja-red[data-stanje] small { white-space: normal; overflow: visible; }
+@media (min-width: 1000px) and (min-height: 520px) { .ekran-telo[data-korak="spoljni"] .karta-kuhinje .crtez-omot > svg { width: 100%; max-height: calc(100cqh - 170px); } }
