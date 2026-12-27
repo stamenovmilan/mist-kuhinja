@@ -1682,11 +1682,14 @@ Nova verzija je učitana (restart nije potreban).")
     end
 
     # ---------- aplikacija MiSt Nameštaj u prozoru SketchUp-a (sve opcije kao na telefonu) ----------
-    APP_URL = "https://stamenovmilan.github.io/mist-kuhinja/".freeze
+    # SketchUp ima svoju kopiju aplikacije (folder skp/), telefon ostaje na adresi iznad nje; isti sajt, pa su projekti isti (2.8.0)
+    APP_URL = "https://stamenovmilan.github.io/mist-kuhinja/skp/".freeze
+    STARA_ADRESA = %r{\Ahttps?://stamenovmilan\.github\.io/mist-kuhinja/?(index\.html)?(#.*)?\z}i
     # prava adresa: https://nesto.domen/… ; ako je upisano bez https:// dodaje se, a ako nije adresa (npr. samo ime) koristi se objavljena aplikacija
     def adresa_aplikacije(u)
       u = u.to_s.strip
       u = "https://#{u}" unless u.empty? || u =~ %r{\Ahttps?://}i
+      return APP_URL if u =~ STARA_ADRESA   # ranije upisana adresa prelazi na kopiju za SketchUp
       u =~ %r{\Ahttps?://(localhost|127\.0\.0\.1|[^/\s]+\.[^/\s]+)(:\d+)?(/|\z)}i ? u : APP_URL
     end
 
