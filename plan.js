@@ -1395,18 +1395,21 @@ function uzakUzSporet(z, o) {
     for (const e of z.donjiRed.filter(q => q.sporet)) {
         const u = red.find(g => obican(g) && !g.boks && g.sirina < 10 && g.x > e.x - 0.05 && g.x + g.sirina < e.x + e.sirina + 0.05); if (!u) continue;
         const w = u.sirina, a = red.find(g => g.aspirator && (Math.abs(g.x + g.sirina - u.x) < 0.05 || Math.abs(u.x + w - g.x) < 0.05)), desno = a ? u.x > a.x : u.x + w / 2 > e.x + e.sirina / 2;
-        const blize = susedi(desno ? u.x + w : u.x, desno), dalje = a ? susedi(desno ? a.x : a.x + a.sirina, !desno) : {};
+        const blize = susedi(desno ? u.x + w : u.x, desno), dalje = a ? susedi(desno ? a.x : a.x + a.sirina, !desno) : {}; let siroki = null;
         red.splice(red.indexOf(u), 1);
+        // viseći nikad širi od 800 mm (28.12., o.sirenje 2; ranije složene kuhinje ostaju iste): ostatak ide na drugu stranu aspiratora, a ako ni tamo ne može, viseći se deli na dva
+        if (o.sirenje === 2 && blize.s && blize.s.sirina <= GORNJI_MAX + 0.05 && blize.s.sirina + w > GORNJI_MAX + 0.05) { if (dalje.s && dalje.s.sirina + w <= GORNJI_MAX + 0.05) blize.s = null; else siroki = blize.s; }
         if (blize.s) { if (blize.m) blize.m.x = r(blize.m.x + (desno ? -w : w)); siri(blize.s, w, desno ? blize.s.x - w : blize.s.x); }
         else if (dalje.s) { const p = desno ? w : -w; if (dalje.m) dalje.m.x = r(dalje.m.x + p); siri(dalje.s, w, desno ? dalje.s.x : dalje.s.x - w); a.x = r(a.x + p); }
         else if (a) { siri(a, w, Math.min(a.x, u.x)); a.aspSiri = true; }
         else if (blize.m) red.splice(red.indexOf(blize.m), 1);                    // aspiratora nema zbog prozora, a ni suseda: maska više nema uz šta da stoji
+        if (siroki) { podeliSirokeGornje(z, o, siroki); for (const g of red) g.x0 = g.x0 ?? Math.round(g.x); }
     }
 }
-function podeliSirokeGornje(z, o) {
+function podeliSirokeGornje(z, o, samo = null) {
     const obican = g => g && !g.deko && !g.stub && !g.ugao && !g.aspirator && !g.iznadFrizidera && !g.iznadProzora;
     for (const g of [...z.gornjiRed]) {
-        if (!obican(g) || g.sirina <= GORNJI_DELI_PREKO + 0.05) continue;
+        if (!obican(g) || samo && g !== samo || g.sirina <= GORNJI_DELI_PREKO + 0.05) continue;
         const n = Math.ceil(g.sirina / GORNJI_DELI_PREKO - 1e-9), novi = [];
         let x = g.x;
         for (let i = 0; i < n; i++) {

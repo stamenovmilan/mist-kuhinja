@@ -2,7 +2,7 @@
 // Ovo je podsetnik šta je kupac tražio; raspored, dezeni i cena se ne menjaju sami.
 export const GRUPE_ZELJA = [
     ["sta", "Šta se pravi", ["Kuhinja", "Ostrvo ili šank", "Garderober", "TV set", "Cipelar", "Predsoblje", "Kupatilo", "Dečija soba", "Obloga zida", "Radni sto"]],
-    ["otvaranje", "Otvaranje", ["Kućice", "Obične ručke", "Gola profil", "Tip-on (na pritisak)", "Ukopane ručke", "Kosa ivica fronta", "Viseći bez ručke"]],
+    ["otvaranje", "Otvaranje", ["Ručice", "Gola profil", "Tip-on (na pritisak)", "Ukopane ručice", "Kosa ivica fronta", "Viseći bez ručica"]],
     ["gore", "Viseći delovi", ["Vrata u stranu", "Podizanje nagore (klapna)", "Boksevi do plafona", "Otvorene police", "Vitrina sa staklom", "Bez visećih"]],
     ["frontovi", "Frontovi", ["Univer", "MDF farbani", "MDF folija", "Akril", "Furnir", "Staklo", "Mat", "Visoki sjaj", "Jedna boja", "Kombinacija dve boje", "Drvo dezen", "Ram front"]],
     ["fioke", "Fioke i vrata", ["Što više fioka", "Fioke sa usporivačem", "Puno izvlačenje", "Šarke sa usporivačem", "Skrivena fioka", "Klizna vrata", "Ogledalo na vratima"]],
@@ -29,6 +29,6 @@ export function prozorZelja({ h, zelje, sacuvaj }) {
     const izbor = (g, t) => { const u = h("input", { type: "checkbox", checked: uzmi(z, g).includes(t), "data-zelja": t, onchange: () => { const red = (GRUPE_ZELJA.find(q => q[0] === g) || [])[2], s = new Set(uzmi(z, g)); if (u.checked) s.add(t); else s.delete(t); z.cek[g] = red.filter(q => s.has(q)); if (!z.cek[g].length) delete z.cek[g]; javi(); } }); return h("label", { class: "zelja" }, u, h("span", {}, t)); };
     pisi();
     return h("div", { class: "zelje" },
-        h("label", { class: "polje" }, "💬 Komentar: želje i napomene kupca", h("textarea", { rows: 4, "data-zelje-tekst": "", placeholder: "npr. hoće svetlu kuhinju, mašina za sudove levo od sudopere, bez ručki na visećim", oninput: e => { z.tekst = e.target.value; javi(); } }, z.tekst || "")),
+        h("label", { class: "polje" }, "💬 Komentar: želje i napomene kupca", h("textarea", { rows: 4, "data-zelje-tekst": "", placeholder: "npr. hoće svetlu kuhinju, mašina za sudove levo od sudopere, bez ručica na visećim", oninput: e => { z.tekst = e.target.value; javi(); } }, z.tekst || "")),
         broj, h("div", { class: "zelje-grupe" }, ...GRUPE_ZELJA.map(([g, t, l]) => h("fieldset", {}, h("legend", {}, t), ...l.map(x => izbor(g, x))))));
 }
