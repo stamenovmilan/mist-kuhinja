@@ -210,12 +210,12 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
             if (e.slepoCm && !kaoGornji && f.length >= 2) {                            // slepi ugao: vrata + slepi front + prednja rasponka ugla
                 const [sl, vr] = f, xs = e.slepoDesno ? W - sl[0] : 0, xv = e.slepoDesno ? FUGA / 2 : sl[0] + FUGA / 2;
                 dodaj("slepi front", frontMat, xs, xs + sl[0], yf0, yf1, z0, z0 + sl[1], kf);
-                dodaj("vrata", frontMat, xv, xv + vr[0], yf0, yf1, zV, zV + vr[1], kf);
+                for (let i = 0; i < vr[2]; i++) dodaj("vrata", frontMat, xv + i * (vr[0] + FUGA), xv + i * (vr[0] + FUGA) + vr[0], yf0, yf1, zV, zV + vr[1], kf);
                 /* prednja maska ugla (dezen fronta) se crta u spoju ugla na drugom zidu */
             } else if (e.slepoCm && kaoGornji && f.length >= 2) {                     // gornji slepi: fiksni front (slepi deo + 20 mm) + vrata sa šarkama za slepi ugao
                 const [fx, vr] = f, xs = e.slepoDesno ? W - fx[0] : 0, xv = e.slepoDesno ? FUGA / 2 : fx[0] + FUGA / 2;
                 dodaj("slepi front (fiksni)", frontMat, xs, xs + fx[0], yf0, yf1, z0 - ispodDna(e), z0 - ispodDna(e) + fx[1], kf);
-                dodaj("vrata", frontMat, xv, xv + vr[0], yf0, yf1, zV, zV + vr[1], kf);
+                for (let i = 0; i < vr[2]; i++) dodaj("vrata", frontMat, xv + i * (vr[0] + FUGA), xv + i * (vr[0] + FUGA) + vr[0], yf0, yf1, zV, zV + vr[1], kf);
             } else if (vrata) {                                                       // vrata jedna pored drugih
                 let x = FUGA / 2; for (const [a, b, n] of f) for (let i = 0; i < n; i++) { dodaj(e.boks ? "klapna" : e.staklo ? "staklena vrata (alu ram)" : "vrata", frontMat, x, x + a, yf0, yf1, zV, zV + b, kf); x += a + FUGA; }
             } else {                                                                  // fioke / vrata po visini: odozgo nadole
