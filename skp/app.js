@@ -58,7 +58,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.74.7";
+const VERZIJA = "2.74.8";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -7470,7 +7470,7 @@ async function odozgoOstalo(p) {
                 if (!ok) { upisi(k, l0); bez++; } } });
         if (typeof gr === "string") return gr; return bez ? "Deo grešaka ne može sam da se popravi, jer za to nema mesta na zidu." : "🔧 Popravljeno. Ako vam ne odgovara, kliknite „↶ Vrati“."; };
     const uzmi = async () => { const st = [], okv = [], poruke = [];
-        if (gar) { const pl = plan(); for (const z of pl.zidovi) { for (const k of z.korpusi) st.push(k.slepi ? { kor: { vrata: 1 }, id: `u${z.kljuc}`, zid: z.kljuc, x: k.x, sirina: k.sirina, dubina: pl.yF, naziv: "Ugao", z0: 0, z1: 999 } : { kor: { otvoren: k.otvoren, klizna: !!k.klizna, vrata: k.vrata === "obicna" ? brKrila(k) : 1, sipka: /sipka|Sipke/i.test(k.vrsta) && !k.otvoren, vrsta: "ladica" }, z0: 0, z1: 999, id: `k:${z.kljuc}:${k.i}`, zid: z.kljuc, x: k.x, sirina: k.sirina, dubina: k.klizna ? pl.yF : pl.yK, pozadi: k.pozadi, naziv: k.otvoren ? "Otvorene police" : ime(k.vrsta), vrsta: k.vrsta, moze: true, rucna: k.rucnaSirina, k });
+        if (gar) { const pl = plan(); for (const z of pl.zidovi) { for (const k of z.korpusi) st.push(k.slepi ? { kor: { vrata: 1 }, id: `u${z.kljuc}`, zid: z.kljuc, x: k.x, sirina: k.sirina, dubina: pl.yF, naziv: "Ugao", z0: 0, z1: 999 } : { kor: { otvoren: k.otvoren, klizna: !!k.klizna, vrata: k.vrata === "obicna" ? brKrila(k) : 1, sipka: /sipka|Sipke/i.test(k.vrsta) && !k.otvoren, vrsta: "ladica" }, z0: 0, z1: 999, id: `k:${z.kljuc}:${k.i}`, zid: z.kljuc, x: k.x, sirina: k.sirina, dubina: k.klizna ? pl.yF : pl.yK, pozadi: k.pozadi, naziv: k.otvoren ? "Otvorene police" : ime(k.vrsta).replace(/ \(.*/, ""), vrsta: k.vrsta, moze: true, rucna: k.rucnaSirina, k });
                 if (pl.ugaoL) st.push({ id: `u${z.kljuc}`, zid: z.kljuc, x: z.kraj === "ugao" ? z.duzina - 100 : 0, sirina: 100, dubina: pl.yK, naziv: "Ugao", z0: 0, z1: 999 }); } poruke.push(...(pl.porukeKosine || []), ...porukeVrata(pl)); }
         if (tvEl) p.tvset.elementi.forEach((e, i) => { const t = tvm.tvElement(e.vrsta, saZonama(p, e)); st.push({ ...(e.vrsta === "boks" || e.vrsta === "polica" ? { kor: { vrh: e.vrsta === "boks", otvoren: e.vrsta === "polica", vrata: 2 } } : {}), id: `t:${i}`, zid: "A", x: Number(e.x) || 0, sirina: t.sirina, dubina: t.dubina, naziv: { boks: "Boks", polica: "Polica", maska: "Maska TV", lamele: "Lamele" }[e.vrsta] || e.vrsta, vrsta: e.vrsta, moze: true, ...visT(e.vrsta, e) }); });
         if (p.vrsta === "spoljni" && !p.tvset) { const m = await modelOblogeUvucenog(p, true), g3 = (p.skice || {}).g3 || {}; for (const e of m.namestaj || []) { const b = [0, 1, 2, 3].map(i => (i % 2 ? Math.max : Math.min)(...e.delovi.map(d => d.box[i]))); if (e.kljuc) okv.push({ x0: b[0], x1: b[1], y0: b[2], y1: b[3], naziv: imeElementa(g3[e.kljuc] || "").replace(/\s*\d[\d×x., ]*(mm)?$/, "") }); else for (const d of e.delovi) okv.push({ x0: d.box[0], x1: d.box[1], y0: d.box[2], y1: d.box[3], naziv: "" }); } }
@@ -7481,7 +7481,7 @@ async function odozgoOstalo(p) {
         return zadnje = { zidovi, sank: (p.slobodni || []).map((s, i) => [s, i]).filter(([s]) => jeSank(s)), naSank: i => urediSank(p, i), stavke: st, okvir: okv, prozori, poruke, popravi: !p.zakljucano && (st.some(e => /^[st]:/.test(e.id) && greskaMesta(e, e.zid, e.x, st)) || gar && plan().zidovi.some(losaVrata)) }; };
     const susedi = async (id, zid) => (await uzmi()).stavke.filter(q => q.id !== id && q.zid === zid);
     const pomeriX = async (id, zid, c) => { const e = (await uzmi()).stavke.find(q => q.id === id), x = privuci(c - e.sirina / 2, e.sirina, duz(zid), await susedi(id, zid)), i = +id.slice(2); return izmeni(() => { if (id[0] === "t") p.tvset.elementi[i].x = x; else Object.assign(p.slobodni[i], { zid, x, xRucno: true }); }); };
-    return ekranOdozgo({ h, poruka, uzmi, lose, popravi,
+    return ekranOdozgo({ h, poruka, uzmi, lose, popravi, meraNove: v => tvEl && tvm.TV_MERE[v] ? Math.min(tvm.TV_MERE[v].sirina, duz("A")) : v === "cipelar" ? CIPELAR_PODRAZ.sirina : 60,
         paleta: [...(gar ? [...VRSTE_KORPUSA, ["otvoren", "Otvorene police (bez vrata)"]] : []), ...(tvEl ? [["boks", "Donji boks"], ["polica", "Vertikalna polica"], ["maska", "Maska iza TV-a"], ["lamele", "Lamele"]] : []), ["cipelar", "Cipelar"], ["pomeri", "Element po meri"]],
         opis: gar ? "Povucite korpus da mu promenite mesto. Novi prevucite iz ponude na zid." : jeUvucen(p) && !p.korpusJ ? "Sivo je nameštaj iz SketchUp-a, njega pomerate tamo. Nove elemente prevucite na zid." : "Povucite žuti element da ga pomerite. Novi prevucite iz ponude na zid.",
         dodaj: async (v, zid, x) => {
