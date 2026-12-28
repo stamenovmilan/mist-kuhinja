@@ -717,6 +717,10 @@ function prostor(){var pl=plan(),z={},c=function(v){return Math.round(v*10)/10+0
 var tmr=null;
 var nap=[];
 function zapamti(){nap=[];ist.push({s:JSON.stringify(S),akt:akt,zid:zid,el:izEl,miran:miran,pot:pot,gled:gled});if(ist.length>80)ist.shift()}
+/* dok se crta, zidovi se ne menjaju: susedi, nizovi, visine i plan se računaju samo jednom (28.12.) */
+var KES=null;function uKesu(f){if(KES)return f();KES={};try{return f()}finally{KES=null}}
+function pamti(k,f){if(!KES)return f();return k in KES?KES[k]:(KES[k]=f())}
+(function(){var s=sused,l=lanac,v=visZ,p=plan,d=debljine,z=lz,n=naspramni;sused=function(w,q){return pamti('s'+w+q,function(){return s(w,q)})};lanac=function(w){return pamti('l'+w,function(){return l(w)}).slice()};visZ=function(w){return pamti('v'+w,function(){return v(w)})};plan=function(){return pamti('p',p)};debljine=function(q){return q?d(q):pamti('d',function(){return d()})};lz=function(){return pamti('z',z).slice()};naspramni=function(){return uKesu(n)}})();
 function prom(f){zapamti();f();cuvaj();crtaj()}
 function cuvajP(){var j=JSON.stringify(POD);if(MV)MV.cuvajP(j);else if(SU)SU.podesavanja(j);else try{localStorage.setItem('mist_podesavanja',j)}catch(e){}}
 function primiP(o){if(!o)return;try{if(typeof o==='string')o=JSON.parse(o);var d=osnovna();if(Array.isArray(o.kat)&&!o.v){d.kat.forEach(function(q){if(q.tip==='uticnica'&&!o.kat.some(function(k){return k.tip===q.tip&&+k.w===q.w&&+k.h===q.h}))o.kat.push(q)});o.kat.sort(function(a,b){return a.tip===b.tip?a.w*a.h-b.w*b.h:0})}for(var k in d)if(o[k]===undefined)o[k]=d[k];if(Array.isArray(o.kat)&&o.kat.length){['aspirator','tv','ventilacija'].forEach(function(q){if(!o.kat.some(function(k){return k.tip===q}))o.kat=o.kat.concat(d.kat.filter(function(k){return k.tip===q}))});POD=o}}catch(e){}}
@@ -1309,7 +1313,7 @@ function kreni(){ekran();$('tast').innerHTML=['7','8','9','←','4','5','6',',',
 /* ---------- veza sa merenjem u aplikaciji ---------- */
 var MO={
  ucitaj:function(j,f){S=j?dopuni(typeof j==='string'?JSON.parse(j):j):novPosao();foto=f||{};ist=[];pot=null;izb=null;izEl=null;miran=true;zid='A';akt='zid.A.sirina';crtaj()},
- crtez:function(){mapa();return crtez()},S:function(){return S},T:T,GRUPE:GRUPE,PRO:PRO,POD:function(){return POD},ZON:ZON,
+ brzo:uKesu,crtez:function(){mapa();return crtez()},S:function(){return S},T:T,GRUPE:GRUPE,PRO:PRO,POD:function(){return POD},ZON:ZON,
  red:function(){mapa();return RED},km:function(p){mapa();return KM[p]},
  stanje:function(x){return stanje(x.k,x.d)},val:function(x){return val(x.k,x.d.p)},gotova:gotova,sumnjive:sumnjive,uput:uput,zasto:zasto,
  zidna:zidna,faliZid:function(){mapa();return faliZid()},nadji:nadji,el:el,rz:rz,koteEl:koteEl,gotEl:gotEl,nazEl:nazEl,katTip:katTip,jedna:jedna,izStuba:izStuba,izlazi:izlazi,vezan:vezan,bocno:bocno,
