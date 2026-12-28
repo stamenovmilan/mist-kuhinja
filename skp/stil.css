@@ -1469,7 +1469,9 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .sl-senka { position: fixed; left: 0; top: 0; z-index: 9999; margin: -34px 0 0 -46px; width: 92px; pointer-events: none; display: flex; flex-direction: column; align-items: center; padding: 6px; border-radius: 12px; background: #6b7486; color: #fff; font-size: 12px; text-align: center; opacity: .93; }
 .sl-senka.moze { background: #FFC629; color: #17202E; } .sl-senka svg { width: 40px; height: 40px; }
 .sl-vrh { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-.sl-vrh h2 { margin: 0; }
+.sl-vrh h2 { margin: 0; } .sl-desno { display: flex; gap: 8px; align-items: center; } .par-vrati { display: inline-flex; gap: 4px; flex: 0 0 auto; } .par-vrati button { min-height: 36px; width: auto; margin: 0; padding: 4px 10px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: .9rem; } .par-vrati button b { font-weight: 600; } .par-vrati .al-siva { opacity: .45; }
+#gore-vrati:empty { display: none; } #gore-vrati { flex: 0 0 auto; } .list-vrh .par-vrati { margin-left: auto; margin-right: 8px; }
+@media (max-width: 1350px) { #gore-vrati .par-vrati button b { display: none; } #gore-vrati .par-vrati button { min-width: 38px; justify-content: center; } } .prozor-odozgo #gore-vrati { display: none; }
 .sl-dugmad { display: flex; justify-content: space-between; gap: 10px; position: sticky; bottom: -1px; z-index: 3; padding: 8px 0; background: var(--karta); }
 /* korpus gledan odozgo: dno, bočne stranice, rasponke, leđa, front (korisnik 27.12.) */
 .sl-tlocrt .sl-el .sl-dno { fill: #2b4f9c; stroke: none; } .sl-tlocrt .sl-el .sl-vrhk { fill: #3a63b8; stroke: none; } .sl-tlocrt .sl-el .sl-bok, .sl-tlocrt .sl-el .sl-front { fill: #eef3ff; stroke: #0b1c44; stroke-width: .3; } .sl-tlocrt .sl-el .sl-daska { fill: #5f85d6; stroke: #0b1c44; stroke-width: .3; } .sl-tlocrt .sl-el .sl-slepi { fill: #8a94a6; stroke: #0b1c44; stroke-width: .3; } .sl-tlocrt .sl-el .sl-uredjaj { fill: #22407f; stroke: #a9bdec; stroke-width: .6; }
@@ -1957,3 +1959,12 @@ body:has(.alati-vrh [data-uvoz]) .red-sketchup [data-uvoz] { display: none; }
 @media (min-width: 1000px) { .alati-vrh .al-grupa { padding: 3px !important; border-radius: 11px; } .al-naziv, .alati-vrh .al-tekst small { display: none !important; } .alati-vrh .al-red { gap: 4px; }
     .alati-vrh .al-dugme { min-height: 28px !important; height: 28px; padding: 0 11px; gap: 6px; border-radius: 9px; } .alati-vrh .al-dugme > span:first-child { font-size: .95rem; } .alati-vrh .al-tekst b { line-height: 1; } }
 @container (max-width: 700px) { .ts-okret { margin-left: 3px; } .ts-pogled button { padding: 0 6px; } .ts-prek { padding: 0 6px; gap: 5px; } .ts-zum button { min-width: 30px; } .ts-kupac { padding: 0 7px; } }
+
+/* mere izabranog korpusa levo pored crteža (28.12.) */
+.karta-skice.sa-merama { position: relative; padding-left: 286px !important; }
+.levo-mere { position: absolute; left: 8px; top: 8px; bottom: 8px; width: 268px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 1px solid rgba(255,255,255,.16); border-radius: 14px; background: #0f2558; z-index: 3; }
+.levo-mere .list-vrh { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; margin: 0; position: static; } .levo-mere .list-vrh b { font-size: .95rem; overflow: hidden; text-overflow: ellipsis; } .levo-mere .list-vrh button { width: auto; min-height: 30px; padding: 2px 10px; margin: 0; }
+.levo-mere .list-telo { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 0 8px 8px; } .levo-mere .ed-desno { max-height: none; overflow: visible; padding: 0; }
+.levo-mere .karta { padding: 8px; margin: 0 0 8px; } .levo-mere .ed-mere h2 { font-size: .9rem; margin: 0 0 6px; } .levo-mere .ed-polja { display: grid; grid-template-columns: 1fr; gap: 6px; } .levo-mere .ed-polje { display: grid; grid-template-columns: 1fr 92px; align-items: center; gap: 8px; margin: 0; } .levo-mere .ed-polje input { min-height: 34px; margin: 0; }
+.levo-mere select { min-width: 96px; } .levo-mere .jedan-sek-telo > * { min-width: 0; }
+.izbor-dva { display: grid; gap: 10px; margin: 10px 0; }
