@@ -42,7 +42,7 @@ import { komadDelova, komadModela } from "./komad.js";
 import { drzanje, otvoriKrug, zatvoriKrug } from "./krug.js";
 import { OTVARANJA, RUCICE_MASINE, vrstaRuciceMasine, otvaranje, jeGola, jeGero, imaLajsnu, postaviOtvaranje, GOLA_BOJE, visinaLajsne, povisenje } from "./hvat.js";
 import { KANT_CRTEZI, crtezKanta, crtezPloce, plocaNaCrtezu, kratkoIme, okreniKant, samoPrednje, praviloKanta, postaviKant, bezPravilaKanta } from "./kant.js";
-import { pregled3d, podaciModela, podaciSkice, mm1, stablo, linijeOtvaranja } from "./pregled3d.js";
+import { smerVrata, pregled3d, podaciModela, podaciSkice, mm1, stablo, linijeOtvaranja } from "./pregled3d.js";
 import { aktivnaMera, aktiviraj, trakaSada } from "./sada.js";
 import { modelIzPloca } from "./izvoz3d.js";
 import { napraviAlatke, pocniKorake, zabeleziKorak, brojKoraka, vratiKorak } from "./alatke.js";
@@ -57,7 +57,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.74.1";
+const VERZIJA = "2.74.2";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -4053,7 +4053,7 @@ async function kupacSkice(p, samoSlika = false) {
         uredjajiPlan = plan;
     } catch (e) { console.error(e); }
     const el = await otvoriKupca(iz, { naziv: p.naziv || "Prikaz za kupca", samoSlika, projekat: p, rucke: sistemS(opcijeSpoljnog(p)) === "rucica", ruckaMasine: ruckaMasineS(p), ruckeVidljive: imaRucke || !!ruckaMasineS(p), uredjaji: opcijeSpoljnog(p), uredjajiPlan, ...(skica.length ? { prostor: { skica } } : {}) });
-    if (el && !samoSlika && !skica.length) el.append(h("p", { class: "k3-uputstvo" }, p.skice.prostor ? "U modelu nema nacrtanih zidova." : "ℹ Zidovi, prozori i pločice se učitavaju iz modela: „⬇ Uvezi“ (iz SketchUp-a) (dodatak 1.40.0)."));
+    if (el && !samoSlika && !skica.length) el.append(h("p", { class: "k3-uputstvo k3-drugo" }, p.skice.prostor ? "U modelu nema nacrtanih zidova." : "ℹ Zidovi, prozori i pločice se učitavaju iz modela: „⬇ Uvezi“ (iz SketchUp-a) (dodatak 1.40.0)."));
     return el;
 }
 // 🔗 Link za investitora (traženo 23.12.): 3D prikaz bez cena; svi podaci su u linku, ništa se ne čuva na serveru
@@ -6557,7 +6557,11 @@ function p3Skice(p) {
         if (c <= mn[os] + tol) return (os ? "-y" : "-x"); if (c >= mx[os] - tol) return (os ? "+y" : "+x"); return null; };
     // front gleda od sredine svog korpusa (radi i kad su elementi na više zidova); tek ako to ne daje odgovor: najistureniji frontovi i kantovi
     const poG = new Map(); for (const x of pl) if (x.g) poG.set(x.g, [...(poG.get(x.g) || []), ...licaPloce(x).flat()]);
-    for (const x of pl) { if (!x.g || x.oz || !/front|vrata|klapn/i.test(String(x.k).split("|")[0])) continue;
+    const saVrstom = new Map(pl.map(x => [x, { p: x.p, vrsta: !x.oz && /front|vrata|klapn/i.test(String(x.k).split("|")[0]) && !/stranic|bo[cč]n|podnic|polic|pregrad|rasponk|mask|le[dđ]j?/i.test(String(x.k).split("|")[0]) ? "front" : "korpus" }])), svePl = [...saVrstom.values()];
+    for (const x of pl) { if (x.oz || !/front|vrata|klapn/i.test(String(x.k).split("|")[0])) continue;
+        const sv = saVrstom.get(x).vrsta === "front" ? smerVrata(saVrstom.get(x), svePl) : null;   // pozadi je korpus iza vrata (28.12.): i kad je ugaoni ormar jedna grupa
+        if (sv) { const os = Math.abs(sv[0]) > Math.abs(sv[1]) ? 0 : 1, [, a, b] = String(x.k).split("|").map(Number); strane[(sv[os] < 0 ? "-" : "+") + (os ? "y" : "x")] += a * b / 1000; continue; }
+        if (!x.g) continue;
         const g = poG.get(x.g), f = (x.p || [])[0]; if (!f) continue; const ras = [0, 1].map(i => Math.max(...f.map(q => q[i])) - Math.min(...f.map(q => q[i]))), os = ras[0] < ras[1] ? 0 : 1;
         const sr = (Math.min(...g.map(q => q[os])) + Math.max(...g.map(q => q[os]))) / 2, c = f.reduce((s, q) => s + q[os], 0) / f.length, [, a, b] = String(x.k).split("|").map(Number);
         if (ras[os] < 1 && Math.abs(c - sr) > 3) strane[(c < sr ? "-" : "+") + (os ? "y" : "x")] += a * b / 1000; }
