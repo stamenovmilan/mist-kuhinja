@@ -1989,3 +1989,8 @@ body:has(.alati-vrh [data-uvoz]) .red-sketchup [data-uvoz] { display: none; }
 
 .krug .kr-sl { overflow: visible; pointer-events: none; color: #FFC629; } .krug .kr-sl[viewBox="0 0 60 60"] * { stroke-width: 3.4; } .krug .deo.siv .kr-sl { opacity: .4; }
 .krug-brzo:empty, .krug-uzima:empty { display: none; } .krug-brzo, .krug-uzima { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; font-size: 13px; } .krug-unos .cip { width: auto; padding: 6px 12px; min-height: 0; background: #1B3A7D; color: #fff; border: 1px solid #3a5cab; border-radius: 10px; } .krug-unos .cip.aktivan { background: #FFC629; color: #17202E; border-color: #FFC629; }
+
+/* 💾 pitanje pri izlasku iz projekta (28.12.) */
+.pitanje-izmene { width: min(520px, calc(100vw - 32px)); box-sizing: border-box; border: 2px solid #FFC72C; border-radius: 16px; padding: 22px; background: #0c1d47; color: #fff; box-shadow: 0 18px 60px rgba(0,0,0,.55); } .pitanje-izmene::backdrop { background: rgba(4,10,28,.72); }
+.pitanje-izmene h2 { margin: 0 0 8px; color: #FFC72C; } .pitanje-izmene p { margin: 0 0 8px; color: #dbe5ff; } .pitanje-izmene .pitanje-ime { font-weight: 700; color: #fff; } .pitanje-dugmad { display: grid; gap: 10px; margin-top: 16px; } .pitanje-dugmad button { width: 100%; min-height: 48px; }
+body.tamno .mreza.nesacuvano { background: #FFC72C; color: #0B1C45; cursor: pointer; }
