@@ -1968,3 +1968,4 @@ body:has(.alati-vrh [data-uvoz]) .red-sketchup [data-uvoz] { display: none; }
 .levo-mere .karta { padding: 8px; margin: 0 0 8px; } .levo-mere .ed-mere h2 { font-size: .9rem; margin: 0 0 6px; } .levo-mere .ed-polja { display: grid; grid-template-columns: 1fr; gap: 6px; } .levo-mere .ed-polje { display: grid; grid-template-columns: 1fr 92px; align-items: center; gap: 8px; margin: 0; } .levo-mere .ed-polje input { min-height: 34px; margin: 0; }
 .levo-mere select { min-width: 96px; } .levo-mere .jedan-sek-telo > * { min-width: 0; }
 .izbor-dva { display: grid; gap: 10px; margin: 10px 0; }
+.krug .deo.siv { cursor: default; } .krug .deo.siv path.p { fill: #13285a; } .krug .deo.siv text { fill: #8094c4; } .krug .deo.siv .i { stroke: #5f74a6; } .krug .deo.siv.nad { transform: none; }   /* stalno mesto u krugu: opcija ne važi za ovaj korpus */
