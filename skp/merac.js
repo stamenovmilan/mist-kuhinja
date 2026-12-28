@@ -2,7 +2,7 @@
 // Računica i zapis su iz merenje/index.html (nevidljiv okvir „#motor“), pa stara merenja i SketchUp dodatak ostaju isti.
 import { saberi, samoTraka } from "./racun.js";
 import { napraviIzbor } from "./izbor.js";
-import { birajBroj, brojMerenja, triIzabrano, triMere } from "./trimere.js";
+import { birajBroj, triIzabrano, samoUzima, triMere } from "./trimere.js";
 import { visinePlocica, zumSlike, crtezMere, teloZida, crtezPlana, crtez3D, najboljiUgao, maliPlan, mera3, SLICICE } from "./merac-crtez.js";
 
 const mmT = v => { const s = String(Math.round(Math.abs(v) * 10) / 10).split("."); return (v < 0 ? "−" : "") + s[0].replace(/\B(?=(\d{3})+$)/g, ".") + (s[1] ? "," + s[1] : ""); };
@@ -171,7 +171,7 @@ export async function pokreniMerac(o) {
             if (dr && drugi()) { const k = drugi(); k.est = Math.max(0, des(k.est + M.val(M.km(p)) - pre)); }   // stvar se pomerila cela
             menjano = false; cuvaj(); return r;
         };
-        function potvrdi() { stani(); if (jos.on) { if (!polje.value) { jos.on = false; crtaj(); } else if (upisi(polje.value, "ručno", { jos: true })) crtaj(); return; } if (!menjano) { if (M.gotova(M.km(p))) { posle(); return; } if (okv) { M.zadrzi(p); cuvaj(); posle(); return; } if (ima) { M.upisi(p, M.val(x), "ručno", { silom: 1 }); cuvaj(); posle(); return; } if (mesna) { if (upisi(okvirna + "mm", "ručno")) posle(); return; } poruka(o.laser.povezan() ? "Pritisnite dugme na laseru ili upišite meru." : "Upišite meru."); polje.focus(); return; } const rucno = () => { if (upisi(polje.value, "ručno")) posle(); }, n3 = triIzabrano(vrBr) ? izT(polje.value) : null; if (n3 > 0) triMere(n3, v => { polje.value = String(v).replace(".", ","); rucno(); }, true); else rucno(); }
+        function potvrdi() { stani(); if (jos.on) { if (!polje.value) { jos.on = false; crtaj(); } else if (upisi(polje.value, "ručno", { jos: true })) crtaj(); return; } if (!menjano) { if (M.gotova(M.km(p))) { posle(); return; } if (okv) { M.zadrzi(p); cuvaj(); posle(); return; } if (ima) { M.upisi(p, M.val(x), "ručno", { silom: 1 }); cuvaj(); posle(); return; } if (mesna) { if (upisi(okvirna + "mm", "ručno")) posle(); return; } poruka(o.laser.povezan() ? "Pritisnite dugme na laseru ili upišite meru." : "Upišite meru."); polje.focus(); return; } const rucno = () => { if (upisi(polje.value, "ručno")) posle(); }, n3 = triIzabrano(vrBr) ? izT(polje.value) : null; if (n3 > 0) triMere(n3, v => { polje.value = String(v).replace(".", ","); rucno(); }, true, { broj: 3, sam: samoUzima(vrBr) }); else rucno(); }
         const ok = dugme(okv ? "Zadrži" : "✓ Dalje", potvrdi, "glavno");
         polje.addEventListener("input", () => { ok.textContent = "✓ Dalje"; });
         ekranMere.laser = mm => { const r = upisi(mm, "laser", { jos: jos.on }); if (!r) return; jos.on = false; const v = pv(x, M.val(M.km(p))); stani(); crtaj(); let s = 3; const b = telo.querySelector(".merac-unos .glavno"); poruka(`📡 ${mmT(v)} mm`); if (r.su) return; b.textContent = `✓ Dalje (${s})`; odbroj = setInterval(() => { if (!telo.isConnected) { stani(); return; } if (--s) b.textContent = `✓ Dalje (${s})`; else { stani(); b.click(); } }, 800); };
@@ -604,7 +604,7 @@ export async function pokreniMerac(o) {
         o.vrh(zapisZ ? "još malo" : i >= 0 ? `${i + 1} od ${ukupno}` : ki >= 0 ? `mera ${ki + 1}/${ke.length}` : "", gl, trag.length > 0);
     }
     const saLasera = mm => { if (!telo.isConnected) { o.naMeru(pre); return; } if (ekranMere.laser) ekranMere.laser(mm); else poruka("📡 " + mmT(mm) + " mm: prvo izaberite šta merite."); };
-    saLasera.jednom = () => brojMerenja(ekranMere.vrsta || "zid") === 1;
+    saLasera.vrsta = () => ekranMere.vrsta || "zid";
     saLasera.spreman = () => telo.isConnected && !!ekranMere.laser; const pre = o.naMeru(saLasera);
     const l0 = redosled(); sad = l0.find(x => !gotov(x)) || "pregled"; if ((dopuna || tok().star || sad === "pregled") && !M.faliZid().length) { delete tok().trid; sad = "plan"; }   // dopuna merenja: pravo na zidove sa plusevima, ne iz početka (25.12.)
     const [ov, ow, ot, ox, oy] = (o.ekran || "").split(":"), brz = !!ov && !M.faliZid().length && !!M.S().zidovi[ow];
