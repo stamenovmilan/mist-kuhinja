@@ -56,7 +56,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.73.2";
+const VERZIJA = "2.73.3";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -993,7 +993,7 @@ async function ekranProjekti() {
         const opis = p.vrsta === "kupac" ? [...stavke.map(x => x.naziv || ikonaStavke(x)), ...imaBrzo(p)].join(", ") || "još nema stavki" : (p.visina ? "visina " + Math.round(p.visina * 10) + "mm" : "");
         return h("a", { class: "projekat", href: p.vrsta === "kupac" ? `#/k/${p.id}` : `#/p/${p.id}` }, sl,
             h("div", {}, h("b", {}, p.naziv || "Bez naziva"),
-                h("span", { class: "sitno" }, (opis ? opis + " · " : "") + (p.napravljen && p.vrsta !== "kupac" ? "kreiran " + datum(p.napravljen) + " · " : "") + "izmenjen " + datum(p.izmenjen)), p.vrsta === "kupac" ? null : dugmadSketchup(p, { malo: true }),
+                h("span", { class: "sitno" }, (opis ? opis + " · " : "") + (p.napravljen && p.vrsta !== "kupac" ? "kreiran " + datum(p.napravljen) + " · " : "") + "izmenjen " + datum(p.izmenjen)), p.vrsta === "kupac" ? null : dugmadSketchup(p),
                 p.vrsta === "kupac" ? napredakKupca(p) : null),
             h("button", { class: "obrisi-projekat", "aria-label": "Obriši projekat", onclick: async e => {
                 e.preventDefault(); e.stopPropagation();
@@ -1946,7 +1946,7 @@ async function ekranKupac(id) {
     const kartica = async x => {
         const s = (await slike.zaProjekat(x.id))[0], iznos = h("span", { class: "sitno" }, "računam…");
         const el = h("a", { class: "projekat", href: `#/p/${x.id}` }, s ? h("img", { src: URL.createObjectURL(s.blob), alt: "" }) : h("div", { class: "bez-slike" }, ({ Garderober: "🚪", "Obloga zida": "🧱", Cipelar: "👟", "TV set": "📺", "Jedan korpus": "📦", "Iz SketchUp-a": "📐" })[ikonaStavke(x)] || "🍴"),
-            h("div", {}, h("b", {}, x.naziv || ikonaStavke(x)), h("span", { class: "sitno", style: "display:block" }, "📅 kreiran " + (x.napravljen ? datum(x.napravljen) : "–")), iznos, dugmadSketchup(x, { malo: true })),
+            h("div", {}, h("b", {}, x.naziv || ikonaStavke(x)), h("span", { class: "sitno", style: "display:block" }, "📅 kreiran " + (x.napravljen ? datum(x.napravljen) : "–")), iznos, dugmadSketchup(x)),
             h("button", { class: "obrisi-projekat", "aria-label": "Obriši stavku", onclick: async e => {
                 e.preventDefault(); e.stopPropagation();
                 if (!confirm(`Obrisati „${x.naziv || ikonaStavke(x)}“ iz projekta? Ovo ne može da se vrati.`)) return;
@@ -2266,7 +2266,7 @@ async function ekranProjekat(id, korak) {
     aktivnaMera(telo, korak, p.id);
     let brSl = sl.length, zadnji = p; const ki = KORACI.findIndex(([k]) => k === korak), sada = trakaSada(h, { uzmi: () => zadnji, korak, telo, spreman: () => gotov(zadnji, korak, brSl), sledeci: ki < KORACI.length - 1 && KORACI[ki + 1][1], adresa: ki < KORACI.length - 1 ? `#/p/${id}/${KORACI[ki + 1][0]}` : "" });
     okvir.sada = (a, n) => { zadnji = a; brSl = n; sada.osvezi(); };
-    ekran.replaceChildren(okvir.nav, sada, ...bez(bannerZakljucan(p), trakaPromene, trakaZelja(p, korak)), ...bez(dugmadSketchup(p)), telo, okvir.dalje);
+    ekran.replaceChildren(okvir.nav, ...bez(bannerZakljucan(p), trakaPromene, trakaZelja(p, korak)), telo, sada, okvir.dalje);
 }// posle izbora zidova: ponovo nacrtaj korake i donji red (Dalje) bez gubitka ekrana
 function prikaziDalje(p, brSlika) { prikazi(); }
 let osveziKorake = () => {};
@@ -5677,6 +5677,7 @@ const izbor = (naslov, kljuc, vrednosti, objekat = po) => izborRed(naslov, vredn
             alat("💾", "Projekat", () => otvoriList("💾 Projekat",
                 h("button", { onclick: () => izveziFajl(p) }, "💾 Sačuvaj projekat (.mist – za SketchUp i drugi telefon)"),
                 h("button", { onclick: () => izveziKrojnu(p) }, "📐 Krojna lista sa kantovima (CSV)"),
+                dugmePremesti(p),
                 window.sketchup ? h("button", { class: "glavno", onclick: async () => { const pk = await paketProjekta(p, { saSlikama: false }); if (!pk.model) { poruka("Prvo izaberite raspored i dezene."); return; } const odobren = await odobriZaSketchup(p, pk); if (!odobren) return; cekajAnker(p); window.sketchup.uvezi(JSON.stringify(odobren)); projektiUModelu.add(String(p.id)); osveziUSketchupu.zadnji[p.id] = JSON.stringify([p.rucniRaspored, p.planOpcije, p.dezeni, p.mere && p.mere.visina, p.kantIzmene]); } }, "⬆ Izvezi u SketchUp (OpenCutList)") : null, window.sketchup && window.sketchup.anker && projektiUModelu.has(String(p.id)) ? h("button", { onclick: () => premestiAnker(p) }, "📍 Premesti u SketchUp-u (nova anker tačka)") : null,
                 h("button", { onclick: async e => { await naGithub(p); } }, "☁ Pošalji na GitHub (SketchUp i drugi uređaji)"),
                 h("button", { class: "opasno", onclick: async () => { if (confirm("Obrisati projekat „" + (p.naziv || "Bez naziva") + "“ i sve njegove slike iz telefona?" + (podesavanja().githubToken ? " Briše se i sa GitHub-a – nestaje sa svih povezanih uređaja." : ""))) { await obrisiProjekat(p.id); location.hash = "#/"; } } }, "🗑 Obriši projekat")))), true, RED_PONUDE));
@@ -6930,15 +6931,15 @@ async function uveziUSketchup(p) {
     const odobren = await odobriZaSketchup(p, pk); if (!odobren) return;
     cekajAnker(p); window.sketchup.uvezi(JSON.stringify(odobren)); projektiUModelu.add(String(p.id)); osveziUSketchupu.zadnji[p.id] = JSON.stringify([p.rucniRaspored, p.planOpcije, p.dezeni, p.mere && p.mere.visina, p.kantIzmene]);
 }
-// dugmad samo u aplikaciji otvorenoj iz SketchUp-a; malo: kartica u listi (bez slanja modela)
-function dugmadSketchup(p, { malo = false } = {}) {
+// dugmad za SketchUp: kartica projekta u listi i Ponuda → „💾 Projekat“ (u koraku Raspored su u gornjoj traci). Ceo .skp model projekta iz SketchUp-a šalje se sam: kad se projekat prepozna i na „💾 Sačuvaj izmene“ (dugme „Pošalji ovaj model“ uklonjeno 28.12.)
+const dugmePremesti = p => p.vrsta !== "spoljni" && window.sketchup && window.sketchup.anker && projektiUModelu.has(String(p.id)) ? h("button", { onclick: e => { e.preventDefault(); e.stopPropagation(); premestiAnker(p); } }, "📍 Premesti u SketchUp-u (nova anker tačka)") : null;
+function dugmadSketchup(p) {
     if (!window.sketchup || !p || p.vrsta === "kupac" || p.korpusJ) return null;   // jedan korpus se u SketchUp ubacuje sa svog ekrana
     const stop = f => e => { e.preventDefault(); e.stopPropagation(); f(); }, sp = p.vrsta === "spoljni";
     const uvezi = !sp || p.skpModel ? h("button", { class: "glavno", "data-uvoz": "", onclick: stop(() => uveziUSketchup(p)) }, "⬆ Izvezi u SketchUp") : null;
-    const posalji = sp && !malo ? h("button", { onclick: stop(() => posaljiSkp(p)) }, p.skpModel ? "⬆ Pošalji ponovo model iz ovog SketchUp-a" : "⬆ Pošalji ovaj SketchUp model uz projekat (za drugi računar)") : null;
-    const premesti = !sp && window.sketchup && window.sketchup.anker && projektiUModelu.has(String(p.id)) ? h("button", { onclick: stop(() => premestiAnker(p)) }, "📍 Premesti u SketchUp-u (nova anker tačka)") : null;
-    if (!uvezi && !posalji) return null;
-    return h("div", { class: "red red-sketchup", style: "gap:.5rem;flex-wrap:wrap" }, uvezi, premesti, posalji);
+    const premesti = dugmePremesti(p);
+    if (!uvezi && !premesti) return null;
+    return h("div", { class: "red red-sketchup", style: "gap:.5rem;flex-wrap:wrap" }, uvezi, premesti);
 }
 window.mistUvoziDelove = async (json, ime, skiceJson) => {              // SketchUp: „Prepoznaj ručno nacrtanu kuhinju“ (+ skica: 3D, spreda, odozgo sa kotama)
     try { const delovi = JSON.parse(json); let skice = null; try { skice = skiceJson ? JSON.parse(skiceJson) : null; } catch (e) { }
@@ -8040,7 +8041,7 @@ async function uveziIzRasporeda(p) {
                 if (p.korpusJ.potpis !== potpisKorpusa(p) && !confirm("Dezeni ili trake su ručno menjani posle pravljenja korpusa. Te izmene ne idu u SketchUp, korpus se ubacuje kako je napravljen. Nastaviti?")) return;
                 sessionStorage.setItem("mistUbaciKorpus", String(p.id)); location.hash = `#/korpus/${p.kupacId}/${p.id}`; return;
             }
-            if (p.vrsta === "spoljni" && !p.tvset && !p.skpModel) { poruka("Ovaj projekat je uvučen iz SketchUp-a, a njegov model još nije poslat. Na računaru gde je nacrtan kliknite „⬆ Pošalji ovaj SketchUp model uz projekat“."); return; }
+            if (p.vrsta === "spoljni" && !p.tvset && !p.skpModel) { poruka("Ovaj projekat je uvučen iz SketchUp-a, a njegov model još nije poslat. Na računaru gde je nacrtan otvorite korak Ponuda i kliknite „💾 Sačuvaj izmene“."); return; }
             await uveziUSketchup(p);
         } catch (e) { poruka("SketchUp: " + e.message); }
 }
@@ -8512,7 +8513,7 @@ async function ekranSpoljni(p, korak) {
     aktivnaMera(telo, korak, p.id);
     const ks = KS[KS.findIndex(([k]) => k === korak) + 1], sada = trakaSada(h, { uzmi: () => p, korak, telo, spreman: () => true, sledeci: ks && ks[1], adresa: ks ? `#/p/${p.id}/${ks[0]}` : "" });
     osveziKorake = async () => { if (location.hash.split("/")[2] === p.id) { postaviPodnaslov(p); sada.osvezi(); } };
-    ekran.replaceChildren(nav, sada, ...bez(bannerZakljucan(p), trakaPromene, trakaZelja(p, korak)), ...bez(dugmadSketchup(p)), telo, h("div", { class: "dno-omot" }, h("div", { class: "donji-red" }, KS[0][0] === korak ? h("a", { class: "dugme", href: nazadNaKupca(p) }, p.kupacId ? "‹ Kupac" : "‹ Projekti") : h("a", { class: "dugme", href: `#/p/${p.id}/${KS[KS.findIndex(([k]) => k === korak) - 1][0]}` }, "‹ Nazad"),
+    ekran.replaceChildren(nav, ...bez(bannerZakljucan(p), trakaPromene, trakaZelja(p, korak)), telo, sada, h("div", { class: "dno-omot" }, h("div", { class: "donji-red" }, KS[0][0] === korak ? h("a", { class: "dugme", href: nazadNaKupca(p) }, p.kupacId ? "‹ Kupac" : "‹ Projekti") : h("a", { class: "dugme", href: `#/p/${p.id}/${KS[KS.findIndex(([k]) => k === korak) - 1][0]}` }, "‹ Nazad"),
         korak !== "ponuda" ? h("a", { class: "dugme glavno", href: `#/p/${p.id}/${KS[KS.findIndex(([k]) => k === korak) + 1][0]}` }, "Dalje ›") : naKupca(p))));
 }
 // ===== Garderober (stavka kupca): mere, korpusi, dezeni, ponuda =====
@@ -8657,7 +8658,7 @@ const pravac = (naslov, pol, d) => imaPravacD(d) ? izborRed(naslov, [["v", "↕ 
     osveziKorake = async () => { if (location.hash.split("/")[2] !== p.id) return; const p2 = await projekti.uzmi(p.id); if (p2 && p2.visina) p.visina = p2.visina; const nd = napraviDalje(); dalje.replaceWith(nd); dalje = nd; postaviPodnaslov(p); sada.osvezi(); };
     aktivnaMera(telo, korak, p.id);
     const sada = trakaSada(h, { uzmi: () => p, korak, telo, spreman: () => true, sledeci: i < KORACI_G.length - 1 && KORACI_G[i + 1][1], adresa: i < KORACI_G.length - 1 ? `#/p/${p.id}/${KORACI_G[i + 1][0]}` : "" });
-    ekran.replaceChildren(nav, sada, ...bez(bannerZakljucan(p), trakaPromene, trakaZelja(p, korak)), ...bez(dugmadSketchup(p)), telo, dalje);
+    ekran.replaceChildren(nav, ...bez(bannerZakljucan(p), trakaPromene, trakaZelja(p, korak)), telo, sada, dalje);
 }
 // ===== 🧮 Obračun (po principu obračuna naplate): Finansije 1–8 i Obračun sa zaradom =====
 // Polja 1 (pločasti), 2 (okov) i 8 (prevoz) su automatska dok se ne prepravi iznos (↺ vraća automatski); izmene važe za ceo projekat – ponuda, Štampa (svi PDF-ovi), SketchUp.

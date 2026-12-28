@@ -39,7 +39,7 @@ export function staSada(p, korak, telo, spreman) {
     if (korak === "okov" || korak === "delovi") return { gotovo: true, t: "Proverite okov i količine." };
     return { t: "Proverite cenu, pa odštampajte ponudu ili pošaljite link.", el: q(".alati") };
 }
-// traka ispod metra koraka; prati izmene na ekranu i sama se osvežava
+// tanka linija na dnu ekrana (korisnik 28.12.: da ne oduzima prostor); prati izmene na ekranu i sama se osvežava
 export function trakaSada(h, { uzmi, korak, telo, spreman, sledeci, adresa }) {
     const el = h("button", { class: "sada-traka", type: "button" }); let stari = null, meta = null, plan = 0;
     const strelica = h("strong", { class: "sada-dole" }, "Pokaži ↓"), gledaj = () => { const r = meta && meta.getBoundingClientRect(); strelica.hidden = !r || !r.height || (r.top < innerHeight - 110 && r.bottom > 60); };
