@@ -3,7 +3,6 @@ const uDataUrl = blob => new Promise(ok => { const r = new FileReader(); r.onloa
 
 import { podesavanja } from "./podesavanja.js";
 import { direktno, model } from "./ai-direktno.js";
-import { renderBesplatno } from "./ai-besplatno.js";
 // Provera korisnikovog ključa: vraća ime modela koji će se koristiti
 export async function proveriKljuc(kljuc) { if (!kljuc) throw new Error("ključ nije upisan"); return model(kljuc); }
 async function posalji(put, telo) {
@@ -31,7 +30,6 @@ export const ai = {
     predlozi: async (p, slike) => posalji("/ai/predlozi", { visina: p.visina, analiza: analizaSaMerama(p), odgovori: odgovoriTekst(p), slike: await slikeZaAi(slike.slice(0, 3)) }),
     uredjaji: lista => posalji("/ai/uredjaji", { uredjaji: lista.map(u => ({ vrsta: u.vrsta, sifra: u.sifra })) }),
     izmena: (predlog, tekst) => posalji("/ai/izmena", { predlog, tekst }),
-    render: async (opis, o) => ({ blob: await renderBesplatno(opis, o) }),    // besplatni render (Pollinations), crta po opisu kuhinje i dezena
     dezeni: async (p, slike) => posalji("/ai/dezeni", { analiza: p.ai && p.ai.analiza, slike: await slikeZaAi(slike.slice(0, 2)) })
 };
 

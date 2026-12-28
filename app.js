@@ -6,7 +6,6 @@ import { DEKO_UZ_VISOKI, RAZMAK_UGLA, ugloviPlana, radnaDoZida, dubinaVisecih, p
 import { NA_ZID, zumSlike, crtez3D, crtezPlana, crtezProstora, motorZapisa, najboljiUgao, slikaZapisa } from "./merac-crtez.js";
 import { crtajSpreda, crtajOtvore, crtajKosi, crtajBocno, crtajPerspektiva, crtajProstor, crtajProstor3D, razmestiKote } from "./crtez.js";
 import { saDodatim, postaviRadnuDuz, obracunaj, okovKorpusa, imaGola, imaLedja, kmPutem, BARSKI, OTPAD, PROCENTI_ZARADE } from "./obracun.js";
-import { engleski } from "./ai-besplatno.js";
 import { ai, planIzAnalize } from "./ai.js";
 import { poljeRacun } from "./racun.js";
 import { napraviIzbor, postaviZeljene } from "./izbor.js";
@@ -56,7 +55,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.69.1";
+const VERZIJA = "2.70.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -4043,7 +4042,8 @@ const kupacPlana = async (plan, m, naziv, samoSlika = false, projekat = undefine
 const NIJE_NAMESTAJ = /plo[čc]ic|keramik|\btile|^prozor|^window|^zid(ovi)?\b|^wall|^pod$|^plafon$/i, JE_RUCKA = /^(ru[čc]k|ru[čc]ic|handle|knob)/i;
 async function kupacSkice(p, samoSlika = false) {
     const b = await dezeni(), iz = izvor3dSkice(p, b.dezeni), rucka = x => JE_RUCKA.test(x.naziv) || JE_RUCKA.test(((p.skice || {}).g3 || {})[x.g] || ""), imaRucke = iz.podaci.ploce.some(rucka);
-    iz.podaci.ploce = iz.podaci.ploce.filter(x => !rucka(x) && !(NIJE_NAMESTAJ.test(x.naziv) || /plo[čc]ic|keramik|\btile/i.test(x.src.mat || "")));
+    const saPodnicom = new Set(iz.podaci.ploce.filter(x => /^podnica$/i.test(x.naziv)).map(x => x.g));   // „plafon“ korpusa je gornja ploča (28.12.), a „plafon“ prostorije nije nameštaj
+    iz.podaci.ploce = iz.podaci.ploce.filter(x => !rucka(x) && !(NIJE_NAMESTAJ.test(x.naziv) && !(/^plafon$/i.test(x.naziv) && saPodnicom.has(x.g)) || /plo[čc]ic|keramik|\btile/i.test(x.src.mat || "")));
     const ids = new Set(iz.podaci.ploce.map(x => x.g)); for (const g of [...iz.podaci.grupe]) if (ids.has(g.id)) { let r = g.rod; while (r && !ids.has(r)) { ids.add(r); r = (iz.podaci.grupe.find(q => q.id === r) || {}).rod; } }
     iz.podaci.grupe = iz.podaci.grupe.filter(g => ids.has(g.id));
     const rot = p3Okret.get(p.skice.p3) || (q => q), skica = (p.skice.prostor || []).map(z => ({ P0: rot(z.pocetak), u: rot([...z.pravac, 0]), n: rot([...z.normala, 0]), duzina: z.duzina, visina: z.visina, otvori: z.otvori || [], plocice: z.plocice || null, boja: z.boja || null }));
@@ -5691,7 +5691,7 @@ const izbor = (naslov, kljuc, vrednosti, objekat = po) => izborRed(naslov, vredn
             alat("🧮", "Obračun", () => otvoriList("🧮 Obračun", obracunEl, rezultat)),
             alat("🧊", "Elementi 3D", () => otvoriElemente3d(p)),
             alat("🔌", "Instalacije", () => otvoriStruju(p)),
-            alat("🎨", "Render", () => otvoriList("🎨 Realistični render", karticaRendera(p, sl, m, cene))),
+            alat("🎨", "Render", () => otvoriRender(p)),
             alat("🖨", "Štampa", () => otvoriList("🖨 Štampa i PDF", karticaStampe(p, m, () => preracunaj.zadnji))),
             alat("🔗", "Link za investitora", () => otvoriLinkInvestitora(p)),
             alat("💾", "Projekat", () => otvoriList("💾 Projekat",
@@ -5799,50 +5799,21 @@ function karticaUredjaja(p, po, posle) {
         ...polja, h("div", { class: "red" }, dugme), status,
         rezultati);
 }
-function karticaRendera(p, sl, m, cene) {
-    const kljucRendera = p.id + "#render";
-    const galerija = h("div", { class: "renderi" });
-    const status = h("p", { class: "opis" });
-    let izabranaSlika = (sl[0] && sl[0].id) || null;
-    const izborSlike = h("div", { class: "slike mala" });
-    const crtajIzbor = () => izborSlike.replaceChildren(...sl.map(s => h("button", { class: "slika" + (s.id === izabranaSlika ? " izabrana" : ""), onclick: () => { izabranaSlika = s.id; crtajIzbor(); } },
-        h("img", { src: URL.createObjectURL(s.blob), alt: "" }))));
-    async function prikaziRendere() {
-        const lista = (await slike.zaProjekat(kljucRendera)).reverse();
-        galerija.replaceChildren(...lista.map(s => {
-            const url = URL.createObjectURL(s.blob);
-            return h("div", { class: "render" }, h("img", { src: url, alt: "Render kuhinje" }),
-                h("div", { class: "red" }, h("span", { class: "sitno rasiri" }, new Date(s.datum).toLocaleString("sr-RS")),
-                    h("a", { class: "dugme", href: url, download: `MiSt-render-${(p.naziv || "kuhinja").replace(/[^\p{L}\p{N}_-]+/gu, "_")}.png` }, "⬇ Sačuvaj"),
-                    h("button", { class: "opasno", "aria-label": "Obriši render", onclick: async () => { await slike.obrisi(s.id); prikaziRendere(); } }, "✕")));
-        }));
-    }
-    const dugme = h("button", { class: "glavno", onclick: async () => {
-        const slika = sl.find(s => s.id === izabranaSlika);
-        if (m.privremeno) { poruka("Prvo izaberite dezene frontova i radnu ploču (korak 4)."); return; }
-        dugme.disabled = true; status.textContent = "🎨 Besplatni AI crta kuhinju… (do 1 minut)";
-        try {
-            const plan = planProjekta(p);
-            const r = obracunaj(plan, m, cene, { ...opcijeCene(p), rucice: p.planOpcije.rucice, ploca: p.planOpcije.ploca, plocaTip: p.planOpcije.plocaTip });
-            const o = p.planOpcije;
-            const opis = (o.oblik === "U" ? `U-shaped kitchen along three walls: left ${o.duzina} cm, front ${o.duzina2} cm, right ${o.duzina3} cm, two blind corners.` : o.oblik === "L" ? `L-shaped kitchen: left wall ${o.duzina} cm with ${o.sudoperaZid === "B" ? "hob" : "sink"}, front wall ${o.duzina2} cm with ${o.sudoperaZid === "B" ? "sink" : "hob"}, blind corner.` : `Straight kitchen along one wall, ${o.duzina} cm, sink ${o.sudopera}.`)
-                + ` Lower cabinets: ${plan.donjiRed.filter(e => !e.prazno).map(e => e.naziv).join(", ")}.` + (o.gornji !== false ? " Wall cabinets above the lower ones (hood cabinet above the hob)." : " No wall cabinets.");
-            // besplatni render (Pollinations): nova slika iste kuhinje po opisu rasporeda, dezena i prostora
-            const an = (p.ai && p.ai.analiza && p.ai.analiza.stil) || {};
-            const opisCeo = opis + ` Lower and tall cabinet fronts: ${engleski(m.front.n)}.` + (m.gornji ? ` Wall cabinet fronts: ${engleski(m.gornji.n)}.` : "") + ` Worktop: ${engleski(m.radna.n)}.`
-                + (o.rucice === false ? (otvaranje(o) === "push" && o.masina && o.masinaTip !== "samostojeca" ? " Handleless fronts, only the dishwasher front has a small handle at its top edge." : " Handleless fronts.") : " Slim metal handles.") + (o.led !== false ? " LED strip lights under wall cabinets." : "")
-                + ` Appliances: ${r.uredjaji.slice(0, 5).join(", ")}.` + (an.pod ? ` Floor: ${an.pod}.` : "") + (an.zidovi ? ` Walls: ${an.zidovi}.` : "") + ` Room height ${p.visina || 260} cm.`;
-            const { blob } = await ai.render(opisCeo, { sirina: 1024, visina: 768 });
-            await slike.dodaj(kljucRendera, blob);
-            status.textContent = "";
-            await prikaziRendere();
-        } catch (e) { status.textContent = "Render nije uspeo: " + e.message; }
-        dugme.disabled = false;
-    } }, "🎨 Napravi realistični render");
-    crtajIzbor(); prikaziRendere();
-    return h("section", { class: "karta" }, h("h2", {}, "🎨 Realistični render"),
-        h("p", { class: "opis" }, "Besplatni AI (Pollinations) crta realističnu sliku kuhinje po izabranom rasporedu i dezenima – slika je ilustracija, tačan raspored je na 3D nacrtu."),
-        h("div", { class: "red" }, dugme), status, galerija);
+// 🎨 Render (28.12.): isti 3D prikaz kao na linku za investitora (kupac3d.js), pa slika baš tog pogleda u visokoj rezoluciji. Bez AI-ja i bez interneta; isto za sve vrste projekata.
+async function otvoriRender(p) {
+    const kljuc = p.id + "#render", ime = `MiSt-render-${(p.naziv || nazivZaLink(p)).replace(/[^\p{L}\p{N}_-]+/gu, "_")}.jpg`; let el;
+    try { const [r, { prikazKupca }] = await Promise.all([podaciKupca(p), import("./kupac3d.js")]); el = prikazKupca(r.iz.podaci, { dezenZa: r.iz.dezenZa, ...r.opcije, samoSlika: false, detalji: jeCipelar(p) ? "cipelar" : true, naziv: nazivZaLink(p) }); if (!el.k3.render) throw new Error("bez WebGL 2"); }
+    catch (e) { console.error(e); poruka("Render: prvo izaberite raspored i dezene."); return; }
+    const status = h("p", { class: "opis" }), galerija = h("div", { class: "renderi" });
+    const crtaj = async () => { const l = (await slike.zaProjekat(kljuc)).reverse(); galerija.replaceChildren(...l.map(s => { const url = URL.createObjectURL(s.blob);
+        return h("div", { class: "render" }, h("img", { src: url, alt: "Render, dodirnite za celu sliku", onclick: () => celaSlika(url, "Render") }),
+            h("div", { class: "red" }, h("span", { class: "sitno rasiri" }, new Date(s.datum).toLocaleString("sr-RS")), h("a", { class: "dugme", href: url, download: ime }, "⬇ Sačuvaj"),
+                h("button", { class: "opasno", "aria-label": "Obriši render", onclick: async () => { if (!confirm("Obrisati ovaj render?")) return; await slike.obrisi(s.id); crtaj(); } }, "✕"))); })); };
+    const dugme = h("button", { class: "glavno", onclick: async () => { dugme.disabled = true; status.textContent = "Pravim render…";
+        try { const b = await el.k3.render({ napredak: d => { status.textContent = `Pravim render… ${Math.round(d * 100)} %`; } }); if (!b) throw new Error("slika nije završena, pokušajte ponovo"); await slike.dodaj(kljuc, b); status.textContent = "✓ Render je sačuvan u projektu."; await crtaj(); }
+        catch (e) { console.error(e); status.textContent = "Render nije uspeo: " + e.message; } dugme.disabled = false; } }, "🎨 Napravi render");
+    const l = otvoriList("🎨 Render", h("div", { class: "render-raspored" }, el, h("div", { class: "render-desno" }, h("p", { class: "opis" }, "Okrenite i približite 3D prikaz, otvorite vrata ako želite, uključite ili isključite 🍾 Detalje (čaše, flaše, voće…), pa napravite render baš tog pogleda. Mere, raspored i dezeni su iz projekta."), dugme, status, galerija)));
+    l.classList.add("list-kupac"); l.zatvori = () => el.k3.zatvori(); crtaj(); return el;
 }
 
 // AI: tri predloga RASPOREDA (dezene bira korisnik posle) – prikazuju se jedan po jedan, strelicama ‹ ›
@@ -8493,7 +8464,7 @@ async function ekranSpoljni(p, korak) {
                         h("div", { class: "dve" }, brojO("Kilometara (u jednom pravcu)", "km"), brojO("Cena po kilometru (din)", "prevozDinKm"), brojO("Spratova bez lifta", "sprat"), brojO("Cena po spratu (din)", "spratCena"), brojO("Ostale naplate (din)", "dodatno")), uzivoP);
                     const crtaj = async () => { const r2 = await obracunSpoljnog(p); el.replaceChildren(karticaObracuna(r2, co, () => { sacuvaj(); crtaj(); }, { p, prevoz: pomoc }, avansStavke(p, r2))); };
                     const l = otvoriList("🧮 Obračun", el); l.zatvori = prikazi; crtaj(); }),
-                alat("🖨", "Štampa", () => otvoriList("🖨 Štampa i PDF", karticaStampe(p, m, () => null))),
+                alat("🎨", "Render", () => otvoriRender(p)), alat("🖨", "Štampa", () => otvoriList("🖨 Štampa i PDF", karticaStampe(p, m, () => null))),
                 alat("🔗", "Link za investitora", () => otvoriLinkInvestitora(p)),
                 alat("💾", "Projekat", () => otvoriList("💾 Projekat", ...karticaProjektaSpoljnog(p)))), true, RED_PONUDE));
     }
@@ -8617,7 +8588,7 @@ const pravac = (naslov, pol, d) => imaPravacD(d) ? izborRed(naslov, [["v", "↕ 
                         const l = otvoriList("🧮 Obračun", el); l.zatvori = prikazi; crtaj(); }),
                     alat("🧊", "Elementi 3D", () => otvoriElemente3d(p)),
             alat("🔌", "Instalacije", () => otvoriStruju(p)),
-                    alat("🖨", "Štampa", () => otvoriList("🖨 Štampa i PDF", karticaStampe(p, d.m, () => null))),
+                    alat("🎨", "Render", () => otvoriRender(p)), alat("🖨", "Štampa", () => otvoriList("🖨 Štampa i PDF", karticaStampe(p, d.m, () => null))),
                     alat("🔗", "Link za investitora", () => otvoriLinkInvestitora(p)),
                     alat("💾", "Projekat", () => otvoriList("💾 Projekat", ...bez(window.sketchup ? h("button", { class: "glavno", onclick: async () => { const pk = await paketProjekta(p, { saSlikama: false }); if (!pk.model) { poruka("Model nije napravljen."); return; } const odobren = await odobriZaSketchup(p, pk); if (!odobren) return; cekajAnker(p); window.sketchup.uvezi(JSON.stringify(odobren)); poruka("Poslato u SketchUp."); } }, "📐 Nacrtaj u SketchUp-u") : null, ...karticaProjektaSpoljnog(p))))), true, RED_PONUDE),
                 ...(r.napomeneIzrade.length ? [h("section", { class: "karta" }, h("h2", {}, "Napomene za izradu"), ...r.napomeneIzrade.map(t => h("p", { class: "sitno" }, "• " + t)))] : []));
