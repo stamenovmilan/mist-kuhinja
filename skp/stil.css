@@ -1969,3 +1969,6 @@ body:has(.alati-vrh [data-uvoz]) .red-sketchup [data-uvoz] { display: none; }
 .levo-mere select { min-width: 96px; } .levo-mere .jedan-sek-telo > * { min-width: 0; }
 .izbor-dva { display: grid; gap: 10px; margin: 10px 0; }
 .krug .deo.siv { cursor: default; } .krug .deo.siv path.p { fill: #13285a; } .krug .deo.siv text { fill: #8094c4; } .krug .deo.siv .i { stroke: #5f74a6; } .krug .deo.siv.nad { transform: none; }   /* stalno mesto u krugu: opcija ne važi za ovaj korpus */
+.sl-meta { fill: #FFC629; fill-opacity: .28; stroke: #FFC629; stroke-width: 2; stroke-dasharray: 5 3; pointer-events: none; } .sl-meta.izmedju { fill-opacity: 1; stroke: #17202E; stroke-width: .8; stroke-dasharray: none; }
+.sl-el:not(.prepreka) { cursor: grab; }
+.sl-prazno { fill: none; stroke: #8fb0ff; stroke-width: .8; stroke-dasharray: 4 3; pointer-events: none; } .sl-prazno-t { fill: #cfe0ff; pointer-events: none; }
