@@ -200,7 +200,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
             if (!rucke || og.rucice === false || bezRucki.has(q.x.g)) continue;
             if (vf) r = [[sr, (q.z0 + q.z1) / 2 - 16], [sr, (q.z0 + q.z1) / 2 + 16]];
             else if (p.vrsta === "fioka" || p.vrsta === "obrt" && p.osa[2] < 0.5) { const z = p.klapna ? q.z0 + 4 : q.z1 - Math.min(5, H / 2); r = [[sr - dr, z], [sr + dr, z]]; }
-            else { const a = p.desno ? q.a0 + 4 : q.a1 - 4, L = Math.min(26, H * 0.4), z = gore ? q.z0 + 5 : H > 125 ? Math.max(q.z0 + 5, Math.min(q.z1 - L - 5, 92)) : q.z1 - 5 - L; r = [[a, z], [a, z + L]]; }
+            else { const a = p.desno ? q.a0 + 4 : q.a1 - 4, L = Math.min(26, H * 0.4), z = gore || q.z0 > 110 ? q.z0 + 5 : H > 125 ? Math.max(q.z0 + 5, Math.min(q.z1 - L - 5, 92)) : q.z1 - 5 - L; r = [[a, z], [a, z + L]]; }
             const t = telo(MAT.rucka, { pokret: p, rucka: true }), d = [r[1][0] - r[0][0], r[1][1] - r[0][1]], L = Math.hypot(...d) || 1, k = i => [r[i][0] + d[0] / L * (i ? -2 : 2), r[i][1] + d[1] / L * (i ? -2 : 2)];
             cev(t, [P(r[0][0], q.b1 + 3, r[0][1]), P(r[1][0], q.b1 + 3, r[1][1])], 0.55); for (const i of [0, 1]) { const [a, z] = k(i); cev(t, [P(a, q.b1 - 0.1, z), P(a, q.b1 + 3, z)], 0.45); }
         }
