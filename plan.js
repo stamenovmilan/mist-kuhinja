@@ -45,7 +45,7 @@ export const nisaCm = (k, osa, pod) => { const v = Number(NISE[k] && NISE[k][osa
 const STUB_NISE = [["grejna", "grejna fioka"], ["rerna", "rerna"], ["kompaktna", "kompaktna rerna"], ["kafa", "aparat za kafu"], ["mikro", "mikrotalasna"]];   // redosled niša u stubu odozdo
 export const dodatneNiseStuba = () => ["kompaktna", "kafa", "grejna"].filter(k => NISE[k] && NISE[k].u);
 export function postaviMere(o = {}) {
-    NOVA = o.sirenje !== false; V3 = o.sirenje == null || o.sirenje >= 3; V4 = o.sirenje == null || o.sirenje >= 4; GRANICE.fiokar = V4 ? [30, 60] : [40, 60]; UGAO_PLOCA_SIR = V4 ? 5 : 10; [BOKS_MAX, GORNJI_MAX, GORNJI_DELI_PREKO] = NOVA ? [80, 80, 80] : [120, 120, 100];   // viseći i boks 300–800 (korisnik 27.12.); ranije složene kuhinje po starom
+    NOVA = o.sirenje !== false; V3 = o.sirenje == null || o.sirenje >= 3; V4 = o.sirenje == null || o.sirenje >= 4; V5 = o.sirenje == null || o.sirenje >= 5; GRANICE.fiokar = V4 ? [30, 60] : [40, 60]; UGAO_PLOCA_SIR = V4 ? 5 : 10; [BOKS_MAX, GORNJI_MAX, GORNJI_DELI_PREKO] = NOVA ? [80, 80, 80] : [120, 120, 100];   // viseći i boks 300–800 (korisnik 27.12.); ranije složene kuhinje po starom
     [RAZMAK_UGLA, SLEPI_IZLAZ] = typeof o.ugaoMaska === "number" ? [o.ugaoMaska, o.ugaoMaska] : UGAO_STD;
     NISE = o.nise || {};
     STANDARD.zavrsnaMaska = ["cela", "donji"].includes(o.zavrsnaMaska) ? o.zavrsnaMaska : "obe";   // završna maska na kraju kuhinje (izbor korisnika 21.12.): obe (donja + viseća) / cela (od poda do vrha) / donji (samo donja)
@@ -129,6 +129,8 @@ export const UGAO = { donjiSirina: 100, donjiSlepo: 60, gornjiSirina: 65, gornji
 export let RAZMAK_UGLA = 5, SLEPI_IZLAZ = 5, RAZMAK_BOKSA = 5; let UGAO_STD = [5, 5];
 export let V4 = true;   // o.sirenje 4 (28.12.): slepi front meren od spoja sa maskom, maska 36 i 18 mm dubine 50 mm, fiokar od 300 mm; ranije složene kuhinje ostaju iste dok se ponovo ne slože
 export let V3 = true;   // o.sirenje 3 (27.12. uveče): korpus iznad ugradnog frižidera je odvojen, slepi ugaoni ide do 1200 mm, korpus žice sme da bude širi od mehanizma; ranije složene kuhinje ostaju iste dok se ponovo ne slože
+export let V5 = true;   // o.sirenje 5 (28.12. uveče): vrata slepog ugla šira od 400 mm su dvoja
+export const vrataSlepog = w => w > 40.05 ? 2 : 1;
 let NOVA = true;   // o.sirenje === false: kuhinja složena pre 27.12.2026. ostaje po starim pravilima (sa maskicama) dok je korisnik ponovo ne složi
 // maska u uglu (korisnik 27.12.): o.ugaoMaska 1,8 = jedna uspravna ploča 100 mm sa kantom u ravni frontova, 3 ili 5 = dve maske, 0 = bez maske. Slepi front izlazi uvek isto koliko i maska.
 export const ugaoPloca = () => RAZMAK_UGLA > 0.05 && RAZMAK_UGLA <= 2 ? 1 : V4 && Math.abs(RAZMAK_UGLA - 3.6) < 0.05 ? 2 : 0;   // broj spojenih ploča okrenutih kantom napred: 18 mm jedna, 36 mm dve; 50 mm je maska u ravni fronta + zadnja (0)
@@ -999,6 +1001,9 @@ function zavrsi(zidovi, o, rucno) {
     // slepi front (28.12.): od spoja sa maskom do vrata mora da bude isto koliko i od spoja do susednog korpusa; računa se od prednje ravni frontova susednog zida
     if (V4) zidovi.forEach((z, i) => z.donjiRed.forEach(e => { if (!e.ugao || e.ugaoL || !e.slepoCm) return; const desno = e.slepoDesno !== false, s = zidovi[desno ? i + 1 : i - 1]; if (!s) { delete e.slepiFront; return; }
         const c = desno ? z.duzina - e.x - e.sirina : e.x; e.slepiFront = Math.round(Math.min(pocetakUgla(s.kljuc) - RAZMAK_UGLA - c + SLEPI_IZLAZ, e.sirina - 15) * 100) / 100; }));   // kad red ne staje na zid, vrata ostaju bar oko 150 mm
+    // vrata slepog ugla (korisnik 28.12., o.sirenje 5): šira od 400 mm dele se na dvoja, a krilo do slepog fronta ide na šarke za slepi ugao. Izbor korisnika (jedna / dvoja) je preči
+    for (const z of zidovi) { for (const e of z.donjiRed) if (e.ugao && !e.ugaoL && e.slepoCm) { if (e.vrataUgla) e.frontCount = e.vrataUgla; else if (V5) e.frontCount = vrataSlepog(e.sirina - slepiDeo(e)); }
+        for (const g of z.gornjiRed) if (g.ugao && !g.ugaoL && g.slepoCm) { const m = (o.vrataGornjih || {})[z.kljuc + ":" + (g.x0 ?? Math.round(g.x))]; if (m) g.frontCount = m; else if (V5) g.frontCount = vrataSlepog(g.sirina - g.slepoCm - SLEPI_GORNJI_DODATAK); } }
     return {
         uloge: Array.isArray(o.ulogeZidova) && o.ulogeZidova.length === zidovi.length ? Object.fromEntries(zidovi.map((z, i) => [z.kljuc, o.ulogeZidova[i]])) : null,
         oblik: zidovi.length > 2 ? "U" : L ? "L" : "ravna", duzina: zidovi[0].duzina, duzina2: L ? zidovi[1].duzina : null, duzina3: zidovi.length > 2 ? zidovi[2].duzina : null, visinaProstora: o.visinaProstora || null, opcije: o,
@@ -1830,6 +1835,7 @@ export const fiokarOpcije = k => { const m = /^J([2-6])$/.exec(String(k)); retur
 export function promeniVrstu(zidovi, e, vrsta, n) {
     const svi = zidovi.flatMap(z => z.donjiRed);
     const uVrata = (x, br) => {
+        if (x.ugao) { Object.assign(x, { hasSink: false, shelfCount: 1 }); return; }   // slepi ugao ostaje slepi ugao
         Object.assign(x, { hasSink: false, rerna: false, zica: false, masina: false, drawerCount: 0, frontCount: br || (x.sirina >= 60 ? 2 : 1), shelfCount: 1, rucnoVrata: !!br });
         x.vrsta = x.frontCount > 1 ? "Donji dvokrilni" : "Donji jednokrilni"; x.naziv = `Donji element ${x.sirina}`;
     };

@@ -138,14 +138,14 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
         }
     }
     const uFiokaru = delovi.some(d => /fiokara/.test(norm(d.naziv)));
-    const slepiEl = new Set([...naziviEl].filter(([, l]) => l.some(d => /^slepi/.test(norm(d.naziv)))).map(([k]) => k));
+    const slepiEl = new Map([...naziviEl].map(([k, l]) => [k, l.reduce((a, d) => a + (/^slepi/.test(norm(d.naziv)) ? d.kol : 0), 0)]).filter(([, n]) => n));   // koliko slepih frontova: toliko krila ide na šarke za slepi ugao, ostala na obične
     for (const d of delovi) {
         const n = norm(d.naziv), el = norm(d.element), kol = d.kol, zica = /\bzic/.test(el), bezSarki = zica || /fiok|slepi|masin|^vf |preklop|izvlacnog/.test(n);   // front fioke, slepi (fiksni), mašine, vertikalne fioke, žičani element: bez šarki
         const otvorena = /otvoren/.test(el) && !/^(vrata|front|klapn)/.test(n), jeF = !otvorena && ima("front", n.replace(/\(?(u )?dezenu? fronta\)?/g, "")) && !/^le(đ|dj)a/.test(n);   // „(dezen fronta)“ je boja ploče, a ne vrata: otvorena polica nema vrata, ručice ni šarke
         const naDole = !otvorena && /front|vrata|klapn/.test(n) && !/fiok/.test(n) && /obara|obaraj|na ?dole|barsk|\bbar\b|\btv (vrata|front|klapn)|(vrata|front|klapna) tv\b/.test(n + " " + el.replace(/\btv\b|\bbar\b/g, ""));   // vrata koja se obaraju na dole: 2 barska amortizera
         if (jeF && !/^slepi|rasponk|mask|lajsn|cokl/.test(n)) { if (/fiok/.test(n)) frontFioke = true; if (!(uFiokaru && /fiok/.test(n) && !/vidljiv/.test(n) && !/po meri/.test(el))) { r.front += kol; (r.frontovi = r.frontovi || []).push(d); if (/masin/.test(n)) r.masina = (r.masina || 0) + kol; }   // fioke u fiokaru garderobera su iza vrata: bez ručica (hvat u razmaku)
 
-            if (!bezSarki) { const ns = naDole || /^klapna/.test(n) ? 2 : brojSarki(duz(d)); r[slepiEl.has(d.element || "") ? "slepe" : "sarke"] += ns * kol; } }   // vrata pored slepog fronta: šarke za slepi ugao
+            if (!bezSarki) { const ns = naDole || /^klapna/.test(n) ? 2 : brojSarki(duz(d)); const ns0 = Math.min(kol, slepiEl.get(d.element || "") || 0); if (ns0) slepiEl.set(d.element || "", slepiEl.get(d.element || "") - ns0); r.slepe += ns * ns0; r.sarke += ns * (kol - ns0); } }   // vrata pored slepog fronta: šarke za slepi ugao
         if (!P.sink.iskljuceno && !sadrzi(n, P.sink.keyword) && sadrzi(d.element, P.sink.keyword)) sudopere.add(d.element);
         const dnoV = ima("wallBottom", n) || !P.wallBottom.iskljuceno && n === "dno" && viseci(d.element);
         if (dnoV) { const f = +P.wallBottom.factor || 0; r.s680 += f * kol; r.tipl += f * kol; r.nos += f * kol;

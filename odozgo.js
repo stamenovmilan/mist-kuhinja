@@ -1,4 +1,5 @@
 import { korpusOdozgo } from "./tlocrt.js";
+import { parVrati, undoTaster } from "./alatke.js";
 import { crtajSankOdozgo } from "./sank.js";
 import { napraviIzbor } from "./izbor.js";
 // 🧩 „Složi odozgo“ za sve ostale vrste izrade (korisnik 27.12.): garderober, TV set, cipelar, obloga, jedan korpus i projekti iz SketchUp-a.
@@ -37,10 +38,11 @@ export function privuci(x, sirina, duzina, susedi) {
     const k = [0, duzina - sirina, ...susedi.flatMap(q => [q.x + q.sirina, q.x - sirina])].filter(v => v >= -0.05 && v <= duzina - sirina + 0.05), n = k.sort((a, b) => Math.abs(a - x) - Math.abs(b - x))[0];
     return r1(Math.max(0, Math.min(Math.max(0, duzina - sirina), n != null && Math.abs(n - x) <= 5 ? n : x)));
 }
-/** o: { h, poruka, naslovPalete, paleta: [[v, naziv]], uzmi() → podaci, dodaj(v, zid, x), pomeri(id, zid, x sredine), skini(id), sirine(e) → [mm], sirina(id, cm|null), izmeni(id), vrati(), imaVrati(), nazad(), opis, polja(e, uradi) → mere i izbori ispod dugmadi, podesavanja(uradi) → izbori za ceo raspored } – funkcije vraćaju tekst greške ili ništa */
+/** o: { h, poruka, naslovPalete, paleta: [[v, naziv]], uzmi() → podaci, dodaj(v, zid, x), pomeri(id, zid, x sredine), skini(id), sirine(e) → [mm], sirina(id, cm|null), izmeni(id), vrati(napred), brojKoraka(napred), nazad(), opis, polja(e, uradi) → mere i izbori ispod dugmadi, podesavanja(uradi) → izbori za ceo raspored } – funkcije vraćaju tekst greške ili ništa */
 export function ekranOdozgo(o) {
     const { h } = o, { meni } = napraviIzbor(h); let izabran = null, bira = null, svg = null, pod = null, radi = false; const okvir = h("div", { class: "sl-okvir" }), info = h("div", { class: "sl-info" }), paleta = h("div", { class: "sl-paleta" }), dugmad = h("div", { class: "sl-dugmad" });
-    const osvezi = async () => { pod = await o.uzmi(); svg = crtajOdozgo(pod, izabran); okvir.replaceChildren(svg); crtajInfo(); crtajPaletu(); dugmad.replaceChildren(h("button", { disabled: !o.imaVrati(), onclick: () => uradi(() => o.vrati()) }, "↶ Vrati korak"), h("button", { class: "glavno", onclick: () => o.nazad() }, "✓ Gotovo")); };
+    const par = parVrati(h, { poruka: o.poruka, broj: o.brojKoraka, vrati: () => uradi(() => o.vrati(false)), ponovi: () => uradi(() => o.vrati(true)) });
+    const osvezi = async () => { par.pisi(); pod = await o.uzmi(); svg = crtajOdozgo(pod, izabran); okvir.replaceChildren(svg); crtajInfo(); crtajPaletu(); dugmad.replaceChildren(h("button", { class: "glavno", onclick: () => o.nazad() }, "✓ Gotovo")); };
     const uradi = async fn => { if (radi) return; radi = true; try { const g = await fn(); if (typeof g === "string") o.poruka(g); await osvezi(); } catch (e) { console.error(e); o.poruka("Ovo ne može da se uradi."); } finally { radi = false; } };
     function crtajInfo() { const e = pod.stavke.find(q => q.id === izabran), red = [];
         if (bira) red.push(h("p", {}, `${o.paleta.find(q => q[0] === bira)[1]}: dodirnite mesto na zidu.`));
@@ -59,6 +61,6 @@ export function ekranOdozgo(o) {
     okvir.addEventListener("pointerdown", ev => { const e = nadji(ev); if (e && !bira) vuci(ev, e.vrsta, e); });
     okvir.addEventListener("click", ev => { if (!bira) return; const m = svg.uZid(ev.clientX, ev.clientY), v = bira; if (m) uradi(() => { bira = null; return o.dodaj(v, m.zid, m.x); }); });
     okvir.addEventListener("keydown", ev => { const e = nadji(ev); if (!e) return; if (ev.key === "Delete") uradi(() => { izabran = null; return o.skini(e.id); }); else if (ev.key === "Enter") { izabran = e.id; osvezi(); } });
-    const el = h("section", { class: "karta sl-ekran" }, h("div", { class: "sl-vrh" }, h("h2", {}, "🧩 Složi odozgo"), h("button", { class: "sl-nazad", onclick: () => o.nazad() }, "↩ Povratak na raspored")), h("div", { class: "sl-deo" }, h("div", { class: "sl-levo" }, okvir, info), paleta), dugmad);
+    const el = h("section", { class: "karta sl-ekran" }, h("div", { class: "sl-vrh" }, h("h2", {}, "🧩 Složi odozgo"), h("div", { class: "sl-desno" }, par, h("button", { class: "sl-nazad", onclick: () => o.nazad() }, "↩ Povratak na raspored"))), h("div", { class: "sl-deo" }, h("div", { class: "sl-levo" }, okvir, info), paleta), dugmad);
     return osvezi().then(() => el);
 }

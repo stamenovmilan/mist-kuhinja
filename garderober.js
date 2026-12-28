@@ -598,7 +598,7 @@ export function crtajGarderober(plan, model, { saVratima = false, boje = {}, naK
         else for (const k of z.korpusi) el("text", { x: ox + k.x + k.sirina / 2, y: H + 12, "text-anchor": "middle", "font-size": 6, fill: "#333" }, String(Math.round(k.sirina * 10)) + (k.klizna ? " ↔" : ""));   // ↔ = korpus sa kliznim vratima
         if (naKlik) el("rect", { x: ox, y: 0, width: z.duzina, height: H, fill: "transparent", "data-krug": `${z.kljuc}:z` });
         if (naKlik) el("rect", { x: ox - podL - 10, y: H - 8, width: z.duzina + podL + podD + 20, height: 16, fill: "transparent", "data-krug": `${z.kljuc}:z` });   // pod uz zid i pored njega; slobodan deo zida: meni zida
-        if (naKlik) for (const k of z.korpusi) { const r = el("rect", { x: ox + k.x, y: 0, width: k.sirina, height: H, fill: "transparent", stroke: izabran === z.kljuc + ":" + k.i ? "#c0392b" : "none", "stroke-width": 1.5, style: "cursor:pointer", "data-krug": `${z.kljuc}:g:${k.i}` }); const zk = z.kljuc; r.addEventListener("click", () => naKlik(zk, k.i)); }
+        if (naKlik) for (const k of z.korpusi) { const r = el("rect", { x: ox + k.x, y: 0, width: k.sirina, height: H, fill: "transparent", stroke: izabran === z.kljuc + ":" + k.i ? "#c0392b" : "none", "stroke-width": 1.5, style: "cursor:pointer", "data-krug": `${z.kljuc}:g:${k.i}` }); const zk = z.kljuc; r.addEventListener("click", ev => naKlik(zk, k.i, ev)); }
         ox += z.duzina + razmak;
     }
     return s;

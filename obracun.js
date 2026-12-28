@@ -187,8 +187,9 @@ function frontovi(e) {
     if (e.deko) return [[e.gornjiDeko ? e.dubina + 0.3 + 2 : maskaDubina(e), e.gornjiDeko ? e.visina : e.visina + COKLA, 1]];   // donja i visoka: 603 mm   // gornja: visina gornjeg + lajsna
     const slepo = !e.slepoCm ? 0 : e.tip === "DONJI" ? slepiDeo(e) : e.slepoCm;
     const W = e.sirina - slepo - FUGA, H = Math.round(visinaVrata(e, FUGA) * 100) / 100, HF = Math.round((e.visina - (e.hvat ? HVAT.zazor : 0) + ispodDna(e)) * 100) / 100;               // ugaoni: vrata samo na vidljivom delu
-    if (slepo && e.tip === "DONJI") return [[slepo, HF, 1], [W, H, 1], ...(RAZMAK_UGLA > 0.05 ? [[ugaoPloca() ? UGAO_PLOCA_SIR : RAZMAK_UGLA, HF, ugaoPloca() || 1]] : [])];   // slepi front (fiksan, puna visina korpusa) + vrata + prednja rasponka ugla (dezen fronta)
-    if (slepo) { const fiks = slepo + SLEPI_GORNJI_DODATAK; return [[fiks, HF, 1], [e.sirina - fiks - FUGA, H, 1]]; }   // gornji slepi: fiksni front (slepi deo + 20 mm, puna visina) + vrata (šarke za slepi ugao)
+    const krila = (w, uk) => Math.round(Number(e.frontCount) || 0) === 2 ? [Math.round((uk / 2 - FUGA) * 100) / 100, H, 2] : [w, H, 1];   // slepi ugao: jedna ili dvoja vrata
+    if (slepo && e.tip === "DONJI") return [[slepo, HF, 1], krila(W, e.sirina - slepo), ...(RAZMAK_UGLA > 0.05 ? [[ugaoPloca() ? UGAO_PLOCA_SIR : RAZMAK_UGLA, HF, ugaoPloca() || 1]] : [])];   // slepi front (fiksan, puna visina korpusa) + vrata + prednja rasponka ugla (dezen fronta)
+    if (slepo) { const fiks = slepo + SLEPI_GORNJI_DODATAK; return [[fiks, HF, 1], krila(e.sirina - fiks - FUGA, e.sirina - fiks)]; }   // gornji slepi: fiksni front (slepi deo + 20 mm, puna visina) + vrata (šarke za slepi ugao)
     if (e.aspirator && e.tip === "GORNJI") return (e.frontCount || (W > ASP_JEDNA_VRATA_MAX ? 2 : 1)) > 1 ? [[Math.round((e.sirina / 2 - FUGA) * 100) / 100, H, 2]] : [[W, H, 1]];   // aspirator: po izboru, inače po težini (jedna vrata do 600 mm)
     const r = [];
     const fi = Math.round(e.drawerCount || 0), fr = Math.round(e.frontCount || 0);
