@@ -57,7 +57,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.74.0";
+const VERZIJA = "2.74.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -6948,7 +6948,11 @@ async function uveziUSketchup(p) {
         if (window.sketchup.izvezi_ploce) { const pk = await paketPloca(p);
             if (pk) { const n = pk.model.preskoceno; if (n && !confirm(`${n} ${n === 1 ? "deo nije ravna ploča" : "delova nisu ravne ploče"} (na primer ručka ili nogica) i ne može da se nacrta iz aplikacije.\n\nU redu = izvezi sve ostalo\nOtkaži = ništa`)) return;
                 cekajAnker(p); window.sketchup.izvezi_ploce(JSON.stringify(pk)); return; } }
-        if (!p.skpModel) { poruka(window.sketchup.izvezi_ploce ? "Projekat nema ploče za crtanje." : "Dodatak u SketchUp-u je stariji. Zatvorite SketchUp i otvorite ga ponovo, dodatak se sam ažurira."); return; }
+        else if (p3Skice(p).length) {   // prozor otvoren pre ažuriranja dodatka: ne poseže se za starim .skp fajlom sa GitHub-a (SketchUp ga ne otvara uvek), nego se kaže šta treba
+            otvoriList("Potreban je noviji dodatak (2.12.0)", h("p", {}, "Da bi se projekat izvezao, prozor aplikacije treba otvoriti sa novim dodatkom:"),
+                h("p", {}, "1. Zatvorite ovaj prozor i otvorite ga ponovo."), h("p", {}, "2. Ako se ova poruka opet pojavi: u SketchUp-u ", h("b", {}, "Extensions → MiSt → Proveri ažuriranje dodatka"), ", pa ponovo otvorite prozor."),
+                h("p", { class: "opis" }, "Projekat i model nisu promenjeni.")); return; }
+        if (!p.skpModel) { poruka("Projekat nema ploče za crtanje."); return; }
         if (!window.sketchup.uvezi_skp) { poruka("Ažurirajte SketchUp dodatak."); return; }
         poruka("⬇ Preuzimam SketchUp model sa GitHub-a…"); window.sketchup.uvezi_skp(JSON.stringify({ id: String(p.id), naziv: p.naziv || "MiSt model" })); return;
     }
