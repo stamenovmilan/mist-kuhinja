@@ -625,8 +625,8 @@ export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = (
             x.kom += r.kom; x.nazivi.add(nz); x.oznake.add(r.oznaka || "");
         }
         return [...m.values()].map(x => {
-            const bezBr = new Set([...x.nazivi].map(n => n.replace(/\s*\d+\s*/g, " ").replace(/\s{2,}/g, " ").trim()));
-            return { ...x, kratko: x.nazivi.size === 1 ? x.kratko : bezBr.size === 1 ? [...bezBr][0] : x.kratko, oznaka: x.oznake.size === 1 ? [...x.oznake][0] : "" };
+            const bezBr = new Set([...x.nazivi].map(n => n.replace(/\s*\d+\s*/g, " ").replace(/\s{2,}/g, " ").trim())), osnova = new Set([...x.nazivi].map(n => n.split(" - ")[0].trim()));   // „Bočna - donji“ i „Bočna - sudopera“ → „Bočna“
+            return { ...x, kratko: x.nazivi.size === 1 ? x.kratko : bezBr.size === 1 ? [...bezBr][0] : osnova.size === 1 ? [...osnova][0] : x.kratko, oznaka: x.oznake.size === 1 ? [...x.oznake][0] : "" };
         });
     });
     const delovi = [], nejasne = [];
@@ -647,11 +647,11 @@ export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = (
         dv.setUint16(o + 31, r.kom, true);
         ["d1", "d2", "s1", "s2"].forEach((s, j) => { const k = r.kant && r.kant[s]; if (k) b[o + 43 + j] = traka(k); });
         b[o + 50] = r.tabla;
-        const np = tekstNalepnice(r.kant, kantovi, `${r.oznaka ? r.oznaka + " " : ""}${r.kratko || r.naziv || ""}`, 25);
+        const np = tekstNalepnice(r.kant, kantovi, r.kratko || r.naziv || "", 25);   // bez oznake korpusa (AD4): samo traka i naziv ploče (28.12.)
         if (!np.jasno) nejasne.push(r);
         if (r.kant && ["d1", "d2", "s1", "s2"].some(s => r.kant[s])) { pascal(b, o + 53, np.tekst, 25); return; }
-        const nz = r.kratko || r.naziv || "", pun = `${r.oznaka ? r.oznaka + " " : ""}${nz}`;
-        pascal(b, o + 53, pun.length > 25 && / - /.test(nz) ? `${r.oznaka ? r.oznaka + " " : ""}${nz.split(" - ")[0]}` : pun, 25);
+        const nz = r.kratko || r.naziv || "";
+        pascal(b, o + 53, nz.length > 25 && / - /.test(nz) ? nz.split(" - ")[0] : nz, 25);
     });
     b.set(trake, t);
     table.forEach((tb, j) => {
