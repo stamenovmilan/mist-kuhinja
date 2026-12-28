@@ -36,7 +36,7 @@ module MiSt
       pisi("token", r[1].strip) unless r[1].start_with?("•••")
       pisi("app_url", adresa_aplikacije(r[2]))
       github_veza_iz_aplikacije("")                     # otvorena aplikacija u SketchUp-u odmah dobija novi token
-      UI.messagebox("Sačuvano. Token se čuva samo na ovom računaru.")
+      MiSt::Kuhinja.poruka_su("Sačuvano. Token se čuva samo na ovom računaru.")
     end
 
     def github(put, metod = :get, telo = nil, sirovo = false)
@@ -82,18 +82,18 @@ module MiSt
       pisi("token", tk)
       github("")                                     # provera veze
       github_veza_iz_aplikacije("")                  # otvorena aplikacija u SketchUp-u dobija novu vezu
-      UI.messagebox("✓ Povezano sa GitHub-om (#{rp}).
+      MiSt::Kuhinja.poruka_su("✓ Povezano sa GitHub-om (#{rp}).
 Projekti sa telefona i drugih uređaja: Extensions → MiSt Nameštaj → Uvezi projekat sa GitHub-a.
 Aplikacija MiSt Nameštaj u SketchUp-u dobija vezu sama.")
     rescue StandardError => e
-      UI.messagebox("Povezivanje nije uspelo:
+      MiSt::Kuhinja.poruka_su("Povezivanje nije uspelo:
 #{e.message}")
     end
 
     def prikazi_kod
       UI.inputbox(["Kod (označite i kopirajte: Ctrl+A, Ctrl+C)"], [kod_povezivanja], "MiSt – kod za drugi uređaj (vredi kao lozinka – šaljite ga samo sebi)")
     rescue StandardError => e
-      UI.messagebox(e.message)
+      MiSt::Kuhinja.poruka_su(e.message)
     end
 
     # aplikacija u prozoru SketchUp-a i dodatak dele vezu: ko je ima, daje je drugom
@@ -152,7 +152,7 @@ Aplikacija MiSt Nameštaj u SketchUp-u dobija vezu sama.")
       m = JSON.parse(odg.body.force_encoding("UTF-8").sub(/\A\uFEFF/, ""))   # bez BOM-a na početku (inače JSON ne prolazi)
       nova = m["verzija"].to_s
       unless novija?(nova, sada)
-        UI.messagebox("MiSt Elementi #{sada} je najnovija verzija.") if javi
+        MiSt::Kuhinja.poruka_su("MiSt Elementi #{sada} je najnovija verzija.") if javi
         return false
       end
       baza = AZURIRANJE.sub(/verzija\.json\z/, "")
@@ -170,11 +170,11 @@ Aplikacija MiSt Nameštaj u SketchUp-u dobija vezu sama.")
         File.binwrite(cilj, telo)
       end
       MiSt::Elementi.ponovo_ucitaj(false) if MiSt::Elementi.respond_to?(:ponovo_ucitaj)
-      UI.messagebox("MiSt Elementi je ažuriran: #{sada} → #{nova}.
+      MiSt::Kuhinja.poruka_su("MiSt Elementi je ažuriran: #{sada} → #{nova}.
 Nova verzija je učitana (restart nije potreban).")
       true
     rescue StandardError => e
-      UI.messagebox("Ažuriranje dodatka nije uspelo:
+      MiSt::Kuhinja.poruka_su("Ažuriranje dodatka nije uspelo:
 #{e.message}") if javi
       false
     end
@@ -235,9 +235,9 @@ Nova verzija je učitana (restart nije potreban).")
                  "jedinice" => "mm", "materijali" => materijali, "delovi" => delovi,
                  "ocl_model" => atributi(model).select { |k, _| k.to_s =~ /ladb|opencut/i } }
       File.write(File.join(fas, "materijali.json"), JSON.pretty_generate(podaci), encoding: "UTF-8")
-      UI.messagebox("Izvezeno: #{materijali.size} materijala, #{delovi.size} delova.\nFascikla na radnoj površini:\n#{fas}\n\nJavi u Claude-u da je izvezeno.")
+      MiSt::Kuhinja.poruka_su("Izvezeno: #{materijali.size} materijala, #{delovi.size} delova.\nFascikla na radnoj površini:\n#{fas}\n\nJavi u Claude-u da je izvezeno.")
     rescue StandardError => e
-      UI.messagebox("Izvoz nije uspeo:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Izvoz nije uspeo:\n#{e.message}")
     end
 
     # sakriven objekat, ili na sakrivenom tagu (sloju) / u sakrivenoj fascikli tagova – ne ide u izvoz ni u skicu
@@ -584,22 +584,22 @@ Nova verzija je učitana (restart nije potreban).")
     def izvezi_delove_json
       model = Sketchup.active_model
       ploce, ostalo = razvrstaj_delove(delovi_modela(model))
-      return UI.messagebox("U modelu (ili izboru) nema ploča – izaberite kuhinju ili ostavite prazan izbor za ceo model.") if ploce.empty?
+      return MiSt::Kuhinja.poruka_su("U modelu (ili izboru) nema ploča – izaberite kuhinju ili ostavite prazan izbor za ceo model.") if ploce.empty?
       ime = File.basename(model.path.to_s, ".skp"); ime = "Kuhinja iz SketchUp-a" if ime.empty?
       put = UI.savepanel("Sačuvaj model za aplikaciju MiSt", Dir.home, "#{ime}.mist-skp.json")
       return unless put
       put += ".json" unless put =~ /\.json\z/i
       skice = skice_modela(model)
       File.write(put, JSON.pretty_generate({ "format" => "mist-skp-delovi", "verzija" => 1, "ime" => ime, "delovi" => ploce, "ostalo" => ostalo, "skice" => skice }), mode: "w:UTF-8")
-      UI.messagebox("Sačuvano: #{ploce.size} vrsta ploča#{ostalo.empty? ? '' : ", #{ostalo.size} ostalo (prozor, uređaji)"}.\n#{put}\n\nU aplikaciji: „📂 Otvori fajl“ i izaberite ovaj fajl.")
+      MiSt::Kuhinja.poruka_su("Sačuvano: #{ploce.size} vrsta ploča#{ostalo.empty? ? '' : ", #{ostalo.size} ostalo (prozor, uređaji)"}.\n#{put}\n\nU aplikaciji: „📂 Otvori fajl“ i izaberite ovaj fajl.")
     rescue StandardError => e
-      UI.messagebox("Izvoz nije uspeo:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Izvoz nije uspeo:\n#{e.message}")
     end
 
     def prepoznaj_rucni_model
       model = Sketchup.active_model
       delovi, = razvrstaj_delove(delovi_modela(model))
-      return UI.messagebox("U modelu (ili izboru) nema ploča – izaberite kuhinju ili ostavite prazan izbor za ceo model.") if delovi.empty?
+      return MiSt::Kuhinja.poruka_su("U modelu (ili izboru) nema ploča – izaberite kuhinju ili ostavite prazan izbor za ceo model.") if delovi.empty?
       ime = File.basename(model.path.to_s, ".skp")
       ime = "Kuhinja iz SketchUp-a" if ime.empty?
       skice = skice_modela(model)
@@ -622,9 +622,9 @@ Nova verzija je učitana (restart nije potreban).")
       izolovano = model.active_path && !model.active_path.empty? && ((model.rendering_options["InactiveHidden"] rescue false) == true)
       if izolovano
         vidljivi = model.active_entities.to_a.select(&deo)
-        return UI.messagebox("Skica nije napravljena – u otvorenoj grupi nema vidljivih delova.") if vidljivi.empty?
+        return MiSt::Kuhinja.poruka_su("Skica nije napravljena – u otvorenoj grupi nema vidljivih delova.") if vidljivi.empty?
         skice = skice_modela(model, vidljivi)
-        return UI.messagebox("Skica nije napravljena – u otvorenoj grupi nema delova.") unless skice
+        return MiSt::Kuhinja.poruka_su("Skica nije napravljena – u otvorenoj grupi nema delova.") unless skice
         skice["koren"] = koren.empty? ? nil : koren                         # sledeće osvežavanje (bez izolacije) čita istu kuhinju kao ranije
         @dlg.execute_script("window.mistSkica && window.mistSkica(#{JSON.generate(JSON.generate(skice))})") if @dlg
         return
@@ -639,10 +639,10 @@ Nova verzija je učitana (restart nije potreban).")
       end
       skice = skice_modela(model, zadati)
       skice["koren"] = nil if skice && koren.empty? && zadati.equal?(svi)
-      return UI.messagebox("Skica nije napravljena – u modelu (ili izboru) nema delova.") unless skice
+      return MiSt::Kuhinja.poruka_su("Skica nije napravljena – u modelu (ili izboru) nema delova.") unless skice
       @dlg.execute_script("window.mistSkica && window.mistSkica(#{JSON.generate(JSON.generate(skice))})") if @dlg
     rescue StandardError => e
-      UI.messagebox("Skica nije osvežena:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Skica nije osvežena:\n#{e.message}")
     end
 
     def posalji_na_cekanju
@@ -847,7 +847,7 @@ Nova verzija je učitana (restart nije potreban).")
     def posalji_mist_merenje(pid)
       @dlg.execute_script("window.mistMerenjeIzSketchupa && window.mistMerenjeIzSketchupa(#{JSON.generate([mist_merenje_zapis])[1..-2]}, #{JSON.generate([pid.to_s])[1..-2]})") if @dlg
     rescue StandardError => e
-      UI.messagebox("Merenje nije pročitano:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Merenje nije pročitano:\n#{e.message}")
     end
 
     def js_tekst(s)
@@ -859,13 +859,13 @@ Nova verzija je učitana (restart nije potreban).")
       @dlg.execute_script("window.mistProstorNacrtan && window.mistProstorNacrtan(#{ok})") if @dlg
     rescue StandardError => e
       puts "#{e.message}\n#{e.backtrace.to_a.first(5).join("\n")}"
-      UI.messagebox("Mere su sačuvane, ali prostor nije nacrtan u modelu:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Mere su sačuvane, ali prostor nije nacrtan u modelu:\n#{e.message}")
     end
 
     # Otvara dodatak MIST Merenje (njegovi fajlovi se ne menjaju). Kad model još nema merenje, u njega stiže ono koje kupac već ima u aplikaciji.
     def otvori_mist_merenje(json = "")
       unless defined?(MIST::Merenje) && MIST::Merenje.respond_to?(:otvori)
-        UI.messagebox("Dodatak „MIST Merenje“ nije instaliran.\nInstalirajte MIST_Merenje.rbz (Extensions → Extension Manager → Install Extension).")
+        MiSt::Kuhinja.poruka_su("Dodatak „MIST Merenje“ nije instaliran.\nInstalirajte MIST_Merenje.rbz (Extensions → Extension Manager → Install Extension).")
         return
       end
       prazan = Sketchup.active_model.get_attribute("MIST_Merenje", "merenje").to_s.empty?
@@ -880,7 +880,7 @@ Nova verzija je učitana (restart nije potreban).")
         UI.stop_timer(sat) if pokusaj >= 8 || d.nil?
       end
     rescue StandardError => e
-      UI.messagebox("MIST Merenje nije otvoreno:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("MIST Merenje nije otvoreno:\n#{e.message}")
     end
 
     def prozor_merenja
@@ -914,7 +914,12 @@ Nova verzija je učitana (restart nije potreban).")
     # true = mera je predata prozoru, Bridge je ne kuca u SketchUp
     def primi_laser(payload)
       naslov = (GLMBridge::FocusGuard::WindowsWindowApi.new.foreground_window || {})
-      return false unless naslov[:process_id] == Process.pid
+      if naslov[:process_id] != Process.pid                 # Windows program „MiSt Nameštaj“ je napred: mera ide njemu
+        return false unless MiSt::Most.prozor && naslov[:title].to_s.start_with?("MiSt Nameštaj")
+        @dlg = MiSt::Most.prozor
+      elsif naslov[:title].to_s.start_with?("MiSt Nameštaj")
+        @dlg = @dlg_prozor
+      end
       cilj = naslov[:title].to_s.start_with?("MIST Merenje") ? prozor_merenja : (naslov[:title].to_s.start_with?("MiSt Nameštaj") ? @dlg : nil)
       return false unless cilj
       metri = GLMBridge::Protocol.distance_meters(JSON.parse(payload))
@@ -931,7 +936,7 @@ Nova verzija je učitana (restart nije potreban).")
       if povezi_laser
         GLMBridge.toolbar_connect
       else
-        UI.messagebox("Dodatak „Bosch GLM 50-27 C Bridge“ nije instaliran ili je isključen.\nProverite Extensions → Extension Manager.")
+        MiSt::Kuhinja.poruka_su("Dodatak „Bosch GLM 50-27 C Bridge“ nije instaliran ili je isključen.\nProverite Extensions → Extension Manager.")
       end
     end
 
@@ -941,7 +946,7 @@ Nova verzija je učitana (restart nije potreban).")
       prostor = analiza_prostora(Sketchup.active_model)
       @dlg.execute_script("window.mistProstorZaProjekat && window.mistProstorZaProjekat(#{JSON.generate(JSON.generate(prostor))}, #{JSON.generate(pid.to_s)})") if @dlg
     rescue StandardError => e
-      UI.messagebox("Analiza prostora nije uspela:
+      MiSt::Kuhinja.poruka_su("Analiza prostora nije uspela:
 #{e.message}")
     end
 
@@ -953,7 +958,7 @@ Nova verzija je učitana (restart nije potreban).")
       @na_cekanju_prostor = [JSON.generate(prostor), ime]
       if @dlg && @dlg.visible? then posalji_na_cekanju else otvori_aplikaciju end
     rescue StandardError => e
-      UI.messagebox("Analiza prostora nije uspela:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Analiza prostora nije uspela:\n#{e.message}")
     end
 
     # ---------- skica prostora iz mera (aplikacija → SketchUp, samo na dugme u koraku Mere) ----------
@@ -1054,21 +1059,21 @@ Nova verzija je učitana (restart nije potreban).")
       @dlg.execute_script("window.mistProstorNacrtan && window.mistProstorNacrtan(#{JSON.generate(paket['id'].to_s)})") if @dlg
     rescue StandardError => e
       model.abort_operation if model
-      UI.messagebox("Skica prostora nije nacrtana:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Skica prostora nije nacrtana:\n#{e.message}")
     end
 
     def uvezi_sa_githuba
       lista = (github("/contents/projekti") || []).select { |f| f["name"].to_s.end_with?(".mist") }
-      return UI.messagebox("Na GitHub-u još nema projekata (fascikla projekti/).") if lista.empty?
+      return MiSt::Kuhinja.poruka_su("Na GitHub-u još nema projekata (fascikla projekti/).") if lista.empty?
       paketi = lista.first(60).map { |f| [f, JSON.parse(github("/contents/projekti/#{URI.encode_www_form_component(f['name'])}", :get, nil, true))] }
       paketi = paketi.select { |_, p| p["model"] && p["model"]["elementi"] }     # kupci (bez modela) se ne uvoze – samo kuhinje i garderoberi
-      return UI.messagebox("Na GitHub-u još nema kuhinje ni garderobera sa rasporedom.") if paketi.empty?
+      return MiSt::Kuhinja.poruka_su("Na GitHub-u još nema kuhinje ni garderobera sa rasporedom.") if paketi.empty?
       imena = paketi.each_with_index.map { |(f, p), i| pr = p["projekat"] || {}; "#{i + 1}. #{[pr['kupacNaziv'], pr['naziv']].compact.join(' – ').then { |t| t.empty? ? f['name'] : t }} (#{(p['sacuvano'] || '')[0, 10]})".tr("|", "/") }
       izbor = UI.inputbox(["Projekat"], [imena.first], [imena.join("|")], "Uvezi projekat sa GitHub-a")
       return unless izbor
       uvezi_paket(paketi[imena.index(izbor[0])][1])
     rescue StandardError => e
-      UI.messagebox("Uvoz sa GitHub-a nije uspeo:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Uvoz sa GitHub-a nije uspeo:\n#{e.message}")
     end
 
 
@@ -1129,7 +1134,7 @@ Nova verzija je učitana (restart nije potreban).")
       @dlg.execute_script("window.mistSkpPoslat && window.mistSkpPoslat(#{JSON.generate(id)}, #{podaci.bytesize})") if @dlg
     rescue StandardError => e
       if @dlg then @dlg.execute_script("window.mistSkpPoslat && window.mistSkpPoslat(#{JSON.generate(id.to_s)}, 0, #{JSON.generate(e.message)})")
-      else UI.messagebox("Model nije poslat:\n#{e.message}") end
+      else MiSt::Kuhinja.poruka_su("Model nije poslat:\n#{e.message}") end
     end
 
     def uvezi_skp(json)
@@ -1149,17 +1154,17 @@ Nova verzija je učitana (restart nije potreban).")
       model.commit_operation
       File.delete(put) rescue nil
       model.active_view.zoom(inst) rescue nil
-      UI.messagebox("Model „#{naziv}“ je uvezen u SketchUp.")
+      MiSt::Kuhinja.poruka_su("Model „#{naziv}“ je uvezen u SketchUp.")
     rescue StandardError => e
       begin model.abort_operation rescue nil end if model
-      UI.messagebox("Uvoz modela nije uspeo:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Uvoz modela nije uspeo:\n#{e.message}")
     end
 
     # Extensions → MiSt → „Preuzmi model sa GitHub-a i ubaci u SketchUp…“: lista modela poslatih uz projekte (skp/), bez otvaranja aplikacije
     def preuzmi_model_sa_githuba
       sve = github("/contents/skp") || []
       lista = sve.select { |f| f["name"].to_s.end_with?(".skp") }
-      return UI.messagebox("Na GitHub-u još nema SketchUp modela.\nNa računaru gde je model nacrtan: u aplikaciji otvorite projekat → „⬆ Pošalji ovaj SketchUp model uz projekat“.") if lista.empty?
+      return MiSt::Kuhinja.poruka_su("Na GitHub-u još nema SketchUp modela.\nNa računaru gde je model nacrtan: u aplikaciji otvorite projekat → „⬆ Pošalji ovaj SketchUp model uz projekat“.") if lista.empty?
       meta = {}
       sve.each do |f|
         next unless f["name"].to_s.end_with?(".json")
@@ -1176,7 +1181,7 @@ Nova verzija je učitana (restart nije potreban).")
       s = stavke[imena.index(izbor[0])]
       uvezi_skp(JSON.generate({ "id" => s[0], "naziv" => s[1] }))
     rescue StandardError => e
-      UI.messagebox("Preuzimanje modela nije uspelo:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Preuzimanje modela nije uspelo:\n#{e.message}")
     end
 
     def uvezi_iz_fajla
@@ -1184,7 +1189,7 @@ Nova verzija je učitana (restart nije potreban).")
       return unless put
       uvezi_paket(JSON.parse(File.read(put, encoding: "UTF-8")))
     rescue StandardError => e
-      UI.messagebox("Uvoz nije uspeo:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Uvoz nije uspeo:\n#{e.message}")
     end
 
     # ---------- uvoz u model ----------
@@ -1330,11 +1335,11 @@ Nova verzija je učitana (restart nije potreban).")
       else
         javi_projekte_u_modelu
         begin model.active_path = [koren] rescue nil end  # kuhinja je otvorena: klik bira korpus (grupu), ne celu kuhinju
-        UI.messagebox("Uvezen#{vrsta == 'kuhinja' ? 'a' : ''} #{vrsta} „#{naziv}“: #{m['elementi'].size} elemenata, #{broj} ploča.\nKlik na korpus u modelu bira ga i u aplikaciji MiSt Nameštaj (korak 4).\nIzmene iz aplikacije se crtaju od iste anker tačke.\nOpenCutList: Extensions → OpenCutList → Lista (materijali i kantovi su podešeni).")
+        MiSt::Kuhinja.poruka_su("Uvezen#{vrsta == 'kuhinja' ? 'a' : ''} #{vrsta} „#{naziv}“: #{m['elementi'].size} elemenata, #{broj} ploča.\nKlik na korpus u modelu bira ga i u aplikaciji MiSt Nameštaj (korak 4).\nIzmene iz aplikacije se crtaju od iste anker tačke.\nOpenCutList: Extensions → OpenCutList → Lista (materijali i kantovi su podešeni).")
       end
     rescue StandardError => e
       model.abort_operation if model
-      UI.messagebox("Uvoz nije uspeo:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Uvoz nije uspeo:\n#{e.message}")
       javi_projekte_u_modelu
     ensure
       @tiho = false
@@ -1427,7 +1432,7 @@ Nova verzija je učitana (restart nije potreban).")
     def javi_bez_teksture
       lista = (@bez_teksture || []).uniq
       return if lista.empty?
-      UI.messagebox("Slika dezena nije skinuta za:\n#{lista.join("\n")}\n\nMaterijal je napravljen, ali bez teksture. Proverite internet i ubacite ponovo (slika se tada skida opet).")
+      MiSt::Kuhinja.poruka_su("Slika dezena nije skinuta za:\n#{lista.join("\n")}\n\nMaterijal je napravljen, ali bez teksture. Proverite internet i ubacite ponovo (slika se tada skida opet).")
     end
 
     # slika dezena → tekstura materijala. Slika se skida (sa zaglavljem pregledača – neki sajtovi odbijaju zahteve bez njega),
@@ -1648,7 +1653,7 @@ Nova verzija je učitana (restart nije potreban).")
     def popravi_dezene_ocl
       model = Sketchup.active_model
       defs = model.definitions.select { |d| d.get_attribute("mist", "mat") && !d.image? }
-      return UI.messagebox("U modelu nema ploča iz MiSt aplikacije.") if defs.empty?
+      return MiSt::Kuhinja.poruka_su("U modelu nema ploča iz MiSt aplikacije.") if defs.empty?
       model.start_operation("MiSt: dezeni za OpenCutList", true)
       n = 0
       defs.each do |df|
@@ -1661,17 +1666,17 @@ Nova verzija je učitana (restart nije potreban).")
         n += 1
       end
       model.commit_operation
-      UI.messagebox("Popravljeno ploča (vrsta): #{n}.\nSada OpenCutList menja dezen i teksturu se vidi u modelu.")
+      MiSt::Kuhinja.poruka_su("Popravljeno ploča (vrsta): #{n}.\nSada OpenCutList menja dezen i teksturu se vidi u modelu.")
     rescue => e
       model.abort_operation if model
-      UI.messagebox("Popravka nije uspela: #{e.message}")
+      MiSt::Kuhinja.poruka_su("Popravka nije uspela: #{e.message}")
     end
 
     # ---------- slanje na GitHub (projekat uvezen u ovaj model) ----------
     def posalji_na_github
       model = Sketchup.active_model
       koren = svi_koreni.find { |g| g.get_attribute("mist", "paket") }
-      return UI.messagebox("U modelu nema kuhinje uvezene iz MiSt aplikacije.") unless koren
+      return MiSt::Kuhinja.poruka_su("U modelu nema kuhinje uvezene iz MiSt aplikacije.") unless koren
       paket = JSON.parse(koren.get_attribute("mist", "paket"))
       paket["sacuvano"] = Time.now.utc.iso8601
       (paket["projekat"] ||= {})["sketchupModel"] = model.title.to_s
@@ -1679,9 +1684,9 @@ Nova verzija je učitana (restart nije potreban).")
       put = "/contents/projekti/#{URI.encode_www_form_component(id)}.mist"
       staro = github(put)
       github(put, :put, { message: "MiSt SketchUp: #{paket['projekat']['naziv']}", content: Base64.strict_encode64(JSON.generate(paket)), sha: staro && staro["sha"] }.compact)
-      UI.messagebox("Projekat je poslat na GitHub (projekti/#{id}.mist).")
+      MiSt::Kuhinja.poruka_su("Projekat je poslat na GitHub (projekti/#{id}.mist).")
     rescue StandardError => e
-      UI.messagebox("Slanje nije uspelo:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Slanje nije uspelo:\n#{e.message}")
     end
 
     # ---------- aplikacija MiSt Nameštaj u prozoru SketchUp-a (sve opcije kao na telefonu) ----------
@@ -1699,37 +1704,72 @@ Nova verzija je učitana (restart nije potreban).")
     def otvori_aplikaciju
       url = adresa_aplikacije(citaj("app_url"))
       pisi("app_url", url)
-      if @dlg && @dlg.visible? then @dlg.bring_to_front; return end
+      if @dlg_prozor && @dlg_prozor.visible? then @dlg_prozor.bring_to_front; return end
       # običan Windows prozor (umanji / uvećaj / promena veličine); aplikacija se sama raspoređuje u širini (nacrt levo, kontrole desno)
-      @dlg = UI::HtmlDialog.new(dialog_title: "MiSt Nameštaj", preferences_key: "MiSt_Kuhinja_prozor", width: 1360, height: 860,
+      @dlg = @dlg_prozor = d = UI::HtmlDialog.new(dialog_title: "MiSt Nameštaj", preferences_key: "MiSt_Kuhinja_prozor", width: 1360, height: 860,
                                 min_width: 400, min_height: 560, resizable: true, style: UI::HtmlDialog::STYLE_WINDOW)
-      @dlg.add_action_callback("uvezi") { |_c, json| uvezi_paket(JSON.parse(json)) }
-      @dlg.add_action_callback("anker") { |_c, pid| premesti_na_anker(pid) }   # postojeća kuhinja na novu anker tačku
-      @dlg.add_action_callback("posalji_skp") { |_c, id| t = UI.start_timer(0.2, false) { UI.stop_timer(t); posalji_skp(id) } }   # stop: poruka u tajmeru ga inače ponavlja
-      @dlg.add_action_callback("uvezi_skp") { |_c, json| t = UI.start_timer(0.2, false) { UI.stop_timer(t); uvezi_skp(json) } }
-      @dlg.add_action_callback("github_veza") { |_c, json| github_veza_iz_aplikacije(json) }
-      @dlg.add_action_callback("izaberi_korpus") { |_c, kljuc| izaberi_korpus(kljuc) }
-      @dlg.add_action_callback("mist_merenje") { |_c, pid| posalji_mist_merenje(pid) }
-      @dlg.add_action_callback("mist_merenje_otvori") { |_c, json| otvori_mist_merenje(json) }
-      @dlg.add_action_callback("mist_prostor") { |_c, json| t = UI.start_timer(0.05, false) { UI.stop_timer(t); nacrtaj_izmereno(json) } }   # merenje završeno u aplikaciji (2.2.0)
-      @dlg.add_action_callback("mist_merenje_stanje") { |_c, _a| @dlg.execute_script("window.mistMerenjeStanje && window.mistMerenjeStanje(#{js_tekst(JSON.generate(MiSt::Merenje.stanje))})") }
-      @dlg.add_action_callback("mist_laser") { |_c, _a| ukljuci_laser }
-      povezi_laser
-      @dlg.add_action_callback("analiziraj_prostor") { |_c, pid| prostor_za_projekat(pid) }
-      @dlg.add_action_callback("nacrtaj_prostor") { |_c, json| t = UI.start_timer(0.2, false) { UI.stop_timer(t); nacrtaj_prostor(JSON.parse(json)) } }
-      @dlg.add_action_callback("spreman") { |_c, _| javi_projekte_u_modelu; posalji_na_cekanju }
-      @dlg.add_action_callback("prepoznaj_model") { |_c, _| prepoznaj_rucni_model }
-      @dlg.add_action_callback("zameni_dezen") { |_c, json| zameni_dezen(JSON.parse(json)) }
-      @dlg.add_action_callback("zameni_delove") { |_c, json| zameni_delove(JSON.parse(json)) }
-      @dlg.add_action_callback("promeni_kant") { |_c, json| promeni_kant(JSON.parse(json)) }
-      @dlg.add_action_callback("korpus_iz_aplikacije") { |_c, json| t = UI.start_timer(0.2, false) { UI.stop_timer(t); korpus_iz_aplikacije(JSON.parse(json)) } }   # uvučen projekat: mere, ukloni, dodaj, zameni korpus (1.45.0)
-      @dlg.add_action_callback("osvezi_skicu") { |_c, x| t = UI.start_timer(0.2, false) { UI.stop_timer(t); osvezi_skicu(x) } }   # nova skica (sa položajem ploča) za otvoreni projekat
-      @dlg.add_action_callback("ubaci_dezen") { |_c, json| ubaci_dezen(JSON.parse(json)) }
-      @dlg.add_action_callback("materijali_modela") { |_c, _j| @dlg.execute_script("window.mistMaterijaliModela && window.mistMaterijaliModela(#{JSON.generate(materijali_modela)})") }
-      @dlg.set_on_closed { ukloni_posmatraca }
-      @dlg.set_url(url)
-      @dlg.show
+      prijavi_komande(d)
+      d.set_on_closed do
+        @dlg_prozor = nil if @dlg_prozor.equal?(d)
+        @dlg = MiSt::Most.prozor if @dlg.equal?(d)
+        ukloni_posmatraca unless @dlg
+      end
+      d.set_url(url)
+      d.show
       dodaj_posmatraca
+    end
+
+    # iste komande za prozor u SketchUp-u i za Windows program (most.rb); odgovor ide onome ko je poslednji nešto tražio
+    def prijavi_komande(d)
+      na = lambda { |ime, &b| d.add_action_callback(ime) { |c, x| @dlg = d; b.call(c, x) } }
+      na.call("uvezi") { |_c, json| uvezi_paket(JSON.parse(json)) }
+      na.call("anker") { |_c, pid| premesti_na_anker(pid) }   # postojeća kuhinja na novu anker tačku
+      na.call("posalji_skp") { |_c, id| t = UI.start_timer(0.2, false) { UI.stop_timer(t); posalji_skp(id) } }   # stop: poruka u tajmeru ga inače ponavlja
+      na.call("uvezi_skp") { |_c, json| t = UI.start_timer(0.2, false) { UI.stop_timer(t); uvezi_skp(json) } }
+      na.call("github_veza") { |_c, json| github_veza_iz_aplikacije(json) }
+      na.call("izaberi_korpus") { |_c, kljuc| izaberi_korpus(kljuc) }
+      na.call("mist_merenje") { |_c, pid| posalji_mist_merenje(pid) }
+      na.call("mist_merenje_otvori") { |_c, json| otvori_mist_merenje(json) }
+      na.call("mist_prostor") { |_c, json| t = UI.start_timer(0.05, false) { UI.stop_timer(t); nacrtaj_izmereno(json) } }   # merenje završeno u aplikaciji (2.2.0)
+      na.call("mist_merenje_stanje") { |_c, _a| @dlg.execute_script("window.mistMerenjeStanje && window.mistMerenjeStanje(#{js_tekst(JSON.generate(MiSt::Merenje.stanje))})") }
+      na.call("mist_laser") { |_c, _a| ukljuci_laser }
+      na.call("analiziraj_prostor") { |_c, pid| prostor_za_projekat(pid) }
+      na.call("nacrtaj_prostor") { |_c, json| t = UI.start_timer(0.2, false) { UI.stop_timer(t); nacrtaj_prostor(JSON.parse(json)) } }
+      na.call("spreman") { |_c, _| javi_projekte_u_modelu; posalji_na_cekanju }
+      na.call("prepoznaj_model") { |_c, _| prepoznaj_rucni_model }
+      na.call("zameni_dezen") { |_c, json| zameni_dezen(JSON.parse(json)) }
+      na.call("zameni_delove") { |_c, json| zameni_delove(JSON.parse(json)) }
+      na.call("promeni_kant") { |_c, json| promeni_kant(JSON.parse(json)) }
+      na.call("korpus_iz_aplikacije") { |_c, json| t = UI.start_timer(0.2, false) { UI.stop_timer(t); korpus_iz_aplikacije(JSON.parse(json)) } }   # uvučen projekat: mere, ukloni, dodaj, zameni korpus (1.45.0)
+      na.call("osvezi_skicu") { |_c, x| t = UI.start_timer(0.2, false) { UI.stop_timer(t); osvezi_skicu(x) } }   # nova skica (sa položajem ploča) za otvoreni projekat
+      na.call("ubaci_dezen") { |_c, json| ubaci_dezen(JSON.parse(json)) }
+      na.call("materijali_modela") { |_c, _j| @dlg.execute_script("window.mistMaterijaliModela && window.mistMaterijaliModela(#{JSON.generate(materijali_modela)})") }
+      na.call("ubaci_korpus") { |_c, json| t = UI.start_timer(0.05, false) { UI.stop_timer(t); ubaci_korpus(JSON.parse(json)) } }   # projekat „Jedan korpus“: Uvezi u SketchUp (2.10.0)
+      povezi_laser
+    end
+
+    def most_spojen(p)
+      MiSt::Elementi.prikazi_traku if MiSt::Elementi.respond_to?(:prikazi_traku)   # program je pokrenut: traka „MiSt Nameštaj“ se pojavi
+      @dlg = p unless @dlg && @dlg.visible?
+      dodaj_posmatraca
+    end
+
+    def most_raskinut(p)
+      return unless @dlg.equal?(p)
+      @dlg = @dlg_prozor && @dlg_prozor.visible? ? @dlg_prozor : nil
+      ukloni_posmatraca unless @dlg
+    end
+
+    # Windows program je ispred SketchUp-a: pre klika u model ili poruke SketchUp dolazi napred
+    def skp_napred
+      @dlg.napred_sketchup if @dlg.respond_to?(:napred_sketchup) && @dlg.visible?
+    rescue StandardError
+      nil
+    end
+
+    def poruka_su(*a)
+      skp_napred
+      UI.messagebox(*a)
     end
 
 
@@ -1755,11 +1795,11 @@ Nova verzija je učitana (restart nije potreban).")
       trake = (paket["kantovi"] || {}).map { |ime, k| kant_materijal(model, ime, k).name }
       model.commit_operation
       model.materials.current = mat
-      UI.messagebox("Ubačen dezen:\n#{mat.name}\n\nTrake (#{trake.size}):\n#{trake.join("\n")}\n\nIzabran je u kantici za boju i u OpenCutList materijalima.")
+      MiSt::Kuhinja.poruka_su("Ubačen dezen:\n#{mat.name}\n\nTrake (#{trake.size}):\n#{trake.join("\n")}\n\nIzabran je u kantici za boju i u OpenCutList materijalima.")
       javi_bez_teksture
     rescue StandardError => e
       begin model.abort_operation rescue nil end if model
-      UI.messagebox("Ubacivanje dezena nije uspelo:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Ubacivanje dezena nije uspelo:\n#{e.message}")
     end
 
     # spisak materijala u modelu (za zamenu dezena u aplikaciji): ime, vrsta (ploca/kant), šifra
@@ -1875,7 +1915,7 @@ Nova verzija je učitana (restart nije potreban).")
       n
     rescue StandardError => e
       begin model.abort_operation rescue nil end if model
-      UI.messagebox("Izmena dezena u modelu nije uspela:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Izmena dezena u modelu nije uspela:\n#{e.message}")
     end
     def zameni_dezen(paket)
       model = Sketchup.active_model
@@ -1901,12 +1941,12 @@ Nova verzija je učitana (restart nije potreban).")
       model.entities.each { |e| zameni.call(e) }
       model.definitions.each { |df| df.entities.each { |e| zameni.call(e) } unless df.image? }
       model.commit_operation
-      UI.messagebox("Zamena dezena: promenjeno #{n} mesta u modelu.\n" + mapa.map { |a, b| "#{a.name} → #{b.name}" }.join("\n"))
+      MiSt::Kuhinja.poruka_su("Zamena dezena: promenjeno #{n} mesta u modelu.\n" + mapa.map { |a, b| "#{a.name} → #{b.name}" }.join("\n"))
       javi_bez_teksture
       n
     rescue StandardError => e
       begin model.abort_operation rescue nil end if model
-      UI.messagebox("Zamena dezena nije uspela:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Zamena dezena nije uspela:\n#{e.message}")
     end
 
     # ---------- Jedan korpus: prozor aplikacije (#/korpus) sa svim podešavanjima; korpus prati miš, klik ga spušta ----------
@@ -2045,12 +2085,13 @@ Nova verzija je učitana (restart nije potreban).")
       end
       model.commit_operation
       # korpus prati miš (tačka miša = zadnji levi donji ugao, kod zida i na podu); klik ga spušta; više komada – klik za svaki, Esc završava
+      skp_napred
       model.place_component(defn, paket["kolicina"].to_i > 1)
       puts "MiSt Nameštaj: jedan korpus „#{naziv}“ – #{broj} ploča"
       javi_bez_teksture
     rescue StandardError => e
       begin model.abort_operation rescue nil end if model
-      UI.messagebox("Ubacivanje korpusa nije uspelo:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Ubacivanje korpusa nije uspelo:\n#{e.message}")
     end
     # ---------- 📏 Promeni mere korpusa (dugme na traci) ----------
     # Izaberite korpus (grupu ili komponentu – i ručno nacrtanu) → nova širina, visina ili dubina.
@@ -2574,6 +2615,7 @@ Nova verzija je učitana (restart nije potreban).")
       begin model.active_path = nil rescue nil end
       alat = AnkerAlat.new(paket, koren)
       @anker_alat = nil                              # prethodni nezavršen klik se tiho zamenjuje
+      skp_napred
       model.select_tool(alat)
       @anker_alat = alat
       Sketchup.focus if Sketchup.respond_to?(:focus)
@@ -2608,11 +2650,11 @@ Nova verzija je učitana (restart nije potreban).")
       paket = koren ? JSON.parse(koren.get_attribute("mist", "paket").to_s) : nil
       unless paket
         javi_anker(pid, "odustao")
-        return UI.messagebox("U modelu nema kuhinje iz aplikacije MiSt Nameštaj.\nPrvo je uvezite (⬇ Uvezi u SketchUp).")
+        return MiSt::Kuhinja.poruka_su("U modelu nema kuhinje iz aplikacije MiSt Nameštaj.\nPrvo je uvezite (⬇ Uvezi u SketchUp).")
       end
       pokreni_anker(paket, koren)
     rescue StandardError => e
-      UI.messagebox("Premeštanje nije uspelo:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Premeštanje nije uspelo:\n#{e.message}")
     end
 
     def premesti_koren(koren, tr)
@@ -2625,7 +2667,7 @@ Nova verzija je učitana (restart nije potreban).")
       model.commit_operation
     rescue StandardError => e
       begin model.abort_operation rescue nil end if model
-      UI.messagebox("Premeštanje nije uspelo:\n#{e.message}")
+      MiSt::Kuhinja.poruka_su("Premeštanje nije uspelo:\n#{e.message}")
     end
 
     # Alat: obris kuhinje prati miš, klik postavlja anker; ← → okreću za 90°, Esc odustaje
@@ -3086,3 +3128,5 @@ Nova verzija je učitana (restart nije potreban).")
     end
   end
 end
+load File.join(File.dirname(__FILE__), "most.rb")
+MiSt::Most.pokreni

@@ -7,7 +7,7 @@ require File.join(File.dirname(__FILE__), 'kuhinja')
 
 module MiSt
   module Elementi
-    VERZIJA = "2.9.0".freeze
+    VERZIJA = "2.10.0".freeze
     FASCIKLA = File.dirname(__FILE__)
     FAJLOVI_KODA = %w[merenje kuhinja main].freeze
 
@@ -58,6 +58,13 @@ module MiSt
 
     # Traka sa alatima „MiSt Nameštaj“: prva ikonica otvara aplikaciju MiSt Nameštaj, druga (pored nje) „Jedan korpus“.
     # Stara traka „MiSt Elementi“ (prepoznavanje) se sakriva ako je još otvorena u ovom pokretanju.
+    def prikazi_traku
+      napravi_traku unless @traka_kuhinja
+      @traka_kuhinja.show
+    rescue StandardError
+      nil
+    end
+
     def napravi_traku
       if @traka
         begin

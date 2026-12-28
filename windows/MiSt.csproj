@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net48</TargetFramework><PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>MiSt-Namestaj</AssemblyName><RootNamespace>MiSt</RootNamespace><Version>1.0.0</Version><Product>MiSt Nameštaj</Product><AssemblyTitle>MiSt Nameštaj</AssemblyTitle><Company>MiSt Enterijer</Company>
+    <ApplicationIcon>mist.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest><LangVersion>7.3</LangVersion><EnableWindowsTargeting>true</EnableWindowsTargeting><DebugType>none</DebugType><SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" GeneratePathProperty="true" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Windows.Forms" /><Reference Include="System.Drawing" /><Reference Include="System.Web.Extensions" /><Reference Include="System.IO.Compression" />
+    <EmbeddedResource Include="mist.ico" LogicalName="mist.ico" /><EmbeddedResource Include="most.js" LogicalName="most.js" /><EmbeddedResource Include="obj/dodatak.zip" LogicalName="dodatak.zip" />
+    <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/lib/net462/Microsoft.Web.WebView2.Core.dll" LogicalName="Microsoft.Web.WebView2.Core.dll" />
+    <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/lib/net462/Microsoft.Web.WebView2.WinForms.dll" LogicalName="Microsoft.Web.WebView2.WinForms.dll" />
+    <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x64/native/WebView2Loader.dll" LogicalName="WebView2Loader.dll" />
+  </ItemGroup>
+</Project>
