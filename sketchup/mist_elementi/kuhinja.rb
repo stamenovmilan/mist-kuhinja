@@ -265,8 +265,12 @@ Nova verzija je učitana (restart nije potreban).")
     def ose_dela(defn, tr)
       bb = defn.bounds
       mere = [[bb.width, X_AXIS], [bb.height, Y_AXIS], [bb.depth, Z_AXIS]]
+      lica = defn.entities.grep(Sketchup::Face)
+      # meri se samo ploča (njena lica): okvir komponente uračuna i zaostale linije i lukove, pa ploča 630 × 1444 izađe 773 × 1494 (28.12.)
+      sve = lica.flat_map { |x| x.outer_loop.vertices.map(&:position) }
+      mere = [X_AXIS, Y_AXIS, Z_AXIS].map { |o| r = sve.map { |q| (q - ORIGIN) % o }; [r.max - r.min, o] } unless sve.empty?
       # ploča nacrtana ukoso u svojoj grupi: okvir po osama je veći od ploče – meri se po njenim ivicama
-      velika = defn.entities.grep(Sketchup::Face).max_by(&:area)
+      velika = lica.max_by(&:area)
       if velika
         n = velika.normal
         t = velika.outer_loop.vertices.map(&:position)
@@ -277,7 +281,6 @@ Nova verzija je učitana (restart nije potreban).")
         unless iv.empty? || samo_luk || (ose.any? { |o| n.parallel?(o) } && iv.any? { |v| ose.any? { |o| v.parallel?(o) } })
           a = iv.max_by(&:length).normalize
           c = n.normalize
-          sve = defn.entities.grep(Sketchup::Face).flat_map { |x| x.outer_loop.vertices.map(&:position) }
           mere = [a, c * a, c].map { |o| r = sve.map { |q| (q - ORIGIN) % o }; [r.max - r.min, o] }
         end
       end
