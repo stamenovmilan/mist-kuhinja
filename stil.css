@@ -1962,6 +1962,10 @@ body:has(.alati-vrh [data-uvoz]) .red-sketchup [data-uvoz] { display: none; }
 @media (min-width: 1000px) { .alati-vrh .al-grupa { padding: 3px !important; border-radius: 11px; } .al-naziv, .alati-vrh .al-tekst small { display: none !important; } .alati-vrh .al-red { gap: 4px; }
     .alati-vrh .al-dugme { min-height: 28px !important; height: 28px; padding: 0 11px; gap: 6px; border-radius: 9px; } .alati-vrh .al-dugme > span:first-child { font-size: .95rem; } .alati-vrh .al-tekst b { line-height: 1; } }
 @container (max-width: 760px) { .ts-okret { margin-left: 3px; } .ts-pogled button { padding: 0 6px; } .ts-prek { padding: 0 6px; gap: 5px; } .ts-zum button { min-width: 30px; } .ts-kupac { padding: 0 7px; } }
+.ts-kr { display: none; }
+@container (max-width: 800px) { .traka-slike { gap: 3px; flex-wrap: nowrap; } .traka-slike button { font-size: .74rem; min-height: 32px; white-space: nowrap; } .ts-okret { margin-left: 2px; } .ts-pogled { gap: 0; padding: 2px; } .ts-pogled button { padding: 0 4px; min-height: 28px; } .ts-prek { padding: 0 4px; gap: 3px; } .ts-prek i { flex-basis: 26px; height: 16px; } .ts-prek i::after { width: 10px; height: 10px; } .ts-prek[aria-checked="true"] i::after { left: 13px; } .ts-zum { gap: 2px; } .ts-zum button { min-width: 24px; } .ts-kupac { padding: 0 5px; } }
+@container (max-width: 620px) { .ts-za { display: none; } .ts-kr { display: inline; } .traka-slike { gap: 2px; } .traka-slike button { font-size: .72rem; } .ts-pogled button, .ts-prek, .ts-kupac { padding: 0 3px; } .ts-zum button { min-width: 21px; padding: 0; } .ts-prek i { flex-basis: 24px; } .ts-prek[aria-checked="true"] i::after { left: 11px; } }
+@container (max-width: 540px) { .traka-slike { flex-wrap: wrap; } }
 
 /* mere izabranog korpusa levo pored crteža (28.12.) */
 .karta-skice.sa-merama { position: relative; padding-left: 286px !important; }

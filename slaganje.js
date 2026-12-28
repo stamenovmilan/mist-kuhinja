@@ -328,8 +328,10 @@ export function ekranSlaganja(o) {
             return osvezi(false).then(() => { if (nestalo(plan, st).length > bilo) { vratiSliku(pre); izabran = null; o.poruka(neStaje(d[1], m)); } else if (jav) o.poruka(jav); else if (n.premesten) o.poruka(`${n.premesten}: u kuhinji je jedan komad, pa je premešten.`); return osvezi(); }); }
         let l = g ? sg : st; const zam = d[3] && l.find(s => DEF[s.v][3] === d[3]); if (zam) { l = l.filter(s => s !== zam); if (zam.v !== v) o.poruka(`${DEF[zam.v][1]} je zamenjen: ${d[1]}.`); }
         const s = { id: noviIdSl(), v, zid: m.zid, s: d[2], x: r1(m.x - (d[2] || 60) / 2) }; izabran = s.id; if (g) sg = [...l, s]; else st = [...l, s];
-        if (g) { const izm = { gornji: true, ...(v === "ga" ? { aspirator: true } : {}) }, po = o.sada(); if (Object.keys(izm).some(k => po[k] === false || po[k] === "ne")) return menjaj(izm); }
+        if (g) { const izm = { gornji: true, ...(v === "ga" ? { aspirator: true } : {}) }, po = o.sada(); if (Object.keys(izm).some(k => po[k] === false || po[k] === "ne")) return menjaj(izm).then(() => daleko(s.id, m)); return osvezi().then(() => daleko(s.id, m)); }
         return osvezi(); };
+    // viseći pušten tamo gde ne može (npr. iznad frižidera) stane na najbliže slobodno mesto: to se i kaže
+    const daleko = (id, m) => { const n = nadji(id); if (n && (n.k !== m.zid || m.x < n.e.x - 20 || m.x > n.e.x + n.e.sirina + 20)) o.poruka(`${ime(n)}: na tom mestu nije slobodno, pa stoji na najbližem slobodnom mestu.`); };
     // korpus promenljive širine sam primeti prazno mesto na koje je pušten: uža rupa ga suzi, a ostatak do 150 mm preuzme on (korisnik 28.12.). Uređaji sa nišom i ručno upisana širina ostaju
     const rupaZa = (v, m, w, svoj) => { const kl = { donji: "vrata", fiokar: "fiokar", otvorenaD: "polica", visokar: "ostava", sudopera: "sudopera", zica: "zica" }[v], z = kl && plan.zidovi.find(q => q.kljuc === m.zid); if (!z || svoj && (svoj.sirinaMoja || svoj.spojen)) return null;
         const [naj0, naj1] = kl === "zica" ? [NAJ, ZICA_DO] : GRANICE[kl], svojM = v === "visokar" ? 1.8 : 0; let p = startZida(z);
@@ -342,7 +344,7 @@ export function ekranSlaganja(o) {
     const stvarnaMesta = () => { st = st.map(s => { const n = s.v !== "ugao" && nadji(s.id); return n ? { ...s, x: r1(n.e.x - sirinaMaski(n.e)) } : s; }); };   // važi mesto gde korpus zaista stoji, ne gde je pušten mišem
     const izgled = () => JSON.stringify(plan.zidovi.map(z => z.donjiRed.map(e => [e.naziv, Math.round(e.x * 2), Math.round(e.sirina * 2)])));
     const premesti = async (stari, m) => { const pre0 = izgled(); const w = sirina(stari), n = nadji(stari.id), rupa = stari.sr ? null : rupaZa(stari.v, m, w, n && n.e), pre = Object.assign(slika(), { izb: stari.id }), bilo = pun ? 0 : nestalo(plan, st).length;
-        if (!n && stari.plavi) return osvezi(false); if (/^g/.test(stari.v)) { const s = stari.plavi ? moja(n) : stari; s.x = r1(m.x - w / 2); s.zid = m.zid; izabran = s.id; return osvezi(); }
+        if (!n && stari.plavi) return osvezi(false); if (/^g/.test(stari.v)) { const s = stari.plavi ? moja(n) : stari; s.x = r1(m.x - w / 2); s.zid = m.zid; izabran = s.id; return osvezi().then(() => daleko(s.id, m)); }
         let s; if (pun) { if (o.zadrzi) o.zadrzi(); st = zadrziSve(plan, st); s = n && !n.e._moj ? st.find(q => q.zid === n.k && q.v !== "ugao" && Math.abs(q.x - r1(n.e.x - sirinaMaski(n.e))) < 0.06) : st.find(q => q.id === stari.id); } else { stvarnaMesta(); s = st.find(q => q.id === stari.id); }
         if (!s) { s = { ...stari }; st = [...st, s]; } delete s.dop; if (s.v === "fiokar" && s.el) s.el = { ...s.el, rucniFiokar: true }; s.x = r1(m.x - w / 2); s.zid = m.zid; const jav = uRupu(s, rupa); izabran = s.id; await osvezi(false);
         if (nestalo(plan, st).length > bilo) { vratiSliku(pre); izabran = null; o.poruka(neStaje(DEF[s.v][1], m)); } else if (izgled() === pre0) { vratiSliku(pre); izabran = pre.izb; return osvezi(false); } else if (jav) o.poruka(jav); return osvezi(); };   // pušten na isto mesto: nije izmena

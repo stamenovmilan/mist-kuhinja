@@ -58,7 +58,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.76.0";
+const VERZIJA = "2.76.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -1045,7 +1045,7 @@ async function ekranProjekti() {
                 for (const p of lista) await obrisiProjekat(p.id);
                 poruka("Svi projekti su obrisani."); prikazi();
             } }, "🗑 Obriši sve projekte") : null,
-            h("p", { class: "opis", style: "text-align:center" }, "🔒 Slike i podaci se čuvaju samo u ovom telefonu."))), donjaTraka());
+            h("p", { class: "opis", style: "text-align:center" }, "🔒 Slike i podaci se čuvaju samo na ovom računaru."))), donjaTraka());
 }
 // metar kod kupca: koliko je roka isporuke prošlo (od uplate avansa do 30. radnog dana)
 function napredakKupca(k) {
