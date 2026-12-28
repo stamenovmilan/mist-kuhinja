@@ -763,6 +763,8 @@ async function ekranKorpus(kupacId = "", stavkaId = "") {
         : h("div", { class: "donji-red" }, h("a", { class: "dugme", href: zaProjekat ? zaProjekat.povratak || "#/" : "#/", onclick: () => sessionStorage.removeItem("mistKorpusZa") }, zaProjekat ? "‹ Projekat" : "‹ Projekti"),
             h("button", { class: "glavno", onclick: posalji }, zaProjekat ? "⬇ Ubaci u projekat (SketchUp)" : window.sketchup && window.sketchup.ubaci_korpus ? "⬇ Ubaci u SketchUp" : "⬇ Sačuvaj korpus (fajl)")));
     crtajFormu();
+    if (ima && sessionStorage.getItem("mistUbaciKorpus") === String(stavka.id)) { posalji(); location.hash = `#/p/${stavka.id}/raspored`; }   // „Uvezi u SketchUp“ iz koraka Raspored
+    sessionStorage.removeItem("mistUbaciKorpus");
 }
 
 // ---------- Birač dezena (zajednički): vrsta ploče → vrsta dezena → debljina, pretraga; uz svaki dezen slika, šifra, debljina, cena i broj traka ----------
@@ -6968,7 +6970,7 @@ async function uveziUSketchup(p) {
 function dugmadSketchup(p, { malo = false } = {}) {
     if (!window.sketchup || !p || p.vrsta === "kupac" || p.korpusJ) return null;   // jedan korpus se u SketchUp ubacuje sa svog ekrana
     const stop = f => e => { e.preventDefault(); e.stopPropagation(); f(); }, sp = p.vrsta === "spoljni";
-    const uvezi = !sp || p.skpModel ? h("button", { class: "glavno", onclick: stop(() => uveziUSketchup(p)) }, "⬇ Uvezi u SketchUp") : null;
+    const uvezi = !sp || p.skpModel ? h("button", { class: "glavno", "data-uvoz": "", onclick: stop(() => uveziUSketchup(p)) }, "⬇ Uvezi u SketchUp") : null;
     const posalji = sp && !malo ? h("button", { onclick: stop(() => posaljiSkp(p)) }, p.skpModel ? "⬆ Pošalji ponovo model iz ovog SketchUp-a" : "⬆ Pošalji ovaj SketchUp model uz projekat (za drugi računar)") : null;
     const premesti = !sp && window.sketchup && window.sketchup.anker && projektiUModelu.has(String(p.id)) ? h("button", { onclick: stop(() => premestiAnker(p)) }, "📍 Premesti u SketchUp-u (nova anker tačka)") : null;
     if (!uvezi && !posalji) return null;
@@ -8061,6 +8063,23 @@ function urediAlate(el, sva = true, RED = RED_ALATA) {
     const ime = b => b.lastElementChild.textContent, ima = new Map([...el.children].map(b => [ime(b), b])), ost = [...el.children].filter(b => !RED.some(q => q[1] === ime(b)));
     el.replaceChildren(...RED.map(([ik, t]) => ima.get(t) || (sva ? h("button", { disabled: true, class: "nema-ovde", title: "Ovoga nema u ovoj vrsti projekta." }, h("span", {}, ik), h("span", {}, t)) : null)).filter(Boolean), ...ost); return el;
 }
+// ⬇ Uvezi u SketchUp pored „Osveži u SketchUp-u“ (28.12.): isto dugme u rasporedu svih vrsta projekata
+function dugmeUvoza(p) {
+    const uradi = async () => {
+        try {
+            if (projektiUModelu.has(String(p.id)) && !confirm("Ovaj projekat je već u otvorenom SketchUp modelu.\n\nU redu = ubaci još jedan primerak\nOtkaži = ništa (za izmene koristite „🔄 Osveži u SketchUp-u“)")) return;
+            if (p.korpusJ) {                                          // jedan korpus: pravi se i šalje sa svog ekrana, pa se odmah vraća ovde
+                if (!window.sketchup.ubaci_korpus) { poruka("Ažurirajte SketchUp dodatak."); return; }
+                if (p.zakljucano) { poruka("🔒 Projekat je zaključan."); return; }
+                if (p.korpusJ.potpis !== potpisKorpusa(p) && !confirm("Dezeni ili trake su ručno menjani posle pravljenja korpusa. Te izmene ne idu u SketchUp, korpus se ubacuje kako je napravljen. Nastaviti?")) return;
+                sessionStorage.setItem("mistUbaciKorpus", String(p.id)); location.hash = `#/korpus/${p.kupacId}/${p.id}`; return;
+            }
+            if (p.vrsta === "spoljni" && !p.tvset && !p.skpModel) { poruka("Ovaj projekat je uvučen iz SketchUp-a, a njegov model još nije poslat. Na računaru gde je nacrtan kliknite „⬆ Pošalji ovaj SketchUp model uz projekat“."); return; }
+            await uveziUSketchup(p);
+        } catch (e) { poruka("SketchUp: " + e.message); }
+    };
+    return h("button", { onclick: uradi, "data-uvoz": "", title: "Ubacuje ovaj projekat u otvoreni SketchUp model" }, h("span", {}, "⬇"), h("span", {}, "Uvezi u SketchUp"));
+}
 function dugmadSuKuhinje(p) {
     if (!window.sketchup) return [];
     const alat = (ik, t, fn, naslov) => h("button", { onclick: fn, title: naslov }, h("span", {}, ik), h("span", {}, t));
@@ -8069,6 +8088,7 @@ function dugmadSuKuhinje(p) {
                 if (!projektiUModelu.has(String(p.id))) { uveziUSketchup(p); return; }
                 pk.zameni = true; window.sketchup.uvezi(JSON.stringify(filtrirajZaSketchup(p, pk))); osveziUSketchupu.zadnji[p.id] = JSON.stringify([p.rucniRaspored, p.planOpcije, p.dezeni, p.mere && p.mere.visina, p.kantIzmene]); poruka("🔄 Kuhinja u SketchUp-u se osvežava izmenama iz aplikacije…"); }
             catch (e) { poruka("SketchUp: " + e.message); } }, "Kuhinja koja je već u otvorenom modelu se zameni ovom iz aplikacije (isto mesto); ako je nema – ubaci se"),
+        dugmeUvoza(p),
         window.sketchup.osvezi_skicu ? alat("⬇", "Osveži iz SketchUp-a", () => { projekatZaSkicu = punoOsvezavanje = p.id; poruka("⬇ Čitam ploče i trake iz SketchUp-a…"); window.sketchup.osvezi_skicu(JSON.stringify({ ploca: 0, koren: null })); }, "Iz otvorenog modela preuzima trake po pločama; raspored ostaje u aplikaciji") : null].filter(Boolean);
 }
 // 🔄 Osveži u SketchUp-u – projekat uvučen iz SketchUp-a (isto dugme kao kod kuhinje iz aplikacije, 21.12.): svaka ploča čiji dezen ili trake u aplikaciji
@@ -8416,7 +8436,7 @@ izborRed("Vrsta trake", VRSTE_TRAKA.map(v => [v, v]), st.v, v => { st.v = v; crt
             ...(deo === "raspored" ? [((p.skice || {}).p3 || []).length ? alatS("🧊", "Elementi 3D", () => otvori3d(izvor3dSkice(p, svi), { zaKupca: () => kupacSkice(p) })) : alatS("🧊", "Elementi 3D", () => poruka("Prvo dodajte element."))] : []),
             alatS("⚙", "Raspored", () => { const l = otvoriList("⚙ Raspored i uređaji", karticaOpcijaSpoljnog(p), karticaUredjaja(p, opcijeSpoljnog(p), () => prikazi())); l.zatvori = prikazi; }),
             ...(deo === "raspored" && imaStruju(p) ? [alatS("🔌", "Instalacije", () => otvoriStruju(p))] : []),
-            ...(window.sketchup ? [alatS("🔄", "Osveži u SketchUp-u", () => osveziSpoljniUSketchupu(p))] : []),   // ista dugmad kao kod kuhinje iz aplikacije (21.12.)
+            ...(window.sketchup ? [alatS("🔄", "Osveži u SketchUp-u", () => osveziSpoljniUSketchupu(p)), dugmeUvoza(p)] : []),   // ista dugmad kao kod kuhinje iz aplikacije (21.12.)
             ...(window.sketchup && window.sketchup.osvezi_skicu ? [alatS("⬇", "Osveži iz SketchUp-a", () => { projekatZaSkicu = punoOsvezavanje = p.id; poruka("⬇ Čitam mere, dezene i trake iz SketchUp-a…"); window.sketchup.osvezi_skicu(JSON.stringify({ ploca: brojP3(p), koren: (p.skice || {}).koren || null })); })] : []));
     if (!jeSamoObloga(p)) alatiVrh.prepend(alatS("➕", "Dodaj element", () => otvoriDodajElement(p.__kuhinja ? p.__kuhinja.p : p)));   // isto za sve vrste projekata
     return h("div", {},

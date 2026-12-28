@@ -1898,3 +1898,5 @@ body.prozor-izdvojen .list-vrh { cursor: default !important; } body.prozor-izdvo
 .nacrt-mesto input { text-align: left; }
 .nacrt-red { display: flex; align-items: baseline; gap: 14px; padding: 5px 0; } .nacrt-red b { min-width: 7em; text-align: right; white-space: nowrap; }
 .nacrt-blok .red { margin-top: 8px; }
+/* „Uvezi u SketchUp“ je u traci alata: isto dugme se ne ponavlja iznad nje (28.12.) */
+body:has(.alati-vrh [data-uvoz]) .red-sketchup [data-uvoz] { display: none; }
