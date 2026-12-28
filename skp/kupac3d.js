@@ -141,6 +141,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
     if (plan) for (const z of plan.zidovi || []) (z.donjiRed || []).forEach((e, i) => planEl.set(`${z.kljuc}:d:${i}`, e));
     const najnize = izModela ? podModela : prostor && prostor.zidovi ? 0 : Math.min(...podaci.ploce.flatMap(x => (x.p || []).flat().map(q => q[2])));
     const naRadnu = (g, b) => { const P = okvirG(g), s = (g.ok[0] + g.ok[1]) / 2; return gornja(P(s, g.ok[2] + b, 0), g.ok[4] + 20); };
+    const imaOblogu = podaci.ploce.some(x => /^obloga zida/i.test(x.naziv || ""));   // svetlo LED trake pada na oblogu, a ne iza nje
     for (const g of lista) {
         const P = okvirG(g), [a0, a1, b0, b1, z0, z1] = g.ok, n = g.naziv || "", e = g.el && planEl.get(g.el.kljuc), W = a1 - a0, s = (a0 + a1) / 2, bf = g.ploce.some(x => x.vrsta === "front") ? b1 : b1 + 2;
         if (g.ploce.length < 2 && !e) continue;
@@ -155,7 +156,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
         if (g.nivo === 0 && g.ploce.length > 3 && W > 20 && b1 - b0 > 30 && z0 - najnize > 4 && z0 - najnize < 20) for (const a of [a0 + 6, a1 - 6]) for (const b of [b0 + 6, b1 - 8]) cev(telo(MAT.tamno), [P(a, b, najnize), P(a, b, z0)], 2);   // nogice
         if (/za aspirator/i.test(n)) aspirator(P, a0, a1, b0, b1, z0);
         if (g.nivo === 0 && z0 - najnize > 120 && z0 - najnize < 175 && W > 20 && imaLice(g)) { kutija(telo(MAT.celik, { senka: false }), P, a0 + 1.8, a1 - 1.8, b1 - 7.6, b1 - 4.2, z0 - 1.1, z0); kutija(telo(MAT.lampa, { senka: false }), P, a0 + 2, a1 - 2, b1 - 7.2, b1 - 4.6, z0 - 1.25, z0 - 1.05);
-            lice(telo(MAT.sjajLed, { senka: false }), [P(a0, b0 + 1, z0 - 1.2), P(a1, b0 + 1, z0 - 1.2), P(a1, b0 + 1, z0 - 50), P(a0, b0 + 1, z0 - 50)], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]); }   // LED profil sa svetlom ispod visećih
+            lice(telo(MAT.sjajLed, { senka: false }), [[a0, z0 - 1.2], [a1, z0 - 1.2], [a1, z0 - 50], [a0, z0 - 50]].map(([a, z]) => P(a, b0 + (imaOblogu ? 2.1 : 1), z)), [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]); }   // LED profil sa svetlom ispod visećih
         if (g.nivo === 0 && /fri[zž]id/i.test(n) && !g.ploce.some(x => x.vrsta === "front") && W > 50 && !uredjajiPlan) { const w2 = Math.min(60, W - 4.6); frizider(P, s - w2 / 2, s + w2 / 2, b0 + 3, b0 + 66, Math.min(186, z1 - najnize - 3)); }   // niša frižidera iz SketchUp-a
         for (const q of (g.el && g.el.info && g.el.info.sipke) || []) if (g.nivo === 0) { const d = Math.min(q.duzina, W - 3.6), ls = q.duzina < W - 8 ? a0 + 1.8 : s - d / 2; cev(telo(MAT.hrom), [P(ls, b0 + 28, q.z), P(ls + d, b0 + 28, q.z)], 1.3); }
     }
@@ -171,6 +172,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
 
     // ---------- vrata i fioke koje se otvaraju ----------
     const poPloci = new Map(), fiokaG = g => g && /fiok/i.test(g.naziv || "") && g.nivo > 0;
+    const bezRucki = new Set(podaci.grupe.filter(g => g.bezRucki).map(g => g.id));   // zajednički prikaz: projekti bez ručica
     const pokretFioke = new Map(); for (const g of lista) if (fiokaG(g)) { const p = { vrsta: "fioka", smer: g.f, duz: 40, t: 0, cilj: 0 }; pokreti.push(p); pokretFioke.set(g, p); for (const x of g.ploce) poPloci.set(x, p); }
     for (const g of vrhovi.flatMap(straneGrupe)) {
         const F = frontoviGrupe(g);
@@ -179,7 +181,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
             const kv = q.x.src && q.x.src.kos;                 // kosa vrata ispod kosine: par i kad visine nisu iste; jedna vrata imaju šarke na višoj strani
             const W = q.a1 - q.a0, H = kv ? Math.min(kv[1] - kv[0], kv[3] - kv[2]) : q.z1 - q.z0, n = `${q.x.naziv} ${g.naziv}`, fp = poPloci.get(q.x), vf = /\bVF\b|vertikalna fioka/i.test(q.x.naziv);
             let p = fp, r = null; const sr = (q.a0 + q.a1) / 2, dr = Math.min(32, W * 0.4) / 2;
-            if (/klizn/i.test(q.x.naziv)) { const i = Number((q.x.naziv.match(/(\d+)/) || [])[1]) || 1; p = { vrsta: "klizno", smer: g.u.map(v => v * (i % 2 ? 1 : -1)), duz: W - 6, t: 0, cilj: 0 }; pokreti.push(p); poPloci.set(q.x, p); spojene.set(q, null); continue; }
+            if (/klizn/i.test(q.x.naziv)) { const kr = F.filter(e => /klizn/i.test(e.x.naziv)).sort((a, b) => a.a0 - b.a0), sve = kr.map(e => Number((e.x.naziv.match(/(\d+)/) || [])[1]) || 1), j = kr.indexOf(q); let od = j, kraj = j; while (od > 0 && sve[od] > sve[od - 1]) od--; while (kraj < kr.length - 1 && sve[kraj + 1] > sve[kraj]) kraj++; const i = j - od, n1 = kraj - od; p = { vrsta: "klizno", krila: kr[od], svi: i % 2 === 0 && i < n1, smer: g.u.map(v => v * (i % 2 || i === n1 ? -1 : 1)), duz: W - 6, t: 0, cilj: 0 }; pokreti.push(p); poPloci.set(q.x, p); spojene.set(q, null); continue; }   // krilo ide iza ili ispred susednog, nikad van garderobera
             if (vf && !p) { p = { vrsta: "fioka", smer: g.f, duz: 42, t: 0, cilj: 0 }; pokreti.push(p); for (const x of g.ploce) if (/^VF/i.test(x.naziv) && !/maska|korpus|ploča|leđ|stranic/i.test(x.naziv)) poPloci.set(x, p); poPloci.set(q.x, p); }
             if (!p) {
                 const o = otvaranjeFronta(q, F, g), obrt = (O, osa, ugao, ost = {}) => ({ vrsta: "obrt", o: O, osa, ugao, t: 0, cilj: 0, ...ost });   // svi se okreću ka napred (ka posmatraču)
@@ -196,12 +198,12 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
                 pokreti.push(p); poPloci.set(q.x, p);
             }
             if (!p.lica) p.lica = []; p.lica.push({ ...q, P });
-            if (ruckaMasine && p.masina) {                                   // push sistem: ručicu ima samo maska mašine za sudove
+            if (ruckaMasine && p.masina && (!bezRucki.size || bezRucki.has(q.x.g))) {                                   // push sistem: ručicu ima samo maska mašine za sudove
                 const t = telo(MAT.rucka, { pokret: p, rucka: true });
                 if (ruckaMasine === "preko") { kutija(t, P, sr - dr, sr + dr, q.b1 - 1.8, q.b1 + 2.2, q.z1, q.z1 + 0.15); kutija(t, P, sr - dr, sr + dr, q.b1 + 2.05, q.b1 + 2.2, q.z1 - 1.4, q.z1); }
                 else { const z = q.z1 - 7; for (const [a, b, c, d] of [[-dr, dr, -2, -1.6], [-dr, dr, 1.6, 2], [-dr, -dr + 0.4, -2, 2], [dr - 0.4, dr, -2, 2]]) kutija(t, P, sr + a, sr + b, q.b1 - 0.1, q.b1 + 0.2, z + c, z + d); kutija(telo(MAT.tamno, { pokret: p, rucka: true }), P, sr - dr + 0.4, sr + dr - 0.4, q.b1 - 0.1, q.b1 + 0.05, z - 1.6, z + 1.6); }
                 continue; }
-            if (!rucke || og.rucice === false) continue;
+            if (!rucke || og.rucice === false || bezRucki.has(q.x.g)) continue;
             if (vf) r = [[sr, (q.z0 + q.z1) / 2 - 16], [sr, (q.z0 + q.z1) / 2 + 16]];
             else if (p.vrsta === "fioka" || p.vrsta === "obrt" && p.osa[2] < 0.5) { const z = p.klapna ? q.z0 + 4 : q.z1 - Math.min(5, H / 2); r = [[sr - dr, z], [sr + dr, z]]; }
             else { const a = p.desno ? q.a0 + 4 : q.a1 - 4, L = Math.min(26, H * 0.4), z = gore ? q.z0 + 5 : H > 125 ? Math.max(q.z0 + 5, Math.min(q.z1 - L - 5, 92)) : q.z1 - 5 - L; r = [[a, z], [a, z + L]]; }
@@ -550,7 +552,8 @@ export function prikazKupca(podaci, opcije = {}) {
         iznova();
     });
     const pusti = e => { if (!prsti.has(e.pointerId)) return; prsti.delete(e.pointerId); if (prsti.size) { kreni({ pan: false, taster: poc.taster }); return; } if (pomereno || e.type !== "pointerup" || poc.taster !== 0) return;
-        const t = podTackom(...tac(e)); if (t && t.pokret) { t.pokret.ceka = 0; t.pokret.cilj = t.pokret.cilj ? 0 : 1; javi(); kreniP(); return; }
+        const t = podTackom(...tac(e)); if (t && t.pokret) { t.pokret.ceka = 0; t.pokret.cilj = t.pokret.cilj ? 0 : 1; if (t.pokret.krila && t.pokret.cilj) for (const q of sc.pokreti) if (q !== t.pokret && q.krila === t.pokret.krila) q.cilj = 0;   // na šini je mesta za jedno otvoreno krilo
+             javi(); kreniP(); return; }
         const sad = Date.now(); if (sad - dodir < 320) { dodir = 0; pocetak(); } else dodir = sad; };
     platno.addEventListener("pointerup", pusti); platno.addEventListener("pointercancel", pusti);
     platno.addEventListener("wheel", e => { e.preventDefault(); S.zum = Math.max(0.5, Math.min(8, S.zum * Math.exp(-Math.sign(e.deltaY) * Math.min(120, Math.abs(e.deltaY)) * 0.0013))); iznova(); }, { passive: false });
@@ -558,7 +561,7 @@ export function prikazKupca(podaci, opcije = {}) {
 
     // ---------- dugmad (malo, dole) ----------
     const dug = (t, n, f) => { const b = document.createElement("button"); b.type = "button"; b.className = "p3-dugme"; b.textContent = t; b.title = n; b.setAttribute("aria-label", n); b.addEventListener("click", f); return b; };
-    const otvoriSve = da => { const mesto = p => p.lica && p.lica[0] ? p.lica[0].a0 + (p.lica[0].z0 > 100 ? 40 : 0) : 0, l = [...sc.pokreti].sort((a, b) => mesto(a) - mesto(b)); l.forEach((p, i) => { if (p.cilj !== (da ? 1 : 0)) p.ceka = Math.min(900, l.length * 55) * i / l.length; p.cilj = da ? 1 : 0; }); javi(); kreniP(); }, otvoreno = () => sc.pokreti.some(p => p.cilj);
+    const otvoriSve = da => { const mesto = p => p.lica && p.lica[0] ? p.lica[0].a0 + (p.lica[0].z0 > 100 ? 40 : 0) : 0, l = [...sc.pokreti].sort((a, b) => mesto(a) - mesto(b)); l.forEach((p, i) => { if (p.cilj !== (da ? 1 : 0)) p.ceka = Math.min(900, l.length * 55) * i / l.length; p.cilj = da && (!p.krila || p.svi) ? 1 : 0; }); javi(); kreniP(); }, otvoreno = () => sc.pokreti.some(p => p.cilj);
     const bO = dug("🚪 Otvori sve", "Otvori ili zatvori sva vrata i fioke", () => otvoriSve(!otvoreno())), bR = dug("Ručke", "Prikaži ili sakrij ručke", () => { S.rucke = !S.rucke; S.slozi = true; javi(); iznova(); }), bD = dug("🍾 Detalji", "Prikaži ili sakrij čaše, flaše, voće i ostale detalje", () => { S.detalji = !S.detalji; S.slozi = true; javi(); iznova(); }), bZ = dug("Zidovi", "Prikaži ili sakrij zidove", () => { S.bezZidova = !S.bezZidova; javi(); iznova(); });
     const javi = () => { bO.textContent = otvoreno() ? "🚪 Zatvori sve" : "🚪 Otvori sve"; bO.classList.toggle("aktivan", otvoreno()); bR.classList.toggle("aktivan", S.rucke); bD.classList.toggle("aktivan", S.detalji); bZ.classList.toggle("aktivan", !S.bezZidova); };
     const slika = () => new Promise(ok => platno.toBlob(ok, "image/jpeg", 0.93));

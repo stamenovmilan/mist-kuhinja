@@ -161,7 +161,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
         // zid i pločice
         if (imaOblogu(plan, opts) && vrstaPlocica(z.kljuc, plan.opcije) === "obloga") {                               // bez pločica: obloga od iverice (komadi do 2800 mm)
             const fO = s.uzorak(opts.obloga, "#d8d2c8", DEZEN_CM * S);
-            for (const [a, b] of oblogaZida(z, plan.opcije)) s.el("rect", { x: X(a), y: y(GORNJI_DNO), width: (b - a) * S, height: (GORNJI_DNO - RADNA_VRH) * S, fill: fO, stroke: B.linija, "stroke-width": .8 });
+            for (const [a, b] of oblogaZida(z, plan.opcije, plan.zidovi)) s.el("rect", { x: X(a), y: y(GORNJI_DNO), width: (b - a) * S, height: (GORNJI_DNO - RADNA_VRH) * S, fill: fO, stroke: B.linija, "stroke-width": .8 });
         } else if (vrstaPlocica(z.kljuc, { plociceZidovi: (plan.opcije || {}).plociceZidovi }) === "plocice") {
         s.el("rect", { x: X(0), y: y(GORNJI_DNO), width: z.duzina * S, height: (GORNJI_DNO - RADNA_VRH) * S, fill: B.plocice, stroke: "none" });
         for (let c = 0; c < z.duzina; c += 20) s.el("line", { x1: X(c), x2: X(c), y1: y(GORNJI_DNO), y2: y(RADNA_VRH), stroke: B.fuga, "stroke-width": .6 });
@@ -687,7 +687,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
     for (const z of plan.zidovi) {
         const vrZ = vrstaPlocica(z.kljuc, plan.opcije); if (vrZ === "nista") continue;
         if (fO && vrZ === "obloga") {
-            for (const [a, b] of oblogaZida(z, plan.opcije)) {
+            for (const [a, b] of oblogaZida(z, plan.opcije, plan.zidovi)) {
                 if (L && z === zidA) {
                     const ya = z.duzina - b, yb = z.duzina - a;
                     poli([[OD, ya, RADNA_VRH], [OD, yb, RADNA_VRH], [OD, yb, GORNJI_DNO], [OD, ya, GORNJI_DNO]], fO);
