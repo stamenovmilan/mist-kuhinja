@@ -136,6 +136,9 @@ label.polje textarea { min-height: 70px; resize: vertical; }
 .slike.mala { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); margin-bottom: 10px; }
 .slike.mala .slika { padding: 0; border: 2px solid transparent; min-height: 0; }
 .slike.mala .slika.izabrana { border-color: var(--hrast); }
+.render-raspored { display: grid; grid-template-columns: minmax(0, 1fr) 340px; height: 100%; min-height: 0; } .render-raspored > .k3 { position: relative; min-width: 0; min-height: 0; height: 100%; } .render-raspored > .k3.radi { pointer-events: none; }
+.render-desno { overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; } .render-desno .render img { cursor: zoom-in; }
+@media (max-width: 800px) { .render-raspored { grid-template-columns: 1fr; grid-template-rows: 1fr minmax(180px, 40%); } }
 .renderi { display: grid; gap: 12px; margin-top: 10px; }
 .render img { width: 100%; border-radius: 12px; display: block; }
 .render .red { margin-top: 6px; }
