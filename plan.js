@@ -1207,8 +1207,11 @@ export const FRIZIDER = { sirina: 60, visina: 186, dubina: 65, razmakGore: 3, va
 export const vrhKuhinje = () => STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak + STANDARD.gornjiVisina + (STANDARD.boksevi ? MASKA_BOKSA + STANDARD.boksVisina : 0);   // gornja linija (vrh gornjih, ili vrh bokseva kad ih ima)
 // Obloga zida (iverica 18 mm, kad nema pločica): od radne ploče do dna gornjih, duž radne ploče; ne ide iza stuba, visokih i frižidera, ni preko prozora
 export const OBLOGA_DEB = 1.8, OBLOGA_KOMAD = 280;
-export function oblogaZida(z, o = {}) {
+// Ugao (28.12., o.sirenje 6): ploča ide do ugla i na zidu bez slepog korpusa, jer se iznad radne ploče vidi; ranije složene kuhinje ostaju iste dok se ponovo ne slože
+export function oblogaZida(z, o = {}, zidovi = null) {
     if (vrstaPlocica(z.kljuc, { ...o, obloga: true }) !== "obloga") return [];
+    const i = zidovi && (o.sirenje == null || o.sirenje >= 6) ? zidovi.findIndex(q => q.kljuc === z.kljuc) : -1, pre = i > 0 ? zidovi[i - 1] : null, posle = i >= 0 ? zidovi[i + 1] : null;
+    const doUgla = (q, kraj) => { const l = q ? (q.donjiRed || []).filter(e => e.x != null) : [], e = kraj ? l[l.length - 1] : l[0]; return !!e && !e.kolona && !e.stub && e.tip === "DONJI" && !e.prazno && (kraj ? q.duzina - e.x - e.sirina < 5 : e.x < 5); };   // u uglu je donji korpus susednog zida, pa je iznad njega slobodan zid
     const seg = [];
     let tek = null;
     for (const e of z.donjiRed || []) {
@@ -1216,6 +1219,8 @@ export function oblogaZida(z, o = {}) {
         if (!ide) { tek = null; continue; }
         if (tek && Math.abs(tek[1] - e.x) < 0.5) tek[1] = e.x + e.sirina; else seg.push(tek = [e.x, e.x + e.sirina]);
     }
+    if (seg.length && z.pocetak > 20 && Math.abs(seg[0][0] - z.pocetak) < 5 && doUgla(pre, true)) seg[0][0] = OBLOGA_DEB;
+    if (seg.length && z.krajUgla > 20 && Math.abs(z.duzina - z.krajUgla - seg[seg.length - 1][1]) < 5 && doUgla(posle, false)) seg[seg.length - 1][1] = z.duzina - OBLOGA_DEB;
     const radnaVrh = STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina;
     let out = seg;
     for (const p of (o.prozori || []).filter(p => p && p.zid === z.kljuc && p.sirina > 0 && (Number(p.parapet) || 90) < radnaVrh + STANDARD.razmak)) {

@@ -51,7 +51,7 @@ export const ZAZORI_IZRADE = [
     ["policaUvucena", "Polica uvučena od prednje ivice", 10, "Garderober"],
     ["coklaUvucena", "Cokla uvučena od prednje ivice korpusa", 30, "Garderober"],
     ["fiokaZazor", "Front fioke u fiokaru: zazor", 2, "Garderober"],
-    ["bocnaLajsna", "Bočna deko maska uz zid: širina spreda", 200, "Garderober"],
+    ["bocnaLajsna", "Bočna deko maska uz zid: širina spreda", 150, "Garderober"],
     ["zazorZid", "Od zida do bočne deko maske", 7, "Garderober"]
 ];
 export const IZRADA_PODRAZUMEVANO = { korpus: "naPodnici", fioka: "prednjaCela", dnoFioke: "odozdo", ...Object.fromEntries(ZAZORI_IZRADE.map(([k, , v]) => [k, v])) };
