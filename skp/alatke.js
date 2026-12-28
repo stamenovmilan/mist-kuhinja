@@ -60,6 +60,6 @@ export function napraviAlatke(h) {
         o.naInstalacije ? klizac("Instalacije", !!o.instalacije, o.naInstalacije, { "data-slika": "instalacije" }, "Struja, voda i odvod na nacrtu spreda") : null,
         h("span", { class: "ts-razmak" }),
         h("div", { class: "ts-zum", role: "group", "aria-label": "Uvećanje" }, ...[["−", "Umanji", 1 / 1.3], ["+", "Uvećaj", 1.3], ["⤢", "Prikaži sve", 0]].map(([z, n, f]) => h("button", { type: "button", title: n, "aria-label": n, "data-zum": f > 1 ? "vise" : f ? "manje" : "sve", onclick: () => o.uvecaj(f) }, z))),
-        o.kupac ? h("button", { type: "button", class: "ts-kupac", title: "Samo 3D za kupca: dezeni, prostorija, uređaji, otvaranje vrata", onclick: o.kupac }, "👤 Za kupca") : null);
+        o.kupac ? h("button", { type: "button", class: "ts-kupac", title: "Samo 3D za kupca: dezeni, prostorija, uređaji, otvaranje vrata", onclick: o.kupac }, "👤 ", h("span", { class: "ts-za" }, "Za kupca"), h("span", { class: "ts-kr" }, "Kupac")) : null);
     return { dugme, gornja, slika };
 }
