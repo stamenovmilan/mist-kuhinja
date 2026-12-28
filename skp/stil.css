@@ -1972,3 +1972,6 @@ body:has(.alati-vrh [data-uvoz]) .red-sketchup [data-uvoz] { display: none; }
 .sl-meta { fill: #FFC629; fill-opacity: .28; stroke: #FFC629; stroke-width: 2; stroke-dasharray: 5 3; pointer-events: none; } .sl-meta.izmedju { fill-opacity: 1; stroke: #17202E; stroke-width: .8; stroke-dasharray: none; }
 .sl-el:not(.prepreka) { cursor: grab; }
 .sl-prazno { fill: none; stroke: #8fb0ff; stroke-width: .8; stroke-dasharray: 4 3; pointer-events: none; } .sl-prazno-t { fill: #cfe0ff; pointer-events: none; }
+
+.krug .kr-sl { overflow: visible; pointer-events: none; color: #FFC629; } .krug .kr-sl[viewBox="0 0 60 60"] * { stroke-width: 3.4; } .krug .deo.siv .kr-sl { opacity: .4; }
+.krug-brzo:empty, .krug-uzima:empty { display: none; } .krug-brzo, .krug-uzima { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; font-size: 13px; } .krug-unos .cip { width: auto; padding: 6px 12px; min-height: 0; background: #1B3A7D; color: #fff; border: 1px solid #3a5cab; border-radius: 10px; } .krug-unos .cip.aktivan { background: #FFC629; color: #17202E; border-color: #FFC629; }
