@@ -25,7 +25,7 @@ export function uredjaji({ telo, kutija, cev, pokreti, oznaci, detalji, mesto = 
         for (const q of [0, h * 0.55, h]) cev(t, [P(a0, b0, z + q), P(a1, b0, z + q), P(a1, b1, z + q), P(a0, b1, z + q), P(a0, b0, z + q)], q === h ? r * 1.9 : r, 6);
         for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; cev(t, [P(a, b0, z + h), P(a, b0, z), P(a, b1, z), P(a, b1, z + h)], r, 5); }
         for (let i = 1; i < k; i++) { const b = b0 + (b1 - b0) * i / k; cev(t, [P(a0, b, z + h), P(a0, b, z), P(a1, b, z), P(a1, b, z + h)], r, 5); } return t; };
-    const boca = (m, P, a, b, z, r, h, p, kapa = MU.crna) => { if (!detalji) return; const o = { pokret: p, detalj: true }; cev(telo(m, o), [P(a, b, z), P(a, b, z + h * 0.72)], r, 14); cev(telo(m, o), [P(a, b, z + h * 0.72), P(a, b, z + h * 0.94)], r * 0.45, 10); cev(telo(kapa, o), [P(a, b, z + h * 0.92), P(a, b, z + h)], r * 0.5, 10); };
+    const boca = (m, P, a, b, z, r, h, p, kapa = MU.crna, uvek = false) => { if (!detalji && !uvek) return; const o = uvek ? { pokret: p } : { pokret: p, detalj: true }; cev(telo(m, o), [P(a, b, z), P(a, b, z + h * 0.72)], r, 14); cev(telo(m, o), [P(a, b, z + h * 0.72), P(a, b, z + h * 0.94)], r * 0.45, 10); cev(telo(kapa, o), [P(a, b, z + h * 0.92), P(a, b, z + h)], r * 0.5, 10); };
     const stvar = (m, P, a0, a1, b0, b1, z0, z1, p) => { if (detalji) kutija(telo(m, { pokret: p, detalj: true }), P, a0, a1, b0, b1, z0, z1); };
     const drska = (P, a0, a1, b, z, p, m = MU.celik, r = 0.6) => { const t = telo(m, { pokret: p }); cev(t, [P(a0, b, z), P(a1, b, z)], r); for (const a of [a0 + 1.5, a1 - 1.5]) cev(t, [P(a, b - 3.2, z), P(a, b, z)], r * 0.7); };
 
@@ -106,7 +106,7 @@ export function uredjaji({ telo, kutija, cev, pokreti, oznaci, detalji, mesto = 
 
     // ---------- žičana korpa na izvlačnom frontu ----------
     const zicana = (P, a0, a1, b0, b1, z0, z1, p) => { mesto(P, a0, a1, b0, b1, z0, z1); oznaci("Žičana korpa", P((a0 + a1) / 2, b1 + 2, (z0 + z1) / 2)); const H = z1 - z0, s = (a0 + a1) / 2, nivoi = H > 58 ? [0.06, 0.5] : [0.08], t = telo(MU.zica, { pokret: p }); for (const a of [a0 + 0.6, a1 - 0.6]) cev(t, [P(a, b1 - 0.6, z0 + 2), P(a, b1 - 0.6, z1 - 6), P(a, b0 + 3, z1 - 6), P(a, b0 + 3, z0 + 2), P(a, b1 - 0.6, z0 + 2)], 0.4, 7);
-        for (const k of nivoi) { const z = z0 + 2 + (H - 8) * k; korpa(P, a0 + 0.8, a1 - 0.8, b0 + 3.2, b1 - 1, z, 9, p, { korak: 3 }); const m = [MU.ulje, MU.boca, MU.tegla, MU.sok, MU.boca], sir = a1 - a0; for (let i = 0; i < 5; i++) { const b = b0 + 8 + i * 8.5; if (b < b1 - 4) boca(m[(i + (k > 0.3 ? 2 : 0)) % 5], P, sir > 22 ? s - (i % 2 ? -5 : 5) : s, b, z + 0.3, 3.3, k > 0.3 ? 22 : 27, p); } }
+        for (const k of nivoi) { const z = z0 + 2 + (H - 8) * k; korpa(P, a0 + 0.8, a1 - 0.8, b0 + 3.2, b1 - 1, z, 9, p, { korak: 3 }); const m = [MU.ulje, MU.boca, MU.tegla, MU.sok, MU.boca], sir = a1 - a0; for (let i = 0; i < 5; i++) { const b = b0 + 8 + i * 8.5; if (b < b1 - 4) boca(m[(i + (k > 0.3 ? 2 : 0)) % 5], P, sir > 22 ? s - (i % 2 ? -5 : 5) : s, b, z + 0.3, 3.3, k > 0.3 ? 22 : 27, p, MU.crna, true); } }
         for (const z of [z0 + 1, z1 - 4]) kutija(telo(MU.siva), P, s - 1.6, s + 1.6, b0 + 2, b1 - 1, z - 0.8, z + 0.4); };
 
     // ---------- kanta za đubre u elementu sudopere: izađe kad se vrata otvore ----------
