@@ -490,6 +490,9 @@ export function crtajBocno(plan, front, gornji, radna, opts = {}) {
             s.el("text", { x: x(bd + 1.8) + 6, y: y(zb + 1.8 + bv / 2) + 4, "font-size": 11, fill: B.kota }, `boks ${Math.round(bv * 10)}mm, dubina ${Math.round(bd * 10)}mm (klapna)`);
         }
     }
+    const Q = opts.kljucevi || {}, klik = (kl, x0, w, z0, h) => kl && s.el("rect", { x: x(x0), y: y(z0 + h), width: w * S, height: h * S, fill: kl === opts.izabranKl ? "rgba(140,225,140,.30)" : "transparent", style: "cursor:pointer", "data-krug": kl });   // klik na korpus: isto kao u ostalim pogledima
+    if (Q.visoki) klik(Q.visoki, 0, DEKO_MASKA_DUB, STANDARD.nogice, Math.max(...plan.elementi.filter(e => e.tip === "PLAKAR").map(e => e.visina)));
+    klik(Q.donji, T, STANDARD.donjiDubina + 1.8, STANDARD.nogice, STANDARD.donjiVisina); if (plan.gornjiRed.length) { klik(Q.gornji, 0, STANDARD.gornjiDubina + 1.8, GORNJI_DNO, STANDARD.gornjiVisina); if (STANDARD.boksevi) klik(Q.boks, 0, STANDARD.boksDubina + 1.8, GORNJI_DNO + STANDARD.gornjiVisina + 1.8, STANDARD.boksVisina); }
     const kota = (cm1, cm2, xx, tekst) => {
         s.el("line", { x1: xx, x2: xx, y1: y(cm1), y2: y(cm2), stroke: B.kota, "stroke-width": 1 });
         [cm1, cm2].forEach(c => s.el("line", { x1: xx - 4, x2: xx + 4, y1: y(c), y2: y(c), stroke: B.kota, "stroke-width": 1 }));
@@ -886,7 +889,9 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         return l;
     };
     const senkaLica = { gore: -.05, dole: .2, y1: 0, x1: .16, x0: .16 };
-    const crtajKutiju = b => {
+    // svaki deo korpusa na skici zna čiji je: klik i desni klik rade kao u ostalim pogledima (korisnik 28.12.)
+    const crtajKutiju = b => { const n0 = s.childNodes.length; crtajKutiju0(b); const kl = b.radna ? b.zid.kljuc + ":r" : b.kl && !/-1$/.test(b.kl) ? b.kl : null; if (kl && opts.naKlik) for (let i = n0; i < s.childNodes.length; i++) s.childNodes[i].setAttribute("data-krug", kl); };
+    const crtajKutiju0 = b => {
         const { x0, x1, y0, y1, z0, z1 } = b, e = b.e;
         if (b.radna) {
             for (const [pts, k] of lica(b)) { poli(pts, fR); senka(pts, k === "gore" ? -.1 : k === "y1" ? .12 : .2); }
@@ -989,7 +994,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         if (izbor < 0) for (let i = 0; i < n; i++) if (!nacrtan[i] && (izbor < 0 || daljina(svi[i]) > daljina(svi[izbor]))) izbor = i;   // krug: najdalja prva
         nacrtan[izbor] = true;
         const b = svi[izbor];
-        if (b.friz) crtajFrizider(b); else crtajKutiju(b);
+        if (b.friz) { const n0 = s.childNodes.length; crtajFrizider(b); if (b.kl && opts.naKlik) for (let i = n0; i < s.childNodes.length; i++) s.childNodes[i].setAttribute("data-krug", b.kl); } else crtajKutiju(b);
     }
     // Kote (samo skica): ukupne dužine zidova, širine donjih elemenata, visine
     if (!render) {
@@ -1043,7 +1048,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
     }
     // obeležavanje korpusa (prelaz preko ploče u listi „Ploče po dezenu i kant“): skriven zeleni okvir svakog korpusa, prikazuje se po data-kl
     for (const b of kutije) if (b.kl && !/-1$/.test(b.kl)) {
-        const g = s.el("g", { "data-kl": b.kl, style: "display:none", "pointer-events": "none" });
+        const g = s.el("g", { "data-kl": b.kl, style: b.kl === opts.izabranKl ? "" : "display:none", "pointer-events": "none" });
         const { x0, x1, y0, y1, z0, z1 } = b;
         for (const f of [[[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
             [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]], [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]])

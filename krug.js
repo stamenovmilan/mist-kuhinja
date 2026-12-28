@@ -70,7 +70,7 @@ function nacrtaj(nov) {
         const od = nn ? ugao - kor * l.length / 2 : -Math.PI / 2 - kor / 2, pr = E("g", { class: "prsten" + (zad && nov ? "" : " vid") }); let sled = 0;
         l.forEach((o, i) => {
             const a = od + i * kor, c = a + kor / 2, cx = rs * Math.cos(c), cy = rs * Math.sin(c), put = O.put[nn] === i; if (put) { sled = c; ime.push(o.t); }
-            const d = E("g", { class: "deo" + (put ? " put" : o.akt ? " akt" : ""), role: "menuitem", "aria-label": o.t + (o.z ? " " + o.z : ""), "data-n": nn, "data-i": i }, E("path", { class: "p", d: isecak(r1, r2, a, a + kor) }));
+            const d = E("g", { class: "deo" + (o.siv ? " siv" : put ? " put" : o.akt ? " akt" : ""), "aria-disabled": o.siv ? "true" : null, role: "menuitem", "aria-label": o.t + (o.z ? " " + o.z : ""), "data-n": nn, "data-i": i }, E("path", { class: "p", d: isecak(r1, r2, a, a + kor) }));
             if (!zad) { if (o.i) d.append(E("path", { class: "i", d: IKONE[o.i], transform: `translate(${cx} ${cy}) scale(.72)` })); else if (put) d.append(E("circle", { cx, cy, r: 4, class: "tacka" })); }
             else {
                 const red = (o.i || o.boja || o.slika ? 1 : 0) + (o.z ? 1 : 0); let yy = cy + 4 - (red ? 9 : 0);
@@ -98,7 +98,7 @@ async function osvezi() {   // posle izmene: iste stavke sa novim stanjem; putan
 }
 async function izvrsi(fn) { const m = O; m.radi = true; m.koren.classList.add("radi"); try { await fn(); } catch (e) { console.error(e); } m.radi = false; m.koren.classList.remove("radi"); if (O === m) await osvezi(); }
 function izaberi(n, i) {
-    const o = nivoi()[n][i]; O.put = O.put.slice(0, n);
+    const o = nivoi()[n][i]; if (o.siv) { sredina(o.t, "ne važi ovde"); return; } O.put = O.put.slice(0, n);
     if (o.deca) { O.put.push(i); nacrtaj(true); }
     else if (o.unos) { nacrtaj(); unos(o.unos); }
     else if (o.kraj) { zatvoriKrug(); o.uradi(); }
@@ -120,7 +120,7 @@ addEventListener("pointermove", e => {
     const d = nadjiDeo(e); clearTimeout(O.t); O.svg.querySelectorAll(".deo.nad").forEach(x => x !== d && x.classList.remove("nad"));
     if (!d || !d.dataset.n) { sredina(...O.stalno); return; }
     const n = +d.dataset.n, i = +d.dataset.i, o = nivoi()[n][i]; if (!d.classList.contains("nad")) { if (d !== d.parentNode.lastChild) d.parentNode.append(d); d.classList.add("nad"); }
-    if (d.classList.contains("ima-sl") && O.koren.classList.contains("ikonice")) sredina(...O.stalno); else sredina(o.t, o.z);     // bez ikonice (ili prstom): u sredini piše koji je to meni
+    if (d.classList.contains("ima-sl") && O.koren.classList.contains("ikonice")) sredina(...O.stalno); else sredina(o.t, o.siv ? "ne važi ovde" : o.z);     // bez ikonice (ili prstom): u sredini piše koji je to meni
     if (O.drzi && o.deca && O.put[n] !== i) { const m = O; O.t = setTimeout(() => O === m && m.drzi && izaberi(n, i), 220); }
 });
 addEventListener("pointerup", e => {
