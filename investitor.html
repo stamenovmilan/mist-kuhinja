@@ -18,8 +18,11 @@ body { display: flex; flex-direction: column; height: 100dvh; }
 .inv-vrh img { height: 36px; border-radius: 10px; } .inv-vrh b { max-width: calc(58% - 62px); font-family: var(--naslov); font-size: 1.1rem; line-height: 1.15; overflow-wrap: anywhere; } .inv-vrh small { display: block; color: var(--mu); font: 400 .74rem var(--slova); }
 .inv-metar { flex: 0 0 auto; height: 14px; border-radius: 0; background: #FFC629; }
 #mesto { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; max-width: none; padding: 0; }
-.inv-izbor { flex: 0 0 auto; display: flex; gap: 8px; padding: 8px 12px; overflow-x: auto; background: var(--bg); }
-.inv-izbor button { flex: 0 0 auto; min-height: 44px; padding: 8px 16px; border-radius: 22px; font-weight: 600; white-space: nowrap; } .inv-izbor button[aria-pressed="true"] { background: #FFC629; color: #101B33; border-color: #FFC629; }
+.inv-kartice { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-content: safe center; gap: 18px; width: 100%; max-width: 1240px; margin: 0 auto; padding: 22px; box-sizing: border-box; }
+.inv-kartice button { display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; border-radius: 16px; border: 2px solid transparent; background: #fff; color: #101B33; text-align: left; cursor: pointer; box-shadow: 0 4px 18px rgba(16, 27, 51, .14); }
+.inv-kartice button:hover, .inv-kartice button:focus-visible { border-color: #FFC629; outline: none; } .inv-kartice b { padding: 14px 18px; font: 700 1.15rem var(--naslov); }
+.inv-slicica { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 16 / 10; background: #dfe3ea; color: #5b6577; font-size: .9rem; font-weight: 400; } .inv-slicica img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.inv-pravi { position: fixed; left: -10000px; top: 0; width: 640px; height: 400px; display: flex; pointer-events: none; } .inv-nazad { flex: 0 0 auto; min-height: 44px; padding: 8px 16px; border-radius: 22px; font-weight: 700; background: #FFC629; color: #101B33; border-color: #FFC629; } .inv-nazad[hidden] { display: none; }
 #mesto.inv-ceka, #mesto.inv-greska { align-items: center; justify-content: center; padding: 24px; text-align: center; }
 </style>
 </head>
