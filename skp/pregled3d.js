@@ -178,6 +178,9 @@ export function stablo({ ploce, grupe }) {
     const smer = g => Math.round(Math.atan2(g.f[0], -g.f[1]) * 10), red = (a, b) => smer(a) - smer(b) || (a.ok[4] > 100) - (b.ok[4] > 100) || a.ok[0] - b.ok[0];   // po zidu, donji pa gornji, sleva nadesno
     const lista = [], uredi = (l, nivo) => { for (const g of l) { g.nivo = nivo; lista.push(g); uredi(deca(g.id).filter(x => x.ploce.length), nivo + 1); } };
     uredi(vrh.some(g => g.el) ? vrh : [...vrh].sort(red), 0);
+    // frižider i korpus iznad njega (28.12.): šarke do zida, ručica do kuhinje; kuhinja je tamo gde ima više elemenata sa frontovima na istom zidu, a ako je sam na zidu, tamo gde je ostatak
+    const osn = lista.filter(g => !g.nivo), F = osn.filter(g => /fri[zž]/i.test(g.naziv || "") && !/mask|lajsn|zamrziva/i.test(g.naziv || "")), ost = F.length ? osn.filter(g => !/fri[zž]/i.test(g.naziv || "") && g.ploce.some(x => x.vrsta === "front")) : [];
+    for (const g of F) { const sr = q => [0, 1].map(i => q.u[i] * (q.ok[0] + q.ok[1]) / 2 + q.f[i] * (q.ok[2] + q.ok[3]) / 2), c = sr(g), od = q => { const p = sr(q); return [0, 1].reduce((s, i) => s + (p[i] - c[i]) * g.u[i], 0); }, w = q => Math.min(150, q.ok[1] - q.ok[0]) * Math.sign(od(q)), isti = ost.filter(q => pl(q.f, g.f) > 0.9 && Math.abs(q.ok[2] - g.ok[2]) < 40), z = l => l.reduce((s, q) => s + w(q), 0), a = z(isti), k = Math.abs(a) > 1 ? a : z(ost); if (Math.abs(k) > 1) g.sarkeF = k < 0 ? "desno" : "levo"; }
     return lista;
 }
 
@@ -213,6 +216,7 @@ export function otvaranjeFronta(q, F, g) {
     if (/mašin|žic/i.test(n) && !/zamrziva|vinsk|ma[sš]in\S* za ve[sš]/i.test(g.naziv || "") && !gore) return /žic/i.test(n) ? "fioka" : "masina";
     if (gore && !kv && (/boks/i.test(n) || W > H * 1.2)) return "klapna";
     const par = F.filter(o => o !== q && Math.abs(o.z0 - q.z0) < 1 && (Math.abs(o.z1 - q.z1) < 1 || kosV(o) && kv));   // par krila: levo levo, desno desno; jedna kosa vrata: šarke na višoj strani
+    if (!par.length && g.sarkeF) return g.sarkeF;                      // frižider: šarke do zida
     return par.some(o => o.a1 <= q.a0 + 1.5) && !par.some(o => Math.abs(o.a0 - q.a1) < 1.5) || par.length > 1 && (par.filter(o => o.a0 < q.a0).length % 2 === 1) || !par.length && /ugaon|slepi/i.test(g.naziv) && sr < (g.ok[0] + g.ok[1]) / 2 - 2 || !par.length && kv && kv[1] < kv[3] ? "desno" : "levo";
 }
 // linija otvaranja: iz oba ugla na strani šarki do sredine ivice gde je ručica; T = [ugao, vrh, ugao] u osama elementa (a, z)

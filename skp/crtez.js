@@ -85,7 +85,7 @@ const ruciceDa = plan => !plan.opcije || plan.opcije.rucice !== false;
 
 // Leđa jednog korpusa sa otvorima za utičnice i cevi (korak 5): mere od donjeg levog ugla korpusa, gledano spreda
 // strana ručice kod jednih vrata; L ugaoni: šarke su spolja, a ručica do ugla
-const ruckaLevo = (e, slepoDesno) => e.ugaoL ? !e.ugaoL.desno : e.ugaoLKrak ? !!e.ugaoLKrak.levo : slepoDesno;
+const ruckaLevo = (e, slepoDesno) => e.sarkeF ? e.sarkeF === "desno" : e.ugaoL ? !e.ugaoL.desno : e.ugaoLKrak ? !!e.ugaoLKrak.levo : slepoDesno;
 export function crtajOtvore(e, ime) {
     const W = e.sirina, H = e.visina, S = Math.min(230 / W, 190 / H), sir = Math.max(W * S + 92, 270), x0 = (sir - W * S) / 2, y0 = 26, s = svg(sir, H * S + 40 + e.otvori.length * 16), X = v => x0 + v * S, Y = v => y0 + (H - v) * S, m = v => String(Math.round(v * 10));
     const T = (x, yy, t, a = {}) => s.el("text", { x, y: yy, "font-size": 10, "text-anchor": "middle", fill: B.kota, "font-family": "system-ui, sans-serif", ...a }, t);
@@ -285,15 +285,15 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
                 s.el("text", { x: fx + fw / 2, y: fy + (fh - fH * S) / 2 + 4, "text-anchor": "middle", "font-size": 10, fill: B.tanka, "pointer-events": "none" }, "rerna");
                 rucica(fx + fw / 2, y(STANDARD.nogice + fH - 5), Math.min(60, fw * .45), 0, true);
             } else if (e.vrataPoVisini) {                       // ugradni frižider: vrata po visini (zamrzivač dole, frižider gore)
-                const xr = ugaoDesno ? fx + 8 : fx + fw - 8;
+                const xr = ruckaL ? fx + 8 : fx + fw - 8;
                 const vfz = vrataFrizidera(e);
-                if (vfz) { let c = 0; vfz.forEach((hh, i) => { const y0f = fy + fh - c * S, y1f = fy + fh - (c + hh) * S; if (i) s.el("line", { x1: fx, x2: fx + fw, y1: y0f, y2: y0f, stroke: B.linija, "stroke-width": 1.2 }); otvara(fx, y1f, fw, y0f - y1f, ugaoDesno ? "levo" : "desno", "visokar"); rucica(xr, i === vfz.length - 1 ? y0f - 22 : y1f + 22, 0, 30, false); c += hh + 0.3; }); }   // po niši: zamrzivač, frižider, gornja vrata
+                if (vfz) { let c = 0; vfz.forEach((hh, i) => { const y0f = fy + fh - c * S, y1f = fy + fh - (c + hh) * S; if (i) s.el("line", { x1: fx, x2: fx + fw, y1: y0f, y2: y0f, stroke: B.linija, "stroke-width": 1.2 }); otvara(fx, y1f, fw, y0f - y1f, ruckaL ? "levo" : "desno", "visokar"); rucica(xr, i === vfz.length - 1 ? y0f - 22 : y1f + 22, 0, 30, false); c += hh + 0.3; }); }   // po niši: zamrzivač, frižider, gornja vrata
                 else if ((e.frontCount || 1) > 1) {
                     const ys = fy + fh * .58;
                     s.el("line", { x1: fx, x2: fx + fw, y1: ys, y2: ys, stroke: B.linija, "stroke-width": 1.2 });
-                    otvara(fx, fy, fw, ys - fy, ugaoDesno ? "levo" : "desno", "visokar"); otvara(fx, ys, fw, fy + fh - ys, ugaoDesno ? "levo" : "desno", "visokar");
+                    otvara(fx, fy, fw, ys - fy, ruckaL ? "levo" : "desno", "visokar"); otvara(fx, ys, fw, fy + fh - ys, ruckaL ? "levo" : "desno", "visokar");
                     rucica(xr, ys - 22, 0, 30, false); rucica(xr, ys + 22, 0, 30, false);
-                } else { otvara(fx, fy, fw, fh, ugaoDesno ? "levo" : "desno", "visokar"); rucica(xr, fy + fh / 2, 0, 40, false); }
+                } else { otvara(fx, fy, fw, fh, ruckaL ? "levo" : "desno", "visokar"); rucica(xr, fy + fh / 2, 0, 40, false); }
             } else {
                 const n = Math.max(1, e.frontCount || 1);
                 for (let i = 1; i < n; i++) s.el("line", { ...(bezV ? { class: "otvaranje" } : {}), x1: fx + fw * i / n, x2: fx + fw * i / n, y1: fy, y2: fy + fh, stroke: B.linija, "stroke-width": 1.2 });
@@ -809,9 +809,9 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
             else poli([naFrontu(b, .25, b.z1 - 8), naFrontu(b, .75, b.z1 - 8), naFrontu(b, .75, b.z1 - 4.5), naFrontu(b, .25, b.z1 - 4.5)], "none"); } return; }   // push: samo mašina ima ručicu
         if (e.masina || e.zica) { ruc(b, .25, b.z1 - 6, .75, b.z1 - 6); return; }                // ručica na sredini fronta
         if (e.vrataPoVisini) {                                                     // ugradni frižider: vrata po visini
-            const u = 1 - rel(6);
+            const rl = e.sarkeF === "desno", u = rl ? rel(6) : 1 - rel(6);
             const vfz = vrataFrizidera(e);
-            { let zo = b.z0; const vis = vfz || ((e.frontCount || 1) > 1 ? [dz * .42, dz * .58] : [dz]); vis.forEach((hh, i) => { const zk = i === vis.length - 1 ? b.z1 : zo + hh; otvara(b, 0, 1, zo, zk, false); zo = zk + (vfz ? 0.3 : 0); }); }
+            { let zo = b.z0; const vis = vfz || ((e.frontCount || 1) > 1 ? [dz * .42, dz * .58] : [dz]); vis.forEach((hh, i) => { const zk = i === vis.length - 1 ? b.z1 : zo + hh; otvara(b, 0, 1, zo, zk, rl); zo = zk + (vfz ? 0.3 : 0); }); }
             if (vfz) { let c = 0; vfz.slice(0, -1).forEach(hh => { c += hh + 0.3; const zs = b.z0 + c; linija(naFrontu(b, 0, zs), naFrontu(b, 1, zs)); ruc(b, u, zs - 30, u, zs - 6); }); ruc(b, u, b.z0 + c + 6, u, b.z0 + c + 24); }   // po niši
             else if ((e.frontCount || 1) > 1) {
                 const zs = b.z0 + dz * .42;

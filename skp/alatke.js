@@ -25,6 +25,7 @@ export function zabeleziKorak(p) {
     else if (radio !== z.radio) { if (!(e && e === z.polje && z.l.length)) { z.l.push({ k: z.k, h: mesto() }); if (z.l.length > NAJVISE) z.l.shift(); } z.n.length = 0; z.polje = e; }   // kucanje u istom polju je jedan korak
     z.radio = radio; z.s = s; z.k = structuredClone(p); javi(p.id);
 }
+export const zaboraviKorake = id => { PAMTI.delete(id); javi(id); };
 export const brojKoraka = (id, napred = false) => (PAMTI.get(id) || { l: [], n: [] })[napred ? "n" : "l"].length;
 const premotaj = (id, iz, u) => { const z = PAMTI.get(id); if (!z || !z[iz].length) return null; const q = z[iz].pop(); z[u].push({ k: z.k, h: q.h }); z.k = structuredClone(q.k); z.s = potpis(q.k); z.radio = radio; z.polje = null; javi(id); return { p: q.k, h: q.h }; };
 export const vratiKorak = id => premotaj(id, "l", "n"), ponoviKorak = id => premotaj(id, "n", "l");   // → { p: projekat, h: strana na kojoj je izmena napravljena }
