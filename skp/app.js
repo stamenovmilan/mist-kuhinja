@@ -58,7 +58,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.74.6";
+const VERZIJA = "2.74.7";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -4568,12 +4568,12 @@ function pripremiSlaganje(p, pre = null) {
         let r = slozeno(osn, st, sg), g = greskeP(r.plan); if (novo && !st.length || st.length && g.length && !osn.zadrzano) { const izb = pametnoNovo(p, osn, st); if (izb) { const r2 = slozeno({ ...osn, ...izb }, st, sg), g2 = greskeP(r2.plan); if (g2.length <= g.length) { r = r2; g = g2; } } }
         return { ...r, poruke: st.length || novo ? spoji(r.poruke, g) : r.poruke }; };
     const zidovi = planProjekta({ ...p, rucniRaspored: null, planOpcije: cisteOp }, cisteOp).zidovi.map(z => z.kljuc); const bezZida = [...st.filter(s => !s.dop && !zidovi.includes(s.zid)), ...sg.filter(s => !zidovi.includes(s.zid)).map(s => ({ ...s, gore: true }))]; st = st.filter(s => zidovi.includes(s.zid)); sg = sg.filter(s => zidovi.includes(s.zid));
-    const primeni = async (st, sg, pogled = {}) => { const r = izracunaj(st, sg), cekaju = [...nestalo(r.plan, st).filter(s => !s.dop).map(s => ({ ...s, fali: (r.fale || {})[s.id] || 0 })), ...sg.filter(s => !(s.id in (r.kljG || {}))).map(s => ({ ...s, gore: true })), ...bezZida], po = p.planOpcije = p.planOpcije || {}; delete p.izModela;
+    const primeni = async (st, sg, pogled = {}, probno = false) => { const r = izracunaj(st, sg), cekaju = [...nestalo(r.plan, st).filter(s => !s.dop).map(s => ({ ...s, fali: (r.fale || {})[s.id] || 0 })), ...sg.filter(s => !(s.id in (r.kljG || {}))).map(s => ({ ...s, gore: true })), ...bezZida], po = p.planOpcije = p.planOpcije || {}; delete p.izModela;
         p.slaganje = { stavke: st, gornje: sg, ...(cekaju.length ? { cekaju } : {}), osnova, posle: Object.fromEntries(SL_POSLE.map(k => [k, r.po[k]])), kljG: r.kljG, rucnoG: r.rucnoG, oznake: true, pun: true, ...pogled };   // „posle“: šta je kasnije promenjeno u podešavanjima ili Merama, to važi (korisnik 25.12.)
         p.pametno = { drzi, posle: Object.fromEntries(IZBORI_PAMETNO.map(([k]) => [k, r.po[k] ?? null])) };
         for (const k of Object.keys(po)) if (!(k in r.po)) delete po[k]; Object.assign(po, r.po);   // isti objekat: otvoreni prozori ga i dalje menjaju
         p.rucniRaspored = r.ras ? bezOznaka(r.ras) : null; p.ai = p.ai || { odgovori: {} }; const ima = st.length + sg.length; if (!p.ai.izabran || ima) p.ai.izabran = { naziv: ima ? "Složeno odozgo" : "Osnovni raspored", opis: "", plan: {} };
-        SL_CEKA.delete(p.id); await projekti.sacuvaj(p); return r; };
+        if (probno) return r; SL_CEKA.delete(p.id); await projekti.sacuvaj(p); return r; };
     // greške koje zavise od mesta korpusa; brza provera dok se vuče, bez traženja najboljeg rasporeda
     const MESTO = ["prozor", "vodaVatra", "vatraVisoki", "visokiUgao", "prekid", "masina"], greskeMesta = (st, pun) => { try { let plan; if (pun) plan = slozeno(osn, st, []).plan; else { const po = opcijeSlaganja(osn, st); plan = slozi(planProjekta({ ...p, rucniRaspored: null, planOpcije: po }, { ...po, sviKomadi: true }), st, true).plan; } return proveriPlan(plan).greske.filter(g => MESTO.includes(g.k) && (pun || g.k !== "masina" || st.some(s => s.v === "sudopera"))).map(g => g.t); } catch (e) { return []; } };
     return { novo, sl, osn, osnova, opc, st, sg, drzi, izracunaj, primeni, greskeMesta };
@@ -4593,11 +4593,14 @@ function uskladiPosleMere(p) {
     } catch (e) { console.error(e); presloziKuhinju(p); }
 }
 const moj = e => { if (e) e.mojE = true; return e; };   // ručno menjan korpus: ostaje i posle promene podešavanja
-function slaganjeKuhinje(p, svaPodesavanja) {
+// izmena iz kruga u prozoru „Složi odozgo“ je jedan korak za Vrati / Ponovi u tom prozoru
+const KORACI_SL = new Map(), uProzoru = (mapa, p2) => (f, q) => async () => { const pre = await projekti.uzmi(p2.id), v = p => JSON.stringify(p, (k, x) => k === "izmenjen" ? undefined : x); if (q.sekcija || q.i === "editor") { await projekti.sacuvaj(p2); SL_CEKA.delete(p2.id); await prikazi(); }
+    await f(); const sad = await projekti.uzmi(p2.id); if (!pre || !sad || v(pre) === v(sad) && !(q.sekcija || q.i === "editor")) return; const k = mapa.get(p2.id); if (!k) return; const l = Array.isArray(k) ? k : k.l; l.push({ proj: pre }); if (l.length > 30) l.shift(); (Array.isArray(k) ? k.napred || [] : k.n).length = 0; document.querySelectorAll(`[data-vrati-sl="${p2.id}"]`).forEach(b => b.dispatchEvent(new Event("mist-koraci"))); };
+function slaganjeKuhinje(p, svaPodesavanja, tiho = false) {   // tiho: samo za meni, bez ekrana i bez čuvanja međukoraka
     const c = pripremiSlaganje(p), { novo, sl, osn, osnova, opc, drzi } = c, otisak = (st, sg) => JSON.stringify([...st, ...sg].map(s => [s.v, s.zid, s.x, s.s, s.vis || 0, s.dub || 0, s.el || 0])), prvi = otisak(c.st, c.sg), mjS = {}; let zadnji = null;
     const kraj = async (st, sg) => { const r = await c.primeni(st, sg); SLAZE.delete(p.id); if (r.poruke.length) poruka(r.poruke[0]); };
-    SL_CEKA.delete(p.id); if (!novo && sl.ceka) SL_CEKA.set(p.id, () => kraj(c.st, c.sg));   // izmena ostala neprimenjena (aplikacija zatvorena)
-    const sacuvaj = async (st, sg, pun, gore) => { const ceka = !novo && (!!sl.ceka || !!Object.keys(opc).length || otisak(st, sg) !== prvi); if (ceka) SL_CEKA.set(p.id, () => kraj(st, sg)); else SL_CEKA.delete(p.id);   // izmenjeno: „Dalje“ primenjuje novi raspored i bez „Gotovo“ (korisnik 25.12.)
+    if (!tiho) SL_CEKA.delete(p.id); if (!tiho && !novo && sl.ceka) SL_CEKA.set(p.id, () => kraj(c.st, c.sg));   // izmena ostala neprimenjena (aplikacija zatvorena)
+    const sacuvaj = async (st, sg, pun, gore) => { if (tiho) return; const ceka = !novo && (!!sl.ceka || !!Object.keys(opc).length || otisak(st, sg) !== prvi); if (ceka) SL_CEKA.set(p.id, () => kraj(st, sg)); else SL_CEKA.delete(p.id);   // izmenjeno: „Dalje“ primenjuje novi raspored i bez „Gotovo“ (korisnik 25.12.)
         mjS.st = st; mjS.sg = sg; const bilo = p.slaganje || {};
         p.slaganje = ceka || novo ? { ...bilo, posle: Object.fromEntries(SL_POSLE.map(k => [k, (p.planOpcije || {})[k]])), stavke: st.map(s => ({ ...s })), gornje: sg.map(s => ({ ...s })), osnova: { ...osnova }, opc: { ...opc }, pun, gore, ...(ceka ? { ceka: true } : {}) } : { ...bilo, pun, gore }; await projekti.sacuvaj(p); };
     const opcije = (izm, st, sg) => { izm = { ...izm }; if (izm._boks) { const [k, da] = izm._boks, svi = zadnji.plan.zidovi.map(z => z.kljuc), sada = osn.boksevi && osn.gornji !== false ? svi.filter(q => osn.bokseviZid && osn.bokseviZid !== "svi" ? osn.bokseviZid === q : !(osn.bokseviZidovi || []).length || osn.bokseviZidovi.includes(q)) : [], nov = svi.filter(q => q === k ? da : sada.includes(q)); delete izm._boks; Object.assign(izm, { boksevi: !!nov.length, bokseviZid: "svi", bokseviZidovi: nov.length === svi.length ? [] : nov, ...(da ? { gornji: true } : {}) }); }
@@ -4607,7 +4610,12 @@ function slaganjeKuhinje(p, svaPodesavanja) {
     // menja se samo jedan korpus: uređaji i ugao ostaju gde su sada (korisnik 28.12.)
     const zadrzi = () => { const izm = { zadrzano: true }; for (const k of [...IZBORI_PAMETNO.map(q => q[0]), "masina", "zica", "zicaSirina", "visokar"]) if (zadnji.po[k] !== undefined) izm[k] = zadnji.po[k]; Object.assign(osn, izm); Object.assign(opc, izm); for (const k of Object.keys(izm)) if (k in osnova) osnova[k] = izm[k]; };
     const m = p.mere || {}, oznake = [["voda", "vodaZid", "V", "voda"], ["struja", "strujaZid", "S", "struja"], ["aspirator", "aspiratorZid", "A", "asp"]].filter(([k]) => typeof m[k] === "number").map(([k, z, t, v]) => ({ zid: m[z] || "A", x: m[k], t, v }));
-    return ekranSlaganja({ h, poruka, oznake, naSank: i => urediSank(p, i), ledja: LEDJA, stavke: c.st, gornje: c.sg, pun: novo ? !!sl.pun : sl.pun !== false, gore: !!sl.gore, plan: (st, sg, pun) => zadnji = c.izracunaj(st, sg, pun), greskeMesta: c.greskeMesta, sada: () => zadnji.po,
+    // isti krug kao u Rasporedu: nacrt iz prozora se primeni na kopiju projekta, a sačuva se tek kad se nešto izabere (korisnik 28.12.)
+    const krugSvuda = async (st, sg, pun, gore, n) => { const p2 = structuredClone(await projekti.uzmi(p.id)); if (!p2 || p2.zakljucano) return null; const c2 = pripremiSlaganje(p2), r = await c2.primeni(st.map(s => ({ ...s })), sg.map(s => ({ ...s })), { pun, gore }, true), red = n.red === "d" ? "donjiRed" : "gornjiRed"; let kl = null;
+        for (const z of r.plan.zidovi) z[red].forEach((e, i) => { if (!kl && (n.e._moj ? e._moj === n.e._moj : z.kljuc === n.k && Math.abs(e.x - n.e.x) < 0.3 && Math.abs(e.sirina - n.e.sirina) < 0.3 && !!e.boks === !!n.e.boks)) kl = `${z.kljuc}:${n.red}:${i}`; });
+        return kl && izvorKruga(p2, { kljuc: kl }, uProzoru(KORACI_SL, p2)); };
+    if (!KORACI_SL.has(p.id)) KORACI_SL.set(p.id, { l: [], n: [] });
+    return ekranSlaganja({ h, poruka, oznake, krugSvuda: tiho ? null : krugSvuda, primeni: (st, sg) => c.primeni(st, sg, { pun: sl.pun !== false, gore: !!sl.gore }), koraci: tiho ? null : KORACI_SL.get(p.id), idProjekta: p.id, projekat: () => projekti.uzmi(p.id), vratiProjekat: async q => { await projekti.sacuvaj(q); await prikazi(); }, naSank: i => urediSank(p, i), ledja: LEDJA, stavke: c.st, gornje: c.sg, pun: novo ? !!sl.pun : sl.pun !== false, gore: !!sl.gore, plan: (st, sg, pun) => zadnji = c.izracunaj(st, sg, pun), greskeMesta: c.greskeMesta, sada: () => zadnji.po,
         stanje: () => ({ osn, osnova, opc, drzi, pametno: p.pametno || null }), vratiStanje: q => { for (const [a, b] of [[osn, q.osn], [osnova, q.osnova], [opc, q.opc]]) { for (const k of Object.keys(a)) delete a[k]; Object.assign(a, b); } drzi.splice(0, drzi.length, ...q.drzi); if (q.pametno) p.pametno = q.pametno; else delete p.pametno; }, opcije, zadrzi, sacuvaj, krug: { drzanje, otvori: otvoriKrug, zatvori: zatvoriKrug },
         iskljuci: v => ({ masina: { masina: 0 }, zica: zadnji.po.zica ? { zica: false } : null, visokar: { visokar: false }, friz: { frizider: "ne" }, frizVisokar: { frizider: "ne" } })[v],
         ugao: (k, e, plan) => ugloviPlana(plan.zidovi).flatMap(({ z, s }) => [z.kljuc, s.kljuc].includes(k) && (e.slepoDesno === false ? s.kljuc === k : z.kljuc === k) ? [z, s].map(q => [q.naziv, q.kljuc === k, { ["slepi" + z.kljuc + s.kljuc]: q.kljuc }]) : []),
@@ -4799,6 +4807,9 @@ function crteziPanel(plan, m, pocetni = "spreda", naPromenu, izmena, projekat) {
     const uputstvo = () => { const v = izmena.stanjePonude.v, u = ispod.querySelector(".uputstvo-ponude"); if (u) u.remove(); if (v) ispod.prepend(h("p", { class: "uputstvo-ponude" }, "Dodirnite mesto na zidu gde ide izabrani korpus. Ostali se sami prilagode.")); };
     const naZid = e => { const st = izmena && izmena.stanjePonude; if (pogled !== "spreda" || !st || !st.v) return false; e.stopPropagation(); e.preventDefault(); if (e.type !== "click") return true; const c = mesto.querySelector("svg"), m = c && c.uZid && c.uZid(e.clientX, e.clientY); if (m) { const v = st.v; st.v = null; izmena.ubaci(v, m); } return true; };
     for (const t of ["pointerdown", "click"]) mesto.addEventListener(t, naZid, true);
+    let dole = null; mesto.addEventListener("pointerdown", e => { dole = [e.clientX, e.clientY]; }, true);   // Skica 3D i Bočno: levi klik bira korpus kao na zidu; okretanje nije klik
+    mesto.addEventListener("click", e => { if (!izmena || !["perspektiva", "render", "bocno"].includes(pogled) || !dole || Math.hypot(e.clientX - dole[0], e.clientY - dole[1]) > 5) return; const r = e.target.closest && e.target.closest("[data-krug]"), d = r && r.getAttribute("data-krug").match(/^([A-Z]):([dg]):(\d+)$/); if (!d) return;
+        const z = plan.zidovi.find(q => q.kljuc === d[1]), el = z && (d[2] === "d" ? z.donjiRed : z.gornjiRed)[+d[3]]; if (!el || el.deko) return; e.stopPropagation(); (d[2] === "d" ? izmena.naKlik : izmena.naKlikGornji)(d[1], +d[3], e); });
     const crtaj = () => {
         const inst = pogled === "instalacije", kljuc = { perspektiva: "3d", render: "3d", instalacije: "spreda" }[pogled] || pogled;
         const idi = k => { postaviPogled(projekat, k, !izmena); if (levoKuhinje !== "nacrt") { prikazi(); return; } pogled = k === "3d" ? "perspektiva" : k; if (naPromenu) naPromenu(pogled); crtaj(); };
@@ -4806,9 +4817,10 @@ function crteziPanel(plan, m, pocetni = "spreda", naPromenu, izmena, projekat) {
             instalacije: inst, naInstalacije: izmena && izmena.struja ? da => idi(da ? "instalacije" : "spreda") : null, uvecaj: f => uvecajCrtez(mesto, f), kupac: () => kupacPlana(plan, m, "Vaša kuhinja") }));
         mesto.classList.toggle("sa-instalacijama", pogled === "instalacije");
         const opts = { zone: !!izmena, ...(izmena ? { izabran: izmena.izabran, naKlik: izmena.naKlik, izabranGornji: izmena.izabranGornji, naKlikGornji: izmena.naKlikGornji, oznaceniBoksevi: izmena.oznaceniBoksevi, preklapanje: true } : {}), radna: m.radna, deko: m.deko, dekoGornji: m.dekoGornji, obloga: m.obloga, bezVrata: PREGLED.bezVrata };
+        const izabranKl = !izmena ? null : izmena.izabran ? izmena.izabran.replace(":", ":d:") : izmena.izabranGornji ? izmena.izabranGornji.replace(":", ":g:") : null;
         if (pogled === "instalacije") pogledInstalacije(izmena.struja, mesto, plan);
-        else if (pogled === "perspektiva" || pogled === "render") rotacija3D(mesto, kamera => crtajPerspektiva(plan, m.front, m.gornji, m.radna, pogled === "render" ? "render" : "skica", { kamera, deko: m.deko, dekoGornji: m.dekoGornji, obloga: m.obloga, bezVrata: PREGLED.bezVrata }));
-        else mesto.replaceChildren(pogled === "bocno" ? crtajBocno(plan, m.front, m.gornji, m.radna, { obloga: m.obloga }) : crtajSpreda(plan, m.front, m.gornji, opts));
+        else if (pogled === "perspektiva" || pogled === "render") rotacija3D(mesto, kamera => crtajPerspektiva(plan, m.front, m.gornji, m.radna, pogled === "render" ? "render" : "skica", { kamera, deko: m.deko, dekoGornji: m.dekoGornji, obloga: m.obloga, bezVrata: PREGLED.bezVrata, naKlik: !!izmena, izabranKl }));
+        else mesto.replaceChildren(pogled === "bocno" ? crtajBocno(plan, m.front, m.gornji, m.radna, { obloga: m.obloga, izabranKl, kljucevi: izmena ? kljuceviBoka(plan, izabranKl) : null }) : crtajSpreda(plan, m.front, m.gornji, opts));
         ispod.replaceChildren(...bez(pogled === "spreda" && izmena ? upozorenjeProzora(plan) : null, pogled === "spreda" && izmena ? izmena.editor() : null,
             pogled === "spreda" && izmena && (izmena.izabran || izmena.izabranGornji) ? h("p", { class: "uputstvo-crteza" }, "Desni klik na korpus (na telefonu dva dodira): sve opcije · uhvatite ga i povucite levo ili desno da ga pomerite") : null,
             pogled === "spreda" && izmena && !izmena.izabran && !izmena.izabranGornji ? h("p", { class: "uputstvo-crteza" }, "👆 Klik na korpus: njegove ploče · desni klik (na telefonu dva dodira): sve opcije · povucite korpus da ga pomerite") : null,
@@ -4817,6 +4829,11 @@ function crteziPanel(plan, m, pocetni = "spreda", naPromenu, izmena, projekat) {
     };
     const omot = h("div", { class: "crtez-omot" }); crtaj(); if (izmena && izmena.naPomeri) prevlacenjeKorpusa(mesto, izmena.naPomeri, crtaj, izmena.smePomeri);
     const traka = trakaDezena(m); omot.append(...bez(dugmad, ponuda, mesto, traka, ispod)); return omot;
+}
+// Bočno pokazuje jedan donji, jedan viseći, boks i visoki: to je izabrani korpus, a ako ništa nije izabrano, prvi s te strane
+function kljuceviBoka(plan, izabran) {
+    const nadji = (red, f) => { const l = plan.zidovi.flatMap(z => z[red === "d" ? "donjiRed" : "gornjiRed"].map((e, i) => [`${z.kljuc}:${red}:${i}`, e])).filter(([, e]) => !e.deko && !e.prazno && !e.stub && !e.maska && f(e)); return (l.find(q => q[0] === izabran) || l.find(q => !q[1].ugao) || l[0] || [null])[0]; };
+    return { donji: nadji("d", e => e.tip === "DONJI"), visoki: nadji("d", e => e.tip === "PLAKAR"), gornji: nadji("g", e => !e.boks), boks: nadji("g", e => !!e.boks) };
 }
 // deo: "raspored" (korak 4 – predlozi, izbor, širine, uređaji) ili "ponuda" (korak 6 – nacrti, izrada, prevoz, cena, render)
 async function korakPredlog(p, sl, deo = "raspored") {
@@ -5519,16 +5536,17 @@ izbor.length > 1 ? izborRed(e.deko ? "Dezen deko maske" : "Dezen fronta", izbor.
             if (ed && red === "g" && !e.boks) { const vr2 = [(po.gornjiRucno || {})[k] ? S("↺ Viseći ponovo prate donje", false, () => { const { [k]: _, ...ost } = po.gornjiRucno; po.gornjiRucno = ost; }) : null,
                     Object.keys(po.gornjiSirine || {}).some(x => x.startsWith(k + ":")) ? S("↺ Svi viseći kao donji", false, () => { po.gornjiSirine = Object.fromEntries(Object.entries(po.gornjiSirine).filter(([x]) => !x.startsWith(k + ":"))); }) : null,
                     (po.bezUgaonogGornjeg || []).some(q => q.split("|").includes(k)) ? S("↺ Vrati ugaoni viseći", false, () => { po.bezUgaonogGornjeg = po.bezUgaonogGornjeg.filter(q => !q.split("|").includes(k)); }) : null].filter(Boolean); if (vr2.length) vise.push(kPrsten("Vrati", "jos", vr2)); }
-            const komande = [ed && c.pomeriL.fn ? kPrsten("Pomeri", "pomeri", [kraj("Pomeri", "levo", c.pomeriL), kraj("Pomeri", "desno", c.pomeriD)]) : null, kPrsten("Spoji", "spoji", [kraj("Spoji", "levo", c.spojiL), kraj("Spoji", "desno", c.spojiD)]), komandaL(plan, red, e), kPrsten("Podeli", "podeli", [kraj("Podeli", "na 2", c.podeli2), kraj("Podeli", "na 3", c.podeli3), kraj("Razdvoji", "spojene", c.razdvoji)]), dodaj, deko, kPrsten("Ukloni", "ukloni", [kraj("Ukloni", "korpus", c.ukloni)]), ed ? null : gotovo].filter(q => q && (!q.deca || q.deca.length));
-            const sudU = !ed && e.ugao && e.tip === "DONJI" ? { t: e.hasSink ? "Skini" : "Ovde ide", z: e.hasSink ? "sudoperu" : "sudopera", i: "vrsta", kraj: true, uradi: () => sudoperaUUglu(plan, zi, i, !e.hasSink) } : null;   // desni klik na slepi ugao (korisnik 28.12.)
+            const komande = [c.pomeriL && c.pomeriL.fn ? kPrsten("Pomeri", "pomeri", [kraj("Pomeri", "levo", c.pomeriL), kraj("Pomeri", "desno", c.pomeriD)]) : null, kPrsten("Spoji", "spoji", [kraj("Spoji", "levo", c.spojiL), kraj("Spoji", "desno", c.spojiD)]), komandaL(plan, red, e), kPrsten("Podeli", "podeli", [kraj("Podeli", "na 2", c.podeli2), kraj("Podeli", "na 3", c.podeli3), kraj("Razdvoji", "spojene", c.razdvoji)]), dodaj, deko, kPrsten("Ukloni", "ukloni", [kraj("Ukloni", "korpus", c.ukloni)]), ed ? null : gotovo].filter(q => q && (!q.deca || q.deca.length));
+            const sudU = !ed && e.ugao && e.tip === "DONJI" ? { t: e.hasSink ? "Skini" : "Ovde ide", z: e.hasSink ? "sudoperu" : "sudopera", i: "vrsta", mesto: 1, kraj: true, uradi: () => sudoperaUUglu(plan, zi, i, !e.hasSink) } : null;   // desni klik na slepi ugao (korisnik 28.12.)
             // slepi ugao: jedna ili dvoja vrata, donji i viseći (korisnik 28.12.)
-            const vrU = e.ugao && !e.ugaoL && e.slepoCm && !e.boks ? kPrsten("Vrata", "front", [[1, "Jedna"], [2, "Dvoja"]].map(([n, t]) => S(t, (e.frontCount || 1) === n, () => { if (red === "d") izR().vrataUgla = n; else po.vrataGornjih = { ...(po.vrataGornjih || {}), [gK]: n }; }, { z: "vrata", sl: () => ikonaKorpusa("v" + n) }))) : null;
+            const vrU = !ed && !(e.ugao && !e.ugaoL && e.slepoCm) ? (() => { const br = red === "d" ? (obican && ["vrata", "sudopera"].includes(vr) || visok && !e.vrataPoVisini && e.frontCount ? n => brojVrata(plan, zi, i, n) : null) : !e.boks && !e.ugao && !e.otvoren && !e.aspirator ? n => { po.vrataGornjih = { ...(po.vrataGornjih || {}), [gK]: n }; } : null;
+                return br && kPrsten("Vrata", "front", [[1, "Jedna"], [2, "Dvoja"]].map(([n, t]) => S(t, (e.frontCount || 1) === n, () => br(n), { z: "vrata", sl: () => ikonaKorpusa("v" + n) }))); })() : !ed && e.ugao && !e.ugaoL && e.slepoCm && !e.boks ? kPrsten("Vrata", "front", [[1, "Jedna"], [2, "Dvoja"]].map(([n, t]) => S(t, (e.frontCount || 1) === n, () => { if (red === "d") izR().vrataUgla = n; else po.vrataGornjih = { ...(po.vrataGornjih || {}), [gK]: n }; }, { z: "vrata", sl: () => ikonaKorpusa("v" + n) }))) : null;
             // u krugu su dezen, kant i okov korpusa pod „Ostalo“, ručice (cela kuhinja) samo u Editoru (traženo 25.12.)
             const dezenP = kPrsten("Dezen", "dezen", dezen), ruciceP = kPrsten(ed ? "Ručica" : "Ručice", "rucica", OTVARANJA.map(([v]) => S(KRATKO_OTV[v][0], otvaranje(po) === v, () => { postaviOtvaranje(po, v); }, { z: KRATKO_OTV[v][1], sl: () => ilu("otvaranje", v) })), { z: ed ? "cela kuhinja" : "za sve" });
             const okovP = !ed ? null : kPrsten("Okov korpusa", "okov", [{ t: "Okov", cvor: () => karticaOkovaKorpusa(e, { gola: imaGola(plan), rucice: po.rucice }, fn => cuvaj(() => {
                 const q = JSON.parse(JSON.stringify(e.okovK || {})); q.izmene = q.izmene || {}; q.dodatno = q.dodatno || []; fn(q); const ima = Object.keys(q.izmene).length || q.dodatno.length;
                 if (red === "d") { if (ima) izR().okovK = q; else delete izR().okovK; } else { const { [gK]: _, ...ost } = po.okovGornjih || {}; po.okovGornjih = ima ? { ...ost, [gK]: q } : ost; } })()) }]);
-            return kSacuvaj([sudU, vrU, ...(ed ? [] : komande), stubK, mere.filter(Boolean).length ? kPrsten("Mere", "mere", mere) : null, fr.length ? kPrsten(ed ? "Vrsta korpusa" : "Vrsta", "front", fr, ed ? {} : { z: "korpusa" }) : null, ed ? dezenP : null,
+            return kSacuvaj([sudU, vrU, ...(ed ? [] : komande), stubK, mere.filter(Boolean).length ? kPrsten("Mere", "mere", mere) : null, fr.length && (ed || !visok) ? kPrsten(ed ? "Vrsta korpusa" : "Vrsta", "front", fr, ed ? {} : { z: "korpusa" }) : null, ed ? dezenP : null,
                 ed ? ruciceP : null,
                 unutra.length ? kPrsten("Unutra", "unutra", unutra) : null, ledjaP, ...vise, ...(ed ? [await kKant(p, kljuc), okovP, kOkov(p, "okov"), ...komande] : [kPrsten("Ostalo", "jos", [dezenP, await kKant(p, kljuc), { t: "Okov", z: "korpusa", i: "okov", kraj: true, sekcija: "Okov korpusa" }])])], cuvaj);
         } };
@@ -7478,10 +7496,13 @@ async function odozgoOstalo(p) {
             const l0 = niz(z)[j] || {}; Object.assign(kk, l0); return h("div", { class: "sl-pods" }, poljaMeraG(p, g(), kk, e.k, fn => menjaj(() => { fn(); })), menijiKorpusaG(g(), kk, e.k, fn => menjaj(fn))); },
         podesavanja: !gar ? null : uradi => { const l = izborUglaG(g(), (t, l, sad, fn) => izborRed(t, l, sad, v => { uradi(() => izmeni(() => fn(v))); }, { k: "slepiUgao" })); return l.length ? h("div", { class: "sl-pods" }, ...l) : null; },
         izmeni: id => urediSlobodan(p, +id.slice(2)), brojKoraka: n => (n ? koraci.napred || [] : koraci).length,
-        vrati: async napred => { const dalje = koraci.napred = koraci.napred || [], q = JSON.parse((napred ? dalje : koraci).pop()); (napred ? koraci : dalje).push(stanjeOd(p)); if (q.g) p.garderober = q.g; if (q.t) p.tvset = q.t; if (q.s) p.slobodni = q.s; else delete p.slobodni; await obnoviOblogu(p); await projekti.sacuvaj(p); },
+        id: p.id, krug: { drzanje, izvor: async id => { if (p.zakljucano) { poruka("🔒 Projekat je zaključan – element se ne menja."); return null; } const spremi = uProzoru(OD_KORACI, p), [v, z0, i0] = id.split(":");   // isti krug kao u Rasporedu (korisnik 28.12.)
+            if (v === "s") { const i = +z0, iz = krugSlobodnog(p, i); return iz && urediKrug(iz, p, () => urediSlobodan(p, i), null, spremi); } if (v === "t") return izvorKruga(p, { g: "e" + z0 }, spremi);
+            if (v === "k") return izvorKruga(p, { kljuc: `${z0}:g:${i0}` }, spremi); if (/^u/.test(id)) { const z = plan().zidovi.find(q => q.kljuc === id.slice(1)), k = z && z.korpusi.find(q => q.slepi); return k ? izvorKruga(p, { kljuc: `${z.kljuc}:g:${k.i}` }, spremi) : null; } return null; } },
+        vrati: async napred => { const dalje = koraci.napred = koraci.napred || [], q0 = (napred ? dalje : koraci).pop(); if (q0.proj) { (napred ? koraci : dalje).push({ proj: await projekti.uzmi(p.id) }); await projekti.sacuvaj(q0.proj); await prikazi(); return; } const q = JSON.parse(q0); (napred ? koraci : dalje).push(stanjeOd(p)); if (q.g) p.garderober = q.g; if (q.t) p.tvset = q.t; if (q.s) p.slobodni = q.s; else delete p.slobodni; await obnoviOblogu(p); await projekti.sacuvaj(p); },
         nazad: async () => { SLAZE.delete(p.id); OD_KORACI.delete(p.id); if (p.izModela) { vratiIzModela(p); await projekti.sacuvaj(p); if (location.hash.endsWith("/korpusi")) { location.hash = `#/p/${p.id}/raspored`; return; } } prikazi(); } });
 }
-const r1mm = v => Math.round(v * 10) / 10, otvoriOdozgo = p => { if (uSvojProzor(p)) return; if (mozeOdozgo(p)) return odozgoIzModela(p); SLAZE.add(p.id); prikazi(); };
+const r1mm = v => Math.round(v * 10) / 10, otvoriOdozgo = p => { if (uSvojProzor(p)) return; if (mozeOdozgo(p)) return odozgoIzModela(p); SLAZE.add(p.id); KORACI_SL.delete(p.id); prikazi(); };
 const jeUvucen = p => p.vrsta === "spoljni" && !p.tvset, brojP3 = p => ((p.skice || {}).p3 || []).filter(x => !x.oz || p.tvset).length;
 const mereObloge = p => p.vrsta === "garderober" ? { ...((p.garderober || {}).prostor || {}), oblik: (p.garderober || {}).oblik === "L" ? "L" : "ravna", duzina: (p.garderober || {}).duzina, duzina2: (p.garderober || {}).duzina2 } : p.vrsta === "spoljni" ? p.mereProstora || {} : p.mere || {};
 const potpisObloge = p => { const { potpis, ...o } = p.oblogeZida || {}, mp = p.mereProstora ? { ...p.mereProstora } : null; if (mp) for (const k of MERA_POLJA_EKRANA) delete mp[k]; return JSON.stringify([o, mp, p.visina || null, (p.tvset || {}).zid || null]); };
@@ -7926,7 +7947,6 @@ function krugSlobodnog(p, i) {
     const s = (p.slobodni || [])[i]; if (!s) return null; if (jeSank(s)) return krugSanka(p, i);
     return { naslov: nazivSlobodnog(s), mera: mmK(s.sirina) + " mm", opcije: async ed => {
         const ukloni = { t: "Ukloni", i: "jos", kraj: true, uradi: async () => { if (confirm("Ukloniti ovaj element?") && await sacuvajSlobodne(p, p.slobodni.filter((_, j) => j !== i))) await prikazi(); } };
-        if (!ed) return [ukloni];
         const { zidovi, zauzeto } = await zauzetoBezSlobodnog(p, i), zid = q => zidovi.find(z => z.kljuc === q.zid) || zidovi[0];
         const pr = izm => async () => { const n = { ...s, ...izm }, z = zid(n); if (n.cipelar && !n.vrataRucno && Object.keys(izm).some(q => /^maska|^maske/.test(q))) n.vrata = vrataCipelara(n.sirina - maskeSirina(n)); uskladiPlafon([n], visinaPr(p)); if (n.xRucno == null) delete n.xRucno; const m = n.xRucno ? { x: n.x || 0, staje: (n.x || 0) + n.sirina <= z.duzina + 0.1 } : mestoNaZidu(n, zauzeto[z.kljuc], z.duzina); n.x = m.x; n.zid = z.kljuc;
             const e = slobodanElement(n); if (e.slobodan.greska) { poruka("⚠ " + e.slobodan.poruke.join(" ")); await prikazi(); return; }
@@ -7975,13 +7995,14 @@ async function krugZida(p, k) {
         l.bezEditora = true; return l; } };
 }
 // v = ono što je na ekranu (kuhinja i garderober kao projekat iz delova, ili sam projekat); oznaka = { kljuc } sa nacrta ili { g } iz skice
+const bezMesta = async q => { const iz = await q; if (iz) iz.bezMesta = true; return iz; };   // radna ploča i zid nisu korpusi: svoj meni
 async function izvorKorpusa(v, oznaka, tiho = false) {   // tiho: levo polje se samo ne otvori
     const p = v.__kuhinja ? v.__kuhinja.p : v; if (p.zakljucano) { if (!tiho) poruka("🔒 Projekat je zaključan – korpus se ne menja."); return null; }
     const g0 = oznaka.g == null ? null : String(oznaka.g).split(":")[0]; let kljuc = oznaka.kljuc, el = null;
     if (g0 != null && v.__kuhinja) { el = v.__kuhinja.model.elementi[Number(g0.slice(1))]; kljuc = el && (el.kljuc || (el.nizak || el.obloga ? el.zid + ":z" : null)); }
-    if (/^[A-Z]:r$/.test(kljuc || "")) return krugRadne(p, kljuc[0]);
-    if (/^[A-Z]:z$/.test(kljuc || "")) return krugZida(p, kljuc[0]);
-    if (el && !kljuc && el.zid && oznaka.radna) return krugRadne(p, el.zid);
+    if (/^[A-Z]:r$/.test(kljuc || "")) return bezMesta(krugRadne(p, kljuc[0]));
+    if (/^[A-Z]:z$/.test(kljuc || "")) return bezMesta(krugZida(p, kljuc[0]));
+    if (el && !kljuc && el.zid && oznaka.radna) return bezMesta(krugRadne(p, el.zid));
     if (el && el.slobodan || !v.__kuhinja && g0 != null && p.tvset && /^e\d+$/.test(g0) && Number(g0.slice(1)) >= (p.tvset.elementi || []).length) { const poId = el ? (p.slobodni || []).findIndex(q => q.id != null && q.id === el.slobodan.id) : -1, pre = poId >= 0 ? poId : el ? v.__kuhinja.model.elementi.filter(e => e.slobodan).indexOf(el) : redniSlobodnog(p, Number(g0.slice(1)) - p.tvset.elementi.length); const s = krugSlobodnog(p, pre); if (s) return s; }
     if (!v.__kuhinja && g0 != null && !kljuc) { const s = await krugSpoljnog(p, g0); if (await s.opcije()) return s; }
     else if (kljuc && p.vrsta === "garderober") return krugGarderobera(p, kljuc, tiho);
@@ -7991,12 +8012,39 @@ async function izvorKorpusa(v, oznaka, tiho = false) {   // tiho: levo polje se 
 // šank je u 3D više elemenata (svaki korpus, ploča), a u projektu jedna stavka
 function redniSlobodnog(p, n) { const l = p.slobodni || []; for (let i = 0; i < l.length; i++) { n -= jeSank(l[i]) ? sankElementi(l[i], { kljuc: "A", duzina: 400, pocetak: [0, 0], pravac: [1, 0], normala: [0, 1] }, 1).elementi.length : 1; if (n < 0) return i; } return l.length; }
 // kružni meni = opcije korpusa + „Editor“
-async function izvorKruga(v, oznaka) {
-    const iz = await izvorKorpusa(v, oznaka); if (!iz) return null;
-    const o = iz.opcije.bind(iz), id = (v.__kuhinja ? v.__kuhinja.p : v).id;
+// ⭕ STALNA MESTA U KRUGU (korisnik 28.12.: „svi pogledi daju iste opcije, uvek na istoj poziciji“). Važi za svaki pogled i svaku vrstu projekta, i za buduće:
+// svaki pogled otvara krug preko izvorKruga, a stavke se same rasporede na ovih 12 mesta. Opcija koja za taj korpus ne važi ostaje siva na svom mestu.
+const MESTA_KRUGA = [["Mere", "mere", /^Mere/], ["Vrsta", "vrsta", /^(Vrsta|Promeni|Zameni|Ovde ide|Stub$)/], ["Vrata", "front", /^(Vrata|Front|Ispred stuba|Red bokseva)/], ["Unutra", "unutra", /^(Unutra|Korpusi|Police)/], ["Leđa", "ledja", /^Leđa/], ["Deko", "deko", /^(Deko|Mask|Ogledalo)/],
+    ["Dodaj", "dodaj", /^Dodaj/], ["Raširi", "pomeri", /^(Raširi|Pomeri|Gde stoji|Ide na zid|Zid$)/], ["Spoji", "spoji", /^(Spoji|L ugaoni)/], ["Podeli", "podeli", /^(Podeli|Razdvoji)/], ["Ostalo", "jos", null], ["Ukloni", "ukloni", /^(Ukloni|Skini|Vrati meru)/]], M_OSTALO = 10;
+const mestoStavke = q => { if (q.mesto != null) return q.mesto; const i = MESTA_KRUGA.findIndex(m => m[2] && m[2].test(q.t)); return i < 0 ? M_OSTALO : i; };
+export function poMestima(l) {
+    const g = MESTA_KRUGA.map(() => []), stavi = q => { if (/^(Još|Ostalo)$/.test(q.t) && q.deca) { q.deca.forEach(x => { const m = mestoStavke(x); g[x.deca && x.i ? M_OSTALO : m].push(x); }); return; } g[mestoStavke(q)].push(q); };
+    l.filter(q => q && q.i !== "gotovo" && (!q.deca || q.deca.length)).forEach(stavi);
+    const isti = (a, b) => a.t === b.t && (a.z || "") === (b.z || "");
+    return MESTA_KRUGA.map(([t, i], n) => { const s = g[n]; if (!s.length) return { t, i, siv: true };
+        if (n === M_OSTALO) return { t, i, deca: s }; if (s.length === 1) return { ...s[0], i };
+        const deca = []; for (const q of s) for (const x of q.deca && (q.t === s[0].t || MESTA_KRUGA[n][2].test(q.t) && q.t === t) ? q.deca : [q]) if (!deca.some(y => isti(x, y) || n === 0 && x.t === y.t)) deca.push(x); return { t, i, deca }; });
+}
+const listovi = (l, f) => l.map(q => q.deca ? { ...q, deca: listovi(q.deca, f) } : q.unos ? { ...q, unos: { ...q.unos, primeni: cm => f(() => q.unos.primeni(cm), q)() } } : q.uradi ? { ...q, uradi: f(q.uradi, q) } : q);
+// opcije koje zna samo slaganje odozgo (raširi do korpusa, druga vrsta, zid ugla, mesto od leve…) nude se u svim pogledima
+async function izSlaganja(p, kljuc) {
+    if (p.zakljucano || !(p.ai && p.ai.izabran)) return []; const [k, red, i] = kljuc.split(":"), z = planProjekta(p).zidovi.find(q => q.kljuc === k), e = z && (red === "d" ? z.donjiRed : z.gornjiRed)[+i]; if (!e || e.deko || e.stub) return [];
+    const s = slaganjeKuhinje(p, null, true).mist, kl = s.kljuc(k, red, e); if (!kl) return []; const iz = s.meni(kl), l = iz && await iz.opcije(); if (!l) return [];
+    return listovi(l, f => async () => { await f(); if (await s.primeni() === false) return; await prikazi(); });
+}
+async function izvorKruga(v, oznaka, spremi = null) {   // spremi: krug je otvoren iz prozora „Složi odozgo“
+    const iz = await izvorKorpusa(v, oznaka); if (!iz) return null; const p = v.__kuhinja ? v.__kuhinja.p : v;
+    let kljuc = oznaka.kljuc; if (!kljuc && v.__kuhinja) { const el = v.__kuhinja.model.elementi[Number(String(oznaka.g).split(":")[0].slice(1))]; kljuc = el && el.kljuc; }
+    return urediKrug(iz, p, sekcija => editorElementa(p.id, oznaka, sekcija), !iz.bezMesta && p.vrsta !== "garderober" && !p.tvset && p.vrsta !== "spoljni" && /^[A-Z]:[dg]:\d+$/.test(kljuc || "") ? kljuc : null, spremi);
+}
+function urediKrug(iz, p, editor, kuh = null, spremi = null) {
+    const o = iz.opcije.bind(iz);
     // u krugu nema onoga što važi za celu kuhinju („svi“) – to je u podešavanjima projekta i u Editoru; samo dezeni i trake koji su već izabrani u projektu (ceo izbor je u Editoru); stavka sa „sekcija“ nema podmeni, pa otvara Editor na tom delu (traženo 25.12.)
-    const sredi = l => l.filter(q => q && !q.svi && q.t !== "Drugi…").map(q => q.sekcija ? { ...q, uradi: () => editorElementa(id, oznaka, q.sekcija) } : q.deca ? { ...q, deca: sredi(q.deca) } : q).filter(q => !q.deca || q.deca.length).map(q => q.i === "dezen" && q.deca.length === 1 && q.deca[0].deca ? { ...q, deca: q.deca[0].deca } : q);
-    iz.opcije = async ed => { const l = await o(ed); return !l || ed ? l : l.bezEditora ? sredi(l) : [...sredi(l), { t: "Editor", z: "korpusa", i: "editor", kraj: true, uradi: () => editorElementa(id, oznaka) }]; };   // komande korpusa prve, Editor na zadnjem mestu (traženo 25.12.)
+    const sredi = l => l.filter(q => q && !q.svi && q.t !== "Drugi…").map(q => q.sekcija ? { ...q, uradi: () => editor(q.sekcija) } : q.deca ? { ...q, deca: sredi(q.deca) } : q).filter(q => !q.deca || q.deca.length).map(q => q.i === "dezen" && q.deca && q.deca.length === 1 && q.deca[0].deca ? { ...q, deca: q.deca[0].deca } : q);
+    iz.opcije = async ed => { const l = await o(ed); if (!l || ed) return l; const e = l.bezEditora || !editor ? [] : [{ t: "Editor", z: "korpusa", i: "editor", kraj: true, uradi: () => editor() }]; if (iz.bezMesta) return [...sredi(l), ...e];
+        const s = sredi(l), ima = new Set(poMestima(s).flatMap((q, i) => q.siv ? [] : [i])); let jos = []; if (kuh) try { jos = await izSlaganja(p, kuh); } catch (er) { console.error(er); }
+        jos = jos.flatMap(q => { const m = mestoStavke(q); if (/^(Ovde ide|Skini)$/.test(q.t) && /sudoper/.test(q.z || "")) return []; if (q.t === "Promeni") return [{ t: ima.has(1) ? "Zameni" : "Vrsta", z: ima.has(1) ? "korpus" : "korpusa", deca: q.deca, mesto: 1 }]; return [2, 3, 4, 5, 8, 9, M_OSTALO].includes(m) && ima.has(m) || m === 2 ? [] : [q]; });
+        const dod = jos.some(q => /^Dodaj/.test(q.t)), svi = poMestima([...(dod ? s.filter(q => !/^Dodaj/.test(q.t)) : s), ...jos, ...e]); return spremi ? listovi(svi, spremi) : svi; };
     return iz;
 }
 // ✎ Editor elementa (traženo 24.12.2026.): levo 3D – izabrani element ceo, ostali providni; desno mere i sve opcije. Isto za kuhinju, garderober, TV set, SketchUp i element po meri.

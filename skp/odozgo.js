@@ -41,7 +41,7 @@ export function privuci(x, sirina, duzina, susedi) {
 /** o: { h, poruka, naslovPalete, paleta: [[v, naziv]], uzmi() → podaci, dodaj(v, zid, x), pomeri(id, zid, x sredine), skini(id), sirine(e) → [mm], sirina(id, cm|null), izmeni(id), vrati(napred), brojKoraka(napred), nazad(), opis, polja(e, uradi) → mere i izbori ispod dugmadi, podesavanja(uradi) → izbori za ceo raspored } – funkcije vraćaju tekst greške ili ništa */
 export function ekranOdozgo(o) {
     const { h } = o, { meni } = napraviIzbor(h); let izabran = null, bira = null, svg = null, pod = null, radi = false; const okvir = h("div", { class: "sl-okvir" }), info = h("div", { class: "sl-info" }), paleta = h("div", { class: "sl-paleta" }), dugmad = h("div", { class: "sl-dugmad" });
-    const par = parVrati(h, { poruka: o.poruka, broj: o.brojKoraka, vrati: () => uradi(() => o.vrati(false)), ponovi: () => uradi(() => o.vrati(true)) });
+    const par = parVrati(h, { poruka: o.poruka, broj: o.brojKoraka, vrati: () => uradi(() => o.vrati(false)), ponovi: () => uradi(() => o.vrati(true)), atr: o.id ? { "data-vrati-sl": o.id } : {} });
     const osvezi = async () => { par.pisi(); pod = await o.uzmi(); svg = crtajOdozgo(pod, izabran); okvir.replaceChildren(svg); crtajInfo(); crtajPaletu(); dugmad.replaceChildren(h("button", { class: "glavno", onclick: () => o.nazad() }, "✓ Gotovo")); };
     const uradi = async fn => { if (radi) return; radi = true; try { const g = await fn(); if (typeof g === "string") o.poruka(g); await osvezi(); } catch (e) { console.error(e); o.poruka("Ovo ne može da se uradi."); } finally { radi = false; } };
     function crtajInfo() { const e = pod.stavke.find(q => q.id === izabran), red = [];
@@ -58,6 +58,7 @@ export function ekranOdozgo(o) {
         const kraj = () => { removeEventListener("pointermove", pomeri); removeEventListener("pointerup", pusti); removeEventListener("pointercancel", kraj); if (senka) senka.remove(); };
         if (stari) ev.preventDefault(); addEventListener("pointermove", pomeri, { passive: false }); addEventListener("pointerup", pusti); addEventListener("pointercancel", kraj); }
     const nadji = ev => { const g = ev.target.closest && ev.target.closest("[data-sl]"); return g && pod.stavke.find(q => q.id === g.getAttribute("data-sl")); };
+    if (o.krug) o.krug.drzanje(okvir, ev => { const e = bira ? null : nadji(ev); return e && /^[kstu]/.test(e.id) ? e.id : null; }, id => o.krug.izvor(id));
     okvir.addEventListener("pointerdown", ev => { const e = nadji(ev); if (e && !bira) vuci(ev, e.vrsta, e); });
     okvir.addEventListener("click", ev => { if (!bira) return; const m = svg.uZid(ev.clientX, ev.clientY), v = bira; if (m) uradi(() => { bira = null; return o.dodaj(v, m.zid, m.x); }); });
     okvir.addEventListener("keydown", ev => { const e = nadji(ev); if (!e) return; if (ev.key === "Delete") uradi(() => { izabran = null; return o.skini(e.id); }); else if (ev.key === "Enter") { izabran = e.id; osvezi(); } });
