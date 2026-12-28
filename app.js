@@ -58,7 +58,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.76.1";
+const VERZIJA = "2.77.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -4043,10 +4043,10 @@ async function otvoriKupca(iz, opcije = {}) {
     if (opcije.samoSlika === "link") return { iz, opcije };                  // link za investitora: samo podaci prikaza
     if (opcije.samoSlika) return slikaKupca(iz, opcije);
     try {
-        const { prikazKupca } = await import("./kupac3d.js"), el = prikazKupca(iz.podaci, { dezenZa: iz.dezenZa, ...opcije });
+        const { prikazKupca } = await import("./kupac3d.js"), el = prikazKupca(iz.podaci, { dezenZa: iz.dezenZa, detalji: jeCipelar(opcije.projekat) ? "cipelar" : true, detaljiVidljivi: false, ...opcije });
         const l = otvoriList("👤 " + (opcije.naziv || "Prikaz za kupca"), el); l.classList.add("list-kupac"); l.zatvori = () => el.k3.zatvori();
         if (opcije.projekat) el.append(h("button", { class: "p3-dugme k3-boja", onclick: () => { l.remove(); l.zatvori(); otvoriBojuZidova(opcije.projekat); } }, "🎨 Boja zidova"));
-        el.append(h("p", { class: "k3-uputstvo" }, SIROKO.matches ? "Klik na vrata ili fioku: otvaranje · prevlačenje: okretanje · točkić: zum · desni taster: pomeranje" : "Dodir vrata: otvaranje · prst: okretanje · dva prsta: zum"));
+        el.append(h("p", { class: "k3-uputstvo" }, SIROKO.matches ? "Klik na vrata, fioku ili uređaj: otvaranje · prevlačenje: okretanje · točkić: zum · desni taster: pomeranje" : "Dodir vrata: otvaranje · prst: okretanje · dva prsta: zum"));
         return el;
     } catch (e) { console.error(e); poruka("Prikaz za kupca: prvo izaberite raspored i dezene."); }
 }

@@ -210,7 +210,7 @@ export function otvaranjeFronta(q, F, g) {
     if (!/fiok/i.test(q.x.naziv)) { if (/na ?dole|obara/i.test(q.x.naziv)) return "masina"; if (/^klapn/i.test(q.x.naziv)) return "klapna"; }   // piše u nazivu: klapna TV boksa na dole, klapna boksa na gore
     const kv = kosV(q), W = q.a1 - q.a0, H = kv ? Math.min(kv[1] - kv[0], kv[3] - kv[2]) : q.z1 - q.z0, n = `${q.x.naziv} ${g.naziv}`, gore = g.ok[4] > 110, sr = (q.a0 + q.a1) / 2;
     if (/\bVF\b|vertikalna fioka|fiok/i.test(q.x.naziv) || !gore && H < 45 && W > H * 1.15 && !/mašin/i.test(n)) return "fioka";
-    if (/mašin|žic/i.test(n) && !gore) return /žic/i.test(n) ? "fioka" : "masina";
+    if (/mašin|žic/i.test(n) && !/zamrziva|vinsk|ma[sš]in\S* za ve[sš]/i.test(g.naziv || "") && !gore) return /žic/i.test(n) ? "fioka" : "masina";
     if (gore && !kv && (/boks/i.test(n) || W > H * 1.2)) return "klapna";
     const par = F.filter(o => o !== q && Math.abs(o.z0 - q.z0) < 1 && (Math.abs(o.z1 - q.z1) < 1 || kosV(o) && kv));   // par krila: levo levo, desno desno; jedna kosa vrata: šarke na višoj strani
     return par.some(o => o.a1 <= q.a0 + 1.5) && !par.some(o => Math.abs(o.a0 - q.a1) < 1.5) || par.length > 1 && (par.filter(o => o.a0 < q.a0).length % 2 === 1) || !par.length && /ugaon|slepi/i.test(g.naziv) && sr < (g.ok[0] + g.ok[1]) / 2 - 2 || !par.length && kv && kv[1] < kv[3] ? "desno" : "levo";

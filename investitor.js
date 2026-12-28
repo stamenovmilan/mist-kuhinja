@@ -13,9 +13,9 @@ const izB64 = t => { let s = t.replace(/-/g, "+").replace(/_/g, "/"); while (s.l
 const kroz = async (b, tok) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(tok)).arrayBuffer());
 
 // naziv ploče i elementa: prikaz po njemu prepoznaje rernu, sudoperu, fioke…; ime projekta (može biti ime kupca) se ne šalje
-const cistNaziv = t => /^mist |kuhinja .*–|–.*kuhinja/i.test(t || "") ? "kuhinja" : String(t || "").slice(0, 60);
-const PLAN_E = ["x", "sirina", "hasSink", "ploca", "plocaStrana", "plocaOdIvice", "sporet", "prazno", "masina", "samostojeca"];
-const planZaLink = p => p && { opcije: { ploca: (p.opcije || {}).ploca, plocaTip: (p.opcije || {}).plocaTip, rucice: (p.opcije || {}).rucice },
+const cistNaziv = t => /^mist |kuhinja .*–|–.*kuhinja/i.test(t || "") ? "kuhinja" : String(t || "").slice(0, /niše:/.test(t || "") ? 130 : 60);
+const PLAN_E = ["x", "sirina", "hasSink", "ploca", "plocaStrana", "plocaOdIvice", "sporet", "prazno", "masina", "samostojeca", "kanta"];
+const planZaLink = p => p && { opcije: { ploca: (p.opcije || {}).ploca, plocaTip: (p.opcije || {}).plocaTip, rucice: (p.opcije || {}).rucice, popupSuko: (p.opcije || {}).popupSuko || undefined, led: (p.opcije || {}).led === false ? false : undefined },
     zidovi: (p.zidovi || []).map(z => ({ kljuc: z.kljuc, donjiRed: (z.donjiRed || []).map(e => ({ ...Object.fromEntries(PLAN_E.filter(k => e[k] != null && e[k] !== false).map(k => [k, e[k]])), ...(/frižider/i.test(e.naziv || "") ? { naziv: "frižider" } : {}) })) })) };
 
 // boje zidova za link: dekorativna slika se smanji (do 160 px) da link ostane što kraći
@@ -78,8 +78,8 @@ async function otvori() {
     try {
         const modeli = []; for (const k of kod.split(".")) modeli.push(await raspakuj(k)); const { naslov, dan } = modeli[0];   // zbirni link: modeli odvojeni tačkom
         if (!kratak && dan != null && Date.now() >= (dan + DANA_LINKA + 1) * DAN) { greska(`Link je istekao ${rokLinka(dan).toLocaleDateString("sr-RS")} Zamolite majstora da vam pošalje nov.`); return; }
-        const uput = matchMedia("(pointer: coarse)").matches ? "Prevucite prstom: okretanje · dodirnite vrata: otvaranje · dva prsta: zum" : "Prevucite mišem: okretanje · klik na vrata: otvaranje · točkić: zum · desni taster: pomeranje";
-        const pokazi = m => { const el = prikazKupca(m.podaci, m.opcije), u = document.createElement("p"); u.className = "k3-uputstvo"; u.textContent = uput; el.append(u);   // sklonjen prikaz se sam gasi (kupac3d.js), pa se svaki put pravi nov
+        const uput = matchMedia("(pointer: coarse)").matches ? "Prevucite prstom: okretanje · dodirnite vrata, fioku ili uređaj: otvaranje · dva prsta: zum" : "Prevucite mišem: okretanje · klik na vrata, fioku ili uređaj: otvaranje · točkić: zum · desni taster: pomeranje";
+        const pokazi = m => { const el = prikazKupca(m.podaci, { detalji: m.podaci.grupe.some(g => /cipelar/i.test(g.naziv)) ? "cipelar" : true, detaljiVidljivi: false, ...m.opcije }), u = document.createElement("p"); u.className = "k3-uputstvo"; u.textContent = uput; el.append(u);   // sklonjen prikaz se sam gasi (kupac3d.js), pa se svaki put pravi nov
             document.title = `${m.naslov} – 3D prikaz`; document.querySelector("#naslov").textContent = m.naslov; mesto.className = ""; mesto.replaceChildren(el); };
         if (modeli.length > 1) {                                             // dugme za svaki projekat (kuhinja, garderober…)
             const red = document.createElement("nav"); red.className = "inv-izbor"; red.setAttribute("aria-label", "Izbor nameštaja");
