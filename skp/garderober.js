@@ -8,7 +8,7 @@ import { otvaranje, jeGola, mereGole, kutijaGole, razmaciFioka, useciStranice, L
 import { napraviOblogu, NAZIV_OZ } from "./obloga.js";
 import { imaPod, napraviNiske } from "./nizizid.js";
 import { napraviSlobodne, kutijaUOtvoru, klizacZa } from "./slobodan.js";
-import { okovSlobodnih } from "./spoljni.js";
+import { okovSlobodnih, opisNogica } from "./spoljni.js";
 import { podeleVanZona } from "./plan.js";
 import { spoji, najblize } from "./merenje.js";
 import { izbocine, RAZMAK_STUBA, klizacIspred, useciElement, useciPlocu, pomeriOblogu, mestaRasponki, RASPONKA_LEDJA } from "./usek.js";
@@ -527,13 +527,14 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
         plus("Gornja šina 1m", Math.ceil(k.span / 100), "kom"); plus("Donja šina 1m", Math.ceil(k.span / 100), "kom");
         plus("Vertikalna lajsna za vrata 2,7m", 2 * k.n); plus("Usporivači", k.n);
     }
-    for (const x of okovSlobodnih(model.elementi.filter(e => e.slobodan), { push: o.rucice === false })) if (x.artikal !== "Ugaona lajsna za radnu ploču 4m") plus(x.artikal, x.kol, x.jed);   // diht lajsna: samo kuhinja
+    const visNog = new Map(bezCokleG(plan.opcije) && okov.has("Dekorativne nogice") ? [[Math.round(plan.cokla * 10), okov.get("Dekorativne nogice").kol]] : []);   // visine nogica garderobera i cipelara uz njega
+    for (const x of okovSlobodnih(model.elementi.filter(e => e.slobodan), { push: o.rucice === false })) if (x.artikal !== "Ugaona lajsna za radnu ploču 4m") { plus(x.artikal, x.kol, x.jed); if (x.artikal === "Dekorativne nogice") for (const [v, n] of x.visine || []) visNog.set(v, (visNog.get(v) || 0) + n); }   // diht lajsna: samo kuhinja
    
     for (const x of okovMontaze(deloviZaMontazu(model))) plus(x.artikal, x.kol, x.jed);   // vinkle, maske i lajsne, montaž kit za oblogu
     const ledM = Math.max(0, Number((o.ledO || {}).metara) || 0); plus("LED traka (po m)", ledM, "m"); plus("LED profil (po m)", ledM, "m"); const ledOpis = primeniLed(okov, o);   // LED u garderoberu: dužina se upisuje u koraku Okov
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
     for (const x of (o.dodatniOkov || []).map(q => q && q.artikal ? { ...q, artikal: postojeciKlizac(q.artikal) } : q)) { if (!x || !x.artikal || !(Number(x.kol) > 0)) continue; const r = okov.get(x.artikal) || { kol: 0, jed: x.jed || "kom" }; r.kol += Number(x.kol); r.rucno = true; okov.set(x.artikal, r); }
-    if (okov.has("Dekorativne nogice") && bezCokleG(plan.opcije)) okov.get("Dekorativne nogice").dodatak = ` · visina ${Math.round(plan.cokla * 10)} mm`;
+    if (okov.has("Dekorativne nogice") && visNog.size) okov.get("Dekorativne nogice").dodatak = opisNogica(visNog);
     samoBarski(okov);
     for (const [art, r] of okov) { const c = cene[art]; if (c == null) { nemaCene.push(art); continue; } if (c === 0 && BEZ_CENE.has(art)) nemaCene.push(art); if (r.kol > 0) st.push({ grupa: "Okov", naziv: ((o.naziviArtikala || {})[art] || art) + (r.dodatak || ""), artikal: art, kol: r2(r.kol), jed: r.jed, cena: c, iznos: r.kol * c, rucno: !!r.rucno }); }
     dodajDodatePloce(st, o);
