@@ -1924,7 +1924,7 @@ body:has(.alati-vrh [data-uvoz]) .red-sketchup [data-uvoz] { display: none; }
 .ts-prek[aria-checked="true"] i, .bm-prek[aria-checked="true"] i { background: #FFC629; } .ts-prek[aria-checked="true"] i::after, .bm-prek[aria-checked="true"] i::after { left: 19px; background: #17202E; }
 .ts-razmak { flex: 1 1 0; } .ts-zum { display: flex; gap: 4px; } .ts-zum button { min-width: 40px; padding: 0; font-size: 1.1rem; border-radius: 12px; }
 .ts-kupac { padding: 0 12px; border-radius: 12px; border-color: var(--hrast); color: var(--istak); }
-@container (max-width: 860px) { .traka-slike { gap: 5px; } .traka-slike button { font-size: .82rem; min-height: 38px; } .ts-pogled button { padding: 0 8px; min-height: 32px; } .ts-prek { padding: 0 8px; gap: 6px; } .ts-zum button { min-width: 34px; } .ts-kupac { padding: 0 9px; } }
+@container (max-width: 940px) { .traka-slike { gap: 5px; } .traka-slike button { font-size: .82rem; min-height: 38px; } .ts-pogled button { padding: 0 8px; min-height: 32px; } .ts-prek { padding: 0 8px; gap: 6px; } .ts-zum button { min-width: 34px; } .ts-kupac { padding: 0 9px; } }
 .p3-ispod-trake .p3-alati > .p3-kupac, .p3-ispod-trake .p3-alati > [data-u-traci], .p3-ispod-trake .p3-alati > .p3-dugme:first-child, .p3-ispod-trake .p3-alati > .p3-razmak { display: none; }
 @media (min-width: 1000px) and (min-height: 520px) {
     .ekran-telo[data-korak="spoljni"]:has(> .alati-vrh) .karta-kuhinje .crtez-omot > .crtez.rasiri:is(.sa-instalacijama, *) { height: max(240px, calc(var(--th, 100dvh) - var(--av, 40px) - 124px)); }
@@ -1950,3 +1950,9 @@ body:has(.alati-vrh [data-uvoz]) .red-sketchup [data-uvoz] { display: none; }
     .ekran-telo[data-korak="spoljni"] > .karta-skice .skica-3d-red :is(.skica-3d-fig, .p3, .p3-sredina, .p3-stubac, .p3-okvir) { min-height: 0; }
 }
 .ts-okret { margin-left: 5px; font-size: .95em; font-weight: 700; opacity: .75; }   /* drugi klik: suprotna strana */
+/* uputstvo koraka: tanka linija na dnu */
+#ekran > .sada-traka { min-height: 0; height: 22px; margin: 3px 0 0; padding: 0 6px; gap: 8px; border: 0; border-top: 1px solid var(--ivica); border-radius: 0; background: none; box-shadow: none; color: var(--mu); font-size: .8rem; font-weight: 500; line-height: 1; } #ekran > .sada-traka b { padding: 2px 6px; border-radius: 5px; font-size: .68rem; background: #FFC629; color: #17202E; } #ekran > .sada-traka.gotovo b { background: none; color: var(--istak); padding: 0; font-size: .85rem; }
+#ekran > .sada-traka span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; } #ekran > .sada-traka:not(.gotovo) span { color: var(--istak); } #ekran:has(> .sada-traka) { padding-bottom: 2px; }
+/* gornja traka u Rasporedu je niska: naziv grupe sitno, dugmad 38 px */
+@media (min-width: 1000px) { .al-grupa { padding: 2px 7px 5px !important; } .al-naziv { margin-bottom: 1px !important; line-height: 1.15; font-size: .64rem !important; } .alati-vrh .al-dugme { min-height: 38px !important; padding-top: 2px; padding-bottom: 2px; } .al-tekst b { line-height: 1.1; } .al-tekst small { line-height: 1.1; } }
+@container (max-width: 700px) { .ts-okret { margin-left: 3px; } .ts-pogled button { padding: 0 6px; } .ts-prek { padding: 0 6px; gap: 5px; } .ts-zum button { min-width: 30px; } .ts-kupac { padding: 0 7px; } }
