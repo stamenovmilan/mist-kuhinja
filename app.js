@@ -29,7 +29,7 @@ import { proveriPlan, najboljiRaspored, grupePametno, IZBORI_PAMETNO, opisOcene,
 import { jeNizak, imaPod, NIZAK_PODRAZ, LETVICE_PODRAZ, PLOCA_PODRAZ } from "./nizizid.js";
 import { izbocine, klizacIspred, RAZMAK_STUBA, LEDJA } from "./usek.js";
 import { zeljeniDezeni, zeljenaVrednost, zeljenaVisina, mestaZelja, imaZelja, redoviZelja, blokZelja, prozorZelja } from "./zelje.js";
-import { G, coklaG, najnizaVisina, VRSTE_KORPUSA, OPCIJE_GARDEROBERA, MASKE_UGLA_G, DUBINA_MIN, KRILO, brKrila, sirinaVrata, porukeVrata, maskaUglaG, POLICE_MAX, planGarderobera, modelGarderobera, obracunGarderobera, crtajGarderober } from "./garderober.js";
+import { G, coklaG, najnizaVisina, VRSTE_KORPUSA, OPCIJE_GARDEROBERA, MASKE_UGLA_G, DUBINA_MIN, KRILO, brKrila, sirinaVrata, porukeVrata, mozeZajedno, maskaUglaG, POLICE_MAX, planGarderobera, modelGarderobera, obracunGarderobera, crtajGarderober } from "./garderober.js";
 import { ilu, iluURazmeri, visineIzMera } from "./ilustracije.js";
 import { dubinaRedaS as dubinaReda, zidoviPlana, modelKuhinje as modelKuhinjeT, krojnaLista as krojnaListaT, deloviZaMontazu } from "./model3d.js";
 import { tablePoMaterijalu, opisTable, postaviMinVisak, postaviSecenje, opisNeStaje, stajeNaTablu, kljucPodele, stariNaziv, primeniPodelu, okreniDeo, podeliRed, stanjeGoda } from "./tabla.js";
@@ -57,7 +57,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.74.3";
+const VERZIJA = "2.74.4";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -7691,9 +7691,10 @@ const frontDrvo = l => { const f = l.d.find(x => /^front.*fiok/i.test(x.naziv));
 const izborVrataG = (g, kk, k) => { const glob = g.vrata === "klizna" ? "klizna" : "obicna", stavi = v => () => { if (v === glob) delete kk.vrata; else kk.vrata = v; if (v === "bez" && !/police/.test(k.vrsta)) kk.vrsta = "police"; };
     return { vrata: k.vrsta === "tv" ? [] : [["obicna", "Obična"], ["klizna", "Klizna"], ["bez", "Otvoren"]].map(([v, t]) => ({ t, v, akt: k.vrata === v, uradi: stavi(v) })),
         krila: k.vrata !== "obicna" ? [] : ["auto", 1, 2].map(n => ({ t: n === "auto" ? `Samo, po širini (${brKrila(k) === 1 ? "jedna" : "dvoja"})` : n === 1 ? "Jedna vrata" : "Dvoja vrata", v: n, akt: (Number(kk.krilaBr) || "auto") === n, uradi: () => { if (n === "auto") delete kk.krilaBr; else kk.krilaBr = n; } })),   // samo (28.12.): do 600 mm jedna, preko 600 mm dvoja
+        zajednicka: !mozeZajedno(k) ? [] : [[false, "Posebna gore i dole"], [true, "Zajednička preko oba"]].map(([v, t]) => ({ t, v, akt: !!kk.zajVrata === v, uradi: () => { if (v) kk.zajVrata = true; else delete kk.zajVrata; } })),   // dva korpusa jedan iznad drugog (28.12.)
         police: /^(dveSipke|tv)$/.test(k.vrsta) ? [] : [null, ...Array(POLICE_MAX + 1).keys()].map(n => ({ t: n == null ? "auto" : n === 0 ? "bez polica" : String(n), v: n ?? "auto", akt: (k.brPolica ?? null) === n, uradi: () => { if (n == null) delete kk.brPolica; else kk.brPolica = n; } })),
         stub: !k.naStubu ? [] : [["krati", "Krati se pozadi"], ["useci", "Useca se oko stuba"]].map(([v, t]) => ({ t, v, akt: (kk.stub || (g.stubKrati ? "krati" : "useci")) === v, uradi: () => { kk.stub = v; } })) }; };   // police: u velikom delu korpusa, gornji korpus ima svoje
-const NASLOV_G = { vrata: "Vrata", krila: "Broj vrata", police: "Broj polica", stub: "Kod stuba" };
+const NASLOV_G = { vrata: "Vrata", krila: "Broj vrata", zajednicka: "Vrata na dva korpusa", police: "Broj polica", stub: "Kod stuba" };
 const dodatakDubine = (p, g) => { const q = planGarderobera(g, p.visina || 260); return r1mm(q.yF - q.Dub); };   // leđa, šarke i vrata (ili mehanizam kliznih)
 const dubinaKorpusaG = (g, kk, k) => ["Dubina korpusa", "dubina", k.dubK, DUBINA_MIN * 10, Math.round((Number(g.dubina) || G.dubina) * 10), cm => { if (cm >= (Number(g.dubina) || G.dubina) - 0.01) delete kk.dubina; else kk.dubina = cm; }];   // samo ovaj korpus; krati se pozadi
 const visinaKorpusaG = (p, g, kk, k) => { const H = r1mm((p.visina || 260) - G.visinaOduzmi); return ["Visina korpusa", "visinaK", k.visK ?? H, Math.round(najnizaVisina(coklaG(g)) * 10), Math.round(H * 10), cm => { if (cm >= H - 0.05) delete kk.visina; else kk.visina = cm; }]; };   // samo ovaj korpus (28.12.); klizna vrata uvek idu do vrha
@@ -7702,7 +7703,7 @@ function menijiKorpusaG(g, kk, k, posle) {
     const v = izborVrataG(g, kk, k), meni = (t, kljuc, l, sad, fn) => izborRed(t, l, sad, x => { posle(() => fn(x)); }, { k: kljuc });
     const iz = (kljuc, t = NASLOV_G[kljuc]) => v[kljuc].length ? meni(t, kljuc, v[kljuc].map(q => [q.v, q.v === "bez" ? "Bez vrata (otvoren)" : q.t]), (v[kljuc].find(q => q.akt) || {}).v, x => v[kljuc].find(q => q.v === x).uradi()) : null;
     return h("div", { class: "meni-korpusa" }, ...[meni("Vrsta", "vrsta", [...VRSTE_KORPUSA, ["otvoren", "Otvorene police (bez vrata)"]], k.otvoren ? "otvoren" : k.vrsta, x => { if (x === "otvoren") { kk.vrata = "bez"; if (!/police/.test(k.vrsta)) kk.vrsta = "police"; } else { kk.vrsta = x; if (kk.vrata === "bez") delete kk.vrata; } }),
-        iz("vrata"), iz("krila"), iz("police"), iz("stub"),
+        iz("vrata"), iz("krila"), iz("zajednicka"), iz("police"), iz("stub"),
         /fioke/.test(k.vrsta) ? meni("Broj fioka", "fioke", [2, 3, 4, 5, 6].map(n => [n, String(n)]).concat(k.fioke === 1 ? [[1, "1"]] : []), k.fioke, n => { kk.fioke = n; }) : null,
         k.vrsta === "tv" || k.vrata !== "obicna" ? null : meni("Vidljive fioke ispod vrata", "vidljive", [0, 1, 2, 3, 4].map(n => [n, n ? String(n) : "nema"]), k.vidljive, n => { if (n) kk.vidljive = n; else delete kk.vidljive; }),
         k.vrsta === "sipka-fioke" ? meni("Šipka iznad fioka", "sipka", [[true, "da"], [false, "ne (police)"]], k.sipka, x => { kk.sipka = x; }) : null].filter(Boolean));
@@ -7735,7 +7736,7 @@ async function krugGarderobera(p, kljuc) {
                 k.vrata === "klizna" ? null : (([t, , sad, min, max, fn]) => kUnos(`Korpus ${i + 1}: visina (najviše = ceo garderober)`, sad, min, max, fn, "Visina", mmK(sad) + " mm"))(visinaKorpusaG(p, g, kk, k)),
                 ...(k.naStubu ? [{ t: "Stub", z: "iza korpusa", deca: izborVrataG(g, kk, k).stub.map(q => S(q.v === "krati" ? "Krati" : "Useci", q.akt, q.uradi, { z: q.v === "krati" ? "pozadi" : "oko stuba" })) }] : []),
                 ...mereCelogG(p, g).map(([t, , sad, min, max, fn]) => kUnos(`Garderober: ${t.toLowerCase()} (važi za sve korpuse)`, sad, min, max, fn, t === "Visina" ? "Visina svih" : t, mmK(sad) + " mm"))]),
-            kPrsten("Front", "front", [...izborVrataG(g, kk, k).vrata.map(q => S(q.t, q.akt, q.uradi, { z: q.v === "bez" ? "bez vrata" : "vrata" })), ...(k.vrata === "obicna" ? [{ t: "Broj", z: "vrata", deca: izborVrataG(g, kk, k).krila.map(q => S(q.v === "auto" ? "Samo" : q.v === 1 ? "Jedna" : "Dvoja", q.akt, q.uradi, { z: q.v === "auto" ? "po širini" : "vrata" })) }] : []),
+            kPrsten("Front", "front", [...izborVrataG(g, kk, k).vrata.map(q => S(q.t, q.akt, q.uradi, { z: q.v === "bez" ? "bez vrata" : "vrata" })), ...(k.vrata === "obicna" ? [{ t: "Broj", z: "vrata", deca: izborVrataG(g, kk, k).krila.map(q => S(q.v === "auto" ? "Samo" : q.v === 1 ? "Jedna" : "Dvoja", q.akt, q.uradi, { z: q.v === "auto" ? "po širini" : "vrata" })) }, ...(izborVrataG(g, kk, k).zajednicka.length ? [{ t: "Dva korpusa", z: "vrata", deca: izborVrataG(g, kk, k).zajednicka.map(q => S(q.v ? "Zajednička" : "Posebna", q.akt, q.uradi, { z: q.v ? "preko oba" : "gore i dole" })) }] : [])] : []),
                 k.vrsta === "tv" || k.vrata !== "obicna" ? null : { t: "Fioke", z: "vidljive", akt: k.vidljive > 0, deca: [0, 1, 2, 3, 4].map(q => S(q ? String(q) : "Bez", k.vidljive === q, () => { if (q) kk.vidljive = q; else delete kk.vidljive; })) },
                 frontDrvo({ d: pl.l.map(x => x.d), model: pl.model }) && imaStubFioka(pl.l) ? S("Iz jednog", kk.frontKomad ?? !!p.frontKomad, () => { kk.frontKomad = !(kk.frontKomad ?? !!p.frontKomad); }, { z: "komada" }) : null]),
             kPrsten("Dezen", "dezen", [{ t: "Frontovi", deca: [...pal.map(d => kDezen(d, sad === d.s, () => dezenFrontova(p, kljuc, d.s === pl.m.front.s ? null : d))), ...(svoj ? [kDezen(svoj, true, () => { })] : []), kDrugi(pl.svi, p, `Korpus ${i + 1}: dezen frontova`, d => dezenFrontova(p, kljuc, d))] },
@@ -7744,7 +7745,7 @@ async function krugGarderobera(p, kljuc) {
             kPrsten("Unutra", "unutra", [...VRSTE_KORPUSA.map(([v, t]) => S(...KRATKO_G[v] ? [KRATKO_G[v][0]] : [t], k.vrsta === v, () => { kk.vrsta = v; }, { z: (KRATKO_G[v] || [])[1] })),
                 /fioke/.test(k.vrsta) ? { t: "Broj", z: "fioka", deca: [2, 3, 4, 5, 6].map(q => S(String(q), k.fioke === q, () => { kk.fioke = q; })) } : null,
                 izborVrataG(g, kk, k).police.length ? { t: "Broj", z: "polica", deca: izborVrataG(g, kk, k).police.map(q => S(q.v === "auto" ? "Samo" : q.v === 0 ? "Bez" : String(q.v), q.akt, q.uradi, { z: q.v === "auto" ? "po visini" : "" })) } : null]),
-            (() => { const og = kk.ogledalo, dvoje = k.vrata === "obicna" && brKrila(k) === 2, gore = k.delovi && k.delovi.length > 1 && k.vrata !== "klizna", stavi = x => { kk.ogledalo = { off: 0.2, ...(kk.ogledalo || {}), ...x }; };
+            (() => { const og = kk.ogledalo, dvoje = k.vrata === "obicna" && brKrila(k) === 2, gore = k.delovi && k.delovi.length > 1 && k.vrata !== "klizna" && !(kk.zajVrata && mozeZajedno(k)), stavi = x => { kk.ogledalo = { off: 0.2, ...(kk.ogledalo || {}), ...x }; };
                 const od = kUnos("Koliko da ogledalo bude manje od vrata, sa svake strane (standard 2 mm)", og ? og.off : 0.2, 0, 300, cm => stavi({ off: cm }), og ? "Odmak" : "Dodaj", og ? mmK(og.off) + " mm" : "ogledalo");
                 return k.otvoren ? null : kPrsten("Ogledalo", "ogledalo", !og ? [od, S("Dodaj", false, () => stavi({ off: 0.2 }), { z: "odmak 2 mm" })] : [od, ...(dvoje ? [[null, "Oba", "krila"], [0, "Levo", "krilo"], [1, "Desno", "krilo"]].map(([v, t, z]) => S(t, (og.krilo ?? null) === v, () => stavi({ krilo: v }), { z })) : []), gore ? S("Gornja", !!og.gore, () => stavi({ gore: !og.gore }), { z: "vrata" }) : null, S("Skini", false, () => { delete kk.ogledalo; }, { z: "ogledalo" })]); })(),
             k.bojler ? null : kPrsten("Leđa", "ledja", LEDJA.map(([v, t, z]) => S(t, (k.ledja || "lesonit") === v, () => { if (v === "lesonit") delete kk.ledja; else kk.ledja = v; }, { z }))),
