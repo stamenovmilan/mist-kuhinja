@@ -8,7 +8,7 @@ import { mestaRasponki, RASPONKA_LEDJA } from "./usek.js";
 const r2 = v => Math.round(v * 100) / 100, svi4 = k => ({ d1: k, d2: k, s1: k, s2: k });
 export const SLOBODAN_PODRAZ = { police: 1, vrata: 0, fioke: 0, visi: false, zOd: 145 };
 const FUGA = 0.3, COKLA = 10, NAJ = 279, KLIZACI_CM = [50, 45, 40, 35, 30, 25];
-export const coklaSlobodnog = s => s.visi ? 0 : s.cokla != null && s.cokla !== "" ? Number(s.cokla) : COKLA;   // visina cokle (27.12.), bez upisa 100 mm; ukupna visina ostaje, menja se korpus
+export const coklaSlobodnog = s => s.visi || s.bezCokle ? 0 : s.cokla != null && s.cokla !== "" ? Number(s.cokla) : COKLA;   // visina cokle (27.12.), bez upisa 100 mm; ukupna visina ostaje, menja se korpus
 export const klizacZa = dub => KLIZACI_CM.find(m => m <= dub - 1) || 0;   // najduži klizač, iza ostaje bar 10 mm
 // kutija jedne fioke (4 stranice i dno) iza fronta: xa–xb svetli otvor korpusa, yP prednja ivica kutije, z donja ivica stranica; put(naziv, mat, box, strane kanta, oznaka)
 export function kutijaUOtvoru(put, br, xa, xb, yP, z, vis, kl) {
@@ -25,20 +25,27 @@ export const MEHANIZMI_CIPELARA = [["", "Bez mehanizma", "police"], ["p1", "Prek
 export const ponudaMehanizama = sada => MEHANIZMI_CIPELARA.filter(([v]) => !/^(izvlacni|rotirajuci)$/.test(v) || v === sada);
 export const nazivSlobodnog = s => jeSank(s) ? nazivSanka(s) : s.cipelar ? `Cipelar po meri ${Math.round(s.sirina * 10)}×${Math.round(s.visina * 10)}${s.mehanizam ? " – " + (MEHANIZMI_CIPELARA.find(q => q[0] === s.mehanizam) || [, ""])[1].toLowerCase() : ""}` : `${s.visi ? "Viseći element" : "Element"} po meri ${Math.round(s.sirina * 10)}×${Math.round(s.visina * 10)}`;
 // 🎭 maske cipelara (28.12.): upisana širina i visina su sve zajedno, korpus se smanji. Vidna strana: ploča 18 mm cele dubine; uz zid: 7 mm zazora i uska ploča spreda (kao garderober).
-export const STRANE_MASKE = [["vidna", "vidna strana, maska cele dubine"], ["zid", "uz zid, uska maska spreda"], ["bez", "bez maske"]];
+export const STRANE_MASKE = [["bez", "bez maske"], ["vidna", "vidna strana"], ["zid", "uz zid, 7 mm od zida"]];
 export const stranaMaske = (s, k) => s.cipelar && s.maske ? s[k] || "vidna" : "bez", zauzimaMaska = v => v === "vidna" ? G.D : v === "zid" ? r2(G.D + G.zazorZid) : 0;
 export const maskeSirina = s => r2(zauzimaMaska(stranaMaske(s, "maskaL")) + zauzimaMaska(stranaMaske(s, "maskaD"))), OD_PLAFONA = 1;
+// leva i desna maska se biraju posebno (28.12.); s.maske znači da bar jedna postoji
+export const izborMaske = (s, k, v) => { const n = { maskaL: stranaMaske(s, "maskaL"), maskaD: stranaMaske(s, "maskaD"), [k]: v }; return { ...n, maske: n.maskaL !== "bez" || n.maskaD !== "bez", [k + "dub"]: null }; };
+// dubina maske: cela = korpus + 3 mm lesonit + 20 mm vrata sa zazorom; plića = 200 mm spreda. Bez izbora: vidna je cela, uz zid je plića.
+export const dubinaMaske = (s, k) => s[k + "dub"] || (stranaMaske(s, k) === "zid" ? "plica" : "cela");
+const imaFront = s => (Number(s.vrata) || 0) + (Number(s.fioke) || 0) > 0 || !!s.mehanizam;
+export const celaMaska = s => r2(Number(s.dubina) + (imaFront(s) ? 0.2 : 0));
+export const DUBINE_MASKE = s => [["cela", `cela, ${Math.round(celaMaska(s) * 10)} mm`], ["plica", `plića, ${Math.round(Math.min(G.bocnaLajsna, celaMaska(s)) * 10)} mm`]];
 export const doPlafonaC = s => !!(s.cipelar && s.doPlafona && !s.visi);
 // visina cipelara do plafona prati visinu prostora (cm): 10 mm prazno, ispod je položena deko lajsna
 export function uskladiPlafon(lista, visina) { for (const s of lista || []) if (doPlafonaC(s) && Number(visina) > 0) s.visina = r2(Number(visina) - OD_PLAFONA); return lista; }
 export function slobodanElement(s, rb = 0, opc = {}) {
     const vL = stranaMaske(s, "maskaL"), vD = stranaMaske(s, "maskaD"), mL = zauzimaMaska(vL), mD = zauzimaMaska(vD), lajsna = doPlafonaC(s) ? G.D : 0; if (!mL && !mD && !lajsna) return korpusSlobodnog(s, rb, opc);
-    const W = Number(s.sirina), z0 = s.visi ? Number(s.zOd) || 0 : 0, H = Number(s.visina), Dub = Number(s.dubina), el = korpusSlobodnog({ ...s, sirina: r2(W - mL - mD), visina: r2(H - lajsna) }, rb, opc), ne = m => { el.slobodan.poruke.push(m); el.slobodan.greska = true; };
+    const W = Number(s.sirina), z0 = s.visi ? Number(s.zOd) || 0 : 0, H = Number(s.visina), Dub = celaMaska(s), el = korpusSlobodnog({ ...s, sirina: r2(W - mL - mD), visina: r2(H - lajsna) }, rb, opc), ne = m => { el.slobodan.poruke.push(m); el.slobodan.greska = true; };
     el.naziv = nazivSlobodnog(s) + (rb ? ` (${rb})` : ""); el.sirina = W; if (el.slobodan.greska) return el; if (H > NAJ) { ne("Cipelar je viši od table (2800 mm), pa maska ne može iz jednog dela. Izaberite visinu po meri."); return el; }
     for (const d of el.delovi) { d.box = d.box.map((v, i) => i < 2 ? r2(v + mL) : v); }
     const mat = s.visi && opc.gornji ? "frontGornji" : "front", dod = (naziv, box, kant) => el.delovi.push({ naziv, mat, box: box.map(r2), kant }), duz = { d1: KANTOVI.abs, d2: KANTOVI.abs };
-    const maska = (v, x) => v === "vidna" ? dod("bočna deko maska", [x, x + G.D, 0, Dub, z0, z0 + H], svi4(KANTOVI.abs)) : v === "zid" ? dod("bočna deko maska (uz zid)", [x, x + G.D, Math.max(0, Dub - G.bocnaLajsna), Dub, z0, z0 + H], duz) : null;
-    maska(vL, vL === "zid" ? G.zazorZid : 0); maska(vD, vD === "zid" ? W - G.zazorZid - G.D : W - G.D);
+    const maska = (v, x, k) => v !== "bez" && dod(v === "vidna" ? "bočna deko maska" : "bočna deko maska (uz zid)", [x, x + G.D, dubinaMaske(s, k) === "cela" ? 0 : Math.max(0, Dub - G.bocnaLajsna), Dub, z0, z0 + H], v === "vidna" ? svi4(KANTOVI.abs) : duz);
+    maska(vL, vL === "zid" ? G.zazorZid : 0, "maskaL"); maska(vD, vD === "zid" ? W - G.zazorZid - G.D : W - G.D, "maskaD");
     if (lajsna) dod("gornja deko lajsna", [mL, W - mD, Math.max(0, Dub - G.lajsnaGore), Dub, H - G.D, H], duz);
     return el;
 }
@@ -50,19 +57,19 @@ export function korpusSlobodnog(s, rb = 0, { gornji = false } = {}) {
     const C = coklaSlobodnog(s), z0 = s.visi ? Number(s.zOd) || 0 : C, H = Number(s.visina) - C, Dub = Number(s.dubina) - G.LES - (ima ? D : 0), y0 = G.LES, yF = y0 + Dub, vrh = z0 + H, sa = KONSTR.korpus === "saStrane" || s.visi, front = s.visi && gornji ? "frontGornji" : "front";
     const put = (naziv, mat, b, strane, fioka) => { const box = b.map(r2); L.push({ naziv, mat, box, kant: Array.isArray(strane) ? kantStrane(box, naziv, strane, KANTOVI.pvc) : { ...(strane || {}) }, ...(fioka ? { fioka: String(fioka) } : {}) }); };
     const el = { naziv: nazivSlobodnog(s) + (rb ? ` (${rb})` : ""), zid: s.zid, x: Number(s.x) || 0, sirina: W, delovi: L, slobodan: { id: s.id, poruke, greska: false } }, ne = m => { poruke.push(m); el.slobodan.greska = true; };   // greska: tako ne može da se napravi
-    if (!s.visi && !(C >= 3 && C <= 30)) { ne("Visina cokle treba da bude od 30 do 300 mm."); return el; }
+    if (!s.visi && !s.bezCokle && !(C >= 3 && C <= 30)) { ne("Visina cokle treba da bude od 30 do 300 mm."); return el; }
     if (!(W >= 15 && H >= 15 && Dub >= 10)) { ne("Element je premali: najmanje 150 mm širine, " + Math.round((15 + C) * 10) + " mm visine i oko 120 mm dubine."); return el; }
     if (meh && Number(s.dubina) < meh[3]) ne(`${meh[1]} mehanizam: potrebna je ${meh[2]}.`);
     if (meh && meh[0] === "rotirajuci" && W < 60) ne("Rotirajući mehanizam: širina najmanje 600 mm.");
     if (H > NAJ || W > NAJ) ne("Element je veći od table (2800 mm). Podeli ga na dva elementa.");
     // korpus
     const pa = sa ? D : 0, pb = sa ? W - D : W, kv = sa ? ["+y"] : ["+y", "-x", "+x"];
-    put(s.visi ? "dno" : "podnica", "korpus", [pa, pb, y0, yF, z0, z0 + D], kv); put(s.visi ? "vrh" : "plafon", "korpus", [pa, pb, y0, yF, vrh - D, vrh], kv);
+    put(s.visi || s.bezCokle ? "dno" : "podnica", "korpus", [pa, pb, y0, yF, z0, z0 + D], kv); put(s.visi ? "vrh" : "plafon", "korpus", [pa, pb, y0, yF, vrh - D, vrh], kv);
     for (const x of [0, W - D]) put("bočna", "korpus", [x, x + D, y0, yF, sa ? z0 : z0 + D, sa ? vrh : vrh - D], s.visi ? ["+y", "-z", "+z"] : ["+y"]);
     const lm = KONSTR.lesonitManji; if ((s.ledja || "lesonit") === "lesonit") put("leđa", "hdf", [lm, W - lm, 0, G.LES, z0 + lm, vrh - lm], null);
     const yP = y0 + (/^(puna|rasponke)$/.test(s.ledja || "") ? D : 0); if (s.ledja === "puna") put("leđa pune (18 mm)", "korpus", [D, W - D, y0, y0 + D, z0 + D, vrh - D], []);
     if (s.ledja === "rasponke") for (const v of mestaRasponki(H - 2 * D)) put("rasponka na leđima", "korpus", [D, W - D, y0, y0 + D, z0 + D + v, z0 + D + v + RASPONKA_LEDJA], ["+z", "-z"]);
-    if (!s.visi) put("cokla", "front", [0, W, yF - G.coklaUvucena - D, yF - G.coklaUvucena, 0, C], { d1: KANTOVI.abs, d2: KANTOVI.abs });
+    if (C) put("cokla", "front", [0, W, yF - G.coklaUvucena - D, yF - G.coklaUvucena, 0, C], { d1: KANTOVI.abs, d2: KANTOVI.abs });
     // srednje vertikale: tri i više vrata (šarke moraju imati na šta), ili element širi od 1000 mm
     const gr = [0]; if (nv > 2) for (let i = 2; i < nv; i += 2) gr.push(i * W / nv); else if (W > 100) gr.push(W / 2); gr.push(W);
     const kol = gr.slice(0, -1).map((a, i) => ({ a, b: gr[i + 1], xa: i ? a + D / 2 : D, xb: i < gr.length - 2 ? gr[i + 1] - D / 2 : W - D }));
