@@ -44,6 +44,7 @@ import { OTVARANJA, RUCICE_MASINE, vrstaRuciceMasine, otvaranje, jeGola, jeGero,
 import { KANT_CRTEZI, crtezKanta, crtezPloce, plocaNaCrtezu, kratkoIme, okreniKant, samoPrednje, praviloKanta, postaviKant, bezPravilaKanta } from "./kant.js";
 import { pregled3d, podaciModela, podaciSkice, mm1, stablo, linijeOtvaranja } from "./pregled3d.js";
 import { aktivnaMera, aktiviraj, trakaSada } from "./sada.js";
+import { modelIzPloca } from "./izvoz3d.js";
 import { napraviAlatke, pocniKorake, zabeleziKorak, brojKoraka, vratiKorak } from "./alatke.js";
 // padajući izbor / polje sa sličicom koja prati izabranu vrednost (sličica desno od pitanja, ne gura tekst)
 const iluMesto = (kljuc, v, opts) => { const el = h("span", { class: "ilu-mesto" }, ilu(kljuc, v, opts)); el.osvezi = nv => el.replaceChildren(...bez(ilu(kljuc, nv, opts))); return el.firstChild ? el : null; };
@@ -56,7 +57,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.73.4";
+const VERZIJA = "2.74.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -916,7 +917,14 @@ window.addEventListener("hashchange", prikazi);
 // ===== SketchUp: projekti u modelu, izbor korpusa i ponovno crtanje posle izmene =====
 const izborIzSketchupa = { primeni: null, projekat: null, ceka: null };
 const projektiUModelu = new Set();
-window.mistModelProjekti = ids => { projektiUModelu.clear(); (ids || []).forEach(x => projektiUModelu.add(String(x))); document.querySelectorAll(".alati-vrh").forEach(e => e.dispatchEvent(new Event("mist-model"))); };   // dugmad SketchUp u Rasporedu prate model
+// posle „⬆ Izvezi“ projekat i ceo SketchUp model se sami čuvaju na GitHub-u (korisnik 28.12.); tek kad je nacrt stvarno u modelu
+let izvezen = null;
+async function sacuvajIzvezen(id) {
+    const p = await projekti.uzmi(id); if (!p) return;
+    if (!podesavanja().githubToken) { poruka("Projekat je u SketchUp-u. Za automatsko čuvanje na GitHub-u povežite GitHub (⚙ Podešavanja)."); return; }
+    sinhronizujUskoro(0); if (window.sketchup && window.sketchup.posalji_skp) posaljiSkp(p);
+}
+window.mistModelProjekti = ids => { projektiUModelu.clear(); (ids || []).forEach(x => projektiUModelu.add(String(x))); if (izvezen && projektiUModelu.has(izvezen)) { const id = izvezen; izvezen = null; setTimeout(() => sacuvajIzvezen(id), 800); } document.querySelectorAll(".alati-vrh").forEach(e => e.dispatchEvent(new Event("mist-model"))); };   // dugmad SketchUp u Rasporedu prate model
 // Anker tačka: dodatak traži klik u SketchUp-u (levi donji ugao kuhinje); slika pokazuje gde, a prozor se zatvara kad se klikne ili odustane
 function cekajAnker(p) {
     if (!(window.sketchup && window.sketchup.anker)) return;                  // stariji dodatak: kuhinja se crta bez klika
@@ -924,14 +932,15 @@ function cekajAnker(p) {
     const l = otvoriList("📍 Kliknite anker tačku u SketchUp-u", ilu("anker", oblik, {}) ? h("div", { class: "anker-slika" }, ilu("anker", oblik)) : null,
         h("p", {}, "Kliknite ", h("b", {}, "levi donji ugao"), ugao ? " na podu, gde se sastaju levi i čeoni zid." : " na podu, uz zid, gde kuhinja počinje sa leve strane."),
         h("p", { class: "opis" }, "Visina nogica je uračunata. Strelice ← → okreću kuhinju za 90°, Esc odustaje. Kasnije izmene iz aplikacije se crtaju od iste tačke."));
-    l.classList.add("anker-list"); cekajAnker.pid = String(p.id);
+    l.classList.add("anker-list"); cekajAnker.pid = String(p.id); cekajAnker.premesta = false;
 }
 window.mistAnker = (pid, stanje) => {
     if (cekajAnker.pid !== String(pid)) return;
+    if (stanje === "postavljeno" && !cekajAnker.premesta) izvezen = String(pid);
     cekajAnker.pid = null; document.querySelectorAll(".anker-list").forEach(l => { const b = l.querySelector(".list-vrh button"); if (b) b.click(); else l.remove(); });
     poruka(stanje === "postavljeno" ? "✓ Anker tačka je postavljena." : "Klik je prekinut – SketchUp model nije promenjen.");
 };
-const premestiAnker = p => { cekajAnker(p); window.sketchup.anker(String(p.id)); };
+const premestiAnker = p => { cekajAnker(p); cekajAnker.premesta = true; window.sketchup.anker(String(p.id)); };
 window.mistIzaberiKorpus = (kljuc, pid) => {
     const naRasporedu = location.hash === `#/p/${pid}/raspored`;
     if (naRasporedu && izborIzSketchupa.primeni && izborIzSketchupa.projekat === pid) izborIzSketchupa.primeni(kljuc);
@@ -6921,9 +6930,25 @@ window.mistSkpPoslat = async (id, vel, greska) => {
     sinhronizujUskoro(0);
     poruka(`✓ SketchUp model je na GitHub-u (${((Number(vel) || 0) / 1048576).toFixed(1)} MB) – na drugom računaru: ⬆ Izvezi u SketchUp.`); prikazi();
 };
+// projekat uvezen iz SketchUp-a → paket za dodatak: ploče iz projekta (dezen i trake kakvi su sada), sa položajem iz skice
+async function paketPloca(p) {
+    const pl = p3Skice(p); if (!pl.length) return null;
+    const svi = (await dezeni()).dezeni, rot = p3Okret.get(p.skice.p3) || (q => q), po = new Map((p.delovi || []).map(d => [kljucSkice(d), d])), materijali = {}, kantovi = {};
+    const ploce = pl.filter(x => po.has(x.k)).map(x => { const d = po.get(x.k), mat = d.materijal || "bez materijala", dz = dezenPoImenu(mat, svi), kant = Object.fromEntries(Object.entries(d.kant || {}).filter(([, v]) => v));
+        if (!materijali[mat]) { const m = dz ? dezenZaSketchup(dz).materijal : { sifra: "", naziv: mat, cena: 0, slika: null }; materijali[mat] = { ...m, debljina: dz ? m.debljina : d.debljina }; }
+        for (const t of Object.values(kant)) if (!kantovi[t]) { const od = [dz, svi.find(q => kantUDezenu(t, q.s))].filter(Boolean).map(q => kantoviDezena(q)[t]).find(Boolean), pvc = /pvc/i.test(t); kantovi[t] = od || { vrsta: pvc ? "PVC" : "ABS", debljina: pvc ? 0.5 : /\b1\s*[\/x]\s*22\b/.test(t) ? 1 : 2, sirina: /4[23]/.test(t) ? 42 : 22 }; }
+        return { g: x.g, naziv: d.naziv, mat, kant, godS: godS(d), p: x.p, iv: x.iv, r: (x.r || []).map(f => f.map(rot)) }; });
+    const model = modelIzPloca(ploce, p.skice.g3 || {}, p.skice.gr || {}); if (!model) return null;
+    Object.assign(model, { materijali, kantovi });
+    return { format: "mist-app-projekat", verzija: 2, aplikacija: VERZIJA, sacuvano: new Date().toISOString(), projekat: { id: p.id, vrsta: p.vrsta, naziv: p.naziv, kupacNaziv: p.kupacNaziv, prostor: {} }, model: filtrirajZaSketchup(p, { model }).model };
+}
 async function uveziUSketchup(p) {
     if (!window.sketchup) return;
-    if (p.vrsta === "spoljni" && !p.tvset) {   // TV set se crta iz elemenata (kao kuhinja)
+    if (p.vrsta === "spoljni" && !p.tvset) {   // uvezen iz SketchUp-a: ploče iz aplikacije u trenutnom stanju (28.12.), bez ranije poslatog modela
+        if (window.sketchup.izvezi_ploce) { const pk = await paketPloca(p);
+            if (pk) { const n = pk.model.preskoceno; if (n && !confirm(`${n} ${n === 1 ? "deo nije ravna ploča" : "delova nisu ravne ploče"} (na primer ručka ili nogica) i ne može da se nacrta iz aplikacije.\n\nU redu = izvezi sve ostalo\nOtkaži = ništa`)) return;
+                cekajAnker(p); window.sketchup.izvezi_ploce(JSON.stringify(pk)); return; } }
+        if (!p.skpModel) { poruka(window.sketchup.izvezi_ploce ? "Projekat nema ploče za crtanje." : "Dodatak u SketchUp-u je stariji. Zatvorite SketchUp i otvorite ga ponovo, dodatak se sam ažurira."); return; }
         if (!window.sketchup.uvezi_skp) { poruka("Ažurirajte SketchUp dodatak."); return; }
         poruka("⬇ Preuzimam SketchUp model sa GitHub-a…"); window.sketchup.uvezi_skp(JSON.stringify({ id: String(p.id), naziv: p.naziv || "MiSt model" })); return;
     }
@@ -6936,7 +6961,7 @@ const dugmePremesti = p => p.vrsta !== "spoljni" && window.sketchup && window.sk
 function dugmadSketchup(p) {
     if (!window.sketchup || !p || p.vrsta === "kupac" || p.korpusJ) return null;   // jedan korpus se u SketchUp ubacuje sa svog ekrana
     const stop = f => e => { e.preventDefault(); e.stopPropagation(); f(); }, sp = p.vrsta === "spoljni";
-    const uvezi = !sp || p.skpModel ? h("button", { class: "glavno", "data-uvoz": "", onclick: stop(() => uveziUSketchup(p)) }, "⬆ Izvezi u SketchUp") : null;
+    const uvezi = !sp || p.skpModel || (p.skice && p.skice.p3 && p.skice.p3.length) ? h("button", { class: "glavno", "data-uvoz": "", onclick: stop(() => uveziUSketchup(p)) }, "⬆ Izvezi u SketchUp") : null;
     const premesti = dugmePremesti(p);
     if (!uvezi && !premesti) return null;
     return h("div", { class: "red red-sketchup", style: "gap:.5rem;flex-wrap:wrap" }, uvezi, premesti);
@@ -8041,7 +8066,6 @@ async function uveziIzRasporeda(p) {
                 if (p.korpusJ.potpis !== potpisKorpusa(p) && !confirm("Dezeni ili trake su ručno menjani posle pravljenja korpusa. Te izmene ne idu u SketchUp, korpus se ubacuje kako je napravljen. Nastaviti?")) return;
                 sessionStorage.setItem("mistUbaciKorpus", String(p.id)); location.hash = `#/korpus/${p.kupacId}/${p.id}`; return;
             }
-            if (p.vrsta === "spoljni" && !p.tvset && !p.skpModel) { poruka("Ovaj projekat je uvučen iz SketchUp-a, a njegov model još nije poslat. Na računaru gde je nacrtan otvorite korak Ponuda i kliknite „💾 Sačuvaj izmene“."); return; }
             await uveziUSketchup(p);
         } catch (e) { poruka("SketchUp: " + e.message); }
 }

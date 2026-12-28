@@ -228,7 +228,7 @@ module MiSt
         lica = df.entities.grep(Sketchup::Face)
         next if lica.empty?
         lica.each { |f| namesti_natpis(f) if f.material && f.material.get_attribute("mist", "traka_slika") }
-        next unless lica.size >= 6 && df.get_attribute("mist", "mat")
+        next unless lica.size >= 6 && (df.get_attribute("mist", "mat") || df.get_attribute("mist", "oblik_ploce"))
         primer = df.instances.find(&:material)
         next unless primer && iverica?(df, primer.material)
         b = df.bounds

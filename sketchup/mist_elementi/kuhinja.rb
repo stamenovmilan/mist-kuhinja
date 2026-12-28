@@ -1143,7 +1143,7 @@ Nova verzija je učitana (restart nije potreban).")
       id, naziv = j["id"].to_s, j["naziv"].to_s
       raise "Neispravan projekat." unless id =~ /\A[\w-]+\z/
       podaci = github("/contents/skp/#{id}.skp", :get, nil, true)
-      raise "Na GitHub-u nema SketchUp modela za ovaj projekat.\nNa računaru gde je nacrtan: otvorite projekat → „⬆ Pošalji ovaj SketchUp model uz projekat“." unless podaci
+      raise "Na GitHub-u nema SketchUp modela za ovaj projekat.\nNa računaru gde je nacrtan otvorite projekat → Ponuda → „💾 Sačuvaj izmene“." unless podaci
       put = File.join(Dir.tmpdir, "mist_uvoz_#{id}.skp")
       File.binwrite(put, podaci)
       model = Sketchup.active_model
@@ -1167,7 +1167,7 @@ Nova verzija je učitana (restart nije potreban).")
     def preuzmi_model_sa_githuba
       sve = github("/contents/skp") || []
       lista = sve.select { |f| f["name"].to_s.end_with?(".skp") }
-      return MiSt::Kuhinja.poruka_su("Na GitHub-u još nema SketchUp modela.\nNa računaru gde je model nacrtan: u aplikaciji otvorite projekat → „⬆ Pošalji ovaj SketchUp model uz projekat“.") if lista.empty?
+      return MiSt::Kuhinja.poruka_su("Na GitHub-u još nema SketchUp modela.\nNa računaru gde je model nacrtan otvorite u aplikaciji projekat → Ponuda → „💾 Sačuvaj izmene“.") if lista.empty?
       meta = {}
       sve.each do |f|
         next unless f["name"].to_s.end_with?(".json")
@@ -1202,7 +1202,7 @@ Nova verzija je učitana (restart nije potreban).")
       raise "Projekat još nema raspored (u aplikaciji izaberite raspored i dezene)." unless m && m["elementi"]
       model = Sketchup.active_model
       pr = paket["projekat"] || {}
-      vrsta = pr["vrsta"] == "garderober" ? "garderober" : "kuhinja"
+      vrsta = m["ploce"] ? "projekat" : pr["vrsta"] == "garderober" ? "garderober" : "kuhinja"
       naziv = [pr["kupacNaziv"], pr["naziv"]].compact.map(&:to_s).reject(&:empty?).join(" – ")
       naziv = vrsta.capitalize if naziv.empty?
       pid = (paket["projekat"] || {})["id"].to_s
@@ -1278,6 +1278,10 @@ Nova verzija je učitana (restart nije potreban).")
         koren.set_attribute("mist", "projekat_id", pid)
         koren.name = "MiSt #{vrsta} – #{naziv}"
         ents = koren.entities
+      end
+      if m["ploce"]                                  # projekat uvezen iz SketchUp-a: ploče sa svojim oblikom i položajem
+        broj = nacrtaj_ploce(ents, m, mats, definicije)
+        jedinice = []
       end
       jedinice.each do |jed|
         z0 = zidovi[jed[:elementi][0]["zid"]] || { "pocetak" => [0, 0], "pravac" => [1, 0], "normala" => [0, 1] }
@@ -1615,6 +1619,80 @@ Nova verzija je učitana (restart nije potreban).")
       inst
     end
 
+    # Ploče iz aplikacije sa tačnim oblikom (izvoz3d.js): a / b = obris donjeg i gornjeg lica u osama ploče (cm), t = debljina, r = otvori,
+    # k = traka po ivici obrisa, o + X + Y = položaj. X osa komponente je smer goda. Iste ploče su kopije iste komponente.
+    def nacrtaj_ploce(ents, m, mats, definicije)
+      gr = {}
+      cekaju = (m["grupe"] || []).dup
+      until cekaju.empty?                                      # nadgrupe pre svojih grupa
+        sada, cekaju = cekaju.partition { |g| g["rod"].to_s.empty? || gr[g["rod"].to_s] }
+        break if sada.empty?
+        sada.each do |g|
+          nova = (gr[g["rod"].to_s] ? gr[g["rod"].to_s].entities : ents).add_group
+          nova.name = g["naziv"].to_s
+          gr[g["id"].to_s] = nova
+        end
+      end
+      m["ploce"].each do |d|
+        defn = komponenta_oblika(d, mats, definicije)
+        x, y = %w[X Y].map { |k| Geom::Vector3d.new(*d[k].map(&:to_f)) }
+        tr = Geom::Transformation.axes(Geom::Point3d.new(*d["o"].map { |v| v.to_f.cm }), x, y, x * y)
+        inst = (gr[d["g"].to_s] ? gr[d["g"].to_s].entities : ents).add_instance(defn, tr)
+        inst.material = mats[d["mat"]] if mats[d["mat"]]
+      end
+      m["ploce"].size
+    end
+
+    def komponenta_oblika(d, mats, definicije)
+      naziv = d["naziv"].to_s.strip
+      naziv = "ploča" if naziv.empty?
+      kljuc = [naziv, d["mat"], d["a"], d["b"], d["t"], d["r"], d["k"], "p1"].to_s
+      definicije[kljuc] ||= begin
+        df = Sketchup.active_model.definitions.add(naziv)
+        e = df.entities
+        t = d["t"].to_f
+        na = ->(l, v) { l.map { |x, y| Geom::Point3d.new(x.to_f.cm, y.to_f.cm, v.cm) } }
+        a = d["a"]
+        b = d["b"] || a
+        rupe = d["r"] || []
+        [[a, 0.0, -1], [b, t, 1]].each do |obris, v, smer|     # velika lica (otvori se izbace)
+          f = e.add_face(na.(obris, v))
+          f.reverse! if f.normal.z * smer < 0
+          rupe.each { |r| u = e.add_face(na.(r, v)); u.erase! if u && u.valid? }
+        end
+        strane = lambda do |dole, gore, trake|
+          p, q = na.(dole, 0.0), na.(gore, t)
+          p.each_index do |i|
+            j = (i + 1) % p.size
+            vx, vy = dole[j][0].to_f - dole[i][0].to_f, dole[j][1].to_f - dole[i][1].to_f
+            begin
+              lica = [e.add_face([p[i], p[j], q[j], q[i]])]
+            rescue ArgumentError                               # kosa ivica koja nije u jednoj ravni: dva trougla
+              lica = [e.add_face([p[i], p[j], q[j]]), e.add_face([p[i], q[j], q[i]])]
+            end
+            lica.compact.each do |f|
+              f.reverse! if f.normal.x * vy - f.normal.y * vx < 0   # lice gleda napolje
+              mk = trake && trake[i] && mats[trake[i]]
+              next unless mk
+              f.material = mk
+              next unless mk.texture
+              begin                                            # god trake ide po dužini ivice
+                f.position_material(mk, [p[i], [0, 0], p[i].offset(p[j] - p[i], mk.texture.width), [1, 0]], true)
+              rescue StandardError
+                nil
+              end
+            end
+          end
+        end
+        strane.call(a, b, d["k"])
+        rupe.each { |r| strane.call(r, r, nil) }
+        df.set_attribute("mist", "oblik_ploce", 1)             # god je po X osi, pa se ne piše „mat“ (to je pravilo za ploče crtane iz elemenata)
+        df.set_attribute("mist", "kljuc_def", kljuc)
+        df.set_attribute("mist", "ocl", 1)
+        df
+      end
+    end
+
     # kant: d1/d2 = ivice duž dužine ploče, s1/s2 = ivice duž širine (isto pravilo kao krojna lista u aplikaciji)
     def kant(g, d, dim, pr, no, mats, kosa = false)
       k = d["kant"] || {}
@@ -1737,6 +1815,7 @@ Nova verzija je učitana (restart nije potreban).")
     def prijavi_komande(d)
       na = lambda { |ime, &b| d.add_action_callback(ime) { |c, x| @dlg = d; b.call(c, x) } }
       na.call("uvezi") { |_c, json| uvezi_paket(JSON.parse(json)) }
+      na.call("izvezi_ploce") { |_c, json| uvezi_paket(JSON.parse(json)) }   # projekat uvezen iz SketchUp-a, u trenutnom stanju iz aplikacije (2.12.0)
       na.call("anker") { |_c, pid| premesti_na_anker(pid) }   # postojeća kuhinja na novu anker tačku
       na.call("posalji_skp") { |_c, id| t = UI.start_timer(0.2, false) { UI.stop_timer(t); posalji_skp(id) } }   # stop: poruka u tajmeru ga inače ponavlja
       na.call("uvezi_skp") { |_c, json| t = UI.start_timer(0.2, false) { UI.stop_timer(t); uvezi_skp(json) } }
@@ -2669,7 +2748,7 @@ Nova verzija je učitana (restart nije potreban).")
       paket = koren ? JSON.parse(koren.get_attribute("mist", "paket").to_s) : nil
       unless paket
         javi_anker(pid, "odustao")
-        return MiSt::Kuhinja.poruka_su("U modelu nema kuhinje iz aplikacije MiSt Nameštaj.\nPrvo je uvezite (⬇ Uvezi u SketchUp).")
+        return MiSt::Kuhinja.poruka_su("U modelu nema kuhinje iz aplikacije MiSt Nameštaj.\nPrvo je uvezite (⬆ Izvezi).")
       end
       pokreni_anker(paket, koren)
     rescue StandardError => e
