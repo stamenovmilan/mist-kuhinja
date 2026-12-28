@@ -576,7 +576,7 @@ function pravaTraka(ime, kantovi = {}) {
 }
 // tekst na nalepnici dela (polje ima 25 znakova): prvo trake, pa oznaka i naziv koliko stane.
 // jasno = false: trake ne staju cele, ili dve različite trake imaju isti broj u Wintable-u (ne vidi se koja je na kojoj ivici)
-export function tekstNalepnice(kant, kantovi = {}, naziv = "", max = 25, { imeDezena = null, oznaka = "" } = {}) {
+export function tekstNalepnice(kant, kantovi = {}, naziv = "", max = 25) {
     const m = new Map();
     for (const s of ["d1", "d2", "s1", "s2"]) if (kant && kant[s]) { const x = pravaTraka(kant[s], kantovi); m.set(x.sf + "|" + x.vr, x); }
     const l = [...m.values()];
@@ -587,13 +587,14 @@ export function tekstNalepnice(kant, kantovi = {}, naziv = "", max = 25, { imeDe
     const kratko = v => v.replace("0.5/22", "0.5"), sifre = [...new Set(l.map(x => x.sf))];
     const oblici = [spoj(x => x, x => x), spoj(zbij, x => x), spoj(zbij, kratko)];
     if (new Set(sifre.map(prva)).size === sifre.length) oblici.push(spoj(prva, kratko));   // bez oznake obrade (W908 SM → W908) samo kad se šifre i tako razlikuju
-    const trake = oblici.find(x => x.length <= max);
-    if (!trake) return { tekst: oblici[oblici.length - 1].slice(0, max), jasno: false };
-    // jedna traka: iza šifre ide naziv dezena trake („ABS1/22 539 bela visoki sjaj“), a oznaka elementa na kraju ako staje (traženo 23.12.)
-    const ime = sifre.length === 1 && imeDezena ? imeDezena(sifre[0]) : "";
-    if (ime) naziv = oznaka && max - trake.length - oznaka.length - 2 >= 4 ? `${ime.slice(0, max - trake.length - oznaka.length - 2).trim()} ${oznaka}` : ime;
-    const ost = max - trake.length - 1;
-    return { tekst: ost >= 3 && naziv ? `${trake} ${naziv.slice(0, ost).trim()}` : trake, jasno: new Set(l.map(x => x.br)).size === l.length };
+    if (!oblici.some(x => x.length <= max)) return { tekst: oblici[oblici.length - 1].slice(0, max), jasno: false };
+    // napomena (28.12.): prvo traka, uvek cela i što kraća, pa koji je deo. Naziv boje se ne piše (dezen ploče je već na nalepnici).
+    // Oznaka obrade (W908 SM) ostaje dok i deo staje ceo; „Bočna - sudopera“ se po potrebi skrati na „Bočna“.
+    const jasno = new Set(l.map(x => x.br)).size === l.length, nazivi = [...new Set([naziv, naziv.split(" - ")[0]].map(x => x.trim()).filter(Boolean))];
+    for (const nz of nazivi) for (const t of oblici) if (t.length + 1 + nz.length <= max) return { tekst: `${t} ${nz}`, jasno };
+    const trake = oblici.filter(x => x.length <= max).reduce((a, x) => x.length < a.length ? x : a), ost = max - trake.length - 1, nz = nazivi[nazivi.length - 1] || "";
+    const reci = nz.slice(0, ost).replace(/\s+\S*$/, "") || nz.slice(0, ost), kraj = nz.length <= ost ? nz : reci;   // ne seče se usred reči kad ne mora
+    return { tekst: ost >= 3 && kraj ? `${trake} ${kraj}` : trake, jasno };
 }
 export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = () => null, dezenZa = null, meraTable = null } = {}) {
     // tabla = dezen + debljina; dezen se prepoznaje po šifri iz kataloga, pa isti dezen pod različitim imenima iz SketchUp-a
@@ -628,7 +629,7 @@ export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = (
             return { ...x, kratko: x.nazivi.size === 1 ? x.kratko : bezBr.size === 1 ? [...bezBr][0] : x.kratko, oznaka: x.oznake.size === 1 ? [...x.oznake][0] : "" };
         });
     });
-    const delovi = [], nejasne = [], imenaDz = new Map(), imeDezena = sf => { if (!imenaDz.has(sf)) { const d = dezen(sf, 18); imenaDz.set(sf, d ? nazivDezena(d, true).replace(/^\s*(univer|iverica|mdf|hdf|radna plo\S*)\s+/i, "").replace(/\s{2,}/g, " ").trim() : ""); } return imenaDz.get(sf); };
+    const delovi = [], nejasne = [];
     for (const rr of spojeni) for (const r of rr) { let n = r.kom; while (n > 0) { const k = Math.min(n, 255); delovi.push({ ...r, kom: k }); n -= k; } }
     const trake = Uint8Array.from(atob(TRAKE_PROGRAMA), c => c.charCodeAt(0));
     const nTr = 3, t = 1421 + 79 * delovi.length, s0 = t + 100 * nTr + 22;
@@ -646,7 +647,7 @@ export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = (
         dv.setUint16(o + 31, r.kom, true);
         ["d1", "d2", "s1", "s2"].forEach((s, j) => { const k = r.kant && r.kant[s]; if (k) b[o + 43 + j] = traka(k); });
         b[o + 50] = r.tabla;
-        const np = tekstNalepnice(r.kant, kantovi, `${r.oznaka ? r.oznaka + " " : ""}${r.kratko || r.naziv || ""}`, 25, { imeDezena, oznaka: r.oznaka || "" });
+        const np = tekstNalepnice(r.kant, kantovi, `${r.oznaka ? r.oznaka + " " : ""}${r.kratko || r.naziv || ""}`, 25);
         if (!np.jasno) nejasne.push(r);
         if (r.kant && ["d1", "d2", "s1", "s2"].some(s => r.kant[s])) { pascal(b, o + 53, np.tekst, 25); return; }
         const nz = r.kratko || r.naziv || "", pun = `${r.oznaka ? r.oznaka + " " : ""}${nz}`;
