@@ -1887,3 +1887,16 @@ body.prozor-izdvojen .list-vrh { cursor: default !important; } body.prozor-izdvo
 .st-dugmad { display: flex; flex-wrap: wrap; gap: 6px; } .st-dugmad button { flex: 1 1 auto; min-height: 40px; padding: 4px 10px; font-size: .88rem; border-radius: 11px; } .st-dugmad button.opasno { flex: 0 0 44px; }
 /* uži prozor u SketchUp-u: tlocrt iznad, 3D ispod */
 @media (max-width: 1240px) { .st-okna.oba { flex-direction: column; } .st-pregrada { cursor: row-resize; } .st-pregrada::before { width: 54px; height: 4px; } .merac .list-telo.studio { grid-template-columns: 82px minmax(0, 1fr) 300px; } }
+
+/* šta kupac plaća + izrada nacrta (28.12.) */
+.naplata-dugmad { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.naplata-dugmad button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 58px; padding: 8px; }
+.naplata-dugmad button small { font-weight: 400; opacity: .8; }
+.naplata-dugmad button.izabrano { background: var(--istak); color: #10203a; border-color: var(--istak); }
+.nacrt-glava { display: flex; align-items: center; gap: 14px; } .nacrt-glava > :first-child { flex: 1; } .nacrt-glava b { white-space: nowrap; }
+.nacrt-blok { border-bottom: 1px solid var(--ivica); padding-bottom: 8px; margin-bottom: 6px; }
+.nacrt-mesto input { text-align: left; }
+.nacrt-red { display: flex; align-items: baseline; gap: 14px; padding: 5px 0; } .nacrt-red b { min-width: 7em; text-align: right; white-space: nowrap; }
+.nacrt-blok .red { margin-top: 8px; }
+/* „Uvezi u SketchUp“ je u traci alata: isto dugme se ne ponavlja iznad nje (28.12.) */
+body:has(.alati-vrh [data-uvoz]) .red-sketchup [data-uvoz] { display: none; }
