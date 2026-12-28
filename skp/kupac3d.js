@@ -45,7 +45,7 @@ const MAT = {
 
 // ---------- scena ----------
 // telo = { mat, v: [x, y, z, nx, ny, nz, u, v …], pokret, senka, zid }
-function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor = null, plan = null, rucke = true, uredjaji = {}, uredjajiPlan = null, bojeZidova = null, ruckaMasine = null, detalji = false } = {}) {
+function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor = null, plan = null, rucke = true, uredjaji = {}, uredjajiPlan = null, bojeZidova = null, ruckaMasine = null, detalji = false , odvod, projekat } = {}) {
     const izModela = prostor && prostor.skica && prostor.skica.length ? prostor.skica : null, podModela = izModela ? Math.min(...izModela.map(z => z.P0[2])) : 0;   // prostor nacrtan u SketchUp-u
     const lista = stablo(podaci), vrhovi = lista.filter(g => g.nivo === 0), tela = [], pokreti = [], poMat = new Map();
     const dezenMat = d => { if (!poMat.has(d)) poMat.set(d, { dezen: d, boja: "#e7e0d3", sjaj: /gloss|sjaj|\bPG\b|\bHG\b|high/i.test(`${d.s} ${d.n}`) ? 0.9 : 0.16 }); return poMat.get(d); };
@@ -113,13 +113,15 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
         const w = prostor && prostor.zidovi && prostor.zidovi.find(q => q.kljuc === k); return w && w.pocetak ? zidT(w) : null; };
     // sudopera: element sa „sudoper“ u nazivu; inače položaj iz aplikacije, pa donji element ispod prozora (2 vrata, 55–105 cm)
     const sredG = g => [0, 1].map(i => g.u[i] * (g.ok[0] + g.ok[1]) / 2 + g.f[i] * (g.ok[2] + g.ok[3]) / 2);
-    let sudoperaG = null;
+    let sudoperaG = null, sudE = null;
+    // sudopera u slepom uglu (28.12.): korito je na strani vrata, a slepi deo ostaje slobodan
+    const uUgluSud = (g, e) => { if (!(e && e.hasSink && (e.ugao || /slep|ugaon/i.test(g.naziv || "")))) return null; const [a0, a1] = g.ok, desno = e.slepoDesno !== false, vid = a1 - a0 - (e.slepoCm || 60), w = Math.min(a1 - a0 - 12, vid >= 80 ? 76 : 56); return { w, s: desno ? a0 + 6 + w / 2 : a1 - 6 - w / 2, v0: desno ? a0 : a1 - vid, v1: desno ? a0 + vid : a1 }; };
     if (!vrhovi.some(g => /sudoper/i.test(g.naziv || "")) && uredjaji.sudopera !== "ne") {
         const dno0 = Math.min(...podaci.ploce.flatMap(x => (x.p || []).flat().map(q => q[2]))), donji = vrhovi.filter(g => g.ok[4] - dno0 < 25 && g.ok[5] - g.ok[4] > 55 && g.ok[5] - g.ok[4] < 100 && g.ok[1] - g.ok[0] > 54 && g.ok[1] - g.ok[0] < 106 && g.ok[3] - g.ok[2] > 45 && !/rern|plo[čc]|ma[sš]in|fiok|ugao|ugaon|slep/i.test(g.naziv || "") && g.ploce.some(x => x.vrsta === "front"));
-        const tac = []; if (uredjajiPlan) for (const z of uredjajiPlan.zidovi || []) { const P = zidPo(z.kljuc); if (P) for (const e of z.donjiRed || []) if (e.hasSink) tac.push(P(e.x + e.sirina / 2, 30, 0)); }
+        const tac = []; if (uredjajiPlan) for (const z of uredjajiPlan.zidovi || []) { const P = zidPo(z.kljuc); if (P) for (const e of z.donjiRed || []) if (e.hasSink) { const t = P(e.x + e.sirina / 2, 30, 0); tac.push(t); if (e.ugao) { const g = vrhovi.filter(g => /slep|ugaon/i.test(g.naziv || "") && g.ok[4] - dno0 < 25 && g.ok[5] - g.ok[4] < 100).map(g => [g, Math.hypot(sredG(g)[0] - t[0], sredG(g)[1] - t[1])]).filter(q => q[1] < 60).sort((a, b) => a[1] - b[1])[0]; if (g) { sudoperaG = g[0]; sudE = e; } } } }
         if (!tac.length && izModela) for (const z of izModela) for (const o of z.otvori || []) if (o.z0 > 60) tac.push([0, 1].map(i => z.P0[i] + z.u[i] * (o.x0 + o.x1) / 2 + z.n[i] * 30));
         const bl = (g, t) => Math.hypot(sredG(g)[0] - t[0], sredG(g)[1] - t[1]);
-        if (tac.length) sudoperaG = donji.map(g => [g, Math.min(...tac.map(t => bl(g, t)))]).filter(([, d]) => d < 90).sort((a, b) => a[1] - b[1]).map(([g]) => g)[0] || null;
+        if (tac.length && !sudoperaG) sudoperaG = donji.map(g => [g, Math.min(...tac.map(t => bl(g, t)))]).filter(([, d]) => d < 90).sort((a, b) => a[1] - b[1]).map(([g]) => g)[0] || null;
         if (!sudoperaG && uredjaji.sudopera === "da") sudoperaG = [...donji].sort((a, b) => (b.ok[1] - b.ok[0]) - (a.ok[1] - a.ok[0]))[0] || null;
     }
     const og = plan && plan.opcije || uredjaji, jeMala = og.ploca === "mala", ind = og.plocaTip !== "obicna", planEl = new Map(); let imaPlocu = false;
@@ -131,7 +133,10 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
     for (const g of lista) {
         const P = okvirG(g), [a0, a1, b0, b1, z0, z1] = g.ok, n = g.naziv || "", e = g.el && planEl.get(g.el.kljuc), W = a1 - a0, s = (a0 + a1) / 2, bf = g.ploce.some(x => x.vrsta === "front") ? b1 : b1 + 2;
         if (g.ploce.length < 2 && !e) continue;
-        if ((/sudoper/i.test(n) || g === sudoperaG) && W > 35 && b1 - b0 > 45) { const r = naRadnu(g, 30); if (r) sudopera(P, g.u, g.f, s, Math.min(W - 10, 76), b0 + 9.5, r.z, r, z0 + 1.8); if (r) korita.push({ g, P, z: r.z, x: r.x, s, w: Math.min(W - 10, 76), b0, e }); }
+        const uu = uUgluSud(g, e && e.hasSink ? e : g === sudoperaG ? sudE : null);
+        if ((/sudoper/i.test(n) || g === sudoperaG || uu) && W > 35 && b1 - b0 > 45) { const sk0 = uu ? uu.s : s, ws = uu ? uu.w : Math.min(W - 10, 76), r = uu ? gornja(P(sk0, b0 + 30, 0), z0 + 20) || naRadnu(g, 30) : naRadnu(g, 30);
+            if (r) { sudopera(P, g.u, g.f, sk0, ws, b0 + 9.5, r.z, r, z0 + 1.8); korita.push({ g, P, z: r.z, x: r.x, s: sk0, w: ws, b0, e: e || sudE, a0: uu ? uu.v0 : a0, a1: uu ? uu.v1 : a1 });
+                if (uu) for (const a of [sk0 - ws / 2, sk0 + ws / 2]) { const d = gornja(P(a, b0 + 30, 0), z0 + 20), rp = rupe.get(r.x); if (d && d.x !== r.x && Math.abs(d.z - r.z) < 1) { if (!rupe.has(d.x)) rupe.set(d.x, []); rupe.get(d.x).push(rp[rp.length - 1]); } } } }
         if (/korpus za (ugradn|niše)/i.test(n)) {                            // niše stuba odozdo nagore, visina po pregradama
             const l = /niše:/i.test(n) ? n.split(/niše:/i)[1].split("+").map(t => t.trim()) : [/rern/i.test(n) && "rerna", /mikro/i.test(n) && "mikrotalasna"].filter(Boolean);
             const pr = g.ploce.filter(x => x.vrsta !== "front" && x.p && x.p[0] && Math.abs(normala(x.p[0])[2]) > 0.9).map(x => { const t = x.p.flat().map(q => q[2]), u = x.p.flat().map(q => sk(q, g.u)); return [Math.min(...t), Math.max(...t), Math.max(...u) - Math.min(...u)]; }).filter(q => q[1] - q[0] < 5 && q[2] > W * 0.7).sort((a, b) => a[0] - b[0]), otv = []; for (let i = 0; i + 1 < pr.length; i++) if (pr[i + 1][0] - pr[i][1] > 9) otv.push([pr[i][1], pr[i + 1][0]]);
@@ -217,7 +222,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
         U.hladnjak(P, g.ok[0] + 1.9, g.ok[1] - 1.9, Math.max(g.ok[2] + 3, bf - 55), bf - 0.6, z0, z1, vr.map((o, i) => ({ z0: Math.max(z0, o.q.z0), z1: Math.min(z1, o.q.z1), a0: o.q.a0 + 0.4, a1: o.q.a1 - 0.4, b: bf, p: o.p, zam: nz > 1 && i === 0 && o.q.z1 - z0 < 115 }))); }
     if (planU) for (const k of korita) {                                    // kanta za đubre: samo ako je izabrana u projektu
         let e = k.e; if (!e) { const c = P0 => k.P(k.s, 30, 0).reduce((s, v, i) => s + (i < 2 ? (v - P0[i]) ** 2 : 0), 0); for (const z of planU.zidovi || []) { const P = zidPo(z.kljuc); if (P) for (const q of z.donjiRed || []) if (q.hasSink && c(P(q.x + q.sirina / 2, 30, 0)) < 3600) e = q; } }
-        const l = saFrontom.filter(o => o.g.id === k.g.id && o.p.vrsta === "obrt" && o.p.osa[2] > 0.5); if (e && e.kanta && l.length) U.kanta(k.P, k.g.ok[0] + 1.9, k.g.ok[1] - 1.9, k.g.ok[2] + 3, l[0].q.b0 - 0.2, k.g.ok[4] + 1.8, k.z - 18, { p: l[l.length - 1].p, a0: l[l.length - 1].q.a0, a1: l[l.length - 1].q.a1 }); }
+        const l = saFrontom.filter(o => o.g.id === k.g.id && o.p.vrsta === "obrt" && o.p.osa[2] > 0.5); if (e && e.kanta && l.length) U.kanta(k.P, k.a0 + 1.9, k.a1 - 1.9, k.g.ok[2] + 3, l[0].q.b0 - 0.2, k.g.ok[4] + 1.8, k.z - 18, { p: l[l.length - 1].p, a0: l[l.length - 1].q.a0, a1: l[l.length - 1].q.a1 }); }
     if (planU && (planU.opcije || {}).popupSuko && korita[0]) { const k = korita[0], t = k.x.p.flat(), g = [0, 1].flatMap(i => [Math.min(...t.map(q => q[i])) + 9, Math.max(...t.map(q => q[i])) - 9]);   // pop-up šuko: pored sudopere, gde ima mesta
         for (const d of [22, -22, 32, -32, 45, -45, 60, -60]) { const a = k.s + Math.sign(d) * (k.w / 2 + Math.abs(d)), c = k.P(a, k.b0 + 14, k.z); if (c[0] < g[0] || c[0] > g[1] || c[1] < g[2] || c[1] > g[3] || zauzeto.some(o => Math.hypot(o.c[0] - c[0], o.c[1] - c[1]) < o.r + 7)) continue; U.popup(k.P, a, k.b0 + 14, k.z); zauzeto.push({ c, r: 8 }); break; } }
     // u fiokama: escajg i posuđe (kuhinja), odnosno složena garderoba – vidi se uz 🍾 Detalje
@@ -299,6 +304,23 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
         for (let l = lampe.filter(q => !q.asp); l.length > 9; l = lampe.filter(q => !q.asp)) { let m = [1e9, null]; l.forEach((a, i) => l.forEach((b, j) => { const d = i < j ? Math.hypot(...zb(a.p, b.p, -1)) : 1e9; if (d < m[0]) m = [d, b]; })); lampe.splice(lampe.indexOf(m[1]), 1); }   // najviše devet: izostavi one najbliže jedna drugoj
         for (const { p, asp } of lampe) if (!asp) { const K = (x, y, z) => [p[0] + x, p[1] + y, HP - z]; cev(telo(MAT.celik, { senka: false, zid: pf }), [K(0, 0, 0), K(0, 0, 0.5)], 5, 28); cev(telo(MAT.lampa, { senka: false, zid: pf }), [K(0, 0, 0.5), K(0, 0, 0.6)], 3.7, 28); }
     }
+    // cev aspiratora (28.12.): na gore do plafona, a kad je zadato mesto odvoda, kroz sve elemente do njega; iza plićih bokseva ide do kraja reda
+    for (const g of lista) if (/za aspirator/i.test(g.naziv || "")) {
+        const P = okvirG(g), [a0, a1, b0, b1, z0, z1] = g.ok, s = (a0 + a1) / 2, W3 = (a, b, v) => P(a, b, v), odv = odvod !== undefined ? odvod : odvodAspiratora((projekat || {}).mere), Pe = odv && zidPo(odv.zid);
+        let r = 6, b = b0 + Math.min(12, (b1 - b0) / 2), l = [];
+        const crevo = vrhovi.filter(q => /crevo aspiratora/i.test(q.naziv || "") && sk(q.f, g.f) > 0.9 && Math.abs(q.ok[3] - g.ok[3]) < 45);
+        if (Pe) {
+            const E = Pe(odv.x, 0, 0), n = jed(zb(Pe(odv.x, 1, 0), E, -1)), zE = Math.max(z0 + 22, odv.z > 0 ? odv.z + (izModela ? podModela : 0) : z1 - 12), na = (a, bb) => W3(a, bb, zE), aE = sk(E, g.u);
+            if (sk(n, g.f) > 0.9 && Math.abs(sk(E, g.f) - b0) < 25) l = [na(s, b), na(aE, b), na(aE, sk(E, g.f))];
+            else if (Math.abs(sk(n, g.f)) < 0.2) { const k = zb([E[0], E[1], zE], n, r + 5), ak = sk(k, g.u); l = [na(s, b), na(ak, b), k, [E[0], E[1], zE]]; }
+        }
+        if (!l.length && crevo.length) { const bz = Math.min(...crevo.map(q => q.ok[2])), gap = Math.max(4, bz - b0), k0 = Math.min(...crevo.map(q => q.ok[0])), k1 = Math.max(...crevo.map(q => q.ok[1])), z = crevo.reduce((q, c) => q + (c.ok[4] + c.ok[5]) / 2, 0) / crevo.length; r = Math.min(6, gap / 2 - 0.4); b = b0 + gap / 2; l = [W3(s, b, z), W3(s - k0 > k1 - s ? k0 : k1, b, z)]; }
+        if (!l.length) l = [W3(s, b, Math.max(z1, Math.min(HP || z1, z1 + 160)))];
+        const put = [W3(s, b, z0 + 10), ...l].filter((q, i, n) => !i || Math.hypot(...zb(q, n[i - 1], -1)) > 1), m = telo(MAT.korito), kr = [put[0]];
+        kutija(telo(MAT.celik), P, s - 14, s + 14, Math.max(b0 + 2, b - 12), b + 12, z0, z0 + 9);                       // motor
+        for (let i = 1; i < put.length; i++) { const A = put[i - 1], B = put[i], C = put[i + 1]; if (!C) { kr.push(B); break; } const d1 = zb(B, A, -1), d2 = zb(C, B, -1), R = Math.min(r * 1.7, Math.hypot(...d1) / 2, Math.hypot(...d2) / 2), p1 = zb(B, jed(d1), -R), p2 = zb(B, jed(d2), R); for (let k = 0; k <= 6; k++) { const t = k / 6; kr.push([0, 1, 2].map(j => (1 - t) ** 2 * p1[j] + 2 * t * (1 - t) * B[j] + t * t * p2[j])); } }   // blaga krivina
+        cev(m, kr, r, 20); for (let i = 1; i < kr.length; i++) { const d = zb(kr[i], kr[i - 1], -1), D = Math.hypot(...d), n = Math.max(1, Math.round(D / 2.6)); for (let k = 0; k < n; k++) { const c = zb(kr[i - 1], d, (k + 0.5) / n), e = zb(c, jed(d), 0.7); cev(m, [c, e], r + 0.35, 20); } }   // rebrasto crevo
+    }
     for (const w of zidovi) { const o = w.P(0, 0, 0), u = jed(zb(w.P(1, 0, 0), o, -1)), t = telo(MAT.lajsna, { senka: false, zid: w }), z0 = o[2];   // lajsna uz pod, tamo gde nema nameštaja
         const r = podaci.ploce.filter(x => x.p && x.p[0]).map(x => x.p.flat().map(q => zb(q, o, -1))).filter(l => Math.min(...l.map(q => q[2])) < 9 && Math.min(...l.map(q => sk(q, w.n))) < 8 && Math.max(...l.map(q => sk(q, w.n))) > -2).map(l => [Math.min(...l.map(q => sk(q, u))) - 0.2, Math.max(...l.map(q => sk(q, u))) + 0.2, 0, 8]);
         for (const [a, b, c] of w.prozori) if (c < 15) r.push([a - 7, b + 7, 0, 8]); for (const q of w.izb || []) r.push([q.x, q.x + q.sirina, 0, 8]); for (const [a, b, c, d] of oduzmi([w.a0, w.a1, 0, 7], r)) kutija(t, w.P, a, b, -0.05, 1.4, c, d); }
@@ -312,6 +334,18 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
             const tac = u => [0.35, 0.7, 1].flatMap(k => [0.1, 0.5, 0.9].map(v => { const d = zb(q.P(p.desno ? q.a1 - W * k : q.a0 + W * k, q.b1, q.z0 + (q.z1 - q.z0) * v), p.o, -1), c = Math.cos(u), s = Math.sin(u); return [p.o[0] + d[0] * c - d[1] * s, p.o[1] + d[0] * s + d[1] * c, p.o[2] + d[2]]; }));
             const naj = [1.75, 1.66, 1.57, 1.48, 1.31, 1.13].find(u => slobodno(p, tac(u * zn))); p.ugao = (naj || 1.48) * zn; }
     }
+    // susedi se otvaraju istovremeno (28.12.): vrata sa šarkama na istoj ivici ne prolaze jedna kroz drugu ni kroz tuđu ručicu, a uz fioku ili mašinu ne prelaze preko njih
+    const usp = pokreti.filter(p => p.lica && p.vrsta === "obrt" && p.osa[2] > 0.5), opseg = p => { const l = p.lica.flatMap(q => [q.P(q.a0, q.b1, q.z0), q.P(q.a1, q.b1, q.z1)]); return [0, 1, 2].map(i => [Math.min(...l.map(c => c[i])), Math.max(...l.map(c => c[i]))]); };
+    const opsezi = new Map(pokreti.filter(p => p.lica).map(p => [p, opseg(p)])), vis = (a, b) => Math.min(opsezi.get(a)[2][1], opsezi.get(b)[2][1]) - Math.max(opsezi.get(a)[2][0], opsezi.get(b)[2][0]) > 1;
+    for (const p of usp) { const q = p.lica[0], W = q.a1 - q.a0; let naj = Math.abs(p.ugao);
+        for (const r of pokreti) { if (r === p || !r.lica || !vis(p, r)) continue; const o = opsezi.get(r);
+            if (r.vrsta === "obrt" && r.osa[2] > 0.5) { if (r.desno !== p.desno && Math.hypot(r.o[0] - p.o[0], r.o[1] - p.o[1]) < 8) naj = Math.min(naj, pokreti.some(x => x.iza && x.iza.includes(p)) || !rucke ? 1.54 : Math.acos(Math.min(0.24, 3.6 / Math.max(12, W - 5)))); }
+            else if (!r.iza && [0, 1].every(i => p.o[i] > o[i][0] - 3 && p.o[i] < o[i][1] + 3)) naj = Math.min(naj, 1.53); }
+        p.ugao = naj * Math.sign(p.ugao); }
+    // vrata iz dva reda (ugao): ako se u punom otvaranju seku, druga se otvore manje
+    const kraj = p => { const q = p.lica[0], d = zb(q.P(p.desno ? q.a0 : q.a1, q.b1, 0), p.o, -1), c = Math.cos(p.ugao), s = Math.sin(p.ugao); return [p.o[0] + d[0] * c - d[1] * s, p.o[1] + d[0] * s + d[1] * c]; }, str = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const seku = (p, r) => { const a = p.o, b = kraj(p), c = r.o, d = kraj(r); return str(a, b, c) * str(a, b, d) < 0 && str(c, d, a) * str(c, d, b) < 0; };
+    usp.forEach((p, i) => { for (const r of usp.slice(0, i)) { if (!vis(p, r)) continue; const pre = p.ugao; for (const u of [1.48, 1.31, 1.13, 0.95]) { if (!seku(p, r)) break; if (u < Math.abs(p.ugao)) p.ugao = u * Math.sign(pre); } if (seku(p, r)) p.ugao = pre; } });
     // 🧱 obloga zida (24.12.): kad se zid ispred posmatrača sakrije, sakrije se i obloga na njemu (dugme „Zidovi“ je ne gasi)
     const zO = new Map(zidovi.map(w => [w, { ...w, obloga: true }]));
     for (const t of tela) if (t.ploca && / obloge$/.test(t.ploca.naziv || "")) { const tt = t.ploca.p.flat(), raz = w => Math.max(...tt.map(q => Math.abs(sk(zb(q, w.P(0, 0, 0), -1), w.n)))), l = zidovi.filter(w => raz(w) < 8 && tt.every(v => { const s = sk(zb(v, w.P(w.a0, 0, 0), -1), jed(zb(w.P(1, 0, 0), w.P(0, 0, 0), -1))); return s > -3 && s < w.a1 - w.a0 + 3; })).sort((a, b) => raz(a) - raz(b)); if (l[0]) t.zid = zO.get(l[0]); }
@@ -435,13 +469,16 @@ out vec2 t;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
 const FSZ = `#version 300 es
 precision highp float;in vec2 t;out vec4 o;uniform sampler2D x;void main(){o=vec4(texture(x,t).rgb,1.);}`;
 const FSK = `#version 300 es
-precision highp float;in vec2 t;out vec4 o;uniform sampler2D x;uniform float n;
-void main(){vec3 c=texture(x,t).rgb/n*1.06,b=vec3(0.);vec2 e=1./vec2(textureSize(x,0));for(float l=2.;l<5.5;l+=1.)for(int i=0;i<4;i++)b+=max(textureLod(x,t+e*exp2(l)*(vec2(i&1,i>>1)-.5)*1.4,l).rgb/n-1.05,0.);c+=min(b,vec3(4.))*.05;vec3 h=.55+.45*(1.-exp(-(c-.55)/.45));c=mix(c,h,step(.55,c));vec3 q=pow(c,vec3(1./2.2));q=mix(q,q*q*(3.-2.*q),.22);vec2 k=(t-.5)*vec2(1.,.9);q*=1.-.16*smoothstep(.25,.75,dot(k,k)*2.);o=vec4(q,1.);}`;
+precision highp float;in vec2 t;out vec4 o;uniform sampler2D x,y;uniform float n,ny,mz;
+vec3 sl(float l,vec2 q){vec3 c=vec3(0.);if(mz>0.)c+=textureLod(x,q,l).rgb*(mz/n);if(mz<1.)c+=textureLod(y,q,l).rgb*((1.-mz)/ny);return c;}
+void main(){vec3 c=sl(0.,t)*1.06,b=vec3(0.);vec2 e=1./vec2(textureSize(x,0));for(float l=2.;l<5.5;l+=1.)for(int i=0;i<4;i++)b+=max(sl(l,t+e*exp2(l)*(vec2(i&1,i>>1)-.5)*1.4)-1.05,0.);c+=min(b,vec3(4.))*.05;vec3 h=.55+.45*(1.-exp(-(c-.55)/.45));c=mix(c,h,step(.55,c));vec3 q=pow(c,vec3(1./2.2));q=mix(q,q*q*(3.-2.*q),.22);vec2 k=(t-.5)*vec2(1.,.9);q*=1.-.16*smoothstep(.25,.75,dot(k,k)*2.);o=vec4(q,1.);}`;
 const POZADINA = [0.80, 0.775, 0.735], VECE = [0.10, 0.088, 0.078];
 const mnozi = (a, b) => { const r = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) r[j * 4 + i] += a[k * 4 + i] * b[j * 4 + k]; return r; };
 const gledaj = (o, c, g = [0, 0, 1]) => { const z = jed(zb(o, c, -1)), x = jed(vek(Math.abs(z[2]) > 0.995 ? [0, 1, 0] : g, z)), y = vek(z, x); return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -sk(x, o), -sk(y, o), -sk(z, o), 1]); };
 const PROVERA = () => { try { const gl = document.createElement("canvas").getContext("webgl2"); const ok = !!(gl && gl.getExtension("EXT_color_buffer_float")); gl && gl.getExtension("WEBGL_lose_context")?.loseContext(); return ok; } catch (e) { return false; } };
 
+// mesto odvoda aspiratora iz mera prostora: { zid, x, z } ili null
+export const odvodAspiratora = m => m && typeof m.aspirator === "number" ? { zid: m.aspiratorZid || "A", x: m.aspirator, z: Number(m.aspiratorVisina) || 0 } : null;
 // Vraća element; el.k3 = { otvoriSve(da), slika() → Blob, zatvori(), stanje }
 export function prikazKupca(podaci, opcije = {}) {
     const omot = document.createElement("div"); omot.className = "k3";
@@ -508,17 +545,17 @@ export function prikazKupca(podaci, opcije = {}) {
     gl.bindTexture(gl.TEXTURE_2D, tS); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, VSEN, VSEN);
     for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fS); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tS, 0); gl.drawBuffers([gl.NONE]);
-    const cilj = () => ({ t: gl.createTexture(), f: gl.createFramebuffer() }), A = cilj(), Z = cilj(), O = cilj(), dub = gl.createRenderbuffer(), dubO = gl.createRenderbuffer(); let vel = "";
+    const cilj = () => ({ t: gl.createTexture(), f: gl.createFramebuffer() }), A = cilj(), O = cilj(); let Z = cilj(), R = cilj(); const dub = gl.createRenderbuffer(), dubO = gl.createRenderbuffer(); let vel = "";
     function velicina() {
         const dpr = Math.min(2, window.devicePixelRatio || 1), W = S.vel ? S.vel[0] : Math.round(platno.clientWidth * dpr), H = S.vel ? S.vel[1] : Math.round(platno.clientHeight * dpr); if (!W || !H) return false;
         if (vel === W + "x" + H) return true; vel = W + "x" + H; platno.width = W; platno.height = H;
-        for (const c of [A, Z]) { gl.bindTexture(gl.TEXTURE_2D, c.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, c === Z ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
+        for (const c of [A, Z, R]) { gl.bindTexture(gl.TEXTURE_2D, c.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, c !== A ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
             gl.bindFramebuffer(gl.FRAMEBUFFER, c.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, c.t, 0); }
         gl.bindRenderbuffer(gl.RENDERBUFFER, dub); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, A.f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, dub);
         {   // odraz u podu: pola rezolucije
             const w = Math.max(1, W >> 1), h = Math.max(1, H >> 1); gl.bindTexture(gl.TEXTURE_2D, O.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
             gl.bindRenderbuffer(gl.RENDERBUFFER, dubO); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, O.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, O.t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, dubO); }
-        uzorak = 0; return true;
+        uzorak = 0; brziVazi = false; return true;
     }
     // svetla: svaki treći uzorak je sunce kroz prozor (malo pomereno – meka senka), ostali su svetlo neba, a svaki šesti svetlo odbijeno od poda; uz svaki uzorak svetle i reflektori i LED
     const SUNCE = jed([sc.yaw >= 0 ? 0.35 : -0.35, -0.75, 0.72]), svetlo = i => {
@@ -536,9 +573,10 @@ export function prikazKupca(podaci, opcije = {}) {
         const D = S.dal / S.zum, oko = zb(S.cilj, d, D), n = 8, f = D + Rs * 14, M = gledaj(oko, S.cilj), P = new Float32Array([1 / fx, 0, 0, 0, 0, 1 / fy, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]);
         return { oko, d, D, fx, fy, M: mnozi(P, M), r: jed(vek([0, 0, 1], d)) }; };
     let zbirU = 0;                                                         // koliko uzoraka je u slici Z (tokom pokreta stara slika postepeno bledi)
-    const izbledi = k => { gl.bindFramebuffer(gl.FRAMEBUFFER, Z.f); gl.viewport(0, 0, platno.width, platno.height); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendColor(k, k, k, k); gl.blendFunc(gl.ZERO, gl.CONSTANT_COLOR); gl.useProgram(ZB.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, prazna); gl.uniform1i(ZB.u("x"), 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); zbirU *= k; };
-    function jedan(K, i, brisi = i === 0) {
-        const [L, bl] = svetla[i] || (svetla[i] = svetlo(i)), MS = mnozi(new Float32Array([1 / Rs, 0, 0, 0, 0, 1 / Rs, 0, 0, 0, 0, -1 / (Rs * 2), 0, 0, 0, -1, 1]), gledaj(zb(C, L, Rs * 2), C));
+    // Slika dok se nešto pomera (okretanje, zum, vrata): uvek ista svetla, pa ništa ne treperi; kad se stane, čista slika se polako pretopi preko nje (28.12.)
+    let brziVazi = false, zbirR = 1, nivo = 6, spori = 0; const BRZI = { 6: [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1]], 3: [[0, 1], [1, 1.5], [5, 0.5]], 1: [[0, 1 / 3, 0.2]] };
+    function jedan(K, i, brisi = i === 0, jac = 1, dodaj = 0) {
+        const [L, bl0] = svetla[i] || (svetla[i] = svetlo(i)), bl = jac === 1 ? bl0 : bl0.map(v => v * jac), MS = mnozi(new Float32Array([1 / Rs, 0, 0, 0, 0, 1 / Rs, 0, 0, 0, 0, -1 / (Rs * 2), 0, 0, 0, -1, 1]), gledaj(zb(C, L, Rs * 2), C));
         gl.bindVertexArray(vao); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
         gl.bindFramebuffer(gl.FRAMEBUFFER, fS); gl.viewport(0, 0, VSEN, VSEN); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); gl.useProgram(SE.p); gl.uniformMatrix4fv(SE.u("m"), false, MS); gl.drawArrays(gl.TRIANGLES, 0, brSenke); gl.disable(gl.POLYGON_OFFSET_FILL);
         if (lampeStare) senkeLampi();
@@ -553,7 +591,7 @@ export function prikazKupca(podaci, opcije = {}) {
         gl.uniform1i(u("odraz"), 2); { const m = (i * 0.618034) % 1 * Math.PI * 2, q = Math.sqrt((i * 0.754877 + 0.3) % 1) * 0.009; gl.uniform4f(u("ekr"), og || !imaOdraz ? 0 : W, H, Math.cos(m) * q * 0.5, Math.sin(m) * q * 1.6); } gl.uniform3fv(u("L"), L); gl.uniform3fv(u("bl"), bl); gl.uniform3fv(u("poz"), POZ);
         gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tL); gl.uniform1i(u("senkeL"), 3); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, tD); gl.uniform1i(u("senkeD"), 4);
         gl.uniform1i(u("nL"), S.bezSvetla ? 0 : LAMPE.length); gl.uniformMatrix4fv(u("mL"), false, mL); gl.uniform4fv(u("pL"), pL); gl.uniform3fv(u("cL"), S.vece ? [0.95, 0.80, 0.60] : [0.42, 0.37, 0.29]); gl.uniform1i(u("nD"), S.bezSvetla ? 0 : TRAKE.length); if (TRAKE.length) { gl.uniform3fv(u("La"), TRAKE.flatMap(t => t[0])); gl.uniform3fv(u("Lb"), TRAKE.flatMap(t => t[1])); gl.uniformMatrix4fv(u("mD"), false, MD); gl.uniform3fv(u("poD"), PD); }
-        gl.uniform3fv(u("cD"), S.vece ? [1.25, 0.98, 0.64] : [0.78, 0.62, 0.39]); gl.uniform3fv(u("amb"), S.vece ? [0.062, 0.058, 0.056] : [0.125, 0.124, 0.123]); gl.uniform1f(u("zivo"), S.vece ? 0.34 : 1); { const m = (i * 0.618034 + 0.2) % 1 * Math.PI * 2, q = Math.sqrt((i * 0.754877 + 0.1) % 1) * 0.011; gl.uniform2f(u("mek"), Math.cos(m) * q, Math.sin(m) * q); }
+        gl.uniform3fv(u("cD"), S.vece ? [1.25, 0.98, 0.64] : [0.78, 0.62, 0.39]); gl.uniform3fv(u("amb"), (S.vece ? [0.062, 0.058, 0.056] : [0.125, 0.124, 0.123]).map(v => v + dodaj * (S.vece ? 0.26 : 1))); gl.uniform1f(u("zivo"), S.vece ? 0.34 : 1); { const m = (i * 0.618034 + 0.2) % 1 * Math.PI * 2, q = Math.sqrt((i * 0.754877 + 0.1) % 1) * 0.011; gl.uniform2f(u("mek"), Math.cos(m) * q, Math.sin(m) * q); }
         const a = (i * 0.754877) % 1, b = (i * 0.56984) % 1; gl.uniform2f(u("pom"), (a - 0.5) * 2 / W, (b - 0.5) * 2 / H);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tS); gl.uniform1i(u("senke"), 1); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u("slika"), 0);
         for (const r of red) {
@@ -571,20 +609,22 @@ export function prikazKupca(podaci, opcije = {}) {
         zakazano = 0; if (mrtav) return; if (!platno.isConnected) { if (S.bio) zatvori(); else zakazi(); return; } S.bio = true;
         const dt = proslo ? sad - proslo : 16; proslo = sad; let mice = false;
         for (const p of sc.pokreti) if (p.t !== p.cilj) { mice = true; if (p.ceka > 0) { p.ceka -= Math.min(50, dt); continue; } const k = Math.min(0.05, dt / 1000) / (p.vrsta === "obrt" ? 0.95 : 0.75); p.t = p.cilj > p.t ? Math.min(p.cilj, p.t + k) : Math.max(p.cilj, p.t - k); mice = true; }
-        const pokret = mice && !S.slozi && zbirU > 0 && uzorak >= 0; if (mice || S.slozi) { S.slozi = false; sloziGeometriju(); if (!pokret) uzorak = 0; }
+        if (mice || S.slozi) { S.slozi = false; sloziGeometriju(); uzorak = 0; brziVazi = false; }
         if (!velicina()) { proslo = 0; return; }
         if (uzorak >= UZORAKA) { proslo = 0; return; }
-        if (dt > 140 && poKadru > 1) poKadru = 1; else if (dt > 45 && poKadru > 3) poKadru = 3; else if (dt < 20 && poKadru < 6 && uzorak > 30) poKadru = 6;
-        const K = kamera(), pog = [S.yaw, S.pitch, S.zum, ...S.cilj, platno.width, platno.height, S.bezZidova].join();
-        if (pokret && pog === S.pog) { izbledi(Math.pow(0.5, Math.min(3, Math.max(0.6, dt / 16.7)))); for (let i = 0; i < Math.max(3, poKadru); i++) jedan(K, S.red = ((S.red || 0) + 1) % UZORAKA, false); uzorak = 1; }   // vrata u pokretu: senke ostaju meke, bez treperenja
-        else { if (pokret) uzorak = 0; for (let i = 0; i < poKadru && uzorak < UZORAKA; i++) jedan(K, uzorak++); }
-        S.pog = pog;
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, platno.width, platno.height); gl.useProgram(KR.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, Z.t); gl.generateMipmap(gl.TEXTURE_2D); gl.uniform1i(KR.u("x"), 0); gl.uniform1f(KR.u("n"), zbirU); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (dt > 140 && poKadru > 1) poKadru = 1; else if (dt > 45 && poKadru > 3) poKadru = 3; else if (dt < 20 && poKadru < 6 && uzorak > 30) { poKadru = 6; nivo = 6; }
+        const K = kamera();
+        if (!brziVazi && !S.vel) {
+            spori = dt > 36 && dt < 1500 ? spori + (dt > 120 ? 2 : 1) : Math.max(0, spori - 1); if (spori > 5 && nivo > 1 && !S.stalanNivo) { nivo = nivo > 3 ? 3 : 1; spori = 0; }   // sporiji računar: manje svetala, ali opet uvek ista
+            BRZI[nivo].forEach(([i, jac, dodaj], k) => jedan(K, i, !k, jac, dodaj)); [Z, R] = [R, Z]; zbirR = zbirU; zbirU = 0; uzorak = 0; brziVazi = true; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.t); gl.generateMipmap(gl.TEXTURE_2D);
+        } else for (let i = 0; i < poKadru && uzorak < UZORAKA; i++) jedan(K, uzorak++);
+        const x = S.vel ? 1 : Math.max(0, Math.min(1, (uzorak - 6) / 60)), mz = zbirU ? x * x * (3 - 2 * x) : 0;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, platno.width, platno.height); gl.useProgram(KR.p); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mz < 1 ? R.t : prazna); gl.uniform1i(KR.u("y"), 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mz > 0 ? Z.t : prazna); if (mz > 0) gl.generateMipmap(gl.TEXTURE_2D); gl.uniform1i(KR.u("x"), 0); gl.uniform1f(KR.u("n"), Math.max(1, zbirU)); gl.uniform1f(KR.u("ny"), zbirR); gl.uniform1f(KR.u("mz"), mz); gl.drawArrays(gl.TRIANGLES, 0, 3);
         zakazi();
     }
     const zakazi = () => { if (!zakazano && !mrtav) zakazano = requestAnimationFrame(kadar); };
-    const kreniP = () => { if (uzorak >= UZORAKA) uzorak = 1; zakazi(); };   // pokret vrata: slika se ne crta od nule
-    function iznova() { uzorak = 0; zakazi(); }
+    const kreniP = () => { if (uzorak >= UZORAKA) uzorak = UZORAKA - 1; zakazi(); };   // pokret vrata: kadar sam vidi šta se pomera
+    function iznova() { uzorak = 0; brziVazi = false; zakazi(); }
     const ro = new ResizeObserver(() => iznova()); ro.observe(platno);
     function zatvori() { if (mrtav) return; mrtav = true; ro.disconnect(); cancelAnimationFrame(zakazano); gl.getExtension("WEBGL_lose_context")?.loseContext(); }
 
@@ -678,6 +718,6 @@ export function prikazKupca(podaci, opcije = {}) {
     const bS = dug("📷 Slika", "Sačuvaj sliku za kupca", async () => { const b = await slika(); if (!b) return; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${String(opcije.naziv || "kuhinja").replace(/[\\/:*?"<>|]+/g, " ").trim()} - 3D.jpg`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
     const traka = document.createElement("div"); traka.className = "k3-traka"; traka.append(...[sc.pokreti.length ? bO : null, sc.tela.some(t => t.rucka) ? bR : null, sc.tela.some(t => t.detalj) ? bD : null, sc.zidovi.length ? bZ : null, bV, LAMPE.length || TRAKE.length ? bL : null, dug("↺ Početak", "Početni pogled", pocetak), bS].filter(Boolean)); omot.append(traka); javi();
     S.slozi = true; zakazi();
-    omot.k3 = { otvoriSve, slika, gotovaSlika, render, zatvori, pocetak, stanje: S, scena: sc, uzorci: () => uzorak, iznova };
+    omot.k3 = { otvoriSve, slika, gotovaSlika, render, zatvori, pocetak, stanje: S, scena: sc, brzina: n => { if (n) { nivo = n; S.stalanNivo = true; } return nivo; }, uzorci: () => uzorak, iznova };
     return omot;
 }
