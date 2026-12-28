@@ -7,7 +7,7 @@ require File.join(File.dirname(__FILE__), 'kuhinja')
 
 module MiSt
   module Elementi
-    VERZIJA = "2.9.0".freeze
+    VERZIJA = "2.11.0".freeze
     FASCIKLA = File.dirname(__FILE__)
     FAJLOVI_KODA = %w[merenje kuhinja main].freeze
 
@@ -58,6 +58,13 @@ module MiSt
 
     # Traka sa alatima „MiSt Nameštaj“: prva ikonica otvara aplikaciju MiSt Nameštaj, druga (pored nje) „Jedan korpus“.
     # Stara traka „MiSt Elementi“ (prepoznavanje) se sakriva ako je još otvorena u ovom pokretanju.
+    def prikazi_traku
+      napravi_traku unless @traka_kuhinja
+      @traka_kuhinja.show
+    rescue StandardError
+      nil
+    end
+
     def napravi_traku
       if @traka
         begin
@@ -161,6 +168,26 @@ module MiSt
           rescue StandardError
             nil
           end
+        end
+      end
+      # dugme „Natpisi na trakama“: ABS 2 mm / PVC 0,5 mm na ivicama – prikaži ili sakrij (2.11.0)
+      unless @dugme_natpisi
+        nt = UI::Command.new("Natpisi na trakama") { MiSt::Kuhinja.promeni_natpise }
+        ikona_n = File.join(FASCIKLA, "ikone", "natpisi.svg")
+        nt.small_icon = ikona_n
+        nt.large_icon = ikona_n
+        nt.tooltip = "Natpisi na trakama"
+        nt.status_bar_text = "Na svakoj traci piše vrsta i debljina (ABS 2 mm, PVC 0,5 mm). Klik ih sakrije, sledeći ih vrati. Raniji projekti ih dobiju prvim klikom."
+        nt.set_validation_proc { MiSt::Kuhinja.natpisi_ukljuceni? ? MF_CHECKED : MF_ENABLED }
+        @traka_kuhinja.add_item(nt)
+        @dugme_natpisi = nt
+        begin
+          if !@traka_nova && @traka_kuhinja.visible?
+            @traka_kuhinja.hide
+            @traka_kuhinja.show
+          end
+        rescue StandardError
+          nil
         end
       end
       if @traka_nova
