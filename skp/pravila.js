@@ -1,12 +1,13 @@
 // 📏 PRAVILA SLAGANJA KUHINJE (korisnik 28.12.): program ih sprovodi dok slaže, a ova provera posle svakog slaganja javlja ako nešto ipak nije po pravilu.
 // Ista provera radi i pre svake objave, na hiljadama rasporeda (testovi/pravila-kuhinje.mjs).
-import { slobodnoGore, STANDARD } from "./plan.js";
+import { slobodnoGore, napraviPlan, krajZida, STANDARD } from "./plan.js";
 export const PRAVILA_KUHINJE = [
     ["gornjiSpojen", "Gornji red je uvek spojen, od ugla ili zida do kraja: nema praznog mesta između visećih."],
     ["dopuna", "Rupa do 150 mm ide u susedni viseći, a od 150 mm je poseban viseći. Uži od 300 mm je otvorena polica."],
     ["preklop", "Dva korpusa se nikad ne preklapaju, ni u donjem ni u gornjem redu."],
     ["visoki", "Viseći i boks nikad ne prelaze preko frižidera ni visokog elementa."],
-    ["zid", "Nijedan element ne prelazi kraj zida."],
+    ["zid", "Nijedan element ne prelazi kraj zida. Što ne staje, izostavlja se ovim redom: žica, mašina, ostava, stub (rerna ide ispod ploče), frižider. Sudopera i ploča ostaju."],
+    ["ubacivanje", "Nov element nikad ne briše postojeće: ostali se sužavaju u dozvoljenim merama, a ako ni tada ne staje, ništa se ne menja."],
     ["aspirator", "Aspirator je uvek iznad ploče."]];
 const r1 = v => Math.round(v * 10) / 10, kraj = e => e.x + e.sirina, mm = v => Math.round(v * 10), visok = e => e.tip === "PLAKAR" || e.kolona || e.frizRam || e.frizider || e.vertFioka;
 // [{ pravilo, zid, od, mm, tekst }]; prazno = sve je po pravilima
@@ -25,4 +26,22 @@ export function proveriKuhinju(plan) {
         const p = D.find(e => e.ploca), a = G.find(g => g.aspirator); if (p && a && Math.min(kraj(a), kraj(p)) - Math.max(a.x, p.x) < Math.min(a.sirina, p.sirina) - 8) javi("aspirator", a.x, 0, "aspirator nije iznad ploče");
     }
     return out;
+}
+
+// Šta se izostavlja kad je izabrano više nego što staje na zid (izbor korisnika 28.12.: „Sam izostavi i javi“), ovim redom
+const OTPADA = [
+    [e => e.zica, o => o.zica, { zica: false }, () => "Žica nije stala."],
+    [e => e.masina, o => o.masina, { masina: 0 }, () => "Mašina za sudove nije stala."],
+    [e => e.tip === "PLAKAR" && !e.kolona && !e.vrataPoVisini && !e.vertFioka, o => o.visokar, { visokar: false }, () => "Ostava nije stala."],
+    [e => e.kolona || e.tip === "PLAKAR" && (e.rerna || e.mikrotalasna), o => o.rerna === "stub" || o.mikrotalasna === "ugradna", o => ({ ...(o.rerna === "stub" ? { rerna: "donji" } : {}), mikrotalasna: "ne" }), o => o.rerna === "stub" ? "Stub sa rernom nije stao. Rerna je ispod ploče." : "Stub sa mikrotalasnom nije stao."],
+    [e => e.frizider || e.frizRam || e.vrataPoVisini, o => o.frizider && o.frizider !== "ne", { frizider: "ne" }, () => "Frižider nije stao."]];
+const viskom = plan => plan.zidovi.filter(z => Math.max(0, ...z.donjiRed.map(kraj)) > krajZida(z) + 0.35);
+export function planKojiStaje(o) {
+    const slozi = l => napraviPlan(structuredClone(l.reduce((q, r) => ({ ...q, ...(typeof r[2] === "function" ? r[2](o) : r[2]) }), o)));
+    let plan = slozi([]), izbaceno = []; if (!viskom(plan).length) return plan;
+    const prvi = plan, bilo = viskom(plan).length;
+    for (;;) { const z = viskom(plan); if (!z.length) break; const r = OTPADA.find(q => !izbaceno.includes(q) && q[1](o) && z.some(w => w.donjiRed.some(q[0]))); if (!r) break; izbaceno.push(r); plan = slozi(izbaceno); }
+    if (viskom(plan).length >= bilo) return prvi;                        // izostavljanje ne pomaže (npr. dva ugla na prekratkom zidu): ostaje upozorenje
+    const visak = viskom(plan).length; for (const r of izbaceno.slice(0, -1)) { const l = izbaceno.filter(q => q !== r), p = slozi(l); if (viskom(p).length <= visak) { izbaceno = l; plan = p; } }   // šta ipak staje, vraća se
+    plan.izostavljeno = izbaceno.map(r => r[3](o)); return plan;
 }
