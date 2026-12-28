@@ -293,11 +293,12 @@ Nova verzija je učitana (restart nije potreban).")
     # materijal ploče kako se vidi: kad su dve velike strane različito obojene, važi spoljna (dalja od sredine korpusa) – npr. front prefarban samo spreda
     def materijal_ploce(e, velike, mat_e)
       a, b = velike
-      ma = (a && a.material) || mat_e
-      mb = (b && b.material) || mat_e
+      boja = ->(f) { f && !sirova?(f.material) ? f.material : nil }
+      ma = boja.(a) || mat_e
+      mb = boja.(b) || mat_e
       return ma || mb if a.nil? || b.nil? || ma.nil? || mb.nil? || ma == mb
       rod = e.parent
-      return velike.map(&:material).compact.first || mat_e unless rod.is_a?(Sketchup::ComponentDefinition)
+      return velike.map(&boja).compact.first || mat_e unless rod.is_a?(Sketchup::ComponentDefinition)
       ca = a.bounds.center.transform(e.transformation)
       cb = b.bounds.center.transform(e.transformation)
       sredina = Geom::Point3d.linear_combination(0.5, ca, 0.5, cb)
@@ -306,7 +307,7 @@ Nova verzija je učitana (restart nije potreban).")
 
     # naziv materijala druge velike strane, ako se razlikuje (aplikacija upozorava)
     def druga_strana(velike, mat_e, mat)
-      velike.map { |f| f.material || mat_e }.compact.map(&:display_name).find { |n| mat && n != mat.display_name }
+      velike.map { |f| f.material && !sirova?(f.material) ? f.material : mat_e }.compact.map(&:display_name).find { |n| mat && n != mat.display_name }
     end
 
     def delovi_modela(model)
@@ -333,7 +334,7 @@ Nova verzija je učitana (restart nije potreban).")
               next if velike.include?(x)
               n = x.normal
               km = x.material
-              next unless km && km != mat && !velike.map(&:material).include?(km)
+              next unless km && !sirova?(km) && km != mat && !velike.map(&:material).include?(km)
               if n.parallel?(sir_osa) then kant[kant.key?("d1") ? "d2" : "d1"] = km.display_name
               elsif n.parallel?(duz_osa) then kant[kant.key?("s1") ? "s2" : "s1"] = km.display_name
               end
@@ -422,7 +423,7 @@ Nova verzija je učitana (restart nije potreban).")
             ose = ose_dela(defn, t2)
             velike = lica.sort_by { |x| -x.area }.first(2)
             mat = materijal_ploce(e, velike, mat_e)
-            ima = ->(x) { x.material && x.material != mat && !velike.map(&:material).include?(x.material) }
+            ima = ->(x) { x.material && !sirova?(x.material) && x.material != mat && !velike.map(&:material).include?(x.material) }
             bocne = lica - velike
             iv = {}
             [["d", ose[1][1]], ["s", ose[0][1]]].each do |sl, osa|
@@ -473,7 +474,7 @@ Nova verzija je učitana (restart nije potreban).")
             ose = ose_dela(defn, t2)
             velike = lica.sort_by { |x| -x.area }.first(2)
             mat = materijal_ploce(e, velike, mat_e)
-            ima = ->(x) { x.material && x.material != mat && !velike.map(&:material).include?(x.material) }
+            ima = ->(x) { x.material && !sirova?(x.material) && x.material != mat && !velike.map(&:material).include?(x.material) }
             poli = ->(f) { f.outer_loop.vertices.map { |v| c3.(v.position.transform(t2)) } }
             kant = {}
             ogl = ([mat_e] + velike.flat_map { |x| [x.material, x.back_material] }).compact.find { |m| m.display_name =~ /mirror|ogledal/i }
@@ -1151,6 +1152,8 @@ Nova verzija je učitana (restart nije potreban).")
       defn.name = model.definitions.unique_name(naziv.empty? ? "MiSt model" : naziv) rescue nil
       inst = model.active_entities.add_instance(defn, Geom::Transformation.new)
       inst.set_attribute("mist", "skp_projekat", id)
+      model.materials.select { |x| kant_materijal?(x) }.each { |x| obelezi_traku(x) }   # stariji modeli: natpisi na trakama
+      oznaci_ivice(model)
       model.commit_operation
       File.delete(put) rescue nil
       model.active_view.zoom(inst) rescue nil
@@ -1319,6 +1322,7 @@ Nova verzija je učitana (restart nije potreban).")
       model.set_attribute("mist", "ponuda", JSON.generate(paket["ponuda"])) if paket["ponuda"]
       model.set_attribute("mist", "projekat_id", (paket["projekat"] || {})["id"].to_s)
       javi_bez_teksture
+      oznaci_ivice(model)
       koren.transformation = mesto unless postojao          # samo pri prvom uvozu: anker tačka; izmena nikad ne pomera kuhinju
       model.commit_operation
       unless otvoreno.empty?
@@ -1405,7 +1409,6 @@ Nova verzija je učitana (restart nije potreban).")
 
     def kant_materijal(model, ime, k)
       mat = model.materials[ime] || model.materials.add(ime)
-      tekstura(mat, k["slika"]) if k["slika"].to_s =~ %r{\Ahttps?://}   # kant: samo slika dezena, bez boje
       cena = k["cena"].to_f
       {
         "type" => OCL_KANT,
@@ -1425,6 +1428,7 @@ Nova verzija je učitana (restart nije potreban).")
       mat.set_attribute("mist", "vrsta", "kant")
       mat.set_attribute("mist", "cena", cena)
       mat.set_attribute("mist", "jedinica", "m")
+      obelezi_traku(mat, k)                                # dezen trake + natpis „ABS 2 mm“ (trake.rb)
       mat
     end
 
@@ -1438,6 +1442,17 @@ Nova verzija je učitana (restart nije potreban).")
     # slika dezena → tekstura materijala. Slika se skida (sa zaglavljem pregledača – neki sajtovi odbijaju zahteve bez njega),
     # proverava da je zaista slika (JPG/PNG) i čuva u kešu; ako ne uspe, materijal se pamti u @bez_teksture (poruka posle uvoza).
     def tekstura(mat, url)
+      put = skini_sliku(mat, url)
+      return unless put
+      mat.texture = put
+      mat.texture.size = 100.cm
+    rescue StandardError => e
+      (@bez_teksture ||= []) << "#{mat.name} (#{e.message[0, 60]})"
+      nil
+    end
+
+    # vraća put do skinute slike ili nil
+    def skini_sliku(mat, url)
       return unless url =~ %r{\Ahttps?://}
       put = File.join(Dir.tmpdir, "mist_#{Digest::MD5.hexdigest(url)}#{File.extname(URI(url).path)[0, 5]}")   # isti fajl za istu sliku (keš)
       slika_ok = ->(p) { File.exist?(p) && File.size(p) > 200 && (File.binread(p, 4).bytes.first(2) == [0xFF, 0xD8] || File.binread(p, 4).bytes == [0x89, 0x50, 0x4E, 0x47]) }
@@ -1463,8 +1478,7 @@ Nova verzija je učitana (restart nije potreban).")
           return
         end
       end
-      mat.texture = put
-      mat.texture.size = 100.cm
+      put
     rescue StandardError => e
       (@bez_teksture ||= []) << "#{mat.name} (#{e.message[0, 60]})"
       nil
@@ -1804,7 +1818,7 @@ Nova verzija je učitana (restart nije potreban).")
 
     # spisak materijala u modelu (za zamenu dezena u aplikaciji): ime, vrsta (ploca/kant), šifra
     def materijali_modela
-      Sketchup.active_model.materials.map do |m|
+      Sketchup.active_model.materials.reject { |m| sirova?(m) }.map do |m|
         { "ime" => m.name, "vrsta" => (m.get_attribute("mist", "vrsta") || (m.get_attribute(OCL, "type").to_i == OCL_KANT ? "kant" : "ploca")).to_s,
           "sifra" => m.get_attribute("mist", "sifra").to_s }
       end
@@ -1844,7 +1858,7 @@ Nova verzija je učitana (restart nije potreban).")
             ime_mat = mat ? mat.display_name : ""
             next unless cilj.any? { |nz, mt, dm| nz == ime && mt == ime_mat && dm.zip(mere).all? { |a, b| (a - b).abs < 0.15 } }
             bocne = lica - velike
-            ima = ->(x) { x.material && x.material != mat && !velike.map(&:material).include?(x.material) }
+            ima = ->(x) { x.material && !sirova?(x.material) && x.material != mat && !velike.map(&:material).include?(x.material) }
             [["d", ose[1][1]], ["s", ose[0][1]]].each do |sl, osa|
               str = bocne.select { |x| x.normal.parallel?(osa) }
               str = str.select { |x| ima.(x) } + str.reject { |x| ima.(x) }
@@ -1862,6 +1876,7 @@ Nova verzija je učitana (restart nije potreban).")
         end
       end
       obidji.call(model.entities, nil, Geom::Transformation.new)
+      oznaci_ivice(model)
       model.commit_operation
       n
     end
@@ -1910,6 +1925,7 @@ Nova verzija je učitana (restart nije potreban).")
         end
       end
       obidji.call(model.entities, nil, Geom::Transformation.new)
+      oznaci_ivice(model)
       model.commit_operation
       javi_bez_teksture
       n
@@ -1940,6 +1956,7 @@ Nova verzija je učitana (restart nije potreban).")
       end
       model.entities.each { |e| zameni.call(e) }
       model.definitions.each { |df| df.entities.each { |e| zameni.call(e) } unless df.image? }
+      oznaci_ivice(model)
       model.commit_operation
       MiSt::Kuhinja.poruka_su("Zamena dezena: promenjeno #{n} mesta u modelu.\n" + mapa.map { |a, b| "#{a.name} → #{b.name}" }.join("\n"))
       javi_bez_teksture
@@ -2012,6 +2029,7 @@ Nova verzija je učitana (restart nije potreban).")
               else (levo > 0 ? gb.max[wa] - ib.max[wa] : gb.min[wa] - ib.min[wa]) end   # zameni: ista leva ivica
       inst.transform!(Geom::Transformation.translation(Geom::Vector3d.new(*t)))
       g.erase! if j["radnja"].to_s == "zameni"
+      oznaci_ivice(model)
       model.commit_operation
       javi_bez_teksture
       j["radnja"].to_s == "zameni" ? "Korpus je zamenjen." : "Korpus je dodat."
@@ -2083,6 +2101,7 @@ Nova verzija je učitana (restart nije potreban).")
           broj += 1
         end
       end
+      oznaci_ivice(model)
       model.commit_operation
       # korpus prati miš (tačka miša = zadnji levi donji ugao, kod zida i na podu); klik ga spušta; više komada – klik za svaki, Esc završava
       skp_napred
@@ -2831,7 +2850,7 @@ Nova verzija je učitana (restart nije potreban).")
       velike = lica.sort_by { |x| -x.area }.first(2)
       mat = materijal_ploce(e, velike, mat_e)
       ogl = ([mat_e] + velike.flat_map { |x| [x.material, x.back_material] }).compact.find { |m| m.display_name =~ /mirror|ogledal/i }
-      ima = ->(x) { x.material && x.material != mat && !velike.map(&:material).include?(x.material) }
+      ima = ->(x) { x.material && !sirova?(x.material) && x.material != mat && !velike.map(&:material).include?(x.material) }
       poli = ->(f) { f.outer_loop.vertices.map { |v| v.position.transform(tr) } }
       mm = ose.map { |v, _| (v.to_f * 254).round / 10.0 }
       ivice = []
@@ -3128,5 +3147,6 @@ Nova verzija je učitana (restart nije potreban).")
     end
   end
 end
+load File.join(File.dirname(__FILE__), "trake.rb")
 load File.join(File.dirname(__FILE__), "most.rb")
 MiSt::Most.pokreni
