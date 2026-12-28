@@ -5,7 +5,7 @@
 import { obrisIzreza } from "./usek.js";
 import { tamnaBoja } from "./linije.js";
 import { brojSarki } from "./okov.js";
-import { nogiceElementa } from "./spoljni.js";
+import { nogiceElementa, dekoNogice } from "./spoljni.js";
 
 // mere u mm, sa jednom decimalom samo kad nije ceo broj (348,5)
 export const mm1 = cm => { const v = Math.round(cm * 100) / 10; return (Number.isInteger(v) ? String(v) : v.toFixed(1)).replace(".", ","); };
@@ -147,7 +147,8 @@ function osaGrupe(ploce, zadat) {
     }
     f = f.map(v => Math.abs(v) < 1e-6 ? 0 : v);
     const u = [-f[1], f[0], 0], op = o => { const v = t.map(q => pl(q, o)); return [Math.min(...v), Math.max(...v)]; };
-    return { f, u, ok: [...op(u), ...op(f), ...op([0, 0, 1])], nagadjano };
+    const z = op([0, 0, 1]); for (const x of ploce) { const n = dekoNogice(x.naziv) / 10; if (n) z[0] = Math.min(z[0], Math.min(...tackePloca([x]).map(q => q[2])) - n); }   // dekorativne nogice ulaze u ukupnu visinu
+    return { f, u, ok: [...op(u), ...op(f), ...z], nagadjano };
 }
 // spisak: ploče svake grupe sa podgrupama, nivo, smer fronta i mere; omotač cele kuhinje (jedna grupa oko svih) se preskače
 export function stablo({ ploce, grupe }) {
@@ -235,7 +236,7 @@ export function nogiceModela(ploce, grupe, vrhovi, pravila) {
     for (const [id, l] of po) for (const [i, n] of nogiceElementa({ element: ime.get(id) || "", ploce: l.map(x => ({ naziv: x.naziv, duz: Math.max(x.mere[0], x.mere[1]), z: zP(x)[0] })) }, pravila)) {
         const x = l[i], g = vrhovi.find(v => v.ploce.includes(x)); if (!g) continue;
         const t = x.p.flat(), op = v => { const q = t.map(p => pl(p, v)); return [Math.min(...q), Math.max(...q)]; }, [a0, a1] = op(g.u), [b0, b1] = op(g.f), z1 = zP(x)[0], svoj = Math.min(...g.ploce.map(q => zP(q)[0]));
-        const h = [z1 - svoj, z1 - pod].find(v => v >= 3 && v <= 30) || 10, ua = Math.min(6, (a1 - a0) / 4), uz = Math.min(5, (b1 - b0) / 4), up = Math.min(10, (b1 - b0) / 3);   // napred iza cokle
+        const h = dekoNogice(x.naziv) / 10 || [z1 - svoj, z1 - pod].find(v => v >= 3 && v <= 30) || 10, ua = Math.min(6, (a1 - a0) / 4), uz = Math.min(5, (b1 - b0) / 4), up = Math.min(10, (b1 - b0) / 3);   // napred iza cokle
         const usek = x.src && (x.src.izrezi || []).find(q => q.napred) || /L ugaoni/.test(g.naziv || "") && x.p[0].length === 6;
         if (usek) {                                                      // L ugaoni: nogica u svakom od 6 uglova, nijedna ispod useka
             const T = x.p[0].map(p => [pl(p, g.u), pl(p, g.f)]), P2 = T.reduce((s, p, i) => { const r = T[(i + 1) % T.length]; return s + p[0] * r[1] - r[0] * p[1]; }, 0);

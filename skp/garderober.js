@@ -176,7 +176,7 @@ function osnovniPlan(ulaz = {}, visinaProstora = 260) {
             const k = zad[i] || {}, sir = sirine[i], vr = vrataK(k);
             z.korpusi.push({ i, x: r2(x), sirina: sir, vrsta: k.vrsta || (i % 2 ? "police" : "sipka"), fioke: Number(k.fioke) || G.fioke, sipka: k.sipka !== false, ledja: k.ledja || null, ogledalo: k.ogledalo || null, vidljive: k.vrsta === "tv" || vr !== "obicna" ? 0 : Math.min(5, Math.max(0, Math.round(Number(k.vidljive) || 0))), vidVis: Number(k.vidVis) >= 10 ? Number(k.vidVis) : G.fiokaFront,
                 tvDonja: Number(k.tvDonja) || G.tvDonja, tvOtvor: Number(k.tvOtvor) || G.tvOtvor, rucnaSirina: !!Number(k.sirina), pravacLica: k.pravacLica || null, pravacKorpusa: k.pravacKorpusa || null,
-                komad: k.frontKomad, vrata: vr, klizna: mesano && vr === "klizna", ...(vr === "bez" ? { otvoren: true } : {}), brPolica: k.brPolica == null || k.brPolica === "" ? null : Math.max(0, Math.min(POLICE_MAX, Math.round(Number(k.brPolica) || 0))), krilaBr: krila[i] || ([1, 2].includes(Number(k.krilaBr)) ? Number(k.krilaBr) : 0) });
+                komad: k.frontKomad, zajVrata: !!k.zajVrata, vrata: vr, klizna: mesano && vr === "klizna", ...(vr === "bez" ? { otvoren: true } : {}), brPolica: k.brPolica == null || k.brPolica === "" ? null : Math.max(0, Math.min(POLICE_MAX, Math.round(Number(k.brPolica) || 0))), krilaBr: krila[i] || ([1, 2].includes(Number(k.krilaBr)) ? Number(k.krilaBr) : 0) });
             x += sir;
         }
         if (z.slepi) z.korpusi[naPoc ? "unshift" : "push"]({ i: n, x: z.slepi.x, sirina: z.slepi.sirina, vrsta: "police", slepi: true, slepo: z.slepi.slepo, slepiLevo: naPoc, vrata: "obicna", klizna: false });
@@ -244,6 +244,8 @@ function osnovniPlan(ulaz = {}, visinaProstora = 260) {
 // broj krila na šarkama: izbor korisnika ili po širini (stariji garderober: do 500 mm jedno; novo pravilo: do 600 mm jedno)
 export const brKrila = k => k.krilaBr || (k.sirina > G.jednoKrilo ? 2 : 1);
 export const sirinaVrata = k => r2((k.slepi ? k.sirina - k.slepo : k.sirina) / (k.slepi ? brKrila({ sirina: Math.min(G.jednoKrilo, k.sirina - k.slepo) }) : brKrila(k)));
+// dva korpusa jedan iznad drugog mogu imati zajednička vrata (korisnik 28.12.): korpusi ostaju dva, a krilo ide preko oba; duže od table ne može
+export const mozeZajedno = k => { const l = (k.delovi || []).filter(s => s.deo === "donji" || s.deo === "gornji"); return k.vrata === "obicna" && k.vrsta !== "tv" && !k.slepi && !k.kos && l.length === 2 && l[0].h + l[1].h <= 279; };
 export function porukeVrata(plan) {                                        // krila van 400–600 mm (samo garderober po novom pravilu)
     if (!plan.opcije.krila46 || plan.klizni) return [];
     return plan.zidovi.flatMap(z => z.korpusi.filter(k => k.vrata === "obicna").map(k => [k, sirinaVrata(k)]).filter(([, w]) => w < KRILO[0] - 0.05 || w > KRILO[1] + 0.05).map(([k, w]) => `${plan.zidovi.length > 1 ? z.naziv + ", " : ""}${k.slepi ? "ugaoni korpus" : `korpus ${k.i + 1}`}: krilo je ${Math.round(w * 10)} mm, a treba ${KRILO[0] * 10}–${KRILO[1] * 10} mm. ${w > KRILO[1] ? "Dodajte korpus ili drugo krilo." : "Smanjite broj korpusa ili stavite jedno krilo."}`));
@@ -331,8 +333,9 @@ export function modelGarderobera(plan, mat = {}, ceneKanta = {}) {
     const izb = izbocine(o.prostor, kl => (plan.zidovi.find(z => z.kljuc === kl) || {}).duzina), naZ = z => izb.filter(p => p.zid === z.kljuc);   // stub i zubić u zidu: pozadi se useca (25.12.)
     // ogledalo na vratima (traženo 25.12.): manje od vrata za odmak sa svake strane (standard 2 mm), 4 mm debelo; ne kroji se
     const ogledaloNa = (d, off = 0.2) => { const b = d.box, o = Math.max(0, Number(off ?? 0.2)); return { naziv: "ogledalo", mat: "ogledalo", bezKroja: true, kant: {}, box: [b[0] + o, b[1] - o, b[3], b[3] + 0.4, b[4] + o, b[5] - o].map(r2) }; };
-    const vrataKorpusa = (k, s, L) => {                               // obična vrata: 2 mm u krug, ispred korpusa (zazor šarke 2 mm)
-        const W = k.sirina, vis = s.h - 2 * G.zazorVrata, y = [yK + G.sarka, yK + G.sarka + D];
+    const vrataKorpusa = (k, s0, L) => {                               // obična vrata: 2 mm u krug, ispred korpusa (zazor šarke 2 mm)
+        const zaj = k.zajVrata && mozeZajedno(k) && /^(donji|gornji)$/.test(s0.deo); if (zaj && s0.deo === "gornji") return;   // krilo je već nacrtano uz donji korpus
+        const s = zaj ? { ...s0, h: r2(s0.h + k.delovi.find(q => q.deo === "gornji").h) } : s0, W = k.sirina, vis = s.h - 2 * G.zazorVrata, y = [yK + G.sarka, yK + G.sarka + D];
         if (k.slepi) {                                                // slepi ugao: fiksni front preko slepog dela, vrata na vidljivom
             const vid = W - k.slepo, nk = vid > (o.krila46 ? KRILO[1] + 0.05 : G.jednoKrilo) ? 2 : 1, wv = vid / nk - 2 * G.zazorVrata, xv = k.slepiLevo ? k.slepo : 0;
             L.push({ naziv: "slepi front (fiksni)", mat: "front", box: [k.slepiLevo ? 0 : vid, k.slepiLevo ? k.slepo : W, ...y, s.zOd + G.zazorVrata, s.zOd + G.zazorVrata + vis].map(r2), kant: svi4(KANTOVI.abs) });
