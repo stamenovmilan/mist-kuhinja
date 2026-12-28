@@ -36,3 +36,17 @@ export function grupisiZaSketchup(model) {
     }
     return { ...model, elementi: [...out, ...ostalo, ...zbirne.values()] };
 }
+
+// ❄ frižider (korisnik 28.12.): ručica je na strani do kuhinje, a šarke na strani do zida; isto za ugradni, samostojeći i korpus iznad njega
+// vraća stranu na kojoj su šarke, gledano spreda: "levo" | "desno"
+export const jeFriz = e => !!e && !e.deko && (e.vrataPoVisini && !e.kolona || e.frizider || e.frizRam || e.prazno && /fri[zž]/i.test(e.naziv || "") || !e.tip && /^frižider$/i.test(e.naziv || ""));
+export function sarkeFriza(zidovi, z, e) {
+    const r = z.donjiRed || [], i = r.indexOf(e), zbir = l => l.filter(q => !q.deko && !q.maska && !q.prazno && !jeFriz(q)).reduce((s, q) => s + (Number(q.sirina) || 0), 0), l = zbir(r.slice(0, i)), d = zbir(r.slice(i + 1));
+    if (Math.abs(l - d) > 1) return l > d ? "desno" : "levo";
+    const zi = zidovi.indexOf(z), L = zidovi.slice(0, zi).reduce((s, q) => s + zbir(q.donjiRed || []), 0), D = zidovi.slice(zi + 1).reduce((s, q) => s + zbir(q.donjiRed || []), 0); return L > D ? "desno" : "levo";   // sam na svom zidu: kuhinja je iza ugla
+}
+export function oznaciFriz(plan) {
+    for (const z of plan.zidovi) { const f = (z.donjiRed || []).filter(jeFriz); for (const e of f) e.sarkeF = sarkeFriza(plan.zidovi, z, e);
+        for (const g of z.gornjiRed || []) if (g.iznadFrizidera && f.length) { const s = g.x + g.sirina / 2, q = f.reduce((a, b) => Math.abs(b.x + b.sirina / 2 - s) < Math.abs(a.x + a.sirina / 2 - s) ? b : a); g.sarkeF = q.sarkeF; } }
+    return plan;
+}

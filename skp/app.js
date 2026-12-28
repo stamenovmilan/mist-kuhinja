@@ -36,6 +36,7 @@ import { dubinaRedaS as dubinaReda, zidoviPlana, modelKuhinje as modelKuhinjeT, 
 import { tablePoMaterijalu, opisTable, postaviMinVisak, postaviSecenje, opisNeStaje, stajeNaTablu, kljucPodele, stariNaziv, primeniPodelu, okreniDeo, podeliRed, stanjeGoda } from "./tabla.js";
 import { trakeDezena, nazivDezena, osaGoda, merePloce, godPoKracoj, tablaMaterijala } from "./model3d.js";
 import { RUCICE, rucicaPo, imeRucice, opisRucice, slikaRucice } from "./rucice.js";
+import { spremiIzmene, usao, izlaz, zapamtiMesto, imaIzmena, cekajuPotvrdu, sacuvajSve } from "./izmene.js";
 import { svetloLed, birajLed, opisLed } from "./ledboja.js";
 import { postaviOpsta, MARKE_OKOVA, OPSTA_PRAVILA, GRUPE_OPSTIH, OP, LED_BOJE, LED_UPRAVLJANJE, ledIzbor, opisNabavke, GRUPE_NABAVKE, postojeciKlizac, primeniMarku } from "./okov.js";
 import { cncOblici } from "./cnc.js";
@@ -59,7 +60,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.80.0";
+const VERZIJA = "2.81.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -906,6 +907,7 @@ function postaviPar(p) {
 }
 async function prikazi() {
     if (PROZOR && pokreniProzor.radi && !SLAZE.has(PROZOR)) { window.close(); return; }   // „Gotovo“ ili „Povratak“ u posebnom prozoru
+    if (!PROZOR) { const sme = izlaz(); if (sme && !await sme) return; }   // izlazak iz projekta: „Da li želite da sačuvate izmene?“ (korisnik 28.12.)
     if (edEl && edEl.hash === location.hash) { sveListe(".list:not(.ed-el)").forEach(l => l.remove()); edEl.prljav = true; await edEl.osvezi(); if (!edEl || edEl.l.ownerDocument === document) return; }   // otvoren editor elementa: osvežava se on, ekran ispod tek kad se zatvori
     else edEl = null;
     if (prikazi.hash !== location.hash) { prikazi.hash = location.hash; ekranGarderober.izabran = null; otvoreniDezeni.clear(); if (filterKorpusa && filterKorpusa.ostani) delete filterKorpusa.ostani; else filterKorpusa = null; }   // nova strana: sve liste zatvorene, ništa nije izabrano
@@ -915,7 +917,7 @@ async function prikazi() {
     const dn = document.getElementById("nazad"); if (dn) dn.hidden = !put;                // na početnoj nema „Nazad“
     sveListe().filter(l => !edEl || l !== edEl.l).forEach(l => l.remove());
     const stara = goreDugmad && [...goreDugmad.children, ...goreKoraci.children]; nasloviVrh("#/");
-    ZELJE = null; let otvoren = null; if ((put === "p" || put === "k") && id) try { otvoren = await projekti.uzmi(id); if (otvoren) pocniKorake(otvoren, prikazi.spolja); } catch (e) { console.error(e); } prikazi.spolja = false; postaviPar(otvoren);
+    ZELJE = null; let otvoren = null; if (!PROZOR) zapamtiMesto(); if (!PROZOR && (put === "prostor" || put === "korpus" && korak)) { const q = await projekti.uzmi(put === "prostor" ? id : korak).catch(() => null); if (q) await usao(q); } if ((put === "p" || put === "k") && id) try { otvoren = await projekti.uzmi(id); if (otvoren) { pocniKorake(otvoren, prikazi.spolja); if (!PROZOR) await usao(otvoren); } } catch (e) { console.error(e); } prikazi.spolja = false; postaviPar(otvoren);
     if (put === "p" && id) try { const q = otvoren; if (q) ZELJE = (await zeljeProjekta(q)) || null; } catch (e) { console.error(e); }
     try {
         if (put === "korpus") await ekranKorpus(id, korak);
@@ -929,7 +931,8 @@ async function prikazi() {
     if (stara) { uVrh(); for (const e of stara) if (e.parentElement === goreDugmad || e.parentElement === goreKoraci) e.remove(); if (dn) dn.hidden = !put || !!goreDugmad.firstElementChild; }   // strana bez svojih dugmadi: samo „‹ Nazad“
     if (put === "p" && PROZORI.has(id)) oznaciProzor(id); else if (edEl) oznaciProzor(id, edEl.l);
     await stalnoLevo().catch(e => console.error(e));
-    postaviTemu();                                                       // korak je možda preusmeren (npr. prvo slike)
+    if (put === "p" && /^(raspored|korpusi)$/.test(korak || "")) zakaziSudare(id);
+    ekran.dataset.radi = "1"; postaviTemu();                             // korak je možda preusmeren (npr. prvo slike)
 }
 window.addEventListener("hashchange", prikazi);
 // ===== SketchUp: projekti u modelu, izbor korpusa i ponovno crtanje posle izmene =====
@@ -940,7 +943,7 @@ let izvezen = null;
 async function sacuvajIzvezen(id) {
     const p = await projekti.uzmi(id); if (!p) return;
     if (!podesavanja().githubToken) { poruka("Projekat je u SketchUp-u. Za automatsko čuvanje na GitHub-u povežite GitHub (⚙ Podešavanja)."); return; }
-    sinhronizujUskoro(0); if (window.sketchup && window.sketchup.posalji_skp) posaljiSkp(p);
+    await sacuvajSve(); sinhronizujUskoro(0); if (window.sketchup && window.sketchup.posalji_skp) posaljiSkp(p);
 }
 window.mistModelProjekti = ids => { projektiUModelu.clear(); (ids || []).forEach(x => projektiUModelu.add(String(x))); if (izvezen && projektiUModelu.has(izvezen)) { const id = izvezen; izvezen = null; setTimeout(() => sacuvajIzvezen(id), 800); } document.querySelectorAll(".alati-vrh").forEach(e => e.dispatchEvent(new Event("mist-model"))); };   // dugmad SketchUp u Rasporedu prate model
 // Anker tačka: dodatak traži klik u SketchUp-u (levi donji ugao kuhinje); slika pokazuje gde, a prozor se zatvara kad se klikne ili odustane
@@ -4511,6 +4514,7 @@ const RAZLOG_GRESKE = [[/čeka mesto/i, "Čim oslobodite mesto (suzite ili uklon
     [/od instalacije|seče instalaciju/i, "Utičnica ili cev mora da bude bar 20 mm od stranice, da može da se napravi otvor u leđima. Pomerite korpus ili instalaciju."], [/front je širok|fiokar je širok/i, "Van te mere vrata i fioke se teže otvaraju i krive."], [/ugaonog korpusa/i, "Kroz uzak otvor ne može da se dohvati ono što je u uglu."],
     [/od sudopere/i, "Prskanje vode i vrela ploča ne smeju da budu jedno uz drugo. Treba bar jedan korpus između."], [/stoji uz/i, "Visoki ormar uz ploču se greje i smeta drškama posuđa."], [/nije uz sudoperu/i, "Mašina koristi isti odvod kao sudopera, pa crevo ne stiže daleko."], [/prekida radnu ploču|u uglu i zatvara/i, "Visoki elementi idu na kraj reda, da radna ploča ostane u jednom komadu."],
     [/uz slepi ugao/i, "Fioke udaraju u ručice susednog reda i ne mogu cele da se otvore."], [/preklapaju/i, "Dva viseća su na istom mestu. Suzite ili pomerite jedan."], [/prozor/i, "Element prelazi preko prozora ili slobodnih 20 mm oko njega."], [/kosin/i, "Plafon je tu niži od korpusa. Smanjite visinu ili pomerite korpus."], [/sudopere je uži/i, "U uži korpus ne staje obično korito."], [/boks/i, "Tako uzak boks je teško otvarati, a nema suseda sa kojim bi se spojio."]];
+RAZLOG_GRESKE.unshift([/udara(ju)? u ručicu/i, "Ručica u uglu smeta. Stavite širu masku do slepog ugla, zamenite fioke vratima ili izaberite golu, push ili nižu ručicu."], [/udara(ju)? u front/i, "U uglu nema mesta za otvaranje. Stavite širu masku do ugla ili pomerite korpus."]);
 const razlogGreske = t => (RAZLOG_GRESKE.find(([r]) => r.test(t)) || [, ""])[1];
 // poruke rasporeda: svaka može da se prihvati i onda se više ne prikazuje; prihvaćene se pamte u projektu
 function karticaGresakaRasporeda(p, naslov, tekstovi, dno = null) {
@@ -4518,6 +4522,15 @@ function karticaGresakaRasporeda(p, naslov, tekstovi, dno = null) {
     const vrati = skriveno ? h("button", { class: "kroj-dugme", "data-prihvaceno": "vrati", onclick: () => upisi((p.prihvaceno || []).filter(t => !tekstovi.includes(t))) }, `↺ Prihvaćeno: ${skriveno} – prikaži ponovo`) : null;
     if (!l.length) return vrati ? h("p", { class: "sitno prihvaceno-red" }, vrati) : null;
     return h("div", { class: "karta kontrola" }, h("b", {}, naslov), ...l.map(t => h("div", { class: "greska-red greska-raspored" }, h("div", {}, h("p", { class: "opis upozorenje" }, t), razlogGreske(t) ? h("p", { class: "sitno" }, razlogGreske(t)) : null), h("button", { class: "kroj-dugme", "data-prihvati": "", onclick: () => upisi([...(p.prihvaceno || []), t]) }, "✓ U redu, prihvatam"))), dno, vrati);
+}
+// ⚠ udar u ručice (korisnik 28.12.): računa se iz istog 3D modela koji se vidi u prikazu, posle crtanja, da Raspored ne čeka; isto za sve vrste projekata
+const sudariKes = new Map(); let sudariT = 0;
+function zakaziSudare(id) {
+    clearTimeout(sudariT); sudariT = setTimeout(async () => { try {
+        const p = await projekti.uzmi(id), na = () => location.hash.split("/")[2] === String(id) && /raspored|korpusi/.test(location.hash) && ekran.querySelector(".greske-omot, .delovi-vrh"); if (!p || !na()) return;
+        let k = sudariKes.get(id); if (!k || k.i !== p.izmenjen) { let r; try { r = await podaciKupca(p); } catch (e) { return; } const { sudariModela } = await import("./kupac3d.js"); k = { i: p.izmenjen, l: sudariModela(r.iz.podaci, { ...r.opcije, dezenZa: r.iz.dezenZa }) }; sudariKes.set(id, k); }
+        const m = na(); if (!m) return; ekran.querySelectorAll(".sudari-omot").forEach(e => e.remove()); const c = k.l.length && karticaGresakaRasporeda(p, "⚠ Udar u ručice pri otvaranju", k.l); if (!c) return; const o = h("div", { class: "sudari-omot" }, c); m.before(o);
+    } catch (e) { console.error(e); } }, 350);
 }
 const cekajuMesto = p => { const l = (p.slaganje || {}).cekaju || []; if (!l.length) return []; let z = []; try { z = planProjekta(p).zidovi; } catch (e) { console.error(e); } return l.map(s => ({ id: s.id, ime: (vrstaSl(s.v) || [, "Korpus"])[1], t: neStajeTekst(s, (z.find(q => q.kljuc === s.zid) || {}).naziv, s.fali) })); };
 function kontrolaRasporeda(p) {
@@ -10366,7 +10379,7 @@ function dugmeSacuvaj(p) {
         b.disabled = false; } }, "💾 Sačuvaj izmene (za sve računare)"));
 }
 // GitHub: pošalji jedan projekat / sinhronizuj sve (noviji pobeđuje)
-async function naGithub(p) { await projekti.sacuvaj(p); poruka("☁ Šaljem na GitHub u pozadini, možete da nastavite rad."); sinhronizujUskoro(0, true); }
+async function naGithub(p) { await projekti.sacuvaj(p); await sacuvajSve(); poruka("☁ Šaljem na GitHub u pozadini, možete da nastavite rad."); sinhronizujUskoro(0, true); }
 // sve se prvo čuva na uređaju i odmah vidi, a GitHub se usklađuje u pozadini (traženo 25.12.): dugme ili brisanje odmah (0), ostale izmene posle kratke pauze u radu
 const PAUZA_SLANJA = 8000, RAZMAK_SLANJA = 30000; let sinhTajmer = 0, sinhHitno = false, sinhJavi = false, sinhKraj = 0;
 function sinhronizujUskoro(za = 0, javi = false) {
@@ -10390,13 +10403,14 @@ async function sinhronizujGithub(dugme) {
 // Pamti se SHA fajla na GitHub-u i vreme izmene pri poslednjoj sinhronizaciji: prenosi se samo ono što se promenilo, noviji pobeđuje.
 let sinhUToku = false;
 const lokalnoMenjan = l => !!l.izmenjen && l.izmenjen !== l.githubIzm;
-async function autoSinhronizacija({ tiho = true, javi = () => { } } = {}) { if (PROZOR) return;
+async function autoSinhronizacija({ tiho = true, javi = () => { } } = {}) { if (PROZOR) return; await izmeneSpremne;
     const s = podesavanja();
     if (!s.githubToken || !s.githubRepo || sinhUToku || navigator.onLine === false) return null;
     sinhUToku = true;
     let preuzeto = 0, poslato = 0;
     await uskladiKurs();
     try {
+        const cekaju = async id => (await cekajuPotvrdu()).has(id);           // otvoren projekat se ne šalje i ne preuzima dok se izmene ne sačuvaju
         const g = await import("./github.js");
         // obrisani: spisak sa GitHub-a + obrisani ovde (i bez interneta) – brišu se svuda i ne vraćaju se
         const lok = lokalniObrisani(), ob = await g.citajObrisane();
@@ -10414,15 +10428,15 @@ async function autoSinhronizacija({ tiho = true, javi = () => { } } = {}) { if (
         const oznaci = async (p, sha) => { if (obrisan(p.id)) return; const s = await projekti.uzmi(p.id) || p; s.githubSha = sha; s.githubIzm = p.izmenjen; s.github = new Date().toISOString(); await projekti.sacuvajTiho(s); };
         const posalji = async l => { javi(`☁ šaljem ${++poslato}…`); const r = await g.posaljiNaGithub(await paketProjekta(l)); await oznaci(l, r && r.content && r.content.sha); };
         for (const f of dalje) {
-            if (obrisan(f.id)) continue; let l = await projekti.uzmi(f.id);
+            if (obrisan(f.id) || await cekaju(f.id)) continue; let l = await projekti.uzmi(f.id);
             if (l && l.githubSha === f.sha) { if (lokalnoMenjan(l)) await posalji(l); continue; }     // na GitHub-u nije menjan od poslednjeg puta
-            const d = await g.preuzmiSaGithuba(f.id); if (obrisan(f.id)) continue; l = await projekti.uzmi(f.id);   // menjan dok se preuzimalo
+            const d = await g.preuzmiSaGithuba(f.id); if (obrisan(f.id) || await cekaju(f.id)) continue; l = await projekti.uzmi(f.id);   // menjan dok se preuzimalo
             const vD = new Date(d.projekat.izmenjen || d.sacuvano || 0), vL = new Date((l && l.izmenjen) || 0);
             if (!l || !lokalnoMenjan(l) || vD > vL) { javi(`☁ preuzimam ${++preuzeto}…`); const p = await uveziPaket(d, true); await oznaci(p, f.sha); }
             else await posalji(l);
         }
         for (const l of lokalni.filter(x => !dalje.some(f => f.id === x.id))) {
-            if (obrisan(l.id)) continue;
+            if (obrisan(l.id) || await cekaju(l.id)) continue;
             if (l.githubSha && !lokalnoMenjan(l)) { await obrisiProjekat(l.id, { lokalno: true }); continue; }   // obrisan na drugom uređaju
             await posalji(l);
         }
@@ -10440,6 +10454,8 @@ async function stanjeMreze() {
     const m = $("#mreza"); if (!m) return;
     const s = podesavanja(), povezan = !!(s.githubToken && s.githubRepo), nema = navigator.onLine === false;
     let ceka = 0; if (povezan) try { ceka = (await projekti.sve()).filter(l => !l.githubSha || lokalnoMenjan(l)).length + cekaBrisanje().length; } catch (e) { }
+    if (!PROZOR && await imaIzmena().catch(() => false)) { m.hidden = false; m.className = "mreza ceka nesacuvano"; m.textContent = "💾 Sačuvaj"; m.title = "Izmene još nisu sačuvane. Kliknite da ih sačuvate i pošaljete, ili će vas program pitati kad izlazite iz projekta."; return; }
+    m.classList.remove("nesacuvano");
     m.hidden = !nema && !povezan; m.className = "mreza" + (nema ? " nema" : ceka ? " ceka" : "");
     const duga = t => h("span", { class: "duga" }, t);   // na telefonu ostaju samo znak i broj
     m.replaceChildren(...(nema ? ["📴", duga(" bez interneta"), ...(ceka ? [duga(" · čeka"), ` ${ceka}`] : [])] : sinhUToku ? ["☁ …"] : ceka ? ["☁", duga(" čeka"), ` ${ceka}`] : ["☁ ✓"]));
@@ -10476,7 +10492,10 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });   // pregledač ne briše podatke kad ponestane mesta
 }
 osveziKurs().catch(() => {});                       // prodajni kurs evra (NBS) jednom dnevno
-pretvoriUKupce().catch(e => console.error(e)).finally(() => PROZOR ? pokreniProzor() : prikazi());   // stari projekti → kupac sa stavkom
+const izmeneSpremne = PROZOR ? Promise.resolve() : spremiIzmene({ poruka, povezan: () => !!podesavanja().githubToken, prazno: () => !ekran.dataset.radi, uModelu: l => !!window.sketchup && l.some(p => uModelu(p)),
+    ime: async l => (await Promise.all(l.map(async p => { const k = p.kupacId && await projekti.uzmi(p.kupacId); return (p.vrsta === "kupac" ? "Kupac: " : "") + (naslovStavke(p) || p.naziv || "projekat") + (k && k.naziv ? ` (${k.naziv})` : ""); }))).join(", "),
+    zatvori: ids => { for (const id of ids) { const w = PROZORI.get(id); if (w && !w.closed) { PROZORI.delete(id); w.close(); } } }, posle: poslato => { stanjeMreze(); sinhronizujUskoro(poslato ? 0 : PAUZA_SLANJA); } }).catch(e => console.error(e));
+pretvoriUKupce().catch(e => console.error(e)).then(() => izmeneSpremne).finally(() => PROZOR ? pokreniProzor() : prikazi());   // stari projekti → kupac sa stavkom
 // automatska sinhronizacija: pri pokretanju, svakog minuta dok je aplikacija otvorena i kad se napušta (prelazak na drugu aplikaciju)
 setTimeout(() => autoSinhronizacija(), 1500);
 if (!PROZOR) setTimeout(() => primeniNovaPravila().catch(() => { }).finally(() => pitajZaImena().catch(() => { })), 1500);              // 🔄 posle update-a: nova pravila na nezavršene projekte
@@ -10488,7 +10507,7 @@ document.addEventListener("visibilitychange", () => autoSinhronizacija());
 window.addEventListener("online", () => internetSeVratio());
 window.addEventListener("offline", () => { stanjeMreze(); poruka("📴 Nema interneta – radite dalje, sve se čuva na uređaju i šalje kad se internet vrati."); });
 window.addEventListener("mist-sacuvano", () => { zakaziMrezu(); sinhronizujUskoro(PAUZA_SLANJA); });
-$("#mreza")?.addEventListener("click", async () => { if (navigator.onLine === false) { poruka("📴 Nema interneta – sve se čuva na uređaju i šalje samo kad se internet vrati."); return; } poruka("☁ Sinhronizujem…"); const r = await autoSinhronizacija({ tiho: false }); if (r) poruka(`☁ Sinhronizovano: poslato ${r.poslato}, preuzeto ${r.preuzeto}.`); });
+$("#mreza")?.addEventListener("click", async () => { if ($("#mreza").classList.contains("nesacuvano")) { await sacuvajSve(); poruka(podesavanja().githubToken ? "💾 Sačuvano. Šaljem na GitHub u pozadini." : "💾 Sačuvano na ovom računaru."); stanjeMreze(); sinhronizujUskoro(0); return; } if (navigator.onLine === false) { poruka("📴 Nema interneta – sve se čuva na uređaju i šalje samo kad se internet vrati."); return; } poruka("☁ Sinhronizujem…"); const r = await autoSinhronizacija({ tiho: false }); if (r) poruka(`☁ Sinhronizovano: poslato ${r.poslato}, preuzeto ${r.preuzeto}.`); });
 stanjeMreze();
 
 // Ilustracija vrste donjeg korpusa (za izbor korpusa): obris korpusa, frontovi, ručice

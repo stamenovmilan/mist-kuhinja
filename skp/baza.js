@@ -31,14 +31,16 @@ const zahtev = r => new Promise((ok, greska) => { r.onsuccess = () => ok(r.resul
 
 export const noviId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
+export const nadzor = {};                                               // izmene.js: šta je bilo pre izmene, da može da se vrati
 export const projekti = {
     sve: () => radnja(["projekti"], "readonly", t => zahtev(t.objectStore("projekti").getAll()))
         .then(l => l.sort((a, b) => (b.izmenjen || "").localeCompare(a.izmenjen || ""))),
     uzmi: id => radnja(["projekti"], "readonly", t => zahtev(t.objectStore("projekti").get(id))),
-    sacuvaj: p => { if (p.__probno) return Promise.resolve(p.id); p.izmenjen = new Date().toISOString(); return radnja(["projekti"], "readwrite", t => zahtev(t.objectStore("projekti").put(p))).then(r => { dispatchEvent(new Event("mist-sacuvano")); return r; }); },
+    sacuvaj: p => { if (p.__probno) return Promise.resolve(p.id); p.izmenjen = new Date().toISOString(); return radnja(["projekti"], "readwrite", async t => { const q = t.objectStore("projekti"), pre = nadzor.projekat && await zahtev(q.get(p.id)); if (pre) nadzor.projekat(p, pre); return zahtev(q.put(p)); }).then(r => { dispatchEvent(new Event("mist-sacuvano")); return r; }); },
     // bez promene vremena izmene (sinhronizacija: projekat sa drugog uređaja zadržava svoje vreme)
     sacuvajTiho: p => p.__probno ? Promise.resolve(p.id) : radnja(["projekti"], "readwrite", t => zahtev(t.objectStore("projekti").put(p))),
     obrisi: id => radnja(["projekti", "slike"], "readwrite", async t => {
+        if (nadzor.obrisan) nadzor.obrisan(id);
         t.objectStore("projekti").delete(id);
         const kljucevi = await zahtev(t.objectStore("slike").index("projekat").getAllKeys(id));
         kljucevi.forEach(k => t.objectStore("slike").delete(k));
@@ -50,9 +52,10 @@ export const slike = {
         .then(l => l.sort((a, b) => a.datum.localeCompare(b.datum))),
     dodaj: (projekatId, blob) => {
         const s = { id: noviId(), projekatId, blob, datum: new Date().toISOString() };
-        return radnja(["slike"], "readwrite", t => zahtev(t.objectStore("slike").put(s))).then(() => s);
+        return radnja(["slike"], "readwrite", t => zahtev(t.objectStore("slike").put(s))).then(() => { if (nadzor.dodata) nadzor.dodata(s); return s; });
     },
-    obrisi: id => radnja(["slike"], "readwrite", t => zahtev(t.objectStore("slike").delete(id)))
+    vrati: s => radnja(["slike"], "readwrite", t => zahtev(t.objectStore("slike").put(s))),
+    obrisi: id => radnja(["slike"], "readwrite", async t => { const q = t.objectStore("slike"), pre = nadzor.brisana && await zahtev(q.get(id)); if (pre) nadzor.brisana(pre); return zahtev(q.delete(id)); })
 };
 
 // Smanjuje sliku pre čuvanja (najduža strana 1600 px, JPEG 82%), da telefon ne napuni memoriju.

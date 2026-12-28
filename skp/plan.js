@@ -1,6 +1,7 @@
 // Plan ravne kuhinje po dužini zida: raspored elemenata (isti format kao elementi iz SketchUp dodatka).
 // Kasnije ga AI pravi iz slika (položaj vode, struje, prozora); ovo su pravila za raspored.
 
+import { oznaciFriz } from "./grupe.js";
 import { parUgla } from "./ugaol.js";
 import { spoji, najblize } from "./merenje.js";
 import { klizacFioke } from "./obracun.js";
@@ -91,7 +92,7 @@ const susedZ = (z, n) => zubZida(String.fromCharCode(z.kljuc.charCodeAt(0) + n))
 export const zubPre = z => susedZ(z, -1), zubPosle = z => susedZ(z, 1);
 export function dubinaVisecih(plan) {
     for (const z of plan.zidovi) { const d = zubZida(z.kljuc); for (const e of z.gornjiRed) { const pre = e.zubDub || 0, nov = d && !e.iznadFrizidera && !e.bojler && !e.bojlerMaska ? d : 0; if (pre === nov) continue; e.dubina = Math.round(((e.dubina || STANDARD.gornjiDubina) - pre + nov) * 10) / 10; if (nov) e.zubDub = nov; else delete e.zubDub; } }
-    return plan;
+    return oznaciFriz(plan);
 }
 export const vrstaPlocica = (k, o = {}) => { const q = (o.plociceZidovi || {})[k]; return q ? q.vrsta : o.obloga ? "obloga" : "plocice"; };
 export const plociceIzaZida = k => { const q = (STANDARD.plociceZ || {})[k]; return q ? (q.vrsta === "plocice" && q.odPoda ? q.debljina || 0 : 0) : STANDARD.plociceIza || 0; };      // donji red uz lice pločica od poda

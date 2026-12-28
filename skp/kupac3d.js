@@ -2,6 +2,7 @@
 // Samo za gledanje – ništa ne menja u projektu, krojnoj listi ni ceni.
 // Bez spoljnih biblioteka (radi i bez interneta). Ploče su iste kao u 3D pregledu (cm: x desno, y unazad, z gore).
 import { svetloLed, birajLed } from "./ledboja.js";
+import { sarkeFriza } from "./grupe.js";
 import { godS } from "./spoljni.js";
 import { uredjaji as napraviUredjaje, MU } from "./uredjaji3d.js";
 import { straneGrupe, normala, trouglovi, stranePloce, stablo, linijeOtvaranja, frontoviGrupe, otvaranjeFronta, brojSarki, mestaSarki } from "./pregled3d.js";
@@ -121,10 +122,10 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
         kutija(telo(MAT.celik, { klik: p }), P, a0 + 0.3, a1 - 0.3, b0 + 2, b1, z - 3.6, z - 0.1); kutija(telo(MAT.celik, { pokret: p }), P, a0 + 0.3, a1 - 0.3, b1, b1 + 1.6, z - 3.6, z + 1.2); kutija(telo(MAT.tamno, { pokret: p }), P, a0 + 1.5, a1 - 1.5, b1 - 20.5, b1, z - 3, z - 2.4); for (const q of [0.27, 0.73]) { const a = a0 + (a1 - a0) * q, w = (a1 - a0) * 0.2, f = telo(MAT.uredjaj, { pokret: p }); for (let i = 0; i < 7; i++) kutija(f, P, a - w, a + w, b1 - 18 + i * 2.4, b1 - 16.8 + i * 2.4, z - 3.15, z - 3); }
         for (const q of [0.3, 0.7]) { const a = a0 + (a1 - a0) * q; kutija(telo(MAT.lampa), P, a - 3, a + 3, b1 - 8, b1 - 4, z - 3.75, z - 3.6); } };
     // samostojeći frižider popuni svoju nišu (korisnik 28.12.): po 5 mm sa strane i 30 mm iznad, prema stvarnim pločama oko njega
-    const uNisu = (P, x0, x1, e) => { const o = P(0, 0, 0), u = jed(zb(P(1, 0, 0), o, -1)), f = jed(zb(P(0, 1, 0), o, -1)), c = (x0 + x1) / 2, pod = o[2]; let L = x0, D = x1, V = 1e9;
+    const uNisu = (P, x0, x1, e, sarke) => { const o = P(0, 0, 0), u = jed(zb(P(1, 0, 0), o, -1)), f = jed(zb(P(0, 1, 0), o, -1)), c = (x0 + x1) / 2, pod = o[2]; let L = x0, D = x1, V = 1e9;
         for (const x of podaci.ploce) { if (!x.p || !x.p[0]) continue; const t = x.p.flat().map(q => zb(q, o, -1)), op = v => { const l = t.map(q => sk(q, v)); return [Math.min(...l), Math.max(...l)]; }, [a, b] = op(u), [m, n] = op(f), [z, w] = op([0, 0, 1]); if (n < 15 || m > 55 || b < x0 - 1 || a > x1 + 1) continue;
             if (z < 60 && w > 120 && b - a < 6) { if ((a + b) / 2 < c) L = Math.max(L, b); else D = Math.min(D, a); } else if (z > 120 && a < c + 5 && b > c - 5) V = Math.min(V, z); }
-        const w = Math.max(45, Math.min(100, D - L - 1)), v = V < 240 ? V - 3 : Number(e && e.frizVisina) || 186, m = (L + D) / 2; frizider(P, m - w / 2, m + w / 2, 3, Math.max(53, Math.min(83, (Number(e && e.frizDubina) || 65) + 1)), Math.max(80, v)); };
+        const w = Math.max(45, Math.min(100, D - L - 1)), v = V < 240 ? V - 3 : Number(e && e.frizVisina) || 186, m = (L + D) / 2; frizider(P, m - w / 2, m + w / 2, 3, Math.max(53, Math.min(83, (Number(e && e.frizDubina) || 65) + 1)), Math.max(80, v), sarke); };
     // zid po ključu (A, B, C): iz rasporeda aplikacije ili iz prostora koji je aplikacija poslala u SketchUp
     const zidT = z => (a, b, v) => [z.pocetak[0] + z.pravac[0] * a + z.normala[0] * b, -(z.pocetak[1] + z.pravac[1] * a + z.normala[1] * b), v];
     const zidPo = k => { if (izModela) { const z = izModela.find(q => q.kljuc === k); return z ? (a, b, v) => [0, 1, 2].map(i => z.P0[i] + z.u[i] * a + z.n[i] * b + (i === 2 ? v : 0)) : null; }
@@ -173,7 +174,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
         if (og.led !== false && g.nivo === 0 && z0 - najnize > 120 && z0 - najnize < 175 && W > 20 && imaLice(g)) { kutija(telo(MAT.celik, { senka: false }), P, a0 + 0.2, a1 - 0.2, b0 + 0.1, b0 + 1.7, z0 - 1.7, z0); const l = telo(matLed, { senka: false }), q = (a, b, z) => P(a, b0 + b, z0 + z);
             lice(l, [q(a0 + 0.3, 0.15, -1.85), q(a1 - 0.3, 0.15, -1.85), q(a1 - 0.3, 1.85, -0.15), q(a0 + 0.3, 1.85, -0.15)]); lice(l, [q(a0 + 0.3, 0.15, -1.75), q(a1 - 0.3, 0.15, -1.75), q(a1 - 0.3, 0.15, -1.85), q(a0 + 0.3, 0.15, -1.85)]);
             led.push([P(a0 + 1, b0 + 4, z0 - 2.2), P(a1 - 1, b0 + 4, z0 - 2.2)]); }   // LED profil u uglu između pločica i dna visećih (korisnik 28.12.), svetli koso na zid i radnu ploču
-        if (g.nivo === 0 && /fri[zž]id/i.test(n) && !g.ploce.some(x => x.vrsta === "front") && W > 50 && !uredjajiPlan && !(plan && (plan.zidovi || []).some(z => (z.donjiRed || []).some(q => q.prazno && /frižider/i.test(q.naziv || ""))))) { const o = okvirG(g); uNisu((a, b, z) => o(a, b0 + b, najnize + z), a0, a1, null); }   // niša frižidera iz SketchUp-a
+        if (g.nivo === 0 && /fri[zž]id/i.test(n) && !g.ploce.some(x => x.vrsta === "front") && W > 50 && !uredjajiPlan && !(plan && (plan.zidovi || []).some(z => (z.donjiRed || []).some(q => q.prazno && /frižider/i.test(q.naziv || ""))))) { const o = okvirG(g); uNisu((a, b, z) => o(a, b0 + b, najnize + z), a0, a1, null, g.sarkeF); }   // niša frižidera iz SketchUp-a
         for (const q of (g.el && g.el.info && g.el.info.sipke) || []) if (g.nivo === 0) { const d = Math.min(q.duzina, W - 3.6), ls = q.duzina < W - 8 ? a0 + 1.8 : s - d / 2; cev(telo(MAT.hrom), [P(ls, b0 + 28, q.z), P(ls + d, b0 + 28, q.z)], 1.3); }
     }
     // samostojeći uređaji iz rasporeda (nemaju ploče)
@@ -182,7 +183,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
         for (const e of z.donjiRed || []) { const x0 = e.x + 0.5, x1 = e.x + e.sirina - 0.5, c = (x0 + x1) / 2;
             if (e.masina && !e.samostojeca) oznaci(e.uredjajNaziv || "Mašina za sudove", P((x0 + x1) / 2, 58, 45));
             if (e.sporet) { U.ljuska(MAT.uredjaj, P, x0, x1, 3, 57.9, 1, 85, 0.6); kutija(telo(MAT.uredjaj), P, x0 + 0.3, x1 - 0.3, 58, 60, 2, 13.6); U.drska(P, c - 14, c + 14, 62.6, 10.5, null); rerna(P, x0, x1, 60, 14, 84); ploca(P, c, 5, 85, false, ind); }
-            else if (e.prazno && /frižider/i.test(e.naziv || "")) uNisu(P, e.x, e.x + e.sirina, e);
+            else if (e.prazno && /frižider/i.test(e.naziv || "")) uNisu(P, e.x, e.x + e.sirina, e, sarkeFriza(planU.zidovi, z, e));
             else if (e.masina && e.samostojeca) { oznaci("Mašina za sudove", P(c, 60, 45)); U.ljuska(MAT.uredjaj, P, x0, x1, 3, 57.8, 1, 85, 0.6); const v = U.naDole(P, 60, 9, { a0: x0, a1: x1, z0: 9, z1: 84 }), m = { pokret: v }; kutija(telo(MAT.uredjaj, m), P, x0 + 0.2, x1 - 0.2, 57.9, 60, 9, 84); kutija(telo(MAT.tamno, m), P, x0 + 2, x1 - 2, 60, 60.2, 76, 81); for (let i = 0; i < 4; i++) kutija(telo(MU.plavo, m), P, c + 6 + i * 3, c + 7.4 + i * 3, 60.2, 60.25, 78, 79.2); U.drska(P, x0 + 12, x1 - 12, 62.7, 72, v); U.masina(P, x0 + 0.6, x1 - 0.6, 3.6, 57.8, 1.6, 84.2, v); }
         } }
 
@@ -220,7 +221,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
                         cev(w, [P(a, bk - 8.2, z), P(a, bk - 0.7, z)], 0.6, 14); kutija(w, P, a - 0.9, a + 0.9, bk - 6.5, bk - 3, z - 0.9, z + 0.9); cev(telo(MAT.tamno), [P(a, bk - 0.7, z), P(a, bk - 0.15, z)], 0.42, 12); cev(telo(MAT.celik, { pokret: p }), [P(a, bk - 0.12, z), P(a, bk + 0.02, z)], 0.75, 16); } }
                 pokreti.push(p); poPloci.set(q.x, p);
             }
-            if (!p.lica) p.lica = []; p.lica.push({ ...q, P }); saFrontom.push({ g, q, p, P });
+            if (!p.lica) p.lica = []; p.lica.push({ ...q, P, g }); saFrontom.push({ g, q, p, P });
             if (ruckaMasine && p.masina && (!bezRucki.size || bezRucki.has(q.x.g))) {                                   // push sistem: ručicu ima samo maska mašine za sudove
                 const t = telo(MAT.rucka, { pokret: p, rucka: true });
                 if (ruckaMasine === "preko") { kutija(t, P, sr - dr, sr + dr, q.b1 - 1.8, q.b1 + 2.2, q.z1, q.z1 + 0.15); kutija(t, P, sr - dr, sr + dr, q.b1 + 2.05, q.b1 + 2.2, q.z1 - 1.4, q.z1); }
@@ -230,6 +231,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
             if (vf) r = [[sr, (q.z0 + q.z1) / 2 - 16], [sr, (q.z0 + q.z1) / 2 + 16]];
             else if (p.vrsta === "fioka" || p.vrsta === "obrt" && p.osa[2] < 0.5) { const z = p.klapna ? q.z0 + 4 : q.z1 - Math.min(5, H / 2); r = [[sr - dr, z], [sr + dr, z]]; }
             else { const a = p.desno ? q.a0 + 4 : q.a1 - 4, L = Math.min(26, H * 0.4), z = gore || q.z0 > 110 ? q.z0 + 5 : H > 125 ? Math.max(q.z0 + 5, Math.min(q.z1 - L - 5, 92)) : q.z1 - 5 - L; r = [[a, z], [a, z + L]]; }
+            p.lica[p.lica.length - 1].ruc = [Math.min(r[0][0], r[1][0]) - 0.5, Math.max(r[0][0], r[1][0]) + 0.5, Math.min(r[0][1], r[1][1]) - 0.5, Math.max(r[0][1], r[1][1]) + 0.5];   // ručica ulazi u proveru sudara
             const t = telo(MAT.rucka, { pokret: p, rucka: true }), d = [r[1][0] - r[0][0], r[1][1] - r[0][1]], L = Math.hypot(...d) || 1, k = i => [r[i][0] + d[0] / L * (i ? -2 : 2), r[i][1] + d[1] / L * (i ? -2 : 2)];
             cev(t, [P(r[0][0], q.b1 + 3, r[0][1]), P(r[1][0], q.b1 + 3, r[1][1])], 0.55); for (const i of [0, 1]) { const [a, z] = k(i); cev(t, [P(a, q.b1 - 0.1, z), P(a, q.b1 + 3, z)], 0.45); }
         }
@@ -377,14 +379,21 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
         p.ugao = naj * Math.sign(p.ugao); }
     // sudaranje u pokretu (28.12.): otvorena vrata i fioke kao kutije u prostoru; ko prvi udari u drugoga, vraća se
     for (const p of pokreti) if (p.asp) p.uz = saFrontom.filter(o => { const c = [0, 1].map(i => (p.asp[0][i] + p.asp[1][i]) / 2), d = o.P((o.q.a0 + o.q.a1) / 2, o.q.b1, 0); return o.p.vrsta !== "fioka" && Math.hypot(d[0] - c[0], d[1] - c[1]) < 45 && o.q.z0 > p.asp[0][2] - 6 && o.q.z0 < p.asp[0][2] + 12; }).map(o => o.p);
-    const telaP = (p, e) => p.lica.map(q => { const o = q.P(0, 0, 0), u = jed(zb(q.P(1, 0, 0), o, -1)), f = jed(zb(q.P(0, 1, 0), o, -1)), k = (a, b) => { const c = q.P(a, b, 0); return [c[0], c[1]]; }, a0 = q.a0 + 0.3, a1 = q.a1 - 0.3, b0 = q.b0 ?? q.b1 - 1.8, H = q.z1 - q.z0;
-        if (p.vrsta === "fioka") return { k: [k(a0, q.b1 + 0.3), k(a1, q.b1 + 0.3), k(a1, q.b1 + 0.3 + p.duz * e), k(a0, q.b1 + 0.3 + p.duz * e)], z: [q.z0, q.z1] };
-        const ug = p.ugao * e; if (p.osa[2] > 0.5) { const c = Math.cos(ug), s = Math.sin(ug), r = ([x, y]) => { const d = [x - p.o[0], y - p.o[1]]; return [p.o[0] + d[0] * c - d[1] * s, p.o[1] + d[0] * s + d[1] * c]; }; return { k: [k(a0, b0 + 0.3), k(a1, b0 + 0.3), k(a1, q.b1 - 0.1), k(a0, q.b1 - 0.1)].map(r), z: [q.z0, q.z1] }; }
-        const van = Math.max(0.4, H * Math.sin(Math.abs(ug))), c = Math.cos(ug); return { k: [k(a0, q.b1 + 0.3), k(a1, q.b1 + 0.3), k(a1, q.b1 + van), k(a0, q.b1 + van)], z: p.klapna ? [q.z1 - H * Math.max(0, c), q.z1 + H * Math.max(0, -c)] : [q.z0 - H * Math.max(0, -c), q.z0 + H * Math.max(0, c)] }; });
+    const RUC = 3.6, telaP = (p, e) => p.lica.flatMap(q => { const o = q.P(0, 0, 0), u = jed(zb(q.P(1, 0, 0), o, -1)), f = jed(zb(q.P(0, 1, 0), o, -1)), k = (a, b) => { const c = q.P(a, b, 0); return [c[0], c[1]]; }, a0 = q.a0 + 0.3, a1 = q.a1 - 0.3, b0 = q.b0 ?? q.b1 - 1.8, H = q.z1 - q.z0;
+        const R = q.ruc, kr = (x, y) => [k(R[0], x), k(R[1], x), k(R[1], y), k(R[0], y)];
+        if (p.vrsta === "fioka") return [...(R ? [{ k: kr(q.b1, q.b1 + RUC + p.duz * e), z: [R[2], R[3]], rucka: true }] : []), e < 0.004 ? { k: [k(a0, b0 + 0.3), k(a1, b0 + 0.3), k(a1, q.b1 - 0.1), k(a0, q.b1 - 0.1)], z: [q.z0, q.z1] } : { k: [k(a0, q.b1 + 0.3), k(a1, q.b1 + 0.3), k(a1, q.b1 + 0.3 + p.duz * e), k(a0, q.b1 + 0.3 + p.duz * e)], z: [q.z0, q.z1] }];
+        const ug = p.ugao * e; if (p.osa[2] > 0.5) { const c = Math.cos(ug), s = Math.sin(ug), r = ([x, y]) => { const d = [x - p.o[0], y - p.o[1]]; return [p.o[0] + d[0] * c - d[1] * s, p.o[1] + d[0] * s + d[1] * c]; }; return [...(R ? [{ k: kr(q.b1, q.b1 + RUC).map(r), z: [R[2], R[3]], rucka: true }] : []), { k: [k(a0, b0 + 0.3), k(a1, b0 + 0.3), k(a1, q.b1 - 0.1), k(a0, q.b1 - 0.1)].map(r), z: [q.z0, q.z1] }]; }
+        const van = Math.max(0.4, H * Math.sin(Math.abs(ug))), c = Math.cos(ug); return [...(R && e < 0.004 ? [{ k: kr(q.b1, q.b1 + RUC), z: [R[2], R[3]], rucka: true }] : []), { k: [k(a0, q.b1 + 0.3), k(a1, q.b1 + 0.3), k(a1, q.b1 + van), k(a0, q.b1 + van)], z: p.klapna ? [q.z1 - H * Math.max(0, c), q.z1 + H * Math.max(0, -c)] : [q.z0 - H * Math.max(0, -c), q.z0 + H * Math.max(0, c)] }]; });
     const seku = (A, B) => { if (Math.min(A.z[1], B.z[1]) - Math.max(A.z[0], B.z[0]) < 0.6) return false; for (const F of [A.k, B.k]) for (let i = 0; i < 4; i++) { const a = F[i], b = F[(i + 1) % 4], n = [b[1] - a[1], a[0] - b[0]], d = Math.hypot(...n); if (d < 0.05) continue; const op = K => { const l = K.map(q => (q[0] * n[0] + q[1] * n[1]) / d); return [Math.min(...l), Math.max(...l)]; }, x = op(A.k), y = op(B.k); if (Math.min(x[1], y[1]) - Math.max(x[0], y[0]) < 0.3) return false; } return true; };
     const meko = t => t * t * t * (t * (t * 6 - 15) + 10), vezani = (a, b) => a.iza && a.iza.includes(b) || b.iza && b.iza.includes(a);
+    // zatvoren front na susednom zidu u uglu: i njegova ručica smeta (korisnik 28.12.); na istom zidu se vrata i fioke mimoilaze
+    const kutije0 = new Map(), zatv = r => kutije0.get(r) || kutije0.set(r, telaP(r, 0)).get(r), pravac = p => { const q = p.lica[0]; return jed(zb(q.P(0, 1, 0), q.P(0, 0, 0), -1)); }, parovi = new Map();
+    const popreko = (p, r) => { let m = parovi.get(p); if (!m) parovi.set(p, m = new Map()); if (!m.has(r)) m.set(r, Math.abs(sk(pravac(p), pravac(r))) < 0.9 && !zatv(p).some(a => zatv(r).some(b => seku(a, b)))); return m.get(r); };
+    // greške rasporeda: šta ne može da se otvori kad je sve ostalo zatvoreno; dokle = koliko se otvori (0–1), rucka = udar je u ručicu ili svojom ručicom
+    const smetaju = () => { const l = []; for (const p of pokreti) { if (!p.lica || p.vrsta === "klizno" || p.vrsta === "voda" || p.uredjaj) continue; for (const r of pokreti) { if (r === p || !r.lica || r.uredjaj || r.vrsta === "klizno" || vezani(p, r) || !popreko(p, r)) continue; const B = zatv(r);
+        for (let i = 1; i <= 40; i++) { const e = i / 40, par = telaP(p, e).flatMap(a => B.filter(b => seku(a, b)).map(b => a.rucka || b.rucka)); if (par.length) { l.push({ p, r, dokle: (i - 1) / 40, rucka: par.some(Boolean) }); break; } } } } return l; };
     const udara = (p, t) => { if (!p.lica || p.vrsta === "klizno") return null; const e = meko(t); if (e < 0.004) return null; const A = telaP(p, e);
-        for (const r of pokreti) { if (r === p || !r.lica || r.vrsta === "klizno" || r.t < 0.02 || vezani(p, r)) continue; const B = telaP(r, meko(r.t)); if (A.some(a => B.some(b => seku(a, b)))) return r; } return null; };
+        for (const r of pokreti) { if (r === p || !r.lica || r.vrsta === "klizno" || vezani(p, r) || r.t < 0.02 && !popreko(p, r)) continue; const B = r.t < 0.02 ? zatv(r) : telaP(r, meko(r.t)); if (A.some(a => B.some(b => seku(a, b)))) return r; } return null; };
     // 🧱 obloga zida (24.12.): kad se zid ispred posmatrača sakrije, sakrije se i obloga na njemu (dugme „Zidovi“ je ne gasi)
     const zO = new Map(zidovi.map(w => [w, { ...w, obloga: true }]));
     for (const t of tela) if (t.ploca && / obloge$/.test(t.ploca.naziv || "")) { const tt = t.ploca.p.flat(), raz = w => Math.max(...tt.map(q => Math.abs(sk(zb(q, w.P(0, 0, 0), -1), w.n)))), l = zidovi.filter(w => raz(w) < 8 && tt.every(v => { const s = sk(zb(v, w.P(w.a0, 0, 0), -1), jed(zb(w.P(1, 0, 0), w.P(0, 0, 0), -1))); return s > -3 && s < w.a1 - w.a0 + 3; })).sort((a, b) => raz(a) - raz(b)); if (l[0]) t.zid = zO.get(l[0]); }
@@ -393,7 +402,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
     const levo = zidovi.some(w => w.n[0] > 0.7), desno = zidovi.some(w => w.n[0] < -0.7);
     // LED trake jedna do druge su jedna linija svetla
     const trake = []; for (const [a, b] of led) { const q = trake.find(l => Math.abs(l[1][2] - a[2]) < 2 && [[1, a, b], [0, b, a]].some(([i, x]) => Math.hypot(...zb(l[i], x, -1)) < 6) && Math.abs(sk(jed(zb(l[1], l[0], -1)), jed(zb(b, a, -1)))) > 0.99); if (!q) trake.push([a, b]); else { const T = [q[0], q[1], a, b]; let n = [0, 0, -1]; for (const x of T) for (const y of T) { const d = Math.hypot(...zb(x, y, -1)); if (d > n[2]) n = [x, y, d]; } q[0] = n[0]; q[1] = n[1]; } }
-    return { ledBoja: LB, matLed, udara, lampe: [...lampe.filter(l => !l.asp), ...lampe.filter(l => l.asp)].slice(0, 10), trake: trake.sort((a, b) => Math.hypot(...zb(b[0], b[1], -1)) - Math.hypot(...zb(a[0], a[1], -1))).slice(0, 6), otvaranja: linijeOtvaranja(vrhovi).map(l => l.T), tela, pokreti, zidovi, tacke, oznake, ok: [X0, X1, Y0, Y1, dno, Z1], yaw: levo && desno ? 0.12 : desno ? -0.55 : 0.55 };
+    return { ledBoja: LB, matLed, udara, smetaju, lampe: [...lampe.filter(l => !l.asp), ...lampe.filter(l => l.asp)].slice(0, 10), trake: trake.sort((a, b) => Math.hypot(...zb(b[0], b[1], -1)) - Math.hypot(...zb(a[0], a[1], -1))).slice(0, 6), otvaranja: linijeOtvaranja(vrhovi).map(l => l.T), tela, pokreti, zidovi, tacke, oznake, ok: [X0, X1, Y0, Y1, dno, Z1], yaw: levo && desno ? 0.12 : desno ? -0.55 : 0.55 };
 }
 
 // ---------- 🍾 detalji za render (28.12.): čaše, flaše, voće, biljke, knjige… samo za sliku; stoje na slobodnim mestima, ne ulaze u projekat ni u cenu ----------
@@ -656,7 +665,7 @@ export function prikazKupca(podaci, opcije = {}) {
     function kadar(sad) {
         zakazano = 0; if (mrtav) return; if (!platno.isConnected) { if (S.bio) zatvori(); else zakazi(); return; } S.bio = true;
         const dt = proslo ? sad - proslo : 16; proslo = sad; let mice = false;
-        for (const p of sc.pokreti) if (p.t !== p.cilj) { mice = true; if (p.ceka > 0) { p.ceka -= Math.min(50, dt); continue; } const k = Math.min(0.05, dt / 1000) / (p.vrsta === "obrt" ? 0.95 : p.traje || (p.vrsta === "voda" ? 0.4 : 0.75)); const n = p.cilj > p.t ? Math.min(p.cilj, p.t + k) : Math.max(p.cilj, p.t - k); if (n > p.t && sc.udara(p, n)) { postavi(p, false); p.ceka = 0; javi(); } else p.t = n; mice = true; }   // udari u otvorena vrata ili fioku: vrati se
+        for (const p of sc.pokreti) if (p.t !== p.cilj) { mice = true; if (p.ceka > 0) { p.ceka -= Math.min(50, dt); continue; } const k = Math.min(0.05, dt / 1000) / (p.vrsta === "obrt" ? 0.95 : p.traje || (p.vrsta === "voda" ? 0.4 : 0.75)); const n = p.cilj > p.t ? Math.min(p.cilj, p.t + k) : Math.max(p.cilj, p.t - k); const ud = n > p.t && sc.udara(p, n); if (ud) { if (ud.t < 0.02 && !ud.cilj) p.cilj = Math.max(0, p.t - 0.1); else postavi(p, false); p.ceka = 0; javi(); } else p.t = n; mice = true; }   // udari u otvorena vrata ili fioku: vrati se; ručica zatvorenog fronta u uglu: udari, malo se odbije i tu stane
         if (mice || S.slozi) { S.slozi = false; sloziGeometriju(); uzorak = 0; brziVazi = false; }
         if (!velicina()) { proslo = 0; return; }
         if (uzorak >= UZORAKA) { proslo = 0; return; }
@@ -778,4 +787,11 @@ export function prikazKupca(podaci, opcije = {}) {
     S.slozi = true; zakazi();
     omot.k3 = { otvoriSve, slika, gotovaSlika, render, zatvori, pocetak, stanje: S, scena: sc, brzina: n => { if (n) { nivo = n; S.stalanNivo = true; } return nivo; }, uzorci: () => uzorak, iznova };
     return omot;
+}
+
+// ⚠ sudari za Raspored (28.12.): vrata i fioke koje ne mogu cele da se otvore jer udaraju u ručicu ili front na susednom zidu; [{ sta, uSta, tekst }]
+export function sudariModela(podaci, opcije = {}) {
+    const sc = napraviScenu(podaci, { ...opcije, detalji: false }), ime = p => { const q = p.lica[0], g = q.g, f = (podaci.grupe || []).find(x => x.id === q.x.g), fi = p.vrsta === "fioka"; return { el: (g.naziv || "element").trim(), deo: fi ? (f && f.naziv && f.id !== g.id ? f.naziv.trim() : "fioka") : p.klapna ? "klapna" : "vrata", fi }; }, m = new Map();
+    for (const { p, r, dokle, rucka } of sc.smetaju()) { const a = ime(p), b = ime(r), k = a.el + "|" + a.fi + "|" + b.el + "|" + rucka, x = m.get(k) || m.set(k, { a, b, rucka, delovi: new Set(), dokle: 1, duz: p.duz, ugao: Math.abs(p.ugao || 0) }).get(k); x.delovi.add(a.deo); x.dokle = Math.min(x.dokle, dokle); }
+    return [...m.values()].map(x => { const d = [...x.delovi], fi = x.a.fi, sve = d.every(t => /^fioka \d+$/i.test(t)) && d.length > 1 ? "Fioke " + d.map(t => t.replace(/\D+/, "")).join(", ") : d.join(", ").replace(/^./, c => c.toUpperCase()), vise = d.length > 1 || d[0] === "vrata"; return `${x.a.el}: ${sve} ${vise ? "udaraju" : "udara"} u ${x.rucka ? "ručicu" : "front"} (${x.b.el}), ${vise ? "otvaraju" : "otvara"} se samo ${fi ? Math.round(x.dokle * x.duz) * 10 + " mm" : "do " + Math.round(x.dokle * x.ugao * 180 / Math.PI) + "°"}.`; });
 }
