@@ -58,7 +58,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.77.0";
+const VERZIJA = "2.78.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -2824,7 +2824,7 @@ async function linkZaProveru(k) {
     } catch (e) { console.error(e); telo.replaceChildren(h("p", { class: "opis upozorenje" }, "Link nije napravljen: " + e.message)); }
 }
 // ispod „Merenje prostora“ kod kupca (25.12.): urađeno merenje sa slikom prostora; klik otvara pregled
-const dugmeSvi = (k, stavke) => stavke && stavke.length > 1 ? h("button", { "data-svi-projekti": "", title: "Link: svi projekti u istom 3D prikazu, jedan do drugog, bez cena", onclick: () => otvoriLinkInvestitora(k, stavke, true) }, "👁 Pregled za kupca: svi projekti") : null;
+const dugmeSvi = (k, stavke) => stavke && stavke.length > 1 ? h("button", { "data-svi-projekti": "", title: "Jedan link: kupac izabere sličicu projekta, pogleda ga u 3D i vrati se na izbor. Bez cena.", onclick: () => otvoriLinkInvestitora(k, stavke, true) }, "👁 Pregled za kupca: svi projekti") : null;
 function izvrsenoMerenje(k, stavke) {
     if (!k.merenjeStana) return null;
     const z = k.merenjeStana.zapis, slika = h("span", { class: "slika-merenja" }), l = (z.redosled_zidova || Object.keys(z.zidovi)).filter(w => z.zidovi[w]);
@@ -4127,28 +4127,27 @@ async function zbirnaSlikaLinka(slike) {                                    // d
         crt(Math.max(sir / im.width, v / im.height) * 1.1, "blur(20px)"); crt(Math.min(sir / im.width, v / im.height), "none"); }   // ceo nameštaj u kadru
     return c.toDataURL("image/jpeg", 0.82).split(",")[1];
 }
-async function otvoriLinkInvestitora(p, stavke = null, zajedno = false) {   // zajedno (28.12.): prvo svi projekti u istom prikazu, jedan do drugog, pa svaki posebno; ima svoj link
+async function otvoriLinkInvestitora(p, stavke = null, zajedno = false) {   // zajedno (28.12.): kupac prvo vidi sličice svih projekata, otvori jedan, pa nazad; ima svoj link
     const POLJE = zajedno ? "link3dZ" : "link3d";   // stavke: p je kupac, jedan link za sve njegove projekte (traženo 24.12.)
-    const telo = h("div", {}, h("p", { class: "opis" }, "Pravim link…")), lista = otvoriList(zajedno ? "👁 Pregled za kupca: svi projekti zajedno" : "🔗 Link za investitora", telo);
+    const telo = h("div", {}, h("p", { class: "opis" }, "Pravim link…")), lista = otvoriList(zajedno ? "👁 Pregled za kupca: svi projekti" : "🔗 Link za investitora", telo);
     if (p.zakljucano || stavke && p.zavrsen) { telo.replaceChildren(h("p", { class: "opis upozorenje" }, "🔒 Projekat je završen, pa je njegov link ugašen. Za nov link skinite oznaku „✅ Projekat završen“ kod kupca.")); return; }
-    const L = await import("./linkovi.js"), { spakuj } = await import("./investitor.js"), bez = []; let naslov = stavke ? "" : nazivZaLink(p), modeli = [], sviZajedno = null, kod;
+    const L = await import("./linkovi.js"), { spakuj } = await import("./investitor.js"), bez = []; let naslov = stavke ? "" : nazivZaLink(p), modeli = [], kod;
     try {
         for (const x of stavke || [p]) try { modeli.push({ r: await podaciKupca(x), n: nazivZaLink(x) }); } catch (e) { if (!stavke) throw e; console.warn(e); bez.push(x.naziv || ikonaStavke(x)); }
         if (!modeli.length) throw new Error("nema modela");
         if (stavke) { naslov = spojNazive([...new Set(modeli.map(m => m.n))]); const po = new Map(); for (const m of modeli) if (modeli.filter(q => q.n.replace(/ \d+$/, "") === m.n).length > 1 || po.has(m.n)) { const b = (po.get(m.n) || 0) + 1; po.set(m.n, b); m.ime = `${m.n} ${b}`; } }
         const kodovi = []; for (const m of modeli) kodovi.push(await spakuj(m.r.iz, m.r.opcije, m.ime || m.n));
-        if (zajedno && modeli.length > 1) { const { spojModele } = await import("./zajedno.js"), { raspakuj } = await import("./investitor.js"), s = spojModele(modeli), k = await spakuj(s.iz, s.opcije, "Sve zajedno"), q = await raspakuj(k); sviZajedno = { kod: k, r: { iz: { podaci: q.podaci, dezenZa: q.opcije.dezenZa }, opcije: { ...q.opcije, dezenZa: undefined } } }; kodovi.unshift(k); }
         kod = kodovi.join(".");
     } catch (e) { console.error(e); telo.replaceChildren(h("p", { class: "opis upozorenje" }, "Link ne može da se napravi: prvo izaberite raspored i dezene.")); return; }
     const kratak = async () => {
         telo.replaceChildren(h("p", { class: "opis" }, "Pravim sliku modela i stavljam 3D prikaz na internet…"));
         try {
             if (!L.imaVezu()) throw new L.NemaPristupa("uređaj nije povezan sa GitHub-om");
-            const { javan } = await L.proveriPristup(), bezPages = !await L.imaPages(); if (bezPages && !javan) throw new Error("repozitorijum „mist-3d“ je privatan. Na GitHub-u: mist-3d → Settings → Change visibility → Public."); const slike = []; for (const m of sviZajedno ? [sviZajedno] : modeli.slice(0, 4)) slike.push(await slikaZaLink(m.r)); const slika = await zbirnaSlikaLinka(slike), id = (p[POLJE] || {}).id || L.noviId3d(); await L.objavi3d(id, { kod, slika, naslov });
+            const { javan } = await L.proveriPristup(), bezPages = !await L.imaPages(); if (bezPages && !javan) throw new Error("repozitorijum „mist-3d“ je privatan. Na GitHub-u: mist-3d → Settings → Change visibility → Public."); const slike = []; for (const m of modeli.slice(0, 4)) slike.push(await slikaZaLink(m.r)); const slika = await zbirnaSlikaLinka(slike), id = (p[POLJE] || {}).id || L.noviId3d(); await L.objavi3d(id, { kod, slika, naslov });
             p[POLJE] = { id, datum: new Date().toISOString() }; await projekti.sacuvaj(p);
             const link = bezPages ? L.adresaBez(id) : L.adresa3d(id), tekst = "Pogledajte vaš nameštaj u 3D. Okrećite ga prstom i dodirnite vrata da ih otvorite:\n" + link, polje = h("input", { type: "text", readonly: true, class: "inv-link", "aria-label": "Link za investitora", value: link }), st = h("p", { class: "opis" }, bezPages ? "⏳ Link je napravljen. Proveravam da li radi…" : "⏳ Link je napravljen. Proradiće za oko minut – sačekajte, da bi se uz njega videla i slika…"), mesto = h("div");
             telo.replaceChildren(h("section", { class: "karta" }, h("img", { class: "inv-slika", src: bezPages ? "3d/slika.jpg" : "data:image/jpeg;base64," + slika, alt: "Slika koja se vidi uz link" }), bezPages ? h("p", { class: "sitno" }, "Uz link se vidi ova opšta slika, ista za sve projekte. Kad se link otvori, vidi se 3D prikaz baš ovog projekta.") : null, polje, st, mesto,
-                stavke ? h("p", { class: "opis" }, (sviZajedno ? "Prvo se vide svi projekti jedan do drugog, a dugmad na vrhu prikazuju svaki posebno. " : "") + `U linku: ${modeli.map(m => m.ime || m.n).join(", ")}.` + (bez.length ? ` Nije u linku (nema crtež): ${bez.join(", ")}.` : "")) : null,
+                stavke ? h("p", { class: "opis" }, (modeli.length > 1 ? "Kupac prvo vidi sličice sa nazivima, otvori jedan projekat, pa se vrati na izbor. " : "") + `U linku: ${modeli.map(m => m.ime || m.n).join(", ")}.` + (bez.length ? ` Nije u linku (nema crtež): ${bez.join(", ")}.` : "")) : null,
                 h("p", { class: "opis" }, "Posle izmene projekta otvorite ovaj prozor ponovo: link ostaje isti, a prikaz se obnovi. Link se gasi kad projekat označite kao završen."),
                 h("p", { class: "opis" }, "🔒 Na linku nema cena, imena kupca ni telefona. Ko ima link može da vidi 3D prikaz.")));
             const radi = await L.sacekaj3d(id, kod, bezPages ? 330000 : 240000, () => lista.isConnected, bezPages); if (!lista.isConnected) return;
@@ -4160,8 +4159,8 @@ async function otvoriLinkInvestitora(p, stavke = null, zajedno = false) {   // z
     // kratak link bez GitHub-a: ne treba ključ; važi 30 dana i ne može ranije da se ugasi
     const bezGithuba = async () => {
         telo.replaceChildren(h("p", { class: "opis" }, "Pravim kratak link…"));
-        let zaLink = kod, bezSlika = false; if (sviZajedno && L.adresaSaKodom(kod).length > L.NAJDUZA_ADRESA) zaLink = sviZajedno.kod;   // prevelik: ostaje zajednički prikaz
-        if (!sviZajedno && L.adresaSaKodom(kod).length > L.NAJDUZA_ADRESA) try {              // prevelik crtež: isti prikaz bez slika na zidovima, ostaje boja zida
+        let zaLink = kod, bezSlika = false;
+        if (L.adresaSaKodom(kod).length > L.NAJDUZA_ADRESA) try {              // prevelik crtež: isti prikaz bez slika na zidovima, ostaje boja zida
             const l = []; for (const m of modeli) { const bz = m.r.opcije && m.r.opcije.bojeZidova; l.push(await spakuj(m.r.iz, { ...m.r.opcije, bojeZidova: bz && Object.fromEntries(Object.entries(bz).map(([k, b]) => [k, b && { ...b, slika: undefined }])) }, m.ime || m.n)); }
             if (l.join(".").length < kod.length) { zaLink = l.join("."); bezSlika = true; }
         } catch (e) { console.warn(e); }
@@ -4170,7 +4169,7 @@ async function otvoriLinkInvestitora(p, stavke = null, zajedno = false) {   // z
             h("div", { class: "red", style: "flex-wrap:wrap;gap:8px" }, h("button", { class: "glavno", onclick: bezGithuba }, "↻ Pokušaj ponovo"), h("button", { onclick: dugacak }, "Napravi dugačak link")))); return; }
         const vaziDo = (await import("./investitor.js")).rokLinka().toLocaleDateString("sr-RS"), polje = h("input", { type: "text", readonly: true, class: "inv-link", "aria-label": "Link za investitora", value: link });
         telo.replaceChildren(h("section", { class: "karta" }, h("p", { class: "opis" }, "✓ Link je napravljen. Pogledajte ga, pa pošaljite."), bezSlika ? h("p", { class: "sitno" }, "Crtež je velik, pa u ovom linku nema slika na zidovima. Nameštaj je ceo.") : null, polje, dugmadLinka(link, `Pogledajte vaš nameštaj u 3D (link važi do ${vaziDo}). Okrećite ga prstom i dodirnite vrata da ih otvorite:\n${link}`, polje),
-            stavke && modeli.length > 1 || bez.length ? h("p", { class: "opis" }, (sviZajedno ? "Svi projekti stoje jedan do drugog." + (zaLink === kod ? " Dugmad na vrhu prikazuju svaki posebno." : "") + " " : "") + `U linku: ${modeli.map(m => m.ime || m.n).join(", ")}.` + (bez.length ? ` Nije u linku (nema crtež): ${bez.join(", ")}.` : "")) : null,
+            stavke && modeli.length > 1 || bez.length ? h("p", { class: "opis" }, (modeli.length > 1 ? "Kupac prvo vidi sličice sa nazivima, otvori jedan projekat, pa se vrati na izbor. " : "") + `U linku: ${modeli.map(m => m.ime || m.n).join(", ")}.` + (bez.length ? ` Nije u linku (nema crtež): ${bez.join(", ")}.` : "")) : null,
             h("p", { class: "opis" }, `Važi 30 dana, do ${vaziDo.replace(/\.$/, "")}. Posle izmene projekta napravite nov link: stari i dalje pokazuje staro stanje.`),
             h("p", { class: "opis" }, "🔒 Na linku nema cena, imena kupca ni telefona. Ko ima link može da vidi 3D prikaz.")));
     };

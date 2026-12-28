@@ -853,9 +853,10 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
             if (e.prazno) continue;
             const f = naRadnoj(e, z), ru = 1 / e.sirina;
             if (e.hasSink) {
+                const vid = e.sirina - (e.slepoCm || 60), wk = e.ugao ? Math.min(e.sirina - 12, vid >= 80 ? 80 : 60) : 0, k0 = !e.ugao ? 0 : e.slepoDesno === false ? 1 - (4 + wk) / e.sirina : 4 / e.sirina, kr = e.ugao ? wk / e.sirina : 1, f = (u, v) => naRadnoj(e, z)(k0 + u * kr, v), ru = 1 / (e.ugao ? wk : e.sirina);   // u slepom uglu korito je na strani vrata (28.12.)
                 const p = [f(ru * 8, 8), f(1 - ru * 8, 8), f(1 - ru * 8, 50), f(ru * 8, 50)];
                 s.el("polygon", { points: tp(p), fill: "#c8cbce", stroke: "#8f9397", "stroke-width": .8 });
-                const korita = e.sirina >= 80 ? [[ru * 11, .5 - ru * 2], [.5 + ru * 2, 1 - ru * 11]] : [[ru * 11, 1 - ru * 11]];
+                const korita = (wk || e.sirina) >= 80 ? [[ru * 11, .5 - ru * 2], [.5 + ru * 2, 1 - ru * 11]] : [[ru * 11, 1 - ru * 11]];
                 korita.forEach(([a, b2]) => s.el("polygon", { points: tp([f(a, 12), f(b2, 12), f(b2, 46), f(a, 46)]), fill: "#9ea2a6", stroke: "#7d8185", "stroke-width": .8 }));
                 const xs = .5, slavina = [[xs, 5, 0], [xs, 5, 26], [xs, 14, 30], [xs, 20, 24]].map(([u, v, h]) => { const q = f(u, v); return [q[0], q[1], q[2] + h]; });
                 s.el("polyline", { points: tp(slavina), fill: "none", stroke: "#6f7377", "stroke-width": 3.2, "stroke-linecap": "round", "stroke-linejoin": "round" });

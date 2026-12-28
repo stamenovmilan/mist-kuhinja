@@ -1,7 +1,7 @@
 import { poljeRacun } from "./racun.js";
 // Kružni meni korpusa (24.12.2026.): desni klik na korpus (na telefonu dva dodira) → krug oko prsta, izabrani deo se širi u sledeći prsten. Isto za sve vrste projekata.
 // Meni ne zna ništa o projektu: izvor = { naslov, mera, opcije: async () => [stavka] ili null }.
-// stavka: { t, z, i (ikona), boja, slika, akt, deca: [stavka] } | { …, unos: { naslov, mm, min, max, primeni(cm) } } | { …, uradi, kraj (zatvori pre radnje) }
+// stavka: { t, z, i (ikona), boja, slika, akt, deca: [stavka] } | { …, unos: { naslov, mm, min, max, primeni(cm) } } | { …, uradi } – posle radnje se krug uvek zatvori
 const NS = "http://www.w3.org/2000/svg";
 const E = (t, a = {}, ...d) => { const e = document.createElementNS(NS, t); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); e.append(...d.filter(x => x != null)); return e; };
 const IKONE = { ledja: "M-9 -10H9V10H-9ZM-9 -5H9M-9 5H9M-4 -5V5M4 -5V5", ogledalo: "M-7 -11H7V11H-7ZM-3 -1L3 -7M-3 6L4 -1", obloga: "M-10 -10H10V10H-10ZM-6 -10V10M-2 -10V10M2 -10V10M6 -10V10", letvice: "M-11 -11H11V-8H-11ZM-11 8H11V11H-11ZM-9 -8V8M-4.5 -8V8M0 -8V8M4.5 -8V8M9 -8V8", ploca: "M-11 -2H8V3H-11ZM-11 -2L-7 -7H12L8 -2M12 -7V-2L8 3", editor: "M-10 10L-8 3L4 -9L9 -4L-3 8ZM1 -6L6 -1", mere: "M-11 5H11M-11 1V9M11 1V9M-6 -9V-1M0 -9V-1M6 -9V-1M-11 -5H11", front: "M-9 -10H9V10H-9ZM0 -10V10M-3 -1V3M3 -1V3", dezen: "M-10 9V-9H10V9ZM-5 -9C-2 -3 -7 3 -4 9M2 -9C5 -3 0 3 3 9",
@@ -97,12 +97,13 @@ async function osvezi() {   // posle izmene: iste stavke sa novim stanjem; putan
     const put = []; let q = l, st = m.lista; for (const i of m.put) { const t = st[i].t, j = (q || []).findIndex(o => o.t === t && o.deca); if (j < 0) break; put.push(j); q = q[j].deca; st = st[i].deca; }
     m.lista = l; m.put = put; nacrtaj();
 }
-async function izvrsi(fn) { const m = O; m.radi = true; m.koren.classList.add("radi"); try { await fn(); } catch (e) { console.error(e); } m.radi = false; m.koren.classList.remove("radi"); if (O === m) await osvezi(); }
+// posle poslednjeg izbora krug se sam zatvori (korisnik 28.12.), u svim menijima; ostaje samo za „Razliku uzima“, jer se posle toga još upisuje mera
+async function izvrsi(fn, ostani = false) { if (!ostani) { zatvoriKrug(); try { await fn(); } catch (e) { console.error(e); } return; }
+    const m = O; m.radi = true; m.koren.classList.add("radi"); try { await fn(); } catch (e) { console.error(e); } m.radi = false; m.koren.classList.remove("radi"); if (O === m) await osvezi(); }
 function izaberi(n, i) {
     const o = nivoi()[n][i]; if (o.siv) { sredina(o.t, "ne važi ovde"); return; } O.put = O.put.slice(0, n);
     if (o.deca) { O.put.push(i); nacrtaj(true); }
     else if (o.unos) { nacrtaj(); unos(o.unos, o.t); }
-    else if (o.kraj) { zatvoriKrug(); o.uradi(); }
     else izvrsi(o.uradi);
 }
 function unos(u, ime, upisano) {   // gotovi izbori (600, kao red…) su uz upis; „Razliku uzima“ ne zatvara upis
@@ -112,7 +113,7 @@ function unos(u, ime, upisano) {   // gotovi izbori (600, kao red…) su uz upis
     f.querySelector("span").textContent = u.naslov + " (mm)"; const v = poljeRacun(f.querySelector("input")); v.value = upisano ?? u.mm;
     const dug = (o, klik) => { const b = document.createElement("button"); b.type = "button"; b.className = "cip" + (o.akt ? " aktivan" : ""); b.setAttribute("aria-pressed", String(!!o.akt)); b.textContent = o.t + (o.z && o.z !== "se menja" ? " " + o.z : ""); b.onclick = klik; return b; };
     f.querySelector(".krug-brzo").append(...(u.brzo || []).map(o => dug(o, () => { f.remove(); if (!o.akt) izvrsi(o.uradi); })));
-    if ((u.uzima || []).length) f.querySelector(".krug-uzima").append("Razliku uzima:", ...u.uzima.map(o => dug(o, async () => { if (o.akt) return; const m = O, sad = v.value; f.remove(); await izvrsi(o.uradi); if (O !== m) return; const n = nivoi().pop().find(q => q.t === ime && q.unos); if (n) unos(n.unos, ime, sad); })));
+    if ((u.uzima || []).length) f.querySelector(".krug-uzima").append("Razliku uzima:", ...u.uzima.map(o => dug(o, async () => { if (o.akt) return; const m = O, sad = v.value; f.remove(); await izvrsi(o.uradi, true); if (O !== m) return; const n = nivoi().pop().find(q => q.t === ime && q.unos); if (n) unos(n.unos, ime, sad); })));
     f.onsubmit = e => { e.preventDefault(); const mm = Math.round(Number(v.value)); if (!(mm >= u.min && mm <= u.max)) { f.querySelector("p").textContent = `Upišite meru od ${u.min} do ${u.max} mm.`; return; } f.remove(); izvrsi(() => u.primeni(mm / 10)); };
     O.koren.append(f); const [w, vi] = [f.offsetWidth / 2 + 8, f.offsetHeight / 2 + 8]; f.style.left = Math.max(w, Math.min(innerWidth - w, O.x)) + "px"; f.style.top = Math.max(vi + 60, Math.min(innerHeight - vi, O.y)) + "px"; v.focus(); v.select();   // upis je tu gde je i krug
 }
