@@ -2208,6 +2208,9 @@ async function stampaOkova(vl, stavke) {
 
 // ---------- Projekat ----------
 // Koraci idu redom: svaki prikazuje samo ono što je tada potrebno (cena tek na kraju)
+// koliko je visok vidljivi deo koraka (ispod zaglavlja i trake „Sada“): okvir sa skicom levo uzima tačno toliko (--th), pa je uvek ceo na ekranu
+{ const mereno = new WeakSet(), visina = new ResizeObserver(l => { for (const { target: t } of l) if (t.isConnected && t.clientHeight) t.style.setProperty("--th", t.clientHeight + "px"); });
+    const prati = () => { for (const t of ekran.querySelectorAll(":scope > .ekran-telo")) if (!mereno.has(t)) { mereno.add(t); visina.observe(t); } }; new MutationObserver(prati).observe(ekran, { childList: true }); prati(); }
 const KORACI = [["podaci", "1. Projekat"], ["mere", "2. Mere prostora"], ["raspored", "3. Raspored"], ["dezeni", "4. Dezeni"], ["okov", "5. Okov"], ["ponuda", "6. Ponuda"]];
 function gotov(p, k, brSlika) {
     if (k === "podaci") return true;                                    // visina se pita u koraku Mere
@@ -6561,7 +6564,7 @@ function vrstePloca3d(p, pl) {
     for (const x of pl) { const t = licaPloce(x).flat(); if (!t.length) continue; const z0 = Math.min(...t.map(q => q[2])), z1 = Math.max(...t.map(q => q[2])); x._z = [z0, z1];
         const o = opseg.get(x.g) || [Infinity, -Infinity]; opseg.set(x.g, [Math.min(o[0], z0), Math.max(o[1], z1)]); }
     for (const x of pl) { const i = po.get(x.k), n = i ? nz(i.d.naziv) : "", z = x._z || [0, 0], o = opseg.get(x.g) || [0, 0];
-        if (i && /^front/.test(i.u) && !/stranic|podnic|^dno|^vrh|polic|rasponka (prednja|zadnja)|^ledj/.test(n)) r.set(x, "front");   // ploče korpusa u dezenu fronta (otvorena polica) nisu vrata
+        if (i && /^front/.test(i.u) && /front|vrata|klapn/.test(n.replace(/dezenu? fronta/g, "")) && !/stranic|bocn|podnic|^dno|^vrh|polic|rasponka|pregrad|^ledj/.test(n)) r.set(x, "front");   // samo frontovi imaju šarke (korisnik 28.12.): odlučuje naziv ploče, a ne dezen; bočna, dno, polica… u dezenu fronta nisu vrata
         else if (/polic/.test(n) || (i && i.u === "korpus" && !/fiok|podnic|plafon|^dno|^vrh|rasponk/.test(n) && z[1] - z[0] < 4 && z[0] - o[0] > 3 && o[1] - z[1] > 3)) r.set(x, "polica"); }
     return r;
 }
@@ -7960,7 +7963,7 @@ async function editorElementa(id, oznaka, sekcija = null) {
 }
 // mali znak pitanja: objašnjenje se otvara tek na klik
 const dugmeObjasnjenja = (naslov, tekst) => h("button", { type: "button", class: "pomoc-znak", title: naslov, "aria-label": "Objašnjenje: " + naslov, onclick: () => otvoriList("❓ " + naslov, ...tekst().map(t => h("p", { class: "opis" }, t))) }, "?");
-const OBJ_DELOVI = p => ["✎ trake na svakoj ivici · 🎨 dezen samo tog dela · 🗑 brisanje.", p.__kuhinja ? "Ploče su iz rasporeda. Za SketchUp koristite „🔄 Osveži“." : "Trake su kako su u SketchUp modelu, a izmena ide i u otvoreni model.",
+const OBJ_DELOVI = p => ["✎ trake na svakoj ivici · 🎨 dezen samo tog dela · 🗑 brisanje.", p.__kuhinja ? "Ploče su iz rasporeda. Za SketchUp koristite „🔄 Osveži u SKP“." : "Trake su kako su u SketchUp modelu, a izmena ide i u otvoreni model.",
     "Boja trake: svetlo – boja ploče, ljubičasto – druga boja, isprekidano – bez trake.", "Kad pređete mišem preko dela (ili ga dodirnete), na skici je korpus svetlo zelen, ploča svetlo plava, traka u dezenu ploče tamno plava, a traka druge boje crvena.",
     "Klik na korpus otvara samo njegove ploče. Klik sa strane vraća sve zatvoreno. Desni klik (na telefonu dva dodira) otvara sve opcije korpusa."];
 const drzanjeNacrta = (el, v) => drzanje(el, e => { const r = e.target.closest && e.target.closest("[data-krug]"); return r ? { kljuc: r.getAttribute("data-krug") } : null; }, id => izvorKruga(v(), id));
@@ -8027,7 +8030,7 @@ const uModelu = p => projektiUModelu.has(String(p.id)) || (p.vrsta === "spoljni"
 // ⬆ Izvezi (u SketchUp; korisnik 28.12.: gledano iz aplikacije, Izvezi = u SketchUp, Uvezi = iz SketchUp-a): isto dugme u svim vrstama projekata
 async function uveziIzRasporeda(p) {
     try {
-            if (projektiUModelu.has(String(p.id)) && !confirm("Ovaj projekat je već u otvorenom SketchUp modelu.\n\nU redu = ubaci još jedan primerak\nOtkaži = ništa (za izmene koristite „🔄 Osveži“)")) return;
+            if (projektiUModelu.has(String(p.id)) && !confirm("Ovaj projekat je već u otvorenom SketchUp modelu.\n\nU redu = ubaci još jedan primerak\nOtkaži = ništa (za izmene koristite „🔄 Osveži u SKP“)")) return;
             if (p.korpusJ) {                                          // jedan korpus: pravi se i šalje sa svog ekrana, pa se odmah vraća ovde
                 if (!window.sketchup.ubaci_korpus) { poruka("Ažurirajte SketchUp dodatak."); return; }
                 if (p.zakljucano) { poruka("🔒 Projekat je zaključan."); return; }
@@ -8045,14 +8048,6 @@ async function osveziModel(p) {
         pk.zameni = true; window.sketchup.uvezi(JSON.stringify(filtrirajZaSketchup(p, pk))); osveziUSketchupu.zadnji[p.id] = JSON.stringify([p.rucniRaspored, p.planOpcije, p.dezeni, p.mere && p.mere.visina, p.kantIzmene]); poruka("🔄 Projekat u SketchUp-u se osvežava izmenama iz aplikacije…"); }
     catch (e) { poruka("SketchUp: " + e.message); }
 }
-// 🔄 Osveži pita u kom smeru (korisnik 28.12.): model u SketchUp-u po aplikaciji, ili projekat u aplikaciji po modelu
-function izborOsvezavanja(p) {
-    const smer = (ik, t, opis, iz, u, fn, kljuc) => h("button", { type: "button", class: "os-smer", "data-smer": kljuc, onclick: () => { l.remove(); fn(p); } },
-        h("span", { class: "os-put", "aria-hidden": "true" }, h("i", {}, iz), h("b", {}, "→"), h("i", {}, u)), h("span", { class: "os-tekst" }, h("b", {}, `${ik} ${t}`), h("small", {}, opis)));
-    const l = otvoriList("🔄 Šta se osvežava?",
-        smer("⬆", "Osveži model u SketchUp-u", p.vrsta === "spoljni" ? "Dezeni i trake koje ste menjali u aplikaciji idu u model." : "Model postaje isti kao projekat u aplikaciji i ostaje na istom mestu.", "Aplikacija", "SketchUp", osveziModel, "model"),
-        window.sketchup.osvezi_skicu ? smer("⬇", "Osveži projekat u aplikaciji", "Projekat postaje isti kao model u SketchUp-u: ploče, mere, dezeni i trake.", "SketchUp", "Aplikacija", preuzmiIzModela, "aplikacija") : null);
-}
 // ⬇ Uvezi: ploče, dezeni i trake iz modela u aplikaciju
 function preuzmiIzModela(p) {
     const sp = p.vrsta === "spoljni"; projekatZaSkicu = punoOsvezavanje = p.id; poruka("⬇ Čitam ploče i trake iz SketchUp-a…");
@@ -8061,9 +8056,11 @@ function preuzmiIzModela(p) {
 function dugmadModela(p) {
     if (!window.sketchup) return [];
     const da = uModelu(p), nije = da === false ? "Projekat nije u otvorenom SketchUp modelu. Prvo kliknite „Izvezi“." : null, ako = f => () => { if (uModelu(p) === false) poruka(nije || "Prvo kliknite „Izvezi“."); else f(p); };
-    return [ALATKE.dugme("⬆", "Izvezi", da ? "još jedan primerak" : "ceo projekat", () => uveziIzRasporeda(p), { klasa: da ? "" : "al-glavno", naslov: "Ceo projekat, kakav jeste, ide u otvoreni SketchUp model", atr: { "data-uvoz": "" } }),
-        ALATKE.dugme("🔄", "Osveži", nije ? "nije u modelu" : "model ili projekat", ako(izborOsvezavanja), { klasa: da ? "al-glavno" : "", siva: nije, naslov: "Osveži model u SketchUp-u ili projekat u aplikaciji", atr: { "data-skp": "osvezi" } }),
-        window.sketchup.osvezi_skicu ? ALATKE.dugme("⬇", "Uvezi", nije ? "nije u modelu" : "iz SketchUp-a", ako(preuzmiIzModela), { siva: nije, naslov: "Ploče, dezeni i trake iz otvorenog modela dolaze u aplikaciju", atr: { "data-skp": "preuzmi" } }) : null];
+    const izSkp = !!window.sketchup.osvezi_skicu;   // četiri dugmeta, redosled korisnika (28.12.): Uvezi, Izvezi, Osveži u SKP, Osveži u APK
+    return [izSkp ? ALATKE.dugme("⬇", "Uvezi", nije ? "nije u modelu" : "iz SketchUp-a", ako(preuzmiIzModela), { siva: nije, naslov: "Ploče, mere, dezeni i trake iz otvorenog modela dolaze u aplikaciju", atr: { "data-skp": "preuzmi" } }) : null,
+        ALATKE.dugme("⬆", "Izvezi", da ? "još jedan primerak" : "ceo projekat", () => uveziIzRasporeda(p), { klasa: da ? "" : "al-glavno", naslov: "Ceo projekat, kakav jeste, ide u otvoreni SketchUp model", atr: { "data-uvoz": "" } }),
+        ALATKE.dugme("🔄", "Osveži u SKP", nije ? "nije u modelu" : "izmene u model", ako(osveziModel), { klasa: da ? "al-glavno" : "", siva: nije, naslov: "Model u SketchUp-u se osvežava po projektu iz aplikacije", atr: { "data-skp": "osvezi" } }),
+        izSkp ? ALATKE.dugme("🔄", "Osveži u APK", nije ? "nije u modelu" : "izmene iz modela", ako(preuzmiIzModela), { siva: nije, naslov: "Projekat u aplikaciji se osvežava po modelu u SketchUp-u", atr: { "data-skp": "osvezi-apk" } }) : null];
 }
 function dugmeVrati(p) {
     const pisi = b => { const n = brojKoraka(p.id); b.classList.toggle("al-siva", !n); b.setAttribute("aria-disabled", String(!n)); b.querySelector("small").textContent = n ? "poslednja izmena" : "nema izmena"; b.title = n ? `Vraća poslednju izmenu (može još ${n}×)` : "Još ništa nije menjano"; };
