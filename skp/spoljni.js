@@ -133,7 +133,7 @@ export function okovIzDelova(delovi, pravila = {}, sifre = []) {
         const s = l.filter(d => stranicaK(norm(d.naziv))), kom = a => a.reduce((x, d) => x + d.kol, 0); r.korpusa += Math.ceil(kom(s) / 2 - 1e-9);
         if (/^garderober/.test(norm(el))) {                                   // gornji korpus i fiokar ne stoje na podu: nogice samo na najvišem (donjem)
             const veliki = s.filter(d => !/fiokar/.test(norm(d.naziv))), vis = Math.max(0, ...veliki.map(duz)), donjih = Math.round(kom(veliki.filter(d => duz(d) > vis - 1)) / 2), W = Number((el.match(/(\d{3,4})(?!.*\d{3})/) || [])[1]) / 10 || 0;
-            if (!P.bottom.iskljuceno) r.nog += donjih * ((+P.bottom.legs || 0) + (W > 60 ? OP.nogiceSrednje : 0));
+            if (!P.bottom.iskljuceno) r[l.some(d => dekoNogice(d.naziv)) ? "nogD" : "nog"] += donjih * ((+P.bottom.legs || 0) + (W > 60 ? OP.nogiceSrednje : 0));
             if (/sipka/.test(norm(el)) && W > 10) { r.sipkaM += Math.ceil(W - 3.6) / 100 * donjih; r.sipki += donjih; }
         }
     }

@@ -346,7 +346,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         // obloga zida (nema pločica): iverica 18 mm uz zid, od vrha radne ploče do dna gornjih; komadi do 2800 mm
         if (mat.obloga && plan.opcije && plan.opcije.obloga) {
             const zo = NOG + STANDARD.donjiVisina + STANDARD.radnaDebljina;
-            for (const [a, b] of oblogaZida(z, plan.opcije)) {
+            for (const [a, b] of oblogaZida(z, plan.opcije, plan.zidovi)) {
                 const n = Math.max(1, Math.ceil((b - a) / OBLOGA_KOMAD - 1e-9)), k = (b - a) / n;
                 for (let i = 0; i < n; i++) dod("obloga zida", "obloga", [a + i * k, i === n - 1 ? b : a + (i + 1) * k, 0, OBLOGA_DEB, zo, zo + STANDARD.razmak], { d1: KANTOVI.abs, d2: KANTOVI.abs, s1: KANTOVI.abs, s2: KANTOVI.abs });
             }

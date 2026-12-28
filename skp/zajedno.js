@@ -20,7 +20,8 @@ function zidoviModela(prostor, vrh) {
 export function spojModele(modeli) {
     const ploce = [], grupe = [], skica = [], planZ = [], uredjZ = [], boje = {}, izvor = new Map(); let X = 0, bocni = false, imaPlan = null, uvezeni = [];
     modeli.forEach(({ r }, br) => {
-        const o = r.opcije || {}, P = r.iz.podaci, lista = stablo(P), svi = P.ploce.flatMap(x => (x.p || []).flat()); if (!svi.length) return;
+        const o = r.opcije || {}, bezRucki = o.rucke === false || o.ruckeVidljive === false || ((o.plan && o.plan.opcije || o.uredjaji || {}).rucice === false),   // svaki projekat zadržava svoje otvaranje (push, gola…)
+            P = r.iz.podaci, lista = stablo(P), svi = P.ploce.flatMap(x => (x.p || []).flat()); if (!svi.length) return;
         let zid = zidoviModela(o.prostor, Math.max(...svi.map(q => q[2])));
         // glavni pravac: najduži zid, a bez zidova strana ka kojoj gleda najviše nameštaja
         const smer = new Map(); if (zid.length) zid.forEach(z => { const k = z.n.slice(0, 2).map(v => v.toFixed(2)).join(); smer.set(k, { n: z.n, m: ((smer.get(k) || {}).m || 0) + z.duzina }); });
@@ -35,7 +36,7 @@ export function spojModele(modeli) {
         const kraj = zid.flatMap(z => [z.P0, [0, 1, 2].map(i => z.P0[i] + z.u[i] * z.duzina)]), [a0, a1] = naj([...kraj, ...tac], 0), pozadi = Math.max(...kraj.map(q => q[1])), pod = Math.min(z0, ...zid.map(z => z.P0[2]));
         const uz = v => zid.some(z => Math.abs(z.u[1]) > 0.5 && Math.abs(z.P0[0] - v) < 15), pomak = [X - a0 + (ploce.length && (bocni || uz(a0)) ? RAZMAK : 0), -pozadi, -pod]; X = a1 + pomak[0]; bocni = uz(a1);
         const T = q => pomeren(rot(q), pomak), id = g => `m${br}_${g}`, kl = k => `m${br}${k}`;
-        for (const g of P.grupe) grupe.push({ id: id(g.id), naziv: g.naziv, rod: g.rod ? id(g.rod) : null, front: rot(g.f || g.front || [0, -1]).slice(0, 2), ...(g.el ? { el: { ...g.el, kljuc: g.el.kljuc ? kl(g.el.kljuc) : "" } } : {}) });
+        for (const g of P.grupe) grupe.push({ id: id(g.id), naziv: g.naziv, rod: g.rod ? id(g.rod) : null, front: rot(g.f || g.front || [0, -1]).slice(0, 2), ...(bezRucki ? { bezRucki } : {}), ...(g.el ? { el: { ...g.el, kljuc: g.el.kljuc ? kl(g.el.kljuc) : "" } } : {}) });
         for (const x of P.ploce) { const n = { ...x, g: id(x.g), p: (x.p || []).map(f => f.map(T)), iv: {} }; delete n.smerV; delete n.r; ploce.push(n); izvor.set(n, { x, r, rot }); }
         for (const z of zid) { const { k, kz, pom, izb, ...ost } = z, b = o.bojeZidova && (o.bojeZidova[kz] || o.bojeZidova.svi); if (b) boje[String.fromCharCode(65 + skica.length)] = b; skica.push({ ...ost, ...(k ? { kljuc: kl(k) } : { kljuc: undefined }), P0: pomeren(z.P0, pomak) });
             izb.forEach((q, i) => { const g = `m${br}_stub${kz}${i}`, t = (a, c) => v => pomeren([0, 1, 2].map(j => z.P0[j] + z.u[j] * a + z.n[j] * c + (j === 2 ? v : 0)), pomak), lice = v => [t(q.x, 0)(v), t(q.x + q.sirina, 0)(v), t(q.x + q.sirina, q.dubina)(v), t(q.x, q.dubina)(v)]; grupe.push({ id: g, naziv: "Stub u zidu", rod: null, front: z.n.slice(0, 2) });
@@ -47,6 +48,6 @@ export function spojModele(modeli) {
     if (imaPlan) for (const [br, lista] of uvezeni) { const g = lista.find(g => g.nivo === 0 && (/ploč/i.test(g.naziv || "") && !/radn/i.test(g.naziv || "") || /rern/i.test(g.naziv || "") && !/stub|visokar|korpus za/i.test(g.naziv || ""))), q = g && grupe.find(x => x.id === `m${br}_${g.id}`); if (!q) continue; q.el = { ...(q.el || {}), kljuc: `m${br}u:d:0` }; planZ.push({ kljuc: `m${br}u`, donjiRed: [{ x: 0, sirina: 0, ploca: true }] }); }
     const op = modeli.map(m => m.r.opcije || {}), od = x => izvor.get(x);
     return { iz: { podaci: { ploce, grupe }, dezenZa: x => { const q = od(x); return q ? q.r.iz.dezenZa(q.x) : null; } },
-        opcije: { naziv: "Sve zajedno", prostor: { skica }, plan: imaPlan ? { ...imaPlan, zidovi: [...planZ, ...uredjZ] } : null, uredjajiPlan: !imaPlan && uredjZ.length ? { zidovi: uredjZ } : null, uredjaji: (op.find(q => q.uredjaji) || {}).uredjaji || {}, rucke: op.some(q => q.rucke !== false), ruckeVidljive: op.some(q => q.ruckeVidljive !== false), ruckaMasine: (op.find(q => q.ruckaMasine) || {}).ruckaMasine || null, bojeZidova: Object.keys(boje).length ? boje : null,
+        opcije: { naziv: "Sve zajedno", prostor: { skica }, plan: imaPlan ? { ...imaPlan, opcije: { ...imaPlan.opcije, rucice: true }, zidovi: [...planZ, ...uredjZ] } : null, uredjajiPlan: !imaPlan && uredjZ.length ? { zidovi: uredjZ } : null, uredjaji: { ...(op.find(q => q.uredjaji) || {}).uredjaji, rucice: true }, rucke: op.some(q => q.rucke !== false), ruckeVidljive: op.some(q => q.ruckeVidljive !== false), ruckaMasine: (op.find(q => q.ruckaMasine) || {}).ruckaMasine || null, bojeZidova: Object.keys(boje).length ? boje : null,
             godPloce: x => { const q = od(x), g = q && q.r.opcije && q.r.opcije.godPloce && q.r.opcije.godPloce(q.x); return g ? q.rot(g) : null; } } };
 }

@@ -22,7 +22,7 @@ export function kutijaUOtvoru(put, br, xa, xb, yP, z, vis, kl) {
     put(nDna, "hdf", [xc - aD / 2, xc + aD / 2, yc - bD / 2, yc + bD / 2, zd, zd + G.LES], null, br);
 }
 // 👟 Cipelar (25.12.): korpus sa policama po meri cipela (svetlo oko 170 mm, dubina 350 mm) ili sa mehanizmom
-export const CIPELAR_PODRAZ = { cipelar: true, sirina: 80, visina: 120, dubina: 35, vrata: 2, fioke: 0, visi: false, mehanizam: "" };
+export const CIPELAR_PODRAZ = { cipelar: true, mask150: true, sirina: 80, visina: 120, dubina: 35, vrata: 2, fioke: 0, visi: false, mehanizam: "" };
 export const MEHANIZMI_CIPELARA = [["", "Bez mehanizma", "police"], ["p1", "Preklopni, 1 red", "dubina od 190 mm", 19, 30], ["p2", "Preklopni, 2 reda", "dubina od 260 mm", 26, 36], ["p3", "Preklopni, 3 reda", "dubina od 310 mm", 31, 40], ["izvlacni", "Izvlačni", "dubina od 500 mm", 50], ["rotirajuci", "Rotirajući 360°", "širina od 600, dubina od 400 mm", 40]];
 // izvlačni i rotirajući se ne nude (korisnik 28.12.); cipelar na kom su već izabrani ostaje isti
 export const ponudaMehanizama = sada => MEHANIZMI_CIPELARA.filter(([v]) => !/^(izvlacni|rotirajuci)$/.test(v) || v === sada);
@@ -32,12 +32,13 @@ export const STRANE_MASKE = [["bez", "bez maske"], ["vidna", "vidna strana"], ["
 export const stranaMaske = (s, k) => s.cipelar && s.maske ? s[k] || "vidna" : "bez", zauzimaMaska = v => v === "vidna" ? G.D : v === "zid" ? r2(G.D + G.zazorZid) : 0;
 export const maskeSirina = s => r2(zauzimaMaska(stranaMaske(s, "maskaL")) + zauzimaMaska(stranaMaske(s, "maskaD"))), OD_PLAFONA = 1;
 // leva i desna maska se biraju posebno (28.12.); s.maske znači da bar jedna postoji
-export const izborMaske = (s, k, v) => { const n = { maskaL: stranaMaske(s, "maskaL"), maskaD: stranaMaske(s, "maskaD"), [k]: v }; return { ...n, maske: n.maskaL !== "bez" || n.maskaD !== "bez", [k + "dub"]: null }; };
-// dubina maske: cela = korpus + 3 mm lesonit + 20 mm vrata sa zazorom; plića = 200 mm spreda. Bez izbora: vidna je cela, uz zid je plića.
+export const izborMaske = (s, k, v) => { const n = { maskaL: stranaMaske(s, "maskaL"), maskaD: stranaMaske(s, "maskaD"), [k]: v }; return { ...n, maske: n.maskaL !== "bez" || n.maskaD !== "bez", [k + "dub"]: null, mask150: true }; };
+// dubina maske: cela = korpus + 3 mm lesonit + 20 mm vrata sa zazorom; plića = 150 mm spreda (ranije 200, stari cipelar ostaje) ili upisana mera. Bez izbora: vidna je cela, uz zid je plića.
+export const plicaMaska = s => !s.mask150 && G.bocnaLajsna === 15 ? 20 : G.bocnaLajsna;
 export const dubinaMaske = (s, k) => s[k + "dub"] || (stranaMaske(s, k) === "zid" ? "plica" : "cela");
 const imaFront = s => (Number(s.vrata) || 0) + (Number(s.fioke) || 0) > 0 || !!s.mehanizam;
 export const celaMaska = s => r2(Number(s.dubina) + (imaFront(s) ? 0.2 : 0));
-export const DUBINE_MASKE = s => [["cela", `cela, ${Math.round(celaMaska(s) * 10)} mm`], ["plica", `plića, ${Math.round(Math.min(G.bocnaLajsna, celaMaska(s)) * 10)} mm`]];
+export const DUBINE_MASKE = (s, k) => [...(Number(dubinaMaske(s, k)) ? [[dubinaMaske(s, k), `${Math.round(dubinaMaske(s, k) * 10)} mm`]] : []), ["cela", `cela, ${Math.round(celaMaska(s) * 10)} mm`], ["plica", `plića, ${Math.round(Math.min(plicaMaska(s), celaMaska(s)) * 10)} mm`]];
 export const doPlafonaC = s => !!(s.cipelar && s.doPlafona && !s.visi);
 // visina cipelara do plafona prati visinu prostora (cm): 10 mm prazno, ispod je položena deko lajsna
 export function uskladiPlafon(lista, visina) { for (const s of lista || []) if (doPlafonaC(s) && Number(visina) > 0) s.visina = r2(Number(visina) - OD_PLAFONA); return lista; }
@@ -47,7 +48,7 @@ export function slobodanElement(s, rb = 0, opc = {}) {
     el.naziv = nazivSlobodnog(s) + (rb ? ` (${rb})` : ""); el.sirina = W; if (el.slobodan.greska) return el; if (H > NAJ) { ne("Cipelar je viši od table (2800 mm), pa maska ne može iz jednog dela. Izaberite visinu po meri."); return el; }
     for (const d of el.delovi) { d.box = d.box.map((v, i) => i < 2 ? r2(v + mL) : v); }
     const mat = s.visi && opc.gornji ? "frontGornji" : "front", dod = (naziv, box, kant) => el.delovi.push({ naziv, mat, box: box.map(r2), kant }), duz = { d1: KANTOVI.abs, d2: KANTOVI.abs };
-    const maska = (v, x, k) => v !== "bez" && dod(v === "vidna" ? "bočna deko maska" : "bočna deko maska (uz zid)", [x, x + G.D, dubinaMaske(s, k) === "cela" ? 0 : Math.max(0, Dub - G.bocnaLajsna), Dub, z0 + nogiceSlobodnog(s), z0 + H], v === "vidna" ? svi4(KANTOVI.abs) : duz);
+    const maska = (v, x, k) => v !== "bez" && dod(v === "vidna" ? "bočna deko maska" : "bočna deko maska (uz zid)", [x, x + G.D, dubinaMaske(s, k) === "cela" ? 0 : r2(Math.max(0, Dub - (Number(dubinaMaske(s, k)) || plicaMaska(s)))), Dub, z0 + nogiceSlobodnog(s), z0 + H], v === "vidna" ? svi4(KANTOVI.abs) : duz);
     maska(vL, vL === "zid" ? G.zazorZid : 0, "maskaL"); maska(vD, vD === "zid" ? W - G.zazorZid - G.D : W - G.D, "maskaD");
     if (lajsna) dod("gornja deko lajsna", [mL, W - mD, Math.max(0, Dub - G.lajsnaGore), Dub, H - G.D, H], duz);
     return el;

@@ -313,7 +313,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     });
     // Obloga zida (nema pločica): iverica 18 mm od radne ploče do dna gornjih, duž radne ploče; kant PVC u dezenu na gornjoj ivici i krajevima
     let oblogaM2 = 0;
-    if (mat.obloga && plan.opcije && plan.opcije.obloga) for (const z of zidoviPlana) for (const [a, b] of oblogaZida(z, plan.opcije)) {
+    if (mat.obloga && plan.opcije && plan.opcije.obloga) for (const z of zidoviPlana) for (const [a, b] of oblogaZida(z, plan.opcije, zidoviPlana)) {
         const n = Math.max(1, Math.ceil((b - a) / OBLOGA_KOMAD - 1e-9));
         oblogaM2 += (b - a) * STANDARD.razmak / 10000; dekoKant += ((b - a) + 2 * n * STANDARD.razmak) / 100;
     }
