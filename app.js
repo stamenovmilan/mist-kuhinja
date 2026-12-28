@@ -4758,7 +4758,7 @@ function crteziPanel(plan, m, pocetni = "spreda", naPromenu, izmena, projekat) {
     for (const t of ["pointerdown", "click"]) mesto.addEventListener(t, naZid, true);
     const crtaj = () => {
         const inst = pogled === "instalacije", kljuc = { perspektiva: "3d", render: "3d", instalacije: "spreda" }[pogled] || pogled;
-        const idi = k => { postaviPogled(projekat, k, !izmena); if (k === "ploce") { prikazi(); return; } pogled = k === "3d" ? "perspektiva" : k; if (naPromenu) naPromenu(pogled); crtaj(); };
+        const idi = k => { postaviPogled(projekat, k, !izmena); if (levoKuhinje !== "nacrt") { prikazi(); return; } pogled = k === "3d" ? "perspektiva" : k; if (naPromenu) naPromenu(pogled); crtaj(); };
         dugmad.replaceChildren(ALATKE.slika({ pogled: kljuc, pogledi: ["spreda", "bocno", "3d", "ploce"], idi, frontovi: inst || pogled === "bocno" ? null : !PREGLED.bezVrata, naFrontove: da => { PREGLED.bezVrata = !da; crtaj(); },
             instalacije: inst, naInstalacije: izmena && izmena.struja ? da => idi(da ? "instalacije" : "spreda") : null, uvecaj: f => uvecajCrtez(mesto, f), kupac: () => kupacPlana(plan, m, "Vaša kuhinja") }));
         mesto.classList.toggle("sa-instalacijama", pogled === "instalacije");
@@ -6468,8 +6468,11 @@ function istakniDeoNaSkici(d) {
 const POGLEDI_3D = {
     "3d": { naziv: "3D", proj: ([x, y, z]) => [x + y * 0.45, -z - y * 0.3], smer: [-0.45, 1, -0.3] },
     spreda: { naziv: "Spreda", proj: ([x, y, z]) => [x, -z], smer: [0, 1, 0] },
-    bocno: { naziv: "Bočno", proj: ([x, y, z]) => [-y, -z], smer: [1, 0, 0] }
+    pozadi: { naziv: "Sa suprotne strane", proj: ([x, y, z]) => [-x, -z], smer: [0, -1, 0] },   // drugi klik na „Spreda“ (28.12.)
+    bocno: { naziv: "Bočno", proj: ([x, y, z]) => [-y, -z], smer: [1, 0, 0] },
+    bocno2: { naziv: "Bočno, druga strana", proj: ([x, y, z]) => [y, -z], smer: [-1, 0, 0] }   // drugi klik na „Bočno“ (28.12.)
 };
+const OBRNUT_POGLED = { pozadi: "spreda", bocno2: "bocno" };             // obrnuti pogled → dugme kome pripada
 let skice3dNaEkranu = [], ploca3dPod = null, filterKorpusa = null;   // ploča ispod miša na skici; korpus izabran klikom (lista prikazuje samo njegove ploče)
 // klik na korpus u skici: u listi ostaju samo ploče tog korpusa
 let zatvoriDezene = () => { }; const otvoreniDezeni = new Set();          // liste po dezenu su zatvorene dok ih korisnik sam ne otvori (28.12.)
@@ -6569,12 +6572,12 @@ function vrstePloca3d(p, pl) {
     return r;
 }
 function crtajSkicu3d(p, vrsta, { margina = 0.04, natpisi = false, bezFrontova = false } = {}) {
-    const P = POGLEDI_3D[vrsta], pl = p3Skice(p);
+    const P = POGLEDI_3D[vrsta], pl = p3Skice(p), obrnut = !!OBRNUT_POGLED[vrsta];
     if (!pl.length) return null;
     const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
     const dub = pts => pts.reduce((a, t) => a + t[0] * P.smer[0] + t[1] * P.smer[1] + t[2] * P.smer[2], 0) / pts.length;
     const vrstaPl = vrstePloca3d(p, pl), jeFront = x => ({ polica: 0, front: 2 })[vrstaPl.get(x)] ?? 1;   // police prve (iza svega), frontovi poslednji
-    const lica = pl.filter(x => !bezFrontova || vrstaPl.get(x) !== "front").flatMap(x => licaPloce(x).map(f => ({ x, f, d: dub(f), q: f.map(P.proj) }))).sort((a, b) => (jeFront(a.x) - jeFront(b.x)) || (b.d - a.d));   // frontovi se crtaju poslednji – vide se u celosti
+    const lica = pl.filter(x => !bezFrontova || vrstaPl.get(x) !== "front").flatMap(x => licaPloce(x).map(f => ({ x, f, d: dub(f), q: f.map(P.proj) }))).sort((a, b) => !obrnut && (jeFront(a.x) - jeFront(b.x)) || (b.d - a.d));   // frontovi se crtaju poslednji – vide se u celosti; sa suprotne strane: samo po dubini, bliže zaklanja dalje (leđa ispred vrata)
     const sve = lica.flatMap(l => l.q), X0 = Math.min(...sve.map(t => t[0])), X1 = Math.max(...sve.map(t => t[0])), Y0 = Math.min(...sve.map(t => t[1])), Y1 = Math.max(...sve.map(t => t[1]));
     const m = Math.max(X1 - X0, Y1 - Y0) * margina, dole = natpisi ? (Y1 - Y0) * 0.16 + 30 : 0;
     svg.setAttribute("viewBox", `${X0 - m} ${Y0 - m} ${X1 - X0 + 2 * m} ${Y1 - Y0 + 2 * m + dole}`);
@@ -6585,7 +6588,7 @@ function crtajSkicu3d(p, vrsta, { margina = 0.04, natpisi = false, bezFrontova =
     for (const x of pl) if (vrstaPl.get(x) === "polica") for (const f of (x.p || []).slice(0, 1)) {   // police iza frontova: isprekidano
         const e = document.createElementNS(NS, "polygon"); e.setAttribute("points", f.map(P.proj).map(t => t.map(v => v.toFixed(1)).join(",")).join(" "));
         for (const [k, v] of Object.entries({ fill: "none", stroke: "#5a4a3a", "stroke-width": 0.9, "stroke-dasharray": "5 4", "vector-effect": "non-scaling-stroke", "pointer-events": "none" })) e.setAttribute(k, v); svg.append(e); }
-    if (!bezFrontova) for (const l of linijeOtvaranja(stablo(izvor3dSkice(p, []).podaci).filter(g => g.nivo === 0))) { const T = l.T.map(P.proj); if (Math.max(...T.map(t => t[0])) - Math.min(...T.map(t => t[0])) < 3) continue;   // smer otvaranja vrata (samo na licu koje se vidi)
+    if (!bezFrontova) for (const l of linijeOtvaranja(stablo(izvor3dSkice(p, []).podaci).filter(g => g.nivo === 0))) { const T = l.T.map(P.proj); if (obrnut && l.g.f[0] * P.smer[0] + l.g.f[1] * P.smer[1] > -0.5) continue; if (Math.max(...T.map(t => t[0])) - Math.min(...T.map(t => t[0])) < 3) continue;   // smer otvaranja vrata (samo na licu koje se vidi)
         const e = document.createElementNS(NS, "polyline"); e.setAttribute("points", T.map(t => t.map(v => v.toFixed(1)).join(",")).join(" "));
         for (const [k, v] of Object.entries({ class: "otvaranje", fill: "none", stroke: "#3a3530", "stroke-width": 0.8, "stroke-dasharray": "5 4", opacity: .8, "vector-effect": "non-scaling-stroke", "pointer-events": "none" })) e.setAttribute(k, v); svg.append(e); }
     svg.mistLica = lica; svg.mistVrsta = vrsta; svg.mistP = P; svg.mistPl = pl;
@@ -6676,7 +6679,7 @@ function figSkice3d(p, vrsta, opcije = {}) {
 // ✏ Nacrt uvučenog projekta (i svakog bez svog nacrta): isti pogledi kao kod kuhinje, u istom prozoru
 function nacrtSpoljnog(p) {
     const mesto = h("div", { class: "nacrt-mesto" }), dug = h("div", { class: "traka-mesto" }), el = h("div", { class: "crtez-omot nacrt-spoljni", "data-traka": "1" }, dug, mesto), uInst = imaStruju(p);
-    const crtaj = () => { const inst = uInst && PREGLED.instalacije === p.id, sad = inst ? "spreda" : PREGLED.spoljni || "spreda", idi = k => { postaviPogled(p, k); if (k === "ploce") prikazi(); else crtaj(); };
+    const crtaj = () => { const inst = uInst && PREGLED.instalacije === p.id, sad = inst ? "spreda" : PREGLED.spoljni || "spreda", idi = k => { postaviPogled(p, k); if (levoKuhinje !== "nacrt") prikazi(); else crtaj(); };
         dug.replaceChildren(ALATKE.slika({ pogled: sad, pogledi: ["spreda", "bocno", "3d", "ploce"], idi, frontovi: inst ? null : !PREGLED.bezVrata, naFrontove: da => { PREGLED.bezVrata = !da; crtaj(); }, instalacije: inst, naInstalacije: uInst ? da => idi(da ? "instalacije" : "spreda") : null, uvecaj: f => uvecajCrtez(mesto, f), kupac: () => kupacSkice(p) }));
         mesto.classList.toggle("sa-instalacijama", inst); if (inst) pogledInstalacije(p, mesto); else mesto.replaceChildren(figSkice3d(p, sad, { bezFrontova: PREGLED.bezVrata }) || h("p", { class: "opis" }, "Nema skice.")); };
     crtaj(); return el;
@@ -8083,7 +8086,7 @@ function alatiRasporeda(p, x) {
 }
 // donja traka: izabrani pogled važi za sve vrste projekata
 function postaviPogled(p, k, ponuda = false) {
-    INST.uredi = false; INST.izabran = INST.zid = null; levoKuhinje = k === "ploce" ? "ploce" : "nacrt"; PREGLED.instalacije = k === "instalacije" ? p.id : null; if (k === "ploce") return;
+    INST.uredi = false; INST.izabran = INST.zid = null; levoKuhinje = k === "ploce" || OBRNUT_POGLED[k] ? k : "nacrt"; PREGLED.instalacije = k === "instalacije" ? p.id : null; if (levoKuhinje !== "nacrt") return;
     const c = k === "instalacije" ? "spreda" : k, kuh = c === "3d" ? "perspektiva" : c; PREGLED.garderober = PREGLED.spoljni = c; if (ponuda) PREGLED.ponuda = [p.id, kuh]; else PREGLED.kuhinja = [p.id, k === "instalacije" ? k : kuh];
 }
 function uvecajCrtez(mesto, f) {
@@ -8154,6 +8157,14 @@ function levoKuhinjeKarta(v, nacrt) {
     const crtaj = () => mesto.replaceChildren(ALATKE.slika({ pogled: "ploce", pogledi: (nacrt.dataset.pogledi || "spreda,bocno,3d,ploce").split(","), idi: k => { postaviPogled(p, k, pon); prikazi(); }, frontovi: v3 ? v3.stanje.frontovi : null,
         naFrontove: q => { if (gar) ekranGarderober.vrata = q; else PREGLED.bezVrata = !q; v3.frontovi(q); crtaj(); }, instalacije: false, naInstalacije: !pon && imaStruju(p) ? () => { postaviPogled(p, "instalacije"); prikazi(); } : null,
         uvecaj: f => v3 && v3.uvecaj(f), kupac: () => v.__kuhinja ? v.__kuhinja.kupac() : kupacSkice(v) }));
+    // drugi klik na „Spreda“ ili „Bočno“: isto gledano sa suprotne strane, iz istih ploča kao 3D (sve vrste projekata); sledeći klik vraća
+    if (OBRNUT_POGLED[levoKuhinje] && ((v.skice || {}).p3 || []).length) {
+        const slika = h("div", { class: "nacrt-mesto" }), vid = () => gar ? ekranGarderober.vrata !== false : !PREGLED.bezVrata;
+        const crtajP = () => { mesto.replaceChildren(ALATKE.slika({ pogled: OBRNUT_POGLED[levoKuhinje], obrnuto: true, pogledi: (nacrt.dataset.pogledi || "spreda,bocno,3d,ploce").split(","), idi: k => { postaviPogled(p, k, pon); prikazi(); }, frontovi: vid(),
+                naFrontove: q => { if (gar) ekranGarderober.vrata = q; else PREGLED.bezVrata = !q; crtajP(); }, instalacije: false, naInstalacije: !pon && imaStruju(p) ? () => { postaviPogled(p, "instalacije"); prikazi(); } : null, uvecaj: f => uvecajCrtez(slika, f), kupac: () => v.__kuhinja ? v.__kuhinja.kupac() : kupacSkice(v) }));
+            slika.replaceChildren(figSkice3d(v, levoKuhinje, { bezFrontova: !vid() }) || h("p", { class: "opis" }, "Nema skice.")); };
+        crtajP(); return kar(h("div", { class: "crtez-omot nacrt-spoljni", "data-traka": "1" }, mesto, slika));
+    }
     crtaj(); return kar(mesto, sk || "");
 }
 const VRSTE_TRAKA = ["PVC 0.5/22", "ABS 1/22", "ABS 2/22", "ABS 2/42"], vrstaTrakeIme = t => /abs/i.test(t) ? (/\b4[23]\b|\/4[23]|4[23]\s*x/.test(t) ? "ABS 2/42" : /\b1\s*[\/x]\s*22\b/.test(t) ? "ABS 1/22" : "ABS 2/22") : "PVC 0.5/22";

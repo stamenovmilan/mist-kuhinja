@@ -1949,3 +1949,4 @@ body:has(.alati-vrh [data-uvoz]) .red-sketchup [data-uvoz] { display: none; }
     .ekran-telo[data-korak="spoljni"] > .karta-kuhinje .ponuda-nacrta { max-height: 100%; }
     .ekran-telo[data-korak="spoljni"] > .karta-skice .skica-3d-red :is(.skica-3d-fig, .p3, .p3-sredina, .p3-stubac, .p3-okvir) { min-height: 0; }
 }
+.ts-okret { margin-left: 5px; font-size: .95em; font-weight: 700; opacity: .75; }   /* drugi klik: suprotna strana */
