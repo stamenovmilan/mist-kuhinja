@@ -47,9 +47,9 @@ export function trakaSada(h, { uzmi, korak, telo, spreman, sledeci, adresa }) {
         plan = 0; const s = staSada(uzmi(), korak, telo, spreman()), dalje = s.gotovo && sledeci ? bezBroja(sledeci) : "", kljuc = s.t + dalje;
         if (stari !== s.el) { if (stari) stari.classList.remove("sada-ovde"); stari = s.el || null; } if (stari) stari.classList.add("sada-ovde"); meta = s.gotovo ? null : s.el;
         gledaj(); if (el.dataset.k === kljuc) return; el.dataset.k = kljuc; el.classList.toggle("gotovo", !!dalje);
-        el.replaceChildren(h("b", {}, dalje ? "✓" : "SADA"), h("span", {}, s.t, ...(dalje ? [h("strong", {}, ` Sledeće: ${dalje} ›`)] : [])), strelica);
+        el.replaceChildren(h("b", {}, dalje ? "✓" : "SADA"), h("span", {}, s.t), strelica);   // na sledeći korak vodi samo „Dalje ›“ gore desno (28.12.)
     };
-    el.onclick = () => { if (el.classList.contains("gotovo")) location.hash = adresa; else if (meta) meta.scrollIntoView({ behavior: "smooth", block: "center" }); };
+    el.onclick = () => { if (meta) meta.scrollIntoView({ behavior: "smooth", block: "center" }); };
     new MutationObserver(() => { if (!plan) plan = requestAnimationFrame(osvezi); }).observe(telo, { childList: true, subtree: true });
     telo.addEventListener("scroll", gledaj, { capture: true, passive: true }); setTimeout(gledaj, 400);
     osvezi(); el.osvezi = osvezi; return el;

@@ -521,7 +521,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         const ok = S.g.ok; izborEl.value = S.g.id == null ? "" : S.g.id;
         for (const [g, b] of stavke) { const a = g === S.g; b.classList.toggle("aktivan", a); b.setAttribute("aria-selected", a); if (a && b.isConnected && stubac.clientHeight && (b.offsetTop < stubac.scrollTop || b.offsetTop + b.offsetHeight > stubac.scrollTop + stubac.clientHeight)) stubac.scrollTop = b.offsetTop - stubac.clientHeight / 2; }
         opis.textContent = `${S.g.naziv}: širina ${mm1(ok[1] - ok[0])} × visina ${mm1(ok[5] - ok[4])} × dubina ${mm1(ok[3] - ok[2])} mm · ploča: ${S.g.ploce.filter(x => !(x.src && x.src.bezKroja)).length}${(n => n ? ` · nogica: ${n}` : "")(NOG.filter(o => S.g.ploce.includes(o.x)).length)}`;
-        okl.forEach(b => b.classList.toggle("aktivan", S.okolina === b.dataset.v)); fr.classList.toggle("aktivan", S.frontovi); me.classList.toggle("aktivan", S.mere);
+        okl.forEach(b => b.classList.toggle("aktivan", S.okolina === b.dataset.v)); fr.dataset.uTraci = "1"; fr.classList.toggle("aktivan", S.frontovi); me.classList.toggle("aktivan", S.mere);
     }
     const omot = elem("div", { class: "p3 " + klasa },
         elem("div", { class: "p3-red p3-biraj" }, dug("‹", () => korak(-1), "Prethodni element"), izborEl, dug("›", () => korak(1), "Sledeći element"), uvecaj ? dug("⤢", () => uvecaj(S.g.id), "Preko celog ekrana") : null),
@@ -529,7 +529,8 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         elem("div", { class: "p3-sredina" }, stubac, okvir), info);
     if (pocetni != null) { const g = lista.find(q => q.id === String(pocetni)); if (g) { S.g = g; if (!prati && !POGLEDI.has(pamti)) uklopi = true; } }
     stanje();
-    omot.v3 = { podTackom, vrhPloce, lista, sve, linijeGoda, stanje: S, izaberi, osvezi, crtaj, okvir, platno,
+    omot.v3 = { frontovi: da => { S.frontovi = !!da; stanje(); osvezi(); }, uvecaj: f => { if (!f) { pocetak(); return; } Object.assign(S, naZum(S.zum * f, platno.clientWidth / 2, platno.clientHeight / 2, S)); osvezi(); },   // traka slike u Rasporedu
+        podTackom, vrhPloce, lista, sve, linijeGoda, stanje: S, izaberi, osvezi, crtaj, okvir, platno,
         // istakni ploču (skok: prikaži element kome pripada); vraća njenu sredinu u px platna – za strelicu prozorčića
         istakni(x, { skok = true, isti = null } = {}) {
             if (x && skok && (S.g === sve ? vrhovi.length > 1 : !S.g.ploce.includes(x))) { const g = vrhPloce(x); if (g) izaberi(g.id, { tiho: true }); }

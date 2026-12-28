@@ -3,15 +3,15 @@
 const SERVIS = "02a6c0d0-0451-4000-b000-fb3210111989";
 const KARAKT = "02a6c0d1-0451-4000-b000-fb3210111989";
 const SINHRO = new Uint8Array([0xC0, 0x55, 0x02, 0x01, 0x00, 0x1A]);      // uključi slanje merenja (sync mode)
-import { triMere } from "./trimere.js";
+import { triMere, triOtvoreno, brojMerenja, samoUzima } from "./trimere.js";
 import { zvuk } from "./zvuk.js";
 let uredjaj = null, kar = null, slusalac = null;
 
 export const laserPodrzan = () => !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
 export const laserPovezan = () => !!(uredjaj && uredjaj.gatt && uredjaj.gatt.connected);
 export function naMeru(fn) { const pre = slusalac; slusalac = fn; return pre; }   // vraća prethodnog (merenje preko ekrana ga posle vrati)
-// zidovi, visine i uglovi: uvek 3 mere, pa izbor; stvari na zidu (prozor, utičnica, voda…): jedna mera, slusalac.jednom (27.12.). slusalac.spreman kaže da li je neko polje izabrano za meru
-const primi = mm => { const f = slusalac; if (!f) return; if (f.spreman && !f.spreman()) { zvuk("ne"); f(mm); } else if (f.jednom && f.jednom()) { zvuk("upisano"); f(mm); } else triMere(mm, v => { if (slusalac) slusalac(v); }); };
+// zidovi, visine i uglovi: uvek 3 mere, pa izbor; stvari na zidu (prozor, utičnica, voda…): broj merenja i automatsko preuzimanje bira čovek za svaku vrstu mere, slusalac.vrsta (28.12.). slusalac.spreman kaže da li je neko polje izabrano za meru
+const primi = mm => { const f = slusalac; if (!f) return; if (f.spreman && !f.spreman()) { zvuk("ne"); f(mm); } else { const vr = f.vrsta ? f.vrsta() : "zid", broj = brojMerenja(vr), sam = samoUzima(vr); if (broj === 1 && sam && !triOtvoreno()) { zvuk("upisano"); f(mm); } else triMere(mm, v => { if (slusalac) slusalac(v); }, false, { broj, sam }); } };
 export const primiMeru = mm => { if (mm > 0) primi(Math.round(mm)); };        // mera iz SketchUp dodatka „Bosch GLM Bridge“
 
 // paket merenja: C0 55 10 06 ... rezultat (float32, metri, little endian) od bajta 7
