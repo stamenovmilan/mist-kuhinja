@@ -36,7 +36,8 @@ import { dubinaRedaS as dubinaReda, zidoviPlana, modelKuhinje as modelKuhinjeT, 
 import { tablePoMaterijalu, opisTable, postaviMinVisak, postaviSecenje, opisNeStaje, stajeNaTablu, kljucPodele, stariNaziv, primeniPodelu, okreniDeo, podeliRed, stanjeGoda } from "./tabla.js";
 import { trakeDezena, nazivDezena, osaGoda, merePloce, godPoKracoj, tablaMaterijala } from "./model3d.js";
 import { RUCICE, rucicaPo, imeRucice, opisRucice, slikaRucice } from "./rucice.js";
-import { postaviOpsta, MARKE_OKOVA, OPSTA_PRAVILA, GRUPE_OPSTIH, OP, LED_BOJE, LED_UPRAVLJANJE, svetloLed, ledIzbor, opisNabavke, GRUPE_NABAVKE, postojeciKlizac, primeniMarku } from "./okov.js";
+import { svetloLed, birajLed, opisLed } from "./ledboja.js";
+import { postaviOpsta, MARKE_OKOVA, OPSTA_PRAVILA, GRUPE_OPSTIH, OP, LED_BOJE, LED_UPRAVLJANJE, ledIzbor, opisNabavke, GRUPE_NABAVKE, postojeciKlizac, primeniMarku } from "./okov.js";
 import { cncOblici } from "./cnc.js";
 import { malaSlika, oznaciLinije, pratiCrteze } from "./linije.js";
 import { komadDelova, komadModela } from "./komad.js";
@@ -58,7 +59,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.79.0";
+const VERZIJA = "2.80.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -4038,11 +4039,13 @@ function otvori3d(iz, { pocetni = null, ploca = null, zaKupca = null } = {}) {
     if (ploca) setTimeout(() => { const x = el.v3.nadji(ploca); if (x) { el.v3.istakni(x); if (el.v3.stanje.g !== el.v3.sve) puni(el.v3.stanje.g); oznaci(x, true); } }, 60);
     return el;
 }
+// boja LED-a izabrana u 3D prikazu ili renderu ostaje u projektu (28.12.)
+const sacuvajLed = p => async l => { p.ceneOpcije = p.ceneOpcije || {}; p.ceneOpcije.ledO = { ...(p.ceneOpcije.ledO || {}), boja: l.boja, bojaTekst: l.bojaTekst || "" }; await projekti.sacuvaj(p); };
 // 👤 Za kupca: samo 3D slika preko celog ekrana – dezeni, zidovi, pod, uređaji, ručke; vrata se otvaraju klikom. Ništa ne menja u projektu.
 async function otvoriKupca(iz, opcije = {}) {
     if (opcije.projekat === undefined) { const id = (location.hash.match(/^#\/p\/([^/]+)/) || [])[1]; opcije = { ...opcije, projekat: id ? await projekti.uzmi(decodeURIComponent(id)).catch(() => null) : null }; }
     if (opcije.projekat && !opcije.bojeZidova) opcije = { ...opcije, bojeZidova: opcije.projekat.bojaZidova || null };
-    if (opcije.projekat && opcije.ledBoja === undefined) opcije = { ...opcije, ledBoja: svetloLed((opcije.projekat.ceneOpcije || {}).ledO) };   // LED svetli u boji izabranoj u projektu
+    if (opcije.projekat && opcije.ledBoja === undefined) opcije = { ...opcije, led0: (opcije.projekat.ceneOpcije || {}).ledO || {}, ledBoja: svetloLed((opcije.projekat.ceneOpcije || {}).ledO), naLed: sacuvajLed(opcije.projekat) };   // LED svetli u boji izabranoj u projektu
     if (opcije.samoSlika === "link") return { iz, opcije };                  // link za investitora: samo podaci prikaza
     if (opcije.samoSlika) return slikaKupca(iz, opcije);
     try {
@@ -9286,8 +9289,8 @@ function izboriOkova(p, co, r, posle) {
     if (r.stavke.some(x => x.grupa === "Okov" && /^Ručica( |$)(?!za mašinu)/.test(x.artikal || x.naziv))) { const s = rucicaPo(co.rucica); dod("rucica", "Ručice, model", s ? imeRucice(s) : "", h("button", { type: "button", class: "ru-izbor", onclick: () => birajRucicu(co, posle) }, s ? h("span", { class: "ru-izabrana" }, slikaRu(s), h("span", {}, imeRucice(s), h("small", {}, opisRucice(s)))) : "Izaberite ručicu ›")); }
     const go = gar ? p.garderober : p.vrsta === "spoljni" ? null : p.planOpcije; if (go && otvaranje(go) === "golaAlu") dod("golaBoja", "Boja gola lajsni", go.golaBoja ? ime(GOLA_BOJE, go.golaBoja) : "", izborRed("Boja lajsni", [...(go.golaBoja ? [] : [["", "nije izabrana"]]), ...GOLA_BOJE], go.golaBoja || "", v => { if (v) { go.golaBoja = v; posle(); } }, { k: "golaBoja" }), "nije izabrana, računa se aluminijum");
     if (r.ledOpis) { const druga = o.boja === "druga", up = o.upravljanje || (co.ledDaljinski || (p.vrsta === "spoljni" && (p.opcijeS || {}).ledDaljinski) ? "daljinski" : "");
-        dod("led.boja", "LED rasveta, boja trake", druga ? String(o.bojaTekst || "").trim() : o.boja ? ime(LED_BOJE, o.boja) : "", h("div", {}, izborRed("Boja trake", LED_BOJE, o.boja || "", v => zapis({ boja: v }), { k: "led.boja", slika: v => LED_UZORAK[v] ? h("span", { class: "led-uzorak", style: `background:${LED_UZORAK[v]}` }) : null }),
-            druga ? h("label", { class: "polje" }, "Koja boja", h("input", { type: "text", value: o.bojaTekst || "", placeholder: "npr. plava ili 2700K", onchange: e => zapis({ bojaTekst: e.target.value.trim() }) })) : null), "nije izabrana");
+        dod("led.boja", "LED rasveta, boja trake", druga ? (o.bojaTekst ? opisLed(o) : "") : o.boja ? ime(LED_BOJE, o.boja) : "", h("div", {}, izborRed("Boja trake", LED_BOJE, o.boja || "", v => zapis({ boja: v }), { k: "led.boja", slika: v => LED_UZORAK[v] ? h("span", { class: "led-uzorak", style: `background:${LED_UZORAK[v]}` }) : null }),
+            druga ? h("label", { class: "polje" }, "Koja boja", h("input", { type: "text", value: o.bojaTekst || "", placeholder: "npr. plava ili 2700K", onchange: e => zapis({ bojaTekst: e.target.value.trim() }) })) : null, birajLed(o, l => zapis({ boja: l.boja, bojaTekst: l.bojaTekst || "" }))), "nije izabrana");
         dod("led.upravljanje", "LED rasveta, uključivanje", up ? ime(LED_UPRAVLJANJE, up) : "", h("div", {}, izborRed("Uključivanje", [...(up ? [] : [["", "nije izabrano"]]), ...LED_UPRAVLJANJE], up, v => { if (v) zapis({ upravljanje: v }); }, { k: "led.upravljanje" }),
             /pokret|vrata/.test(up) ? h("label", { class: "polje jedinica" }, "Broj senzora", h("input", { type: "number", inputmode: "numeric", min: 1, value: o.kol || 1, onchange: e => zapis({ kol: Math.max(1, Math.round(Number(e.target.value) || 1)) }) }), h("span", {}, "kom")) : null), "nije izabrano, računa se običan prekidač"); }
     return out;

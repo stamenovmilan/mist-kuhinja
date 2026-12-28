@@ -176,12 +176,6 @@ export function dihtDuzina(delovi) {
 export const dihtKom = delovi => Math.ceil(dihtDuzina(delovi) / DIHT_SIPKA - 0.001);
 // 💡 LED rasveta (izbor korisnika 24.12.): ista pravila za sve vrste projekata. Izbor je u p.ceneOpcije.ledO = { boja, bojaTekst, upravljanje, kol, metara (garderober) }.
 export const LED_BOJE = [["", "nije izabrana"], ["3000", "topla bela 3000K"], ["4000", "neutralna bela 4000K"], ["6000", "hladna bela 6000K"], ["rgb", "RGB (menja boje)"], ["druga", "druga (upiši)"]];
-// boja LED svetla u 3D prikazu i renderu (28.12.): udeo crvene, zelene i plave; null = nije izabrana (topla bela)
-export function svetloLed(l) {
-    const b = (l || {}).boja, T = { 3000: [1, 0.79, 0.5], 4000: [1, 0.92, 0.76], 6000: [0.84, 0.93, 1], rgb: [0.72, 0.3, 1] }; if (T[b]) return T[b]; if (b !== "druga") return null;
-    const t = String(l.bojaTekst || "").toLowerCase(), k = Number((t.match(/(\d{4})\s*k?/) || [])[1]); if (k) return k < 2900 ? [1, 0.72, 0.4] : k < 3600 ? T[3000] : k < 5000 ? T[4000] : T[6000];
-    const r = [[/crven/, [1, 0.12, 0.08]], [/plav/, [0.15, 0.35, 1]], [/zelen/, [0.15, 1, 0.3]], [/ljubi/, [0.6, 0.2, 1]], [/roz|pink/, [1, 0.35, 0.65]], [/narand|oran/, [1, 0.45, 0.1]], [/žut|zut/, [1, 0.8, 0.2]], [/hladn/, T[6000]], [/neutral/, T[4000]]].find(q => q[0].test(t)); return r ? r[1] : null;
-}
 export const LED_UPRAVLJANJE = [["prekidac", "običan prekidač"], ["daljinski", "daljinski"], ["pokret", "senzor pokreta"], ["vrata", "senzor na otvaranje vrata"]];
 const LED_ARTIKAL = { daljinski: "Daljinska kontrola LED", pokret: "Senzor pokreta za LED", vrata: "Senzor na vrata za LED" }, SNAGE = [20, 30, 40, 60, 75, 100, 150, 200, 250, 300], LED_T = "LED traka (po m)", LED_RGB = "LED traka RGB (po m)";
 export const artikalRuciceMasine = v => ARTIKLI["rucMas" + (v === "preko" ? "preko" : "ukopana")][0];
@@ -197,7 +191,7 @@ export function primeniLed(okov, o = {}) {
     if (o.rucicaOpis) for (const [k, x] of okov) if (k === ARTIKLI.rucice[0]) x.dodatak = ` · ${o.rucicaOpis}`;   // izabran model ručice ide u naziv (nabavka i obračun)
     const t = okov.get(LED_T), l = ledIzbor(o); if (!t || !(t.kol > 0)) return null;
     const rgb = l.boja === "rgb", art = rgb ? LED_RGB : LED_T, izm = (o.okovIzmene || {})[art], m = izm != null ? Number(izm) || 0 : t.kol; if (!(m > 0)) return null;
-    const boja = l.boja === "druga" ? String(l.bojaTekst || "").trim() : l.boja ? (rgb ? "RGB" : LED_BOJE.find(q => q[0] === l.boja)[1]) : "", stavi = (artikal, kol, jed = "kom", dodatak = "") => { if (kol > 0) okov.set(artikal, { artikal, naziv: artikal, kol, jed, dodatak }); };
+    const boja = l.boja === "druga" ? String(l.bojaTekst || "").replace(/\s*#[0-9a-f]{6}/i, "").trim() : l.boja ? (rgb ? "RGB" : LED_BOJE.find(q => q[0] === l.boja)[1]) : "", stavi = (artikal, kol, jed = "kom", dodatak = "") => { if (kol > 0) okov.set(artikal, { artikal, naziv: artikal, kol, jed, dodatak }); };
     if (rgb) { okov.delete(LED_T); okov.set(LED_RGB, { ...t, artikal: LED_RGB, naziv: "LED traka RGB 12 V, cena po metru" }); } else t.dodatak = boja ? ` · ${boja}` : "";
     const W = m * OP.ledWm * (1 + OP.ledRezerva / 100), naj = SNAGE[SNAGE.length - 1], kom = Math.max(1, Math.ceil(W / naj - 1e-9)), sn = SNAGE.find(s => s >= W / kom - 1e-9) || naj;
     stavi("LED napajanje 12V", kom, "kom", ` · najmanje ${sn} W`); stavi(ARTIKLI.ledKabal[0], OP.ledKabal, "m");

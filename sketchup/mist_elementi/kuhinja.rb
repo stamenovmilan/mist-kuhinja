@@ -266,7 +266,7 @@ Nova verzija je učitana (restart nije potreban).")
       bb = defn.bounds
       mere = [[bb.width, X_AXIS], [bb.height, Y_AXIS], [bb.depth, Z_AXIS]]
       lica = defn.entities.grep(Sketchup::Face)
-      # meri se samo ploča (njena lica): okvir komponente uračuna i zaostale linije i lukove, pa ploča 630 × 1444 izađe 773 × 1494 (28.12.)
+      # meri se samo ploča (njena lica): okvir komponente uračuna i zaostale linije i krive
       sve = lica.flat_map { |x| x.outer_loop.vertices.map(&:position) }
       mere = [X_AXIS, Y_AXIS, Z_AXIS].map { |o| r = sve.map { |q| (q - ORIGIN) % o }; [r.max - r.min, o] } unless sve.empty?
       # ploča nacrtana ukoso u svojoj grupi: okvir po osama je veći od ploče – meri se po njenim ivicama
@@ -276,8 +276,12 @@ Nova verzija je učitana (restart nije potreban).")
         t = velika.outer_loop.vertices.map(&:position)
         iv = t.each_with_index.map { |q, i| t[(i + 1) % t.size] - q }.select { |v| v.length > 0 }
         ose = [X_AXIS, Y_AXIS, Z_AXIS]
-        prave = velika.outer_loop.edges.reject(&:curve).map { |x| x.line[1] }   # kružni deo se meri po celom prečniku, a ne po dužima od kojih je luk nacrtan
+        # kružni deo se meri po celom prečniku, a ne po dužima od kojih je luk nacrtan; crtica luka uz osu ne znači da je ploča ravna po osama
+        # (ogledalo sa zaobljenim ćoškom i ukošenim osama: 630 × 1444 je izlazilo 773 × 1494, 28.12.)
+        prave = velika.outer_loop.edges.reject(&:curve).map { |x| x.end.position - x.start.position }.select { |v| v.length > 0 }
+        iv = prave unless prave.empty?
         samo_luk = prave.empty? && ose.any? { |o| n.parallel?(o) }
+        mere = [[bb.width, X_AXIS], [bb.height, Y_AXIS], [bb.depth, Z_AXIS]] if samo_luk
         unless iv.empty? || samo_luk || (ose.any? { |o| n.parallel?(o) } && iv.any? { |v| ose.any? { |o| v.parallel?(o) } })
           a = iv.max_by(&:length).normalize
           c = n.normalize
