@@ -56,7 +56,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.73.1";
+const VERZIJA = "2.73.2";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -938,8 +938,6 @@ window.mistIzaberiKorpus = (kljuc, pid) => {
     else if (pid) { izborIzSketchupa.ceka = { pid, kljuc }; location.hash = `#/p/${pid}/raspored`; }
 };
 let tajmerSU = null;
-// ✅ pre ubacivanja u SketchUp: spisak dezena i traka sa kvačicama – u model ulazi samo čekirano (izbor se pamti u projektu)
-const ULOGE_MAT = { korpus: "korpus", front: "frontovi", gornji: "gornji frontovi", deko: "deko maske", dekoGornji: "deko gornji", radna: "radna ploča", hdf: "leđa (HDF)", obloga: "obloga zida" };
 // svaki dezen u modelu dobija sve tri trake (PVC 0,5/22, ABS 2/22, ABS 2/42) – i one koje model ne koristi, da budu u SketchUp-u
 function dopuniTrake(m) {
     m.kantovi = m.kantovi || {};
@@ -950,46 +948,9 @@ function dopuniTrake(m) {
             else if (!m.kantovi[t.ime].dezen) m.kantovi[t.ime].dezen = d.sifra;
     }
 }
-function filtrirajZaSketchup(p, pk) {
-    const isk = p.sketchupIskljuceno || {}, m = pk && pk.model;
-    if (!m) return pk;
-    dopuniTrake(m);
-    if (m.materijali) for (const [k, d] of Object.entries(m.materijali)) if (d && (isk.mat || []).includes(d.sifra || k)) delete m.materijali[k];
-    if (m.kantovi) for (const [ime, t] of Object.entries(m.kantovi)) if ((isk.trake || []).includes(ime) || (t && t.dezen && (isk.mat || []).includes(t.dezen))) delete m.kantovi[ime];   // traka nečekiranog dezena ne ide
-    return pk;
-}
-function odobriZaSketchup(p, pk) {
-    return new Promise(ok => {
-        const m = pk.model || {}, isk = p.sketchupIskljuceno || { mat: [], trake: [] }, cek = {};
-        dopuniTrake(m);
-        const mats = [], trake = Object.keys(m.kantovi || {});   // jedan red po dezenu (isti dezen za frontove i deko maske = jedan red)
-        for (const [k, d] of Object.entries(m.materijali || {})) { if (!d) continue; const s = d.sifra || k, x = mats.find(([, y]) => (y.sifra || "") === s); if (x) x[2].push(ULOGE_MAT[k] || k); else mats.push([k, d, [ULOGE_MAT[k] || k]]); }
-        const red = (kljuc, slika, naslov, opis, ukljucen, klasa = "") => { const c = h("input", { type: "checkbox", checked: ukljucen }); cek[kljuc] = c;
-            const sl = !slika ? h("span", { class: "traka-uzorak" }) : klasa.includes("odobri-traka") ? h("span", { class: "traka-sl" }, h("img", { src: slika, alt: "" })) : h("img", { src: slika, alt: "", title: "Cela slika dezena", style: "cursor:zoom-in", onclick: e => { e.preventDefault(); e.stopPropagation(); celaSlika(slika, naslov); } });   // traka: tanka, god položen (slika sa Pinolesa se okreće)
-            return h("label", { class: "cek-red odobri-red" + klasa }, c, sl, h("span", {}, h("b", {}, naslov), h("span", { class: "sitno", style: "display:block" }, opis))); };
-        // trake idu ispod svog dezena i nude se samo dok je dezen čekiran; trake bez dezena (npr. W908) posebno
-        const opisT = ime => `${m.kantovi[ime].vrsta || ""} ${m.kantovi[ime].debljina || ""}/${m.kantovi[ime].sirina || ""}`.trim();
-        const sifre = new Set(mats.map(([k, d]) => d.sifra || k)), trakeOd = s => trake.filter(t => m.kantovi[t].dezen === s), ostale = trake.filter(t => !sifre.has(m.kantovi[t].dezen));
-        const grupe = mats.map(([k, d, uloge]) => {
-            const s = d.sifra || k, redD = red("m:" + s, d.slika, `${d.sifra || ""} ${d.naziv || ""}`.trim(), uloge.join(", "), !(isk.mat || []).includes(s));
-            const pod = h("div", { class: "odobri-trake" }, ...trakeOd(s).map(t => red("t:" + t, m.kantovi[t].slika, "└ traka " + t, opisT(t), !(isk.trake || []).includes(t), " odobri-traka")));
-            const osvezi = () => { pod.hidden = !cek["m:" + s].checked; };
-            cek["m:" + s].addEventListener("change", osvezi); osvezi();
-            return h("div", {}, redD, pod);
-        });
-        let gotovo = false;
-        const l = otvoriList("✅ Šta ulazi u SketchUp",
-            h("p", { class: "opis" }, "Čekirajte dezene koje želite u modelu – ispod svakog su njegove trake. Kad odčekirate dezen, ne ubacuju se ni njegove trake. Izbor se pamti za ovaj projekat."),
-            h("h2", {}, `Dezeni i trake (${mats.length})`), ...grupe,
-            ostale.length ? [h("h2", {}, `Ostale trake (${ostale.length})`), ...ostale.map(t => red("t:" + t, null, t, opisT(t), !(isk.trake || []).includes(t)))] : null,
-            h("div", { class: "red" },
-                h("button", { onclick: () => Object.values(cek).forEach(c => { c.checked = true; c.dispatchEvent(new Event("change")); }) }, "☑ Sve"),
-                h("button", { class: "glavno rasiri", onclick: async () => {
-                    p.sketchupIskljuceno = { mat: mats.map(([k, d]) => d.sifra || k).filter(s => !cek["m:" + s].checked), trake: trake.filter(t => !cek["t:" + t].checked) };
-                    await projekti.sacuvaj(p); gotovo = true; l.remove(); ok(filtrirajZaSketchup(p, pk)); } }, "⬇ Ubaci čekirano u SketchUp")));
-        const zatvori = setInterval(() => { if (!document.body.contains(l)) { clearInterval(zatvori); if (!gotovo) ok(null); } }, 400);
-    });
-}
+// u SketchUp uvek ide ceo projekat kakav jeste (korisnik 28.12.): svi elementi, dezeni i trake, bez spiska za čekiranje; raniji izbor „šta ne ulazi“ više ne važi
+function filtrirajZaSketchup(p, pk) { if (pk && pk.model) dopuniTrake(pk.model); return pk; }
+const odobriZaSketchup = async (p, pk) => filtrirajZaSketchup(p, pk);
 function osveziUSketchupu(p, kljuc) {
     if (!window.sketchup || !window.sketchup.uvezi || !projektiUModelu.has(String(p.id))) return;
     const otisak = JSON.stringify([p.rucniRaspored, p.planOpcije, p.dezeni, p.mere && p.mere.visina, p.kantIzmene]);
@@ -6247,9 +6208,9 @@ function razlikeDelova(stari, novi) {
 async function kuhinjaUSpoljni(p, nova) {
     const ime = p.naziv || ikonaStavke(p);
     const ok = await new Promise(res => { let g = false; const kraj = v => { if (g) return; g = true; l.remove(); res(v); };
-        const l = otvoriList("⬇ Preuzmi kuhinju iz SketchUp modela",
+        const l = otvoriList("⬇ Projekat u aplikaciji po SketchUp modelu",
             h("p", { class: "opis" }, `Sve ploče se uzimaju tačno iz modela (${(nova.ploce3d || []).length} ploča), isto kao kod projekata uvučenih iz SketchUp-a: krojna lista, cena, Raspored i Dezeni su posle po modelu. Raspored dalje menjate u SketchUp-u ili kartom „📦 Korpus“.`),
-            h("div", { class: "red", style: "gap:.5rem;flex-wrap:wrap" }, h("button", { class: "glavno", onclick: () => kraj(true) }, "⬇ Preuzmi iz modela"), h("button", { onclick: () => kraj(false) }, "Odustani")));
+            h("div", { class: "red", style: "gap:.5rem;flex-wrap:wrap" }, h("button", { class: "glavno", onclick: () => kraj(true) }, "⬇ Osveži projekat"), h("button", { onclick: () => kraj(false) }, "Odustani")));
         l.zatvori = () => kraj(false); });
     if (!ok) { poruka("Ništa nije promenjeno."); return; }
     p.izAplikacije = { vrsta: p.vrsta || "kuhinja", datum: new Date().toISOString() };   // bez kopije projekta (traženo 21.12.)
@@ -8084,6 +8045,14 @@ async function osveziModel(p) {
         pk.zameni = true; window.sketchup.uvezi(JSON.stringify(filtrirajZaSketchup(p, pk))); osveziUSketchupu.zadnji[p.id] = JSON.stringify([p.rucniRaspored, p.planOpcije, p.dezeni, p.mere && p.mere.visina, p.kantIzmene]); poruka("🔄 Projekat u SketchUp-u se osvežava izmenama iz aplikacije…"); }
     catch (e) { poruka("SketchUp: " + e.message); }
 }
+// 🔄 Osveži pita u kom smeru (korisnik 28.12.): model u SketchUp-u po aplikaciji, ili projekat u aplikaciji po modelu
+function izborOsvezavanja(p) {
+    const smer = (ik, t, opis, iz, u, fn, kljuc) => h("button", { type: "button", class: "os-smer", "data-smer": kljuc, onclick: () => { l.remove(); fn(p); } },
+        h("span", { class: "os-put", "aria-hidden": "true" }, h("i", {}, iz), h("b", {}, "→"), h("i", {}, u)), h("span", { class: "os-tekst" }, h("b", {}, `${ik} ${t}`), h("small", {}, opis)));
+    const l = otvoriList("🔄 Šta se osvežava?",
+        smer("⬆", "Osveži model u SketchUp-u", p.vrsta === "spoljni" ? "Dezeni i trake koje ste menjali u aplikaciji idu u model." : "Model postaje isti kao projekat u aplikaciji i ostaje na istom mestu.", "Aplikacija", "SketchUp", osveziModel, "model"),
+        window.sketchup.osvezi_skicu ? smer("⬇", "Osveži projekat u aplikaciji", "Projekat postaje isti kao model u SketchUp-u: ploče, mere, dezeni i trake.", "SketchUp", "Aplikacija", preuzmiIzModela, "aplikacija") : null);
+}
 // ⬇ Uvezi: ploče, dezeni i trake iz modela u aplikaciju
 function preuzmiIzModela(p) {
     const sp = p.vrsta === "spoljni"; projekatZaSkicu = punoOsvezavanje = p.id; poruka("⬇ Čitam ploče i trake iz SketchUp-a…");
@@ -8092,8 +8061,8 @@ function preuzmiIzModela(p) {
 function dugmadModela(p) {
     if (!window.sketchup) return [];
     const da = uModelu(p), nije = da === false ? "Projekat nije u otvorenom SketchUp modelu. Prvo kliknite „Izvezi“." : null, ako = f => () => { if (uModelu(p) === false) poruka(nije || "Prvo kliknite „Izvezi“."); else f(p); };
-    return [ALATKE.dugme("⬆", "Izvezi", da ? "još jedan primerak" : "u SketchUp", () => uveziIzRasporeda(p), { klasa: da ? "" : "al-glavno", naslov: "Ubacuje ovaj projekat u otvoreni SketchUp model", atr: { "data-uvoz": "" } }),
-        ALATKE.dugme("🔄", "Osveži", nije ? "nije u modelu" : "izmene u model", ako(osveziModel), { klasa: da ? "al-glavno" : "", siva: nije, naslov: "Izmene iz aplikacije idu u projekat koji je već u modelu", atr: { "data-skp": "osvezi" } }),
+    return [ALATKE.dugme("⬆", "Izvezi", da ? "još jedan primerak" : "ceo projekat", () => uveziIzRasporeda(p), { klasa: da ? "" : "al-glavno", naslov: "Ceo projekat, kakav jeste, ide u otvoreni SketchUp model", atr: { "data-uvoz": "" } }),
+        ALATKE.dugme("🔄", "Osveži", nije ? "nije u modelu" : "model ili projekat", ako(izborOsvezavanja), { klasa: da ? "al-glavno" : "", siva: nije, naslov: "Osveži model u SketchUp-u ili projekat u aplikaciji", atr: { "data-skp": "osvezi" } }),
         window.sketchup.osvezi_skicu ? ALATKE.dugme("⬇", "Uvezi", nije ? "nije u modelu" : "iz SketchUp-a", ako(preuzmiIzModela), { siva: nije, naslov: "Ploče, dezeni i trake iz otvorenog modela dolaze u aplikaciju", atr: { "data-skp": "preuzmi" } }) : null];
 }
 function dugmeVrati(p) {
