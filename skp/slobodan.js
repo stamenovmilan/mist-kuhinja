@@ -5,7 +5,7 @@ import { kutijaFioke, visinaStraniceFioke, visineFrontovaFioka, KONSTR } from ".
 import { G } from "./garderober.js";
 import { HOD_PUSH } from "./hvat.js";
 import { jeSank, nazivSanka, sankElementi } from "./sank.js";
-import { mestaRasponki, RASPONKA_LEDJA } from "./usek.js";
+import { mestaRasponki, RASPONKA_LEDJA, trakeLesonita } from "./usek.js";
 const r2 = v => Math.round(v * 100) / 100, svi4 = k => ({ d1: k, d2: k, s1: k, s2: k });
 export const SLOBODAN_PODRAZ = { police: 1, vrata: 0, fioke: 0, visi: false, zOd: 145 };
 const FUGA = 0.3, COKLA = 10, NAJ = 279, KLIZACI_CM = [50, 45, 40, 35, 30, 25];
@@ -72,6 +72,7 @@ export function korpusSlobodnog(s, rb = 0, { gornji = false, hod: pushHod = fals
     put(s.visi ? "dno" : s.bezCokle ? `podnica, nogice ${Math.round(C * 10)} mm` : "podnica", "korpus", [pa, pb, y0, yF, z0, z0 + D], kv); put(s.visi ? "vrh" : "plafon", "korpus", [pa, pb, y0, yF, vrh - D, vrh], kv);
     for (const x of [0, W - D]) put("bočna", "korpus", [x, x + D, y0, yF, sa ? z0 : z0 + D, sa ? vrh : vrh - D], s.visi ? ["+y", "-z", "+z"] : ["+y"]);
     const lm = KONSTR.lesonitManji; if ((s.ledja || "lesonit") === "lesonit") put("leđa", "hdf", [lm, W - lm, 0, G.LES, z0 + lm, vrh - lm], null);
+    if (s.ledja === "trake") { const t = trakeLesonita(H); for (const v of t.dna) put("leđa – traka lesonita", "hdf", [lm, W - lm, 0, G.LES, z0 + v, z0 + v + t.b], null); }
     const yP = y0 + (/^(puna|rasponke)$/.test(s.ledja || "") ? D : 0); if (s.ledja === "puna") put("leđa pune (18 mm)", "korpus", [D, W - D, y0, y0 + D, z0 + D, vrh - D], []);
     if (s.ledja === "rasponke") for (const v of mestaRasponki(H - 2 * D)) put("rasponka na leđima", "korpus", [D, W - D, y0, y0 + D, z0 + D + v, z0 + D + v + RASPONKA_LEDJA], ["+z", "-z"]);
     if (C && !s.bezCokle) put("cokla", "front", [0, W, yFr - G.coklaUvucena - D, yFr - G.coklaUvucena, 0, C], { d1: KANTOVI.abs, d2: KANTOVI.abs });

@@ -101,8 +101,15 @@ export function pomeriOblogu(el, P, re = /./) {
         else if ((b[0] + b[1]) / 2 > g === des) napred(d); }
 }
 // 🔲 Leđa korpusa (traženo 25.12.): puna 18 mm, lesonit, rasponke 100 × 18 između bočnih (jedna dole, jedna gore; viši od metra još po jedna na svakih pola metra) ili bez leđa
-export const LEDJA = [["puna", "Puna leđa", "iverica 18 mm"], ["lesonit", "Lesonit", "3 mm"], ["rasponke", "Rasponke", "100 mm, bez leđa"], ["bez", "Bez leđa", "otvoreno"]];
+export const LEDJA = [["puna", "Puna leđa", "iverica 18 mm"], ["lesonit", "Lesonit", "3 mm, ceo"], ["trake", "Trake lesonita", "200 mm, sa otvorima"], ["rasponke", "Rasponke", "100 mm, bez leđa"], ["bez", "Bez leđa", "otvoreno"]];
 export const RASPONKA_LEDJA = 10;
+// Trake lesonita umesto celih leđa (korisnik 29.12., slika korpusa ugradnog frižidera): 200 mm, jednaki otvori ispod, između i iznad; niša 1780 dobija četiri
+export const TRAKA_LESONITA = 20;
+// h = visina korpusa spolja (cm); vraća { b, dna }: visina trake i donje ivice od dna korpusa
+export function trakeLesonita(h) {
+    const b = Math.min(TRAKA_LESONITA, r2(h / 2)), n = Math.max(1, Math.round(h / 45)), g = (h - n * b) / (n + 1);
+    return { b, dna: Array.from({ length: n }, (_, i) => r2(g + i * (b + g))) };
+}
 // h = svetla visina korpusa (cm); vraća donje ivice rasponki od dna svetle visine
 export function mestaRasponki(h, { gore = true } = {}) {
     const R = RASPONKA_LEDJA; if (h < 2 * R + 1) return [0]; const vrh = h - R, n = h > 100 ? Math.ceil(vrh / 50 - 1e-9) : 1;
