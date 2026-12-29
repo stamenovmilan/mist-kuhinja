@@ -3,7 +3,7 @@
 // Isto važi za sve vrste projekata, za kupca i za merenje. Stanje pre ulaska je zapisano, pa pitanje stiže i posle gašenja programa.
 import { projekti, slike, nadzor } from "./baza.js";
 import { zaboraviKorake } from "./alatke.js";
-const SAMO_PROGRAM = ["izmenjen", "poslednjiObracun", "potpisCene", "pravilaVerzija", "skpModel", "link3d", "link3dZ", "githubSha", "githubIzm", "github"];   // upisuje program: nije izmena i ne vraća se unazad
+const SAMO_PROGRAM = ["izmenjen", "poslednjiObracun", "potpisCene", "pravilaVerzija", "skpModel", "link3d", "link3dZ", "githubSha", "githubIzm", "github", "krojBolji"];   // upisuje program: nije izmena i ne vraća se unazad
 const potpis = p => JSON.stringify(p, (k, v) => SAMO_PROGRAM.includes(k) ? undefined : k === "skice" && p.tvset ? undefined : k === "ceneOpcije" && v ? Object.fromEntries(Object.keys(v).sort().filter(q => q !== "kmRucno" && !(["km", "sprat", "dodatno", "ledDaljinski", "spratCena"].includes(q) && !v[q])).map(q => [q, v[q]])) : v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(q => [q, v[q]])) : v);
 let unos = 0; if (typeof window !== "undefined") for (const t of ["input", "change"]) addEventListener(t, () => { unos = Date.now(); }, true);
 let S = null, uradi = {}, drugi = false;                                  // S = { glavni, kupac, hash, staro: Map(id → projekat pre ulaska), dodate: [id slike], brisane: [slika] }
@@ -18,7 +18,10 @@ export async function spremiIzmene(o) {
     if (!drugi) S = await citaj();
 }
 // ---------- praćenje ----------
-nadzor.projekat = (p, pre) => { if (!S || !pre || S.staro.has(p.id) || !(p.id === S.glavni || S.kupac && (p.id === S.kupac || p.kupacId === S.kupac))) return; S.staro.set(p.id, structuredClone(pre)); upisi(); };
+// projekat prelazi na bolje slaganje tabli kad je nov ili kad ga majstor promeni; ono što program sam upiše pri otvaranju nije izmena
+let dodir = 0; if (typeof window !== "undefined") { for (const t of ["pointerdown", "keydown", "input", "change"]) addEventListener(t, () => { dodir = Date.now(); }, true); addEventListener("hashchange", () => { dodir = 0; }); }
+nadzor.projekat = (p, pre) => { if (!p.krojBolji && p.vrsta !== "kupac" && (pre ? dodir && potpis(pre) !== potpis(p) : !p.poslednjiObracun && !p.zakljucano)) p.krojBolji = 1;
+    if (!S || !pre || S.staro.has(p.id) || !(p.id === S.glavni || S.kupac && (p.id === S.kupac || p.kupacId === S.kupac))) return; S.staro.set(p.id, structuredClone(pre)); upisi(); };
 nadzor.obrisan = id => { if (S && S.staro.delete(id)) upisi(); };
 const nasa = id => S && !String(id).includes("#") && S.staro.has(id);     // renderi nisu izmena projekta
 nadzor.dodata = s => { if (nasa(s.projekatId)) { S.dodate.push(s.id); upisi(); } };
@@ -43,7 +46,7 @@ export async function usao(p) {
 const kraj = () => { S = null; return upisi(); };
 export const sacuvajSve = async () => { if (!S) return; const g = await projekti.uzmi(S.glavni), z = S; await kraj(); if (g) { await usao(g); S.hash = z.hash; upisi(); } };   // „Sačuvaj“ usred rada: od ovog stanja se dalje pamti
 async function vratiSve() {
-    const s = S; for (const [id, st] of s.staro) { const n = await projekti.uzmi(id); if (!n) continue; const p = structuredClone(st); for (const k of SAMO_PROGRAM) if (!["izmenjen", "poslednjiObracun", "potpisCene"].includes(k)) { if (n[k] === undefined) delete p[k]; else p[k] = n[k]; }
+    const s = S; for (const [id, st] of s.staro) { const n = await projekti.uzmi(id); if (!n) continue; const p = structuredClone(st); for (const k of SAMO_PROGRAM) if (!["izmenjen", "poslednjiObracun", "potpisCene", "krojBolji"].includes(k)) { if (n[k] === undefined) delete p[k]; else p[k] = n[k]; }
         if (["link3d", "link3dZ", "skpModel"].some(k => JSON.stringify(n[k]) !== JSON.stringify(st[k]))) p.izmenjen = n.izmenjen; await projekti.sacuvajTiho(p); zaboraviKorake(id); }
     await kraj(); for (const id of s.dodate) await slike.obrisi(id); for (const x of s.brisane) await slike.vrati(x);
 }
