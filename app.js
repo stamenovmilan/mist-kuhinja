@@ -62,7 +62,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.84.5";
+const VERZIJA = "2.84.6";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -4673,7 +4673,7 @@ async function popraviRaspored(p) {
 }
 const listPametno = p => otvoriPametno(p, { primeni: async (izb, drzi) => {
     const po = p.planOpcije = p.planOpcije || {}; if ((p.rucniRaspored || RUCNO_GORNJI.some(k => po[k] && Object.keys(po[k]).length)) && !confirm("Primeniti novi raspored? Ručne izmene korpusa se brišu.")) return;
-    p.rucniRaspored = null; po.sirenje = 6; delete po.ugaoL; for (const k of RUCNO_GORNJI) delete po[k]; p.slaganje = null; upisiPametno(p, izb, drzi);
+    p.rucniRaspored = null; po.sirenje = 7; delete po.ugaoL; for (const k of RUCNO_GORNJI) delete po[k]; p.slaganje = null; upisiPametno(p, izb, drzi);
     await projekti.sacuvaj(p); prikazi(); poruka("🧠 Raspored je složen."); } });
 const PAMETNO_NOVO = new Map();   // nov projekat: osnovni raspored je odmah najbolji ispravan
 function pametnoNovo(p, osn, st) {
@@ -4705,7 +4705,7 @@ function pripremiSlaganje(p, pre = null) {
     if (novo || ceka) osn = bezGornjih(osn, q => q.split(":")[0] in (sl.rucnoG || {}));
     else if (Object.keys(osn.gornjiRucno || {}).length || sg.length) { const g = p.rucniRaspored || !st.length ? gornjeIzPlana(planProjekta({ ...p, planOpcije: { ...(pre || p.planOpcije) } }, { ...(pre || p.planOpcije) }), osn, sl) : { gornje: sg, cisto: bezGornjih(osn, q => q.split(":")[0] in (sl.rucnoG || {})) }; sg = g.gornje; osn = g.cisto; }
     if (!ceka) for (const { gore, fali, ...s } of sl.cekaju || []) { const l = gore ? sg : st; if (!l.some(q => q.id === s.id)) l.push({ ...s }); }   // što ranije nije stalo, proba se ponovo
-    osn = { ...osn, sirenje: 6 };   // nova pravila širenja važe od prvog ponovnog slaganja
+    osn = { ...osn, sirenje: 7 };   // nova pravila širenja važe od prvog ponovnog slaganja
     if (sl.osnova && st.length) for (const k of SL_IZBORI) { if (sl.posle && !isto(sad[k], sl.posle[k])) continue; if (k === "masinaStrana" && !(k in sl.osnova)) continue; if (sl.osnova[k] === undefined) delete osn[k]; else osn[k] = sl.osnova[k]; }
     const opc = { ...(ceka ? sl.opc || {} : {}) }; for (const k of Object.keys(opc)) if (pro(k)) delete opc[k]; Object.assign(osn, opc);
     ({ st, sg } = uskladiStavke(st, sg, sad, pro));
@@ -4772,7 +4772,7 @@ function presloziKuhinju(p, pre = null) {
     if (!(p.ai && p.ai.izabran)) { p.rucniRaspored = null; return; }
     if (pre && Object.keys({ ...pre, ...p.planOpcije }).every(k => k === "ugaoMaska" || isto(pre[k], p.planOpcije[k]))) { if (maskaUgla(p, pre)) return; poruka("⚠ Uz ugao nema elementa koji može da se suzi za ovu masku, pa je raspored složen ponovo. Dugme „Vrati“ vraća prethodni."); }
     bezStareCekaonice(p);
-    try { const c = pripremiSlaganje(p, pre); if (!pre || menjaDonji(Object.fromEntries(Object.keys({ ...pre, ...p.planOpcije }).filter(k => !isto(pre[k], p.planOpcije[k])).map(k => [k, 1])))) c.st = bezDopune(c.st); if (!c.st.length && !c.sg.length) { p.rucniRaspored = null; p.planOpcije.sirenje = 6; return; }
+    try { const c = pripremiSlaganje(p, pre); if (!pre || menjaDonji(Object.fromEntries(Object.keys({ ...pre, ...p.planOpcije }).filter(k => !isto(pre[k], p.planOpcije[k])).map(k => [k, 1])))) c.st = bezDopune(c.st); if (!c.st.length && !c.sg.length) { p.rucniRaspored = null; p.planOpcije.sirenje = 7; return; }
         c.primeni(c.st, c.sg).then(r => { if (r.poruke.length) poruka("⚠ " + r.poruke[0]); });
     } catch (e) { console.error(e); poruka("⚠ Raspored nije mogao da se složi po novim merama. Vaši korpusi su ostali kakvi su bili."); }
 }
@@ -5936,7 +5936,7 @@ const izbor = (naslov, kljuc, vrednosti, objekat = po) => izborRed(naslov, vredn
         // kao projekat iz SketchUp-a (traženo 21.12., „potpuno isto“): levo ploče i elementi u 3D (ili nacrt za izmene korpusa), desno alati, greške i delovi po dezenu sa ✎ 🎨 🗑
         const alatiK = alatiRasporeda(p, { podesavanja: listRaspored, najbolje: () => listPametno(p), ispocetka: () => {   // briše sve ručne izmene rasporeda; mere i izbori iz ⚙ Podešavanja ostaju (traženo 21.12.)
                 if (!confirm("Ispočetka? Ostaje sve uneto pitanjima (Mere prostora i ⚙ Podešavanja) i mere niša za ugradne uređaje. Briše se sve ostalo: spajanja, deljenja, širine, zamene visećih, boksevi, visine pojedinačnih korpusa i dezeni izabrani po elementu.\n\nAko se predomislite, „↶ Vrati“ gore desno vraća raspored.")) return;
-                p.rucniRaspored = null; po.sirenje = 6; delete po.ugaoL; for (const k of RUCNO_GORNJI) delete po[k];   // ostaju: p.mere (pitanja), izbori iz ⚙ Podešavanja i po.nise (mere niša) – pravilo korisnika 21.12.
+                p.rucniRaspored = null; po.sirenje = 7; delete po.ugaoL; for (const k of RUCNO_GORNJI) delete po[k];   // ostaju: p.mere (pitanja), izbori iz ⚙ Podešavanja i po.nise (mere niša) – pravilo korisnika 21.12.
                 preracunaj.izabran = preracunaj.izabranGornji = null; sacuvaj(); prikazi(); poruka("↺ Raspored je vraćen na osnovni."); } });
         const v = vRaspored = await kuhinjaKaoSpoljni(p); v.__kuhinja.alati = alatiK;
         const desno = await korakDezeniSpoljni(v, "raspored"); potpisR = potpisSada();
@@ -6082,7 +6082,7 @@ async function otvoriRender(p) {
 // AI: tri predloga RASPOREDA (dezene bira korisnik posle) – prikazuju se jedan po jedan, strelicama ‹ ›
 const saSistemom = (p, o) => { const po = p.planOpcije || {}; if (po.otvaranje) { postaviOtvaranje(o, otvaranje(po)); if (!po.hodPush) delete o.hodPush; } return o; };   // AI predlog menja raspored, ne i izabrane „Ručice“
 async function primeniPredlog(p, pr) {
-    p.planOpcije = saSistemom(p, { ...opcijePlana(p), ...pr.plan, sirenje: 6 });
+    p.planOpcije = saSistemom(p, { ...opcijePlana(p), ...pr.plan, sirenje: 7 });
     p.rucniRaspored = null;
     p.ai.izabran = pr;
     await projekti.sacuvaj(p);
@@ -6164,7 +6164,7 @@ function karticaPredloga(p, sl, baza, cene, m) {
         }
         st.i = Math.min(st.i, predlozi.length - 1);
         const pr = predlozi[st.i];
-        const plan = planKojiStaje(saSistemom(p, { ...opcijePlana(p), ...pr.plan, sirenje: 6, visinaProstora: p.visina }));
+        const plan = planKojiStaje(saSistemom(p, { ...opcijePlana(p), ...pr.plan, sirenje: 7, visinaProstora: p.visina }));
         omot.replaceChildren(...[
             h("div", { class: "listanje" }, h("b", {}, pr.naziv),
                 h("button", { class: "cip", onclick: () => otvoriList(pr.naziv, h("p", {}, pr.opis || ""), h("p", { class: "sitno" }, opisPlana(pr.plan))) }, "ℹ")),

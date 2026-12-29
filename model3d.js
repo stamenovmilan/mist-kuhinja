@@ -4,7 +4,7 @@ import { PROZOR_LAJSNA, FRIZ_KRACE, zazorZida, zubZida, zubPre, zubPosle, STANDA
 import { napraviOblogu } from "./obloga.js";
 import { napraviNiske } from "./nizizid.js";
 import { napraviSlobodne } from "./slobodan.js";
-import { opisiIzrez, useciElement, useciPlocu, pomeriOblogu, mestaRasponki } from "./usek.js";
+import { opisiIzrez, useciElement, useciPlocu, pomeriOblogu, mestaRasponki, trakeLesonita } from "./usek.js";
 import { primeniKant } from "./kant.js";
 import { deloviUgaoL, iznadNise, delovi, frontovi, visineFrontovaFioka, klizacFioke, nisaRerneE, COKLA, RASPONKA_UGLA, KONSTR } from "./obracun.js";
 import { komadModela } from "./komad.js";
@@ -188,7 +188,8 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 } else dodaj(naziv, "korpus", D, D + a, y0, y0 + D, z0 + D, z0 + D + b, {});
             }
             for (const [naziv, a, b, n] of ledja) {
-                if (krF && /^leđa/.test(naziv)) { const gore = /iznad/.test(naziv), m = KONSTR.lesonitManji; dodaj(naziv, "hdf", (W - a) / 2, (W + a) / 2, gore ? y0 + krF - LES : odmak, gore ? y0 + krF : odmak + LES, gore ? vrh - m - b : z0 + m, gore ? vrh - m : z0 + m + b, {}); }
+                if (/^leđa – traka/.test(naziv)) { for (const v of trakeLesonita(iznadNise(e) ? e.nisaFrizV + 2 * D : H).dna) dodaj(naziv, "hdf", (W - a) / 2, (W + a) / 2, odmak, odmak + LES, z0 + v, z0 + v + b, {}); }
+                else if (krF && /^leđa/.test(naziv)) { const gore = /iznad/.test(naziv), m = KONSTR.lesonitManji; dodaj(naziv, "hdf", (W - a) / 2, (W + a) / 2, gore ? y0 + krF - LES : odmak, gore ? y0 + krF : odmak + LES, gore ? vrh - m - b : z0 + m, gore ? vrh - m : z0 + m + b, {}); }
                 else if (/^leđa/.test(naziv)) dodaj(naziv, "hdf", (W - a) / 2, (W + a) / 2, odmak, odmak + LES, z0 + (H - b) / 2, z0 + (H + b) / 2, {});
                 else {                                                          // dno fioke (lesonit): ispod kutije svoje fioke, 2 mm manje u krug
                     const i = Math.max(0, (Number((naziv.match(/fioka (\d+)/) || [])[1]) || 1) - 1);

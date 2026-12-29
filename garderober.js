@@ -11,7 +11,7 @@ import { napraviSlobodne, kutijaUOtvoru, klizacZa } from "./slobodan.js";
 import { okovSlobodnih, opisNogica } from "./spoljni.js";
 import { podeleVanZona } from "./plan.js";
 import { spoji, najblize } from "./merenje.js";
-import { izbocine, RAZMAK_STUBA, klizacIspred, useciElement, useciPlocu, pomeriOblogu, mestaRasponki, RASPONKA_LEDJA } from "./usek.js";
+import { izbocine, RAZMAK_STUBA, klizacIspred, useciElement, useciPlocu, pomeriOblogu, mestaRasponki, RASPONKA_LEDJA, trakeLesonita } from "./usek.js";
 import { OTPAD, zavrsiObracun, saDodatim, dodajDodatePloce, KONSTR, kutijaFioke, visinaStraniceFioke } from "./obracun.js";
 
 export const G = {
@@ -278,6 +278,7 @@ function korpusPloce(W, Dub, zOd, h, opc = {}) {
     const LV = opc.ledja || "lesonit", yP = y0 + (/^(puna|rasponke)$/.test(LV) ? D : 0);   // police idu ispred punih leđa i rasponki
     if (!opc.bojler && LV === "puna") dodaj("leđa pune (18 mm)", "korpus", [xa, xb, y0, y0 + D, zOd + D, top - D], {});
     if (!opc.bojler && LV === "rasponke") for (const v of mestaRasponki(h - 2 * D)) dodaj("rasponka na leđima", "korpus", [xa, xb, y0, y0 + D, zOd + D + v, zOd + D + v + RASPONKA_LEDJA], vidne("+z", "-z"));
+    if (!opc.bojler && LV === "trake") { const t = trakeLesonita(h); for (const v of t.dna) dodaj("leđa – traka lesonita", "hdf", [lm, W - lm, 0, G.LES, zOd + v, zOd + v + t.b], {}); }
     if (!opc.bojler && LV === "lesonit") dodaj("leđa", "hdf", [lm, W - lm, 0, G.LES, zOd + lm, top - lm], {});
     const unutraA = zOd + D, unutraB = top - D;
     const vrsta = opc.vrsta || "police", info = { sipke: [], fioke: [], police: 0, smeta: [] }, pre = opc.prepreke || [];
