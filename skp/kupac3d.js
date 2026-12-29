@@ -3,6 +3,7 @@
 // Bez spoljnih biblioteka (radi i bez interneta). Ploče su iste kao u 3D pregledu (cm: x desno, y unazad, z gore).
 import { svetloLed, birajLed } from "./ledboja.js";
 import { sarkeFriza } from "./grupe.js";
+import { sektoriModela, izborDezena, slikaSaUredjaja, POLOZEN_GOD } from "./dezenkupca.js";
 import { godS } from "./spoljni.js";
 import { uredjaji as napraviUredjaje, MU } from "./uredjaji3d.js";
 import { straneGrupe, normala, trouglovi, stranePloce, stablo, linijeOtvaranja, frontoviGrupe, otvaranjeFronta, brojSarki, mestaSarki } from "./pregled3d.js";
@@ -542,7 +543,7 @@ export function prikazKupca(podaci, opcije = {}) {
 
     // slike dezena → teksture (dok se slika ne učita: jednobojno)
     const tek = new Map(), prazna = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, prazna); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
-    let mrtav = false; const cekaSlike = [];
+    let mrtav = false, dezeniP = null; const cekaSlike = [], sekt = opcije.dezeniKupca && opcije.dezenZa ? sektoriModela(podaci, opcije.dezenZa) : new Map();
     const uTeksturu = (c, ponovi) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, !ponovi); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, ponovi ? gl.REPEAT : gl.MIRRORED_REPEAT);   // ogledalo: bez vidljivog spoja slike
         if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); return t; };
@@ -555,17 +556,19 @@ export function prikazKupca(podaci, opcije = {}) {
         if (m.slika) { tek.set(m, uTeksturu(m.slika(), m.ponovi || !!m.kljuc)); return; }
         if (m.url) { try { const i = await ucitaj(m.url); if (mrtav) return; tek.set(m, uTeksturu(platno2d(1024, 1024, q => q.drawImage(i, 0, 0, 1024, 1024)), false)); iznova(); } catch (e) { } return; }   // slika na zidu
         const d = m.dezen, ime = String(d.slika || d.img || "").split("/").pop();
-        for (const src of [...new Set([d.slika, d.img, ime && "podaci/dezeni-mini/" + ime])].filter(Boolean)) try {
+        for (const src of [...new Set([m.lokal, d.slika, d.img, ime && "podaci/dezeni-mini/" + ime])].filter(Boolean)) try {
             const i = await ucitaj(src); if (i.naturalWidth < 8) continue; if (mrtav) return;
             const [x, y, w, h] = Array.isArray(d.isecak) ? d.isecak : [0, 0, 1, 1], W = i.naturalWidth * w, H = i.naturalHeight * h, a = Array.isArray(d.isecak) ? null : Math.min(W, H);
             const c = platno2d(1024, 1024, q => a ? q.drawImage(i, (W - a) / 2, (H - a) / 2, a, a, 0, 0, 1024, 1024) : q.drawImage(i, i.naturalWidth * x, i.naturalHeight * y, W, H, 0, 0, 1024, 1024));
             if (d.v === "J") { const q = platno2d(1, 1, z => z.drawImage(c, 256, 256, 512, 512, 0, 0, 1, 1)).getContext("2d").getImageData(0, 0, 1, 1).data; m.l = [q[0], q[1], q[2]].map(v => Math.pow(v / 255, 2.2)); iznova(); return; }   // jednobojni: čista boja, bez ivica slike
-            tek.set(m, uTeksturu(godPolozen(c) ? platno2d(1024, 1024, q => { q.translate(1024, 0); q.rotate(Math.PI / 2); q.drawImage(c, 0, 0); }) : c, false)); iznova(); return;
+            tek.set(m, uTeksturu(godPolozen(c) || POLOZEN_GOD.test(d.s) ? platno2d(1024, 1024, q => { q.translate(1024, 0); q.rotate(Math.PI / 2); q.drawImage(c, 0, 0); }) : c, false)); iznova(); return;
         } catch (e) { }
     }
     // tela istog materijala u jednom crtanju; providna poslednja
+    let red = []; const poredaj = () => {
     const grupe = new Map(); for (const t of sc.tela) { const k = t.zid ? t.zid : t.senka ? "n" : "p", r = grupe.get(t.mat) || grupe.set(t.mat, new Map()).get(t.mat); if (!r.has(k)) r.set(k, []); r.get(k).push(t); if (t.mat.slika || t.mat.dezen || t.mat.url) cekaSlike.push(tekstura(t.mat)); }
-    const red = [...grupe].flatMap(([mat, r]) => [...r].map(([k, l]) => ({ mat, l, zid: typeof k === "object" ? k : null, senka: k === "n" && !(mat.alfa < 1) }))).sort((a, b) => (b.senka - a.senka) || ((a.mat.alfa || 1) < 1) - ((b.mat.alfa || 1) < 1));
+    red = [...grupe].flatMap(([mat, r]) => [...r].map(([k, l]) => ({ mat, l, zid: typeof k === "object" ? k : null, senka: k === "n" && !(mat.alfa < 1) }))).sort((a, b) => (b.senka - a.senka) || ((a.mat.alfa || 1) < 1) - ((b.mat.alfa || 1) < 1)); };
+    poredaj();
     const bafer = gl.createBuffer(); let sveV = new Float32Array(sc.tela.reduce((s, t) => s + t.v.length, 0)), brSenke = 0;
     function sloziGeometriju() {                                            // pomerena vrata i fioke
         let i = 0; brSenke = 0;
@@ -687,7 +690,7 @@ export function prikazKupca(podaci, opcije = {}) {
 
     // ---------- miš i prsti ----------
     const prsti = new Map(); let poc = null, pomereno = false, dodir = 0;
-    const tac = e => { const b = platno.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    const tac = e => { const b = platno.getBoundingClientRect(); return omot.classList.contains("k3-okrenut") ? [e.clientY - b.top, b.right - e.clientX] : [e.clientX - b.left, e.clientY - b.top]; };   // okrenut ekran: levo-desno na slici je gore-dole na telefonu
     const kreni = o => { poc = { t: [...prsti.values()].map(q => [...q]), yaw: S.yaw, pitch: S.pitch, zum: S.zum, cilj: [...S.cilj], ...o }; };
     const pomeri = (dx, dy) => { const K = kamera(), k = 2 * K.D * K.fy / platno.clientHeight, g = vek(K.d, K.r), c = zb(zb(poc.cilj, K.r, -dx * k), g, dy * k); S.cilj = [Math.max(X0 - 100, Math.min(X1 + 100, c[0])), Math.max(Y0 - 100, Math.min(Y1 + 100, c[1])), Math.max(Z0, Math.min(Z1 + 40, c[2]))]; };
     // otvori ili zatvori jedan deo: korpe, fioke i kanta iza vrata čekaju vrata, a vrata čekaju njih
@@ -713,9 +716,10 @@ export function prikazKupca(podaci, opcije = {}) {
         else if (t.length >= 2 && poc.t.length >= 2) { pomereno = true; const [a, b] = t, [c, d] = poc.t, r0 = Math.hypot(c[0] - d[0], c[1] - d[1]); if (r0 < 8) return; S.zum = Math.max(0.5, Math.min(8, poc.zum * Math.hypot(a[0] - b[0], a[1] - b[1]) / r0)); pomeri((a[0] + b[0] - c[0] - d[0]) / 2, (a[1] + b[1] - c[1] - d[1]) / 2); }
         iznova();
     });
-    let kazao = 0; platno.addEventListener("mousemove", e => { if (e.buttons || Date.now() - kazao < 90) return; kazao = Date.now(); const t = podTackom(...tac(e)); platno.style.cursor = t && (t.pokret || t.klik) ? "pointer" : ""; });   // ruka: ovo se otvara
+    let kazao = 0; platno.addEventListener("mousemove", e => { if (e.buttons || Date.now() - kazao < 90) return; kazao = Date.now(); const t = podTackom(...tac(e)); platno.style.cursor = t && (t.pokret || t.klik || dezeniP && dezeniP.otvoren() && t.ploca && sekt.get(t.ploca)) ? "pointer" : ""; });   // ruka: ovo se otvara
     const pusti = e => { if (!prsti.has(e.pointerId)) return; prsti.delete(e.pointerId); if (prsti.size) { kreni({ pan: false, taster: poc.taster }); return; } if (pomereno || e.type !== "pointerup" || poc.taster !== 0) return;
-        const t = podTackom(...tac(e)), kp = t && (t.pokret || t.klik); if (kp) { postavi(kp, !kp.cilj); for (const v of kp.uz || []) if (!!v.cilj !== !!kp.cilj) postavi(v, !!kp.cilj); if (kp.krila && kp.cilj) for (const q of sc.pokreti) if (q !== kp && q.krila === kp.krila) q.cilj = 0;   // na šini je mesta za jedno otvoreno krilo
+        const t = podTackom(...tac(e)); if (dezeniP && dezeniP.otvoren() && t && t.ploca && sekt.get(t.ploca)) { dezeniP.izaberi(sekt.get(t.ploca)); return; }   // bira se dezen: klik na deo, a ne otvaranje
+        const kp = t && (t.pokret || t.klik); if (kp) { postavi(kp, !kp.cilj); for (const v of kp.uz || []) if (!!v.cilj !== !!kp.cilj) postavi(v, !!kp.cilj); if (kp.krila && kp.cilj) for (const q of sc.pokreti) if (q !== kp && q.krila === kp.krila) q.cilj = 0;   // na šini je mesta za jedno otvoreno krilo
              javi(); kreniP(); return; }
         const sad = Date.now(); if (sad - dodir < 320) { dodir = 0; pocetak(); } else dodir = sad; };
     platno.addEventListener("pointerup", pusti); platno.addEventListener("pointercancel", pusti);
@@ -783,9 +787,31 @@ export function prikazKupca(podaci, opcije = {}) {
     // 🎨 boja i ton LED trake (28.12.): vidi se odmah; u aplikaciji ostaje u projektu, a kupac na linku samo proba
     let ledPanel = null; const ledSada = { l: opcije.led0 || null }, primeniLed = l => { const c = svetloLed(l) || [1, 0.79, 0.5]; c.forEach((v, i) => { sc.ledBoja[i] = v; sc.matLed.l[i] = 0.35 + 0.65 * v; }); if (S.bezSvetla) { S.bezSvetla = false; javi(); } iznova(); };
     const bK = dug("🎨 LED boja", "Promeni boju i ton LED trake", () => { if (ledPanel) { ledPanel.remove(); ledPanel = null; bK.classList.remove("aktivan"); return; } ledPanel = birajLed(ledSada.l, l => { ledSada.l = l; primeniLed(l); if (opcije.naLed) opcije.naLed(l); }, primeniLed); ledPanel.classList.add("k3-led"); omot.append(ledPanel); bK.classList.add("aktivan"); });
-    const traka = document.createElement("div"); traka.className = "k3-traka"; traka.append(...[sc.pokreti.length ? bO : null, sc.tela.some(t => t.rucka) ? bR : null, sc.tela.some(t => t.detalj) ? bD : null, sc.zidovi.length ? bZ : null, bV, LAMPE.length || TRAKE.length ? bL : null, TRAKE.length ? bK : null, dug("↺ Početak", "Početni pogled", pocetak), bS].filter(Boolean)); omot.append(traka); javi();
+    // 🎨 kupac bira dezene (29.12.): svaki deo nameštaja dobije svoj materijal, pa se menja samo on; tačna slika se učita tek za izabrani dezen
+    let bB = null; const poDezenu = new Map();
+    if (opcije.dezeniKupca && sekt.size) {
+        const O = opcije.dezeniKupca, ima = new Set([...sekt.values()].filter(Boolean)), delovi = k => sc.tela.filter(t => t.ploca && sekt.get(t.ploca) === k && (t.mat0 || t.mat).dezen), glavni = new Map();
+        for (const k of [...ima]) { const c = new Map(); for (const t of delovi(k)) c.set(t.mat.dezen, (c.get(t.mat.dezen) || 0) + 1); const g = [...c].sort((a, b) => b[1] - a[1])[0]; if (g) glavni.set(k, g[0]); else ima.delete(k); }
+        const osvezi = () => { poredaj(); S.slozi = true; iznova(); };
+        const zameni = async (k, d) => { if (!d) { for (const t of delovi(k)) if (t.mat0) { t.mat = t.mat0; } osvezi(); return true; }
+            const kl = k + "|" + d.s + "|" + d.n; let m = poDezenu.get(kl); if (!m) { m = { dezen: d, boja: "#e7e0d3", sjaj: /gloss|sjaj|\bPG\b|\bHG\b|high/i.test(`${d.s} ${d.n}`) ? 0.9 : 0.16, lokal: d.slika ? await slikaSaUredjaja(d.slika) : null }; await tekstura(m); if (mrtav) return true; if (!tek.get(m) && !m.l) { tek.delete(m); return false; } poDezenu.set(kl, m); }
+            for (const t of delovi(k)) { t.mat0 = t.mat0 || t.mat; t.mat = m; } osvezi(); return true; };
+        let treper = 0; const istakni = k => { const moj = ++treper, l = delovi(k), pre = l.map(t => t.mat), kop = new Map(); if (S.bljesak) S.bljesak(); l.forEach(t => { if (!kop.has(t.mat)) { const c = { ...t.mat, svetli: 0.3 }; if (tek.has(t.mat)) tek.set(c, tek.get(t.mat)); kop.set(t.mat, c); } t.mat = kop.get(t.mat); });   // izabrani deo kratko zasvetli
+            S.bljesak = () => { S.bljesak = null; l.forEach((t, i) => { if (t.mat === kop.get(pre[i])) t.mat = pre[i]; }); for (const c of kop.values()) tek.delete(c); osvezi(); }; osvezi(); setTimeout(() => { if (treper === moj && S.bljesak) S.bljesak(); }, 450); };
+        dezeniP = izborDezena({ ...O, ima, sada: k => glavni.get(k) || null, zameni: (k, d) => { if (S.bljesak) S.bljesak(); return zameni(k, d); }, istakni, naOtvaranje: da => { omot.classList.toggle("kd-otvoren", da); bB.classList.toggle("aktivan", da); } });
+        bB = dug("🎨 Dezeni", "Izaberite dezen vrata, bokseva, maski i ostalih delova", () => dezeniP.otvori(!dezeniP.otvoren())); bB.classList.add("k3-glavno"); omot.append(dezeniP.panel);
+    }
+    const bI = opcije.instalacije && opcije.instalacije.z.length ? dug("🔌 Instalacije", "Trenutne i potrebne instalacije, sa merama", async () => { const m = await import("./instkupac.js"); omot.append(m.prozorInstalacija(opcije.instalacije, { naziv: opcije.naziv })); }) : null; if (bI) bI.classList.add("k3-glavno");
+    // 🔄 okreni ekran (29.12.): telefon se drži uspravno, a slika je položena. Gde telefon to sam ume, okreće se ceo ekran; inače se okrene samo prikaz
+    const okrenut = () => omot.classList.contains("k3-okrenut") || document.fullscreenElement === omot, pisiOkret = () => { bE.textContent = okrenut() ? "🔄 Vrati ekran" : "🔄 Okreni ekran"; bE.classList.toggle("aktivan", okrenut()); iznova(); };
+    const bE = dug("🔄 Okreni ekran", "Gledajte položeno, preko celog ekrana", async () => {
+        if (okrenut()) { omot.classList.remove("k3-okrenut"); if (document.fullscreenElement === omot) { try { screen.orientation.unlock(); } catch (e) { } await document.exitFullscreen().catch(() => { }); } pisiOkret(); return; }
+        try { await omot.requestFullscreen(); await screen.orientation.lock("landscape"); } catch (e) { if (document.fullscreenElement === omot) await document.exitFullscreen().catch(() => { }); if (innerHeight > innerWidth) omot.classList.add("k3-okrenut"); else await omot.requestFullscreen().catch(() => { }); } pisiOkret(); });
+    omot.addEventListener("fullscreenchange", () => { if (document.fullscreenElement !== omot) try { screen.orientation.unlock(); } catch (e) { } pisiOkret(); });
+    const naOkret = () => { if (!omot.isConnected) { removeEventListener("resize", naOkret); return; } if (innerWidth > innerHeight && omot.classList.contains("k3-okrenut")) { omot.classList.remove("k3-okrenut"); pisiOkret(); } }; addEventListener("resize", naOkret);   // telefon je stvarno okrenut
+    const traka = document.createElement("div"); traka.className = "k3-traka"; traka.append(...[bB, bI, sc.pokreti.length ? bO : null, sc.tela.some(t => t.rucka) ? bR : null, sc.tela.some(t => t.detalj) ? bD : null, sc.zidovi.length ? bZ : null, bV, LAMPE.length || TRAKE.length ? bL : null, TRAKE.length ? bK : null, dug("↺ Početak", "Početni pogled", pocetak), bS, matchMedia("(pointer: coarse)").matches || innerHeight > innerWidth ? bE : null].filter(Boolean)); omot.append(traka); javi();
     S.slozi = true; zakazi();
-    omot.k3 = { otvoriSve, slika, gotovaSlika, render, zatvori, pocetak, stanje: S, scena: sc, brzina: n => { if (n) { nivo = n; S.stalanNivo = true; } return nivo; }, uzorci: () => uzorak, iznova };
+    omot.k3 = { otvoriSve, slika, gotovaSlika, render, zatvori, pocetak, dezeni: dezeniP, sektori: sekt, stanje: S, scena: sc, brzina: n => { if (n) { nivo = n; S.stalanNivo = true; } return nivo; }, uzorci: () => uzorak, iznova };
     return omot;
 }
 

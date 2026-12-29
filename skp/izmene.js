@@ -3,7 +3,7 @@
 // Isto važi za sve vrste projekata, za kupca i za merenje. Stanje pre ulaska je zapisano, pa pitanje stiže i posle gašenja programa.
 import { projekti, slike, nadzor } from "./baza.js";
 import { zaboraviKorake } from "./alatke.js";
-const SAMO_PROGRAM = ["izmenjen", "poslednjiObracun", "potpisCene", "pravilaVerzija", "skpModel", "link3d", "link3dZ", "githubSha", "githubIzm", "github", "krojBolji"];   // upisuje program: nije izmena i ne vraća se unazad
+const SAMO_PROGRAM = ["izmenjen", "poslednjiObracun", "potpisCene", "pravilaVerzija", "skpModel", "link3d", "link3dZ", "githubSha", "githubIzm", "github", "krojBolji", "izborId", "izborOd", "izborKupca"];   // upisuje program: nije izmena i ne vraća se unazad
 const potpis = p => JSON.stringify(p, (k, v) => SAMO_PROGRAM.includes(k) ? undefined : k === "skice" && p.tvset ? undefined : k === "ceneOpcije" && v ? Object.fromEntries(Object.keys(v).sort().filter(q => q !== "kmRucno" && !(["km", "sprat", "dodatno", "ledDaljinski", "spratCena"].includes(q) && !v[q])).map(q => [q, v[q]])) : v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(q => [q, v[q]])) : v);
 let unos = 0; if (typeof window !== "undefined") for (const t of ["input", "change"]) addEventListener(t, () => { unos = Date.now(); }, true);
 let S = null, uradi = {}, drugi = false;                                  // S = { glavni, kupac, hash, staro: Map(id → projekat pre ulaska), dodate: [id slike], brisane: [slika] }
