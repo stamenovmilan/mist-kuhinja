@@ -2040,3 +2040,7 @@ body.tamno .mreza.nesacuvano { background: #FFC72C; color: #0B1C45; cursor: poin
 .sl-okvir:has(> .zum-dugmad.uvecano) .sl-tlocrt { touch-action: none; cursor: grab; }
 .greska-crtez { cursor: pointer; border-radius: 10px; padding: 4px 6px; margin-left: -6px; flex: 1; min-width: 0; } .greska-crtez:hover { background: #ffffff14; } .greska-crtez.aktivan { background: #b3140e; box-shadow: 0 0 0 2px #ff8a7c; } .greska-crtez.aktivan p { color: #fff; }
 @media (max-width: 899px) { .sl-okvir.ima-zum .okret-dugme { top: 8px; transform: none; width: 40px; height: 40px; font-size: 1.3rem; } .okret-dugme small { display: none; } .sl-okvir.ima-zum { padding: 50px 6px 6px; } }
+
+/* uređaji za ugradnju: katalog niša */
+.ur-red { padding: 8px 0; border-bottom: 1px solid var(--ivica); } .ur-rez { display: grid; gap: 6px; margin-top: 6px; font-size: .88rem; } .ur-ok { color: #7bd88f; } .ur-lose { color: var(--crveno); font-weight: 700; } .ur-izvor { margin-left: 8px; }
+.ur-poredi { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; } .ur-rez > button { justify-self: start; } .ur-rucno > summary { cursor: pointer; padding: 6px 0; } .ur-mreza { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
