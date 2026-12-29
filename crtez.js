@@ -4,7 +4,7 @@
 //  • crtajPerspektiva(…, "skica")  – perspektiva kao tehnički crtež: svetla pozadina, crvene kote, bez uređaja
 //  • crtajPerspektiva(…, "render") – 3D render: senčenje, uređaji (sudopera, ploča, rerna, aspirator, frižider), pločice, bela pozadina
 import { imaPod, jeNizak, napraviNiske } from "./nizizid.js";
-import { slepiDeo, ugloviPlana, radnaDoZida, STANDARD, MONTAZA_GORE, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, maskaDubina, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba, vrstaPlocica, plociceIzaZida, plociceFrizZida, zoneZida, kosineZida, visinaPolica } from "./plan.js";
+import { napredPush, dubinaPush, slepiDeo, ugloviPlana, radnaDoZida, STANDARD, MONTAZA_GORE, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, maskaDubina, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba, vrstaPlocica, plociceIzaZida, plociceFrizZida, zoneZida, kosineZida, visinaPolica } from "./plan.js";
 const imaOblogu = (plan, opts) => !!(opts && opts.obloga && plan.opcije && plan.opcije.obloga);   // nema pločica: obloga zida od iverice
 import { mestaSarki, brojSarki } from "./pregled3d.js";
 import { visineFrontovaFioka, vrataFrizidera } from "./obracun.js";
@@ -465,8 +465,9 @@ export function crtajBocno(plan, front, gornji, radna, opts = {}) {
     if (T > 0) s.el("rect", { x: x(0), y: y(RADNA_VRH), width: Math.max(2, T * S), height: RADNA_VRH * S, fill: B.plocice, stroke: B.linija, "stroke-width": 1 });
     s.el("rect", { x: x(T + 4), y: y(STANDARD.nogice), width: (STANDARD.donjiDubina - 8) * S, height: STANDARD.nogice * S, fill: B.nogice });
     const um = STANDARD.umanjenje || 0;                                    // plići korpus: prazno iza njega, front i radna na svom mestu
-    s.el("rect", { x: x(T + um), y: y(RADNA_VIS), width: (STANDARD.donjiDubina - um) * S, height: STANDARD.donjiVisina * S, fill: B.korpus, stroke: B.linija, "stroke-width": 1.5 });
-    s.el("rect", { x: x(T + STANDARD.donjiDubina), y: y(RADNA_VIS), width: 1.8 * S, height: STANDARD.donjiVisina * S, fill: fD, stroke: B.linija });
+    const zB = (plan.zidovi[0] || {}).kljuc, nP = napredPush(zB);          // push: frontovi su u ravni maske, korpus sa vratima je za toliko odmaknut od zida
+    s.el("rect", { x: x(T + um + nP), y: y(RADNA_VIS), width: (STANDARD.donjiDubina - um) * S, height: STANDARD.donjiVisina * S, fill: B.korpus, stroke: B.linija, "stroke-width": 1.5 });
+    s.el("rect", { x: x(T + STANDARD.donjiDubina + nP), y: y(RADNA_VIS), width: 1.8 * S, height: STANDARD.donjiVisina * S, fill: fD, stroke: B.linija });
     s.el("rect", { x: x(T), y: y(RADNA_VRH), width: 60 * S, height: STANDARD.radnaDebljina * S, fill: fR, stroke: B.linija });
     // pločice (sa lepkom) na zidu od radne ploče do gornjih: gornji stoje uz zid, dno im naleže na gornju ivicu pločica
     const debP = plan.opcije && plan.opcije.plociceDebljina;
@@ -506,7 +507,8 @@ export function crtajBocno(plan, front, gornji, radna, opts = {}) {
     }
     kota(0, H, kx + 120, `${Math.round(H * 10)}mm plafon`);
     const kotaV = (x1, x2, yy, t) => { s.el("line", { x1: x(x1), x2: x(x2), y1: yy, y2: yy, stroke: B.kota }); s.el("text", { x: (x(x1) + x(x2)) / 2, y: yy - 4, "text-anchor": "middle", "font-size": 10, fill: B.kota }, t); };
-    kotaV(um, STANDARD.donjiDubina, y(0) + 14, String(Math.round((STANDARD.donjiDubina - um) * 10)));
+    kotaV(um + nP, STANDARD.donjiDubina + nP, y(0) + 14, String(Math.round((STANDARD.donjiDubina - um) * 10)));
+    if (STANDARD.hodPush && !um && ima(e => e.hod && !e.rerna)) s.el("text", { x: x(STANDARD.donjiDubina + nP) + 10, y: y(0) + 14, "font-size": 10, fill: B.kota }, `sa push fiokama ${Math.round(dubinaPush(zB) * 10)}`);
     if (um) kotaV(0, um, y(0) + 14, String(Math.round(um * 10)));
     if (plan.gornjiRed.length) kotaV(0, STANDARD.gornjiDubina, y(GORNJI_DNO + STANDARD.gornjiVisina) - 6, String(STANDARD.gornjiDubina * 10));
     return s;

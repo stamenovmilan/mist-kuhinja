@@ -1,4 +1,4 @@
-import { korpusOdozgo, pokaziMesto } from "./tlocrt.js";
+import { korpusOdozgo, pokaziMesto, pogledOdozgo } from "./tlocrt.js";
 import { parVrati, undoTaster } from "./alatke.js";
 import { crtajSankOdozgo } from "./sank.js";
 import { napraviIzbor } from "./izbor.js";
@@ -29,7 +29,7 @@ export function crtajOdozgo({ zidovi, stavke, okvir = [], prozori = [], sank = [
         if (e.kor) korpusOdozgo(g, (x, y) => T(z, x, y), { a: e.x, b: e.x + e.sirina, d1: d, pozadi: e.pozadi > 0 ? e.pozadi : 0.5, ...e.kor }); else cetvor(z, e.x, e.x + e.sirina, e.pozadi > 0 ? e.pozadi : 0.5, d, {}, g); const o0 = e.pozadi > 0 ? e.pozadi : 0; natpis(z, e.x + e.sirina / 2, d > 30 ? o0 + (d - o0) * 0.38 : d / 2, e.naziv, {}, g, d > 14 ? e.sirina : e.sirina * 0.7); if (d > 30) natpis(z, e.x + e.sirina / 2, o0 + (d - o0) * 0.72, String(Math.round(e.sirina * 10)), { class: "sl-sir" }, g, e.sirina); }
     { const vb = [x0, y0, x0 + W, y0 + H]; for (const [q, i] of sank) for (const [x, y] of crtajSankOdozgo(S, korpusOdozgo, s, q, zidovi, {}, { "data-sank": i, tabindex: 0, role: "button", "aria-label": "Šank" })) { vb[0] = Math.min(vb[0], x - 20); vb[1] = Math.min(vb[1], y - 20); vb[2] = Math.max(vb[2], x + 20); vb[3] = Math.max(vb[3], y + 20); }
         if (sank.length) { s.setAttribute("viewBox", [vb[0], vb[1], vb[2] - vb[0], vb[3] - vb[1]].map(r1).join(" ")); s.addEventListener("click", ev => { const g = ev.target.closest("[data-sank]"); if (g && naSank) naSank(Number(g.dataset.sank)); }); } }
-    s.tacka = (k, x, d) => T(po.get(k), x, d); s.uZid = (cx, cy) => { const m = s.getScreenCTM(); if (!m) return null; const p = new DOMPoint(cx, cy).matrixTransform(m.inverse()); let naj = null;
+    s.tacka = (k, x, d) => T(po.get(k), x, d); s.uZid = (cx, cy) => { const m = (s.okret || s).getScreenCTM(); if (!m) return null; const p = new DOMPoint(cx, cy).matrixTransform(m.inverse()); let naj = null;
         for (const z of zidovi) { const a = p.x - z.pocetak[0], b = p.y - z.pocetak[1], x = a * z.pravac[0] + b * z.pravac[1], d = a * z.normala[0] + b * z.normala[1], van = Math.max(0, -x, x - z.duzina); if (d < -45 || d > 130 || van > 45) continue; const r = Math.abs(d - 30) + van; if (!naj || r < naj.r) naj = { zid: z.kljuc, x: Math.min(z.duzina, Math.max(0, x)), r }; } return naj; };
     return s;
 }
@@ -42,7 +42,8 @@ export function privuci(x, sirina, duzina, susedi) {
 export function ekranOdozgo(o) {
     const { h } = o, { meni } = napraviIzbor(h); let izabran = null, bira = null, svg = null, pod = null, radi = false; const okvir = h("div", { class: "sl-okvir" }), info = h("div", { class: "sl-info" }), paleta = h("div", { class: "sl-paleta" }), dugmad = h("div", { class: "sl-dugmad" });
     const par = parVrati(h, { poruka: o.poruka, broj: o.brojKoraka, vrati: () => uradi(() => o.vrati(false)), ponovi: () => uradi(() => o.vrati(true)), atr: o.id ? { "data-vrati-sl": o.id } : {} });
-    const osvezi = async () => { par.pisi(); pod = await o.uzmi(); svg = crtajOdozgo(pod, izabran); okvir.replaceChildren(svg); crtajInfo(); crtajPaletu(); dugmad.replaceChildren(h("button", { class: "glavno", onclick: () => o.nazad() }, "✓ Gotovo")); };
+    const pogl = pogledOdozgo(okvir, o.id || "", () => crtajOdozgo(pod, izabran)); pogl.naOkret(() => { svg = pogl.nacrtaj(); });
+    const osvezi = async () => { par.pisi(); pod = await o.uzmi(); svg = pogl.nacrtaj(); crtajInfo(); crtajPaletu(); dugmad.replaceChildren(h("button", { class: "glavno", onclick: () => o.nazad() }, "✓ Gotovo")); };
     const uradi = async fn => { if (radi) return; radi = true; try { const g = await fn(); if (typeof g === "string") o.poruka(g); await osvezi(); } catch (e) { console.error(e); o.poruka("Ovo ne može da se uradi."); } finally { radi = false; } };
     function crtajInfo() { const e = pod.stavke.find(q => q.id === izabran), red = [];
         if (bira) red.push(h("p", {}, `${o.paleta.find(q => q[0] === bira)[1]}: dodirnite mesto na zidu.`));

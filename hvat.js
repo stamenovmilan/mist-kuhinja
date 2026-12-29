@@ -38,7 +38,10 @@ export const mereGole = e => mereSistema(e && e.hvat && e.hvat.alu ? "golaAlu" :
 export const geroZid = zidovi => zidovi.some(z => (z.donjiRed || []).some(e => e.hvat && e.hvat.gero));
 export const visinaLajsne = o => mereSistema(otvaranje(o)).L;
 export const aluBoja = zidovi => { for (const z of zidovi) for (const e of z.donjiRed || []) if (e.hvat) return e.hvat.alu || null; return null; };   // null = nije sistem sa alu profilima
-export const postaviOtvaranje = (o, v) => { o.otvaranje = v; o.rucice = v === "rucica"; return o; };
+export const postaviOtvaranje = (o, v) => { o.otvaranje = v; o.rucice = v === "rucica"; if (v === "push") o.hodPush = true; else delete o.hodPush; return o; };
+// Fioke na push klizačima (korisnik 29.12.): front mora da ima 7 mm hoda, pa je korpus sa fiokama uvučen 25 mm (7 + 18) od prednje ivice maske i ide do lesonita (3 mm).
+// o.hodPush: samo kad je „push“ izabran posle uvođenja pravila; ranije složeni projekti ostaju kako su krojeni, dok se push ponovo ne izabere
+export const HOD_PUSH = 0.7, imaHod = o => !!(o && o.hodPush) && otvaranje(o) === "push";
 // viša kuhinja: lajsna prelazi preko mašine / rerne, korpusi su viši za njenu visinu (izbor kupca)
 export const povisenje = o => (jeGola(o) && o.lajsnaPreko === true ? visinaLajsne(o) : 0);
 
