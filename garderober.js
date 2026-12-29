@@ -340,6 +340,17 @@ function korpusPloce(W, Dub, zOd, h, opc = {}) {
     return { delovi: L, info };
 }
 
+// ogledalo stoji na tačno izabranim vratima (29.12.): og.vrata = ["d0", "g1"] – donja / gornja, 0 levo, 1 desno. Stariji projekti: krilo i gore
+// promena broja krila ili zajednička vrata ne brišu ogledalo: ide na krilo koje je ostalo
+export function imaOgledalo(og, krilo, nk = 2, zajedno = false) {
+    if (!og) return false; const gore = krilo[0] === "g", i = Number(krilo[1]);
+    if (og.vrata) return og.vrata.some(q => (zajedno || q[0] === krilo[0]) && (nk < 2 || Number(q[1]) === i));
+    return (!gore || !!og.gore) && (og.krilo == null || nk < 2 || og.krilo === i);
+}
+export const imeKrila = (krilo, sva) => [new Set(sva.map(q => q[0])).size > 1 ? (krilo[0] === "g" ? "gornja" : "donja") : "", sva.filter(q => q[0] === krilo[0]).length > 1 ? (krilo[1] === "0" ? "leva" : "desna") : ""].filter(Boolean).join(" ");
+// sva ogledala garderobera sa mestom i merama (za štampu)
+export const ogledalaModela = model => model.elementi.flatMap(e => e.delovi.filter(d => d.mat === "ogledalo").map(d => { const sva = [...new Set(e.delovi.filter(q => q.naziv === "vrata" && q.krilo).map(q => q.krilo))]; return { e, d, vrata: d.krilo ? imeKrila(d.krilo, sva) : "klizno krilo", s: d.box[1] - d.box[0], v: d.box[5] - d.box[4], deb: d.box[3] - d.box[2] }; }));
+
 // ---------- Model po pločama (isti oblik kao model kuhinje: SketchUp, OpenCutList, krojna lista) ----------
 export function modelGarderobera(plan, mat = {}, ceneKanta = {}) {
     const { klizni, H, T, Dub, yK, yF, cokla } = plan, D = G.D, elementi = [], o = plan.opcije;
@@ -356,8 +367,9 @@ export function modelGarderobera(plan, mat = {}, ceneKanta = {}) {
             return;
         }
         const nk = brKrila(k), wv = W / nk - 2 * G.zazorVrata;
-        for (let i = 0; i < nk; i++) L.push({ naziv: "vrata", mat: "front", box: [i * W / nk + G.zazorVrata, i * W / nk + G.zazorVrata + wv, ...y, s.zOd + G.zazorVrata, s.zOd + G.zazorVrata + vis].map(r2), kant: svi4(KANTOVI.abs) });
-        const og = k.ogledalo; if (og && !k.kos && (og.gore || s.deo !== "gornji")) for (const v of L.filter(d => d.naziv === "vrata" && Math.abs(d.box[4] - s.zOd - G.zazorVrata) < 0.01)) if (og.krilo == null || nk < 2 || (v.box[0] > 1 ? 1 : 0) === og.krilo) L.push(ogledaloNa(v, og.off));
+        const nivo = s.deo === "gornji" ? "g" : "d";
+        for (let i = 0; i < nk; i++) L.push({ naziv: "vrata", krilo: nivo + i, mat: "front", box: [i * W / nk + G.zazorVrata, i * W / nk + G.zazorVrata + wv, ...y, s.zOd + G.zazorVrata, s.zOd + G.zazorVrata + vis].map(r2), kant: svi4(KANTOVI.abs) });
+        if (k.ogledalo && !k.kos) for (const v of L.filter(d => d.krilo && d.krilo[0] === nivo)) if (imaOgledalo(k.ogledalo, v.krilo, nk, zaj)) L.push({ ...ogledaloNa(v, k.ogledalo.off), krilo: v.krilo });
     };
     for (const z of plan.zidovi) {
         for (const k of z.korpusi) {

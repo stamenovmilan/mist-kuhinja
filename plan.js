@@ -752,6 +752,8 @@ function linijaKosine(l, a, b, lajsna = true) {
     const t = l.filter(q => q.x1 < b - 0.01 && q.x2 > a + 0.01); if (!t.length) return null;
     return x => Math.min(...t.map(q => { const m = (q.h2 - q.h1) / (q.x2 - q.x1); return q.h1 + m * (x - q.x1) - (lajsna ? DEKO_LAJSNA_DEB * Math.hypot(1, m) : 0); }));
 }
+// donja ivica police i (od dna korpusa): čist razmak je svuda isti – od podnice do police, između polica i do plafona (29.12.)
+export const donjaIvicaPolice = (H, n, i, D = 1.8, od = 0) => od + D + (H - od - 2 * D - n * D) / (n + 1) * (i + 1) + D * i;
 export const visinaPolica = e => e.kos ? Math.min(e.kos.l, e.kos.d) : e.visina;   // police samo ispod niže strane
 // podela visećih se pomera na prelom (gde kosina počinje da seče), da ravni ostanu ravni
 function prelomiKosine(z, o) {
@@ -896,7 +898,7 @@ function primeniZone(zidovi, o) {
         const n = Math.round(e.shelfCount || 0);
         if (n && !(e.drawerCount && !e.frontCount) && !e.vrataPoVisini && !e.rerna) {
             const zp = l.filter(q => q.po && q.tip !== "bojler" && ima(q, a + ZD, b - ZD, t.z0, t.z1, t.y0, t.y1)), mesta = [], pom = [];
-            if (zp.length) { for (let i = 0; i < n; i++) { const v = t.z0 + ZD + (visinaPolica(e) - 2 * ZD) * (i + 1) / (n + 1), m = najblize([...zp.map(q => [q.y1, q.y2]), ...mesta.map(y => [y - 8, y + ZD + 8])], v, ZD, t.z0 + ZD + 8, t.z0 + visinaPolica(e) - ZD - 8);
+            if (zp.length) { for (let i = 0; i < n; i++) { const v = t.z0 + donjaIvicaPolice(visinaPolica(e), n, i, ZD), m = najblize([...zp.map(q => [q.y1, q.y2]), ...mesta.map(y => [y - 8, y + ZD + 8])], v, ZD, t.z0 + ZD + 8, t.z0 + visinaPolica(e) - ZD - 8);
                     if (m == null) losa("za policu nema slobodnog mesta, smeta", zp[0]); mesta.push(m ?? v); pom.push(Math.round(((m ?? v) - v) * 100) / 100); }
                 if (pom.some(p => p)) { e.policePomak = pom; } }
         }
