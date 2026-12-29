@@ -530,6 +530,7 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
     const visNog = new Map(bezCokleG(plan.opcije) && okov.has("Dekorativne nogice") ? [[Math.round(plan.cokla * 10), okov.get("Dekorativne nogice").kol]] : []);   // visine nogica garderobera i cipelara uz njega
     for (const x of okovSlobodnih(model.elementi.filter(e => e.slobodan), { push: o.rucice === false })) if (x.artikal !== "Ugaona lajsna za radnu ploču 4m") { plus(x.artikal, x.kol, x.jed); if (x.artikal === "Dekorativne nogice") for (const [v, n] of x.visine || []) visNog.set(v, (visNog.get(v) || 0) + n); }   // diht lajsna: samo kuhinja
    
+    plus("Kućica za push", (okov.get("Push sistem za vrata") || {}).kol || 0);   // garderober: push ide u kućicu koja se šrafi, ne utapa se (korisnik 29.12.)
     for (const x of okovMontaze(deloviZaMontazu(model))) plus(x.artikal, x.kol, x.jed);   // vinkle, maske i lajsne, montaž kit za oblogu
     const ledM = Math.max(0, Number((o.ledO || {}).metara) || 0); plus("LED traka (po m)", ledM, "m"); plus("LED profil (po m)", ledM, "m"); const ledOpis = primeniLed(okov, o);   // LED u garderoberu: dužina se upisuje u koraku Okov
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
