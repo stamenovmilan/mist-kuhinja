@@ -176,7 +176,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
             lice(l, [q(a0 + 0.3, 0.15, -1.85), q(a1 - 0.3, 0.15, -1.85), q(a1 - 0.3, 1.85, -0.15), q(a0 + 0.3, 1.85, -0.15)]); lice(l, [q(a0 + 0.3, 0.15, -1.75), q(a1 - 0.3, 0.15, -1.75), q(a1 - 0.3, 0.15, -1.85), q(a0 + 0.3, 0.15, -1.85)]);
             led.push([P(a0 + 1, b0 + 4, z0 - 2.2), P(a1 - 1, b0 + 4, z0 - 2.2)]); }   // LED profil u uglu između pločica i dna visećih (korisnik 28.12.), svetli koso na zid i radnu ploču
         if (g.nivo === 0 && /fri[zž]id/i.test(n) && !g.ploce.some(x => x.vrsta === "front") && W > 50 && !uredjajiPlan && !(plan && (plan.zidovi || []).some(z => (z.donjiRed || []).some(q => q.prazno && /frižider/i.test(q.naziv || ""))))) { const o = okvirG(g); uNisu((a, b, z) => o(a, b0 + b, najnize + z), a0, a1, null, g.sarkeF); }   // niša frižidera iz SketchUp-a
-        for (const q of (g.el && g.el.info && g.el.info.sipke) || []) if (g.nivo === 0) { const d = Math.min(q.duzina, W - 3.6), ls = q.duzina < W - 8 ? a0 + 1.8 : s - d / 2; cev(telo(MAT.hrom), [P(ls, b0 + 28, q.z), P(ls + d, b0 + 28, q.z)], 1.3); }
+        for (const q of (g.el && g.el.info && g.el.info.sipke) || []) if (g.nivo === 0) { const d = Math.min(q.duzina, W - 3.6), ls = q.x != null ? a0 + q.x : q.duzina < W - 8 ? a0 + 1.8 : s - d / 2; cev(telo(MAT.hrom), [P(ls, b0 + 28, q.z), P(ls + d, b0 + 28, q.z)], 1.3); }
     }
     // samostojeći uređaji iz rasporeda (nemaju ploče)
     const planU = plan || uredjajiPlan;
