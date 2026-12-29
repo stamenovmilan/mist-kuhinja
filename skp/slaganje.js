@@ -29,19 +29,34 @@ let br = 0; const noviIdSl = () => "s" + Date.now().toString(36) + (br++).toStri
 export const novaStavka = (e, zid, x) => { const v = stavkaZa(e), uz = ["friz", "frizVisokar", "stub", "sporet"].includes(v); return { id: noviIdSl(), v, zid, ...(e.sirinaMoja ? { sr: true } : {}), x: r1(x - sirinaMaski(e)), s: BEZ_SIRINE.includes(v) ? null : e.sirina, ...(e.visinaRucna ? { vis: e.visinaRucna } : {}), ...(e.dubinaRucna ? { dub: e.dubinaRucna } : {}), ...(e.bocneMaske ? { bm: e.bocneMaske } : {}), ...(v === "ugao" ? { desno: e.slepoDesno !== false } : {}), ...(uz ? {} : { el: cist(e) }) }; };
 // korpusi koje je korisnik postavio ili ručno menjao (oznaka mojE u ručnom rasporedu)
 export function stavkeIzRasporeda(ras) {
-    const l = []; for (const z of ras.zidovi) { let x = startZida(z); for (const e of z.donjiRed) { if (e.mojE && !e.deko && !e.stub && !(e.prazno && e.maska)) l.push({ ...novaStavka(e, z.kljuc, x), ...(e.dopM ? { dop: true } : {}) }); x = r1(x + e.sirina); } }
+    const l = []; for (const z of ras.zidovi) { let x = startZida(z); for (const e of z.donjiRed) { if (e.mojE && !e.deko && !e.stub && !(e.prazno && e.maska)) l.push({ ...novaStavka(e, z.kljuc, x), ...(e.dopM && !rucnoMenjan(e) ? { dop: true } : {}) }); x = r1(x + e.sirina); } }
     const jed = new Set(); return l.filter(s => { if (VISE_KOMADA.has(s.v)) return true; const j = DEF[s.v] && DEF[s.v][3]; if (!j) return true; if (jed.has(j)) return false; jed.add(j); return true; });
 }
 // izbori rasporeda koji odgovaraju postavljenim korpusima
 // ubacivanje ne sme da obriše nijedan postojeći korpus (korisnik 28.12.): svi iz plana postaju stavke i ostaju, a samo menjaju širinu u dozvoljenim merama. dop = dopunila aplikacija
 export function zadrziSve(plan, st) {
-    const l = st.filter(s => s.v === "ugao"); for (const z of plan.zidovi) for (const e of z.donjiRed) { if (e.deko || e.stub || e.ugao || e.vertFioka || e.prazno && e.maska || e.praznina) continue; const s = e._moj && st.find(q => q.id === e._moj); l.push(s ? { ...s, zid: z.kljuc, x: r1(e.x - sirinaMaski(e)) } : { ...novaStavka(e, z.kljuc, e.x), ...(e.mojE && !e.dopM ? {} : { dop: true }) }); }
+    const l = st.filter(s => s.v === "ugao"); for (const z of plan.zidovi) for (const e of z.donjiRed) { if (e.deko || e.stub || e.ugao || e.vertFioka || e.prazno && e.maska || e.praznina) continue; const s = e._moj && st.find(q => q.id === e._moj); l.push(s ? { ...s, zid: z.kljuc, x: r1(e.x - sirinaMaski(e)) } : { ...novaStavka(e, z.kljuc, e.x), ...(e.mojE && (!e.dopM || rucnoMenjan(e)) ? {} : { dop: true }) }); }
     return l;
 }
+// popuna koju je korisnik posle sam promenio (vrsta, vrata, širina) više nije popuna: ostaje kao i svaki njegov korpus (29.12.)
+export const rucnoMenjan = e => !!e && !!(e.rucniFiokar || e.rucnoVrata || e.sirinaMoja || e.spojen || e.visinaRucna || e.dubinaRucna || e.rucnePolice);
 export const nestalo = (plan, st) => { const ima = new Set(plan.zidovi.flatMap(z => z.donjiRed.map(e => e._moj)).filter(Boolean)); return st.filter(s => s.v !== "ugao" && !ima.has(s.id)); };
 // korpus koji je korisnik postavio nikad ne nestaje: ako ne staje, čeka mesto i piše kao greška (korisnik 28.12.)
 export const neStajeTekst = (s, zid, fali) => { const w = s.s || (s.el || {}).sirina || (DEF[s.v] || [])[2]; return `${(DEF[s.v] || [, "Korpus"])[1]}${w ? " " + Math.round(w * 10) : ""} ne staje${zid ? ` (${String(zid).toLowerCase()})` : ", jer tog zida više nema"}${fali > 0 ? `, nedostaje ${fali} mm` : ""}. Nije obrisano, čeka mesto.`; };
-export const bezDopune = st => st.filter(s => !s.dop);
+export const bezDopune = st => st.filter(s => !s.dop || rucnoMenjan(s.el));
+// maska slepog ugla promenjena (korisnik 29.12.): svi korpusi ostaju gde jesu, a menja se samo širina onog uz masku; tek ako on ne može dovoljno, i sledeći
+export function prilagodiUglu(ras, stari, nov, opcije) {
+    const r = JSON.parse(JSON.stringify(ras)), izm = [], ob = e => e.deko || e.stub || e.ugao || e.vertFioka || e.prazno && e.maska, stalan = e => ob(e) || e.frizider || e.frizRam || e.kolona || e.masina || e.rerna || e.ploca || e.sporet || e.vrataPoVisini || e.uredjajPod;
+    for (const z of r.zidovi) { const a = stari.find(q => q.kljuc === z.kljuc), n = nov.find(q => q.kljuc === z.kljuc); if (!a || !n) return null; const promena = [r1(startZida(n) - startZida(a)), r1(krajZida(a) - krajZida(n))];
+        for (const k of ["pocetak", "krajUgla", "pocetakGornji", "krajGornji"]) if (JSON.stringify(a[k] ?? null) !== JSON.stringify(n[k] ?? null)) { if (n[k] === undefined) delete z[k]; else z[k] = n[k]; }
+        for (const s of [0, 1]) { let d = promena[s]; if (Math.abs(d) < 0.05) continue; const niz = s ? [...z.donjiRed].reverse() : z.donjiRed, zona = []; for (const e of niz) { if (e.ugao || e.stub) break; if (!stalan(e)) zona.push(e); }
+            const red = [...zona.filter(e => !e.sirinaMoja), ...zona.filter(e => e.sirinaMoja)];   // drugi krug: kad u dozvoljenim merama nema mesta, vrsta ostaje, a mera izlazi iz pravila (bolje nego da se element zameni drugim)
+            for (const [e, sire] of [...red.map(e => [e, false]), ...red.map(e => [e, true])]) { if (Math.abs(d) < 0.05) break; const G = GRANICE[klasaSirenja(e)], [m, v] = sire ? [Math.max(15, G[0] - 10), G[1] + 10] : G, w = r1(d > 0 ? Math.max(Math.min(m, e.sirina), e.sirina - d) : Math.min(Math.max(v, e.sirina), e.sirina - d)), p = r1(e.sirina - w); if (Math.abs(p) < 0.05) continue;
+                const staro = e.sirina, ime = String(e.naziv || "Korpus").replace(/\s*\d{2,3}([.,]\d+)?$/, ""); const fr = e.frontCount; promeniSirinu(e, w, true, true); if (fr > 0 && e.frontCount !== fr) { e.frontCount = fr; e.rucnoVrata = true; if (/dvokrilni|jednokrilni/.test(e.vrsta || "")) e.vrsta = e.vrsta.replace(/dvokrilni|jednokrilni/, fr > 1 ? "dvokrilni" : "jednokrilni"); } d = r1(d - p); izm.push(`${ime}: ${Math.round(staro * 10)} → ${Math.round(e.sirina * 10)} mm`); }
+            if (Math.abs(d) >= 0.05) return null; }
+        if (promena.some(v => Math.abs(v) >= 0.05)) { let x = startZida(z); for (const e of z.donjiRed) { e.x = r1(x); x += e.sirina; } zoneDonjih(z, opcije); for (const e of z.donjiRed) delete e.x; } }
+    return { raspored: r, izm };
+}
 const VISE_KOMADA = new Set(["visokar", "zica"]);                       // ostava i žica mogu da budu dve; sudopera, frižider, šporet, mašina i stub su jedan, pa se nov samo premešta
 export const menjaDonji = izm => Object.keys(izm).some(k => /^(friz|sudopera|ploca|stub|rerna|mikro|masina|zica|visokar|slepi|vf|nise|ugao)/.test(k));
 export function opcijeSlaganja(o, stavke) {
@@ -93,7 +108,7 @@ export function slozi(auto, stavke, samo = false) {
     const fale = {};   // koliko mm nedostaje za ono što nije stalo
     for (let s of [...stavke].sort((a, b) => !!a.dop - !!b.dop || zicaSl(a) - zicaSl(b))) { if (s.v === "ugao") continue; let e; try { e = napravi(s); } catch (er) { continue; } e._moj = s.id; if (s.dop) e._dm = true; let w = siroko(e); const c = s.x + w / 2;
         const blizu = (m, n) => Math.max(m.a - c, c - m.b, 0) - Math.max(n.a - c, c - n.b, 0), fali = q => r1(w - (q.b - q.a - zbir(q)));
-        if (zicaSl(s)) { let naj = null; for (const q of slob) { if (q.zid !== s.zid) continue; let p = q.a; for (const [a, b] of [...q.st.map(k => { const r = [p, k.x]; p = k.x + k.w; return r; }), [p, q.b]]) { const g = r1(b - a), k = Math.max(a - c, c - b, 0); if (g >= NAJ && k < 15 && (!naj || k < naj.k)) naj = { g, k, a }; } }
+        if (zicaSl(s)) { let naj = null; for (const q of slob) { if (q.zid !== s.zid) continue; let p = q.a; for (const [a, b] of [...q.st.map(k => { const x = Math.max(k.x, p), r = [p, x]; p = x + k.w; return r; }), [p, q.b]]) { const g = r1(b - a), k = Math.max(a - c, c - b, 0); if (g >= NAJ && k < 15 && (!naj || k < naj.k)) naj = { g, k, a }; } }
             if (naj && naj.g < w - 0.05) { promeniSirinu(e, naj.g, true, true); e._zs = true; w = siroko(e); s = { ...s, x: naj.a }; } }   // rupa je uža od žice: žica se suzi na nju, a susedi ostaju kakvi jesu
         let d = slob.filter(q => q.zid === s.zid && fali(q) <= 0.05).sort(blizu)[0];
         if (!d) {   // ne staje: prvo se sužavaju ostali, pa i novi, tek onda ugaoni; niko se ne briše
