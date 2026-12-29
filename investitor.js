@@ -15,7 +15,7 @@ const kroz = async (b, tok) => new Uint8Array(await new Response(new Blob([b]).s
 
 // naziv ploče i elementa: prikaz po njemu prepoznaje rernu, sudoperu, fioke…; ime projekta (može biti ime kupca) se ne šalje
 const cistNaziv = t => /^mist |kuhinja .*–|–.*kuhinja/i.test(t || "") ? "kuhinja" : String(t || "").slice(0, /niše:/.test(t || "") ? 130 : 60);
-const PLAN_E = ["x", "sirina", "hasSink", "ploca", "plocaStrana", "plocaOdIvice", "sporet", "prazno", "masina", "samostojeca", "kanta", "ugao", "slepoCm", "slepoDesno"];
+const PLAN_E = ["x", "sirina", "hasSink", "ploca", "plocaStrana", "plocaOdIvice", "plocaX", "vitrina", "sporet", "prazno", "masina", "samostojeca", "kanta", "ugao", "slepoCm", "slepoDesno"];
 const planZaLink = p => p && { opcije: { ploca: (p.opcije || {}).ploca, plocaTip: (p.opcije || {}).plocaTip, rucice: (p.opcije || {}).rucice, popupSuko: (p.opcije || {}).popupSuko || undefined, led: (p.opcije || {}).led === false ? false : undefined },
     zidovi: (p.zidovi || []).map(z => ({ kljuc: z.kljuc, donjiRed: (z.donjiRed || []).map(e => ({ ...Object.fromEntries(PLAN_E.filter(k => e[k] != null && (e[k] !== false || k === "slepoDesno" && e.ugao)).map(k => [k, e[k]])), ...(/frižider/i.test(e.naziv || "") ? { naziv: "frižider" } : {}) })) })) };
 

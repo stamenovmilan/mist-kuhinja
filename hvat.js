@@ -61,7 +61,7 @@ export function oznaciHvat(zidovi, o) {
         for (const e of z.gornjiRed) {
             if (e.deko || e.otvoren || e.prazno) continue;
             const ispodMaska = maskeDole.some(m => m.x < e.x + e.sirina - 0.5 && m.x + m.sirina > e.x + 0.5);
-            if (e.boks || e.vertFioka || e.aspirator || e.iznadFrizidera || e.bojler || ispodMaska) e.hvatPush = true;   // ispod je maska ili aspirator: vrata ne mogu da se spuste
+            if (e.boks || e.vertFioka || e.aspirator || e.iznadFrizidera || e.bojler || e.maskaDole || ispodMaska) e.hvatPush = true;   // ispod je maska ili aspirator: vrata ne mogu da se spuste
             else e.hvatG = true;
         }
     }

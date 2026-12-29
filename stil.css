@@ -2090,3 +2090,9 @@ body.tamno .mreza.nesacuvano { background: #FFC72C; color: #0B1C45; cursor: poin
 /* Okov: desno su izbori sa bojama i klizačima, pa kolona mora biti malo šira */
 @media (min-width: 1000px) and (min-height: 480px) { body:has(#gore-koraci a.aktivan[href$="/okov"]) .ekran-telo[data-korak="spoljni"]:has(> .karta-skice) { grid-template-columns: minmax(0, 1fr) clamp(340px, 27%, 470px); } }
 @media (min-width: 1000px) { .ekran-telo[data-korak="spoljni"] > .karta > .iz-red:has(> .cip), .ekran-telo[data-korak="spoljni"] > .karta > .iz-red:has(> .iz-desno > .cip) { flex-wrap: wrap; min-height: 0; } .ekran-telo[data-korak="spoljni"] > .karta > .iz-red:has(.cip) > .iz-pitanje { flex: 1 1 100%; } }
+
+/* dokle na zidu ide kuhinja (30.12.) */
+.duzina-reda .korpusi-izbor { grid-template-columns: repeat(4, 1fr); display: grid; gap: 8px; }
+.duzina-reda .korpus-izbor { font-size: .85rem; padding: 6px; gap: 4px; }
+.duzina-reda .korpus-izbor svg { width: 100%; max-width: 130px; height: auto; }
+.duzina-skica svg { display: block; width: 100%; max-height: 34vh; margin: 8px 0; }

@@ -181,6 +181,7 @@ export function stablo({ ploce, grupe }) {
     // frižider i korpus iznad njega (28.12.): šarke do zida, ručica do kuhinje; kuhinja je tamo gde ima više elemenata sa frontovima na istom zidu, a ako je sam na zidu, tamo gde je ostatak
     const osn = lista.filter(g => !g.nivo), F = osn.filter(g => /fri[zž]/i.test(g.naziv || "") && !/mask|lajsn|zamrziva/i.test(g.naziv || "")), ost = F.length ? osn.filter(g => !/fri[zž]/i.test(g.naziv || "") && g.ploce.some(x => x.vrsta === "front")) : [];
     for (const g of F) { const sr = q => [0, 1].map(i => q.u[i] * (q.ok[0] + q.ok[1]) / 2 + q.f[i] * (q.ok[2] + q.ok[3]) / 2), c = sr(g), od = q => { const p = sr(q); return [0, 1].reduce((s, i) => s + (p[i] - c[i]) * g.u[i], 0); }, w = q => Math.min(150, q.ok[1] - q.ok[0]) * Math.sign(od(q)), isti = ost.filter(q => pl(q.f, g.f) > 0.9 && Math.abs(q.ok[2] - g.ok[2]) < 40), z = l => l.reduce((s, q) => s + w(q), 0), a = z(isti), k = Math.abs(a) > 1 ? a : z(ost); if (Math.abs(k) > 1) g.sarkeF = k < 0 ? "desno" : "levo"; }
+    for (const g of osn) if (g.el && g.el.sarke) g.sarkeF = g.el.sarke;   // smer koji je izabrao korisnik
     return lista;
 }
 
@@ -201,7 +202,7 @@ export function straneGrupe(g) {
 }
 export function frontoviGrupe(g) {
     const otvorena = /otvoren/i.test(g.naziv || "");                  // otvorena polica: ceo korpus je u dezenu fronta, ali vrata nema
-    return g.ploce.filter(x => x.vrsta === "front" && (!otvorena || /^(vrata|front|klapn)/i.test(x.naziv)) && x.p && x.p[0] && !/fiksn|slepi|mask|lajsn|cokl|rasponk|pregrad|leđ|ledj/i.test(x.naziv) && Math.abs(normala(x.p[0])[2]) < 0.3).map(x => {
+    return g.ploce.filter(x => (x.vrsta === "front" || x.vrsta === "staklo" && /^staklena vrata/i.test(x.naziv)) && (!otvorena || /^(vrata|front|klapn)/i.test(x.naziv)) && x.p && x.p[0] && !/fiksn|slepi|mask|lajsn|cokl|rasponk|pregrad|leđ|ledj/i.test(x.naziv) && Math.abs(normala(x.p[0])[2]) < 0.3).map(x => {
         if (Math.abs(pl(normala(x.p[0]), g.f)) < 0.9 || !g.front && !g.el && x.smerV && pl(x.smerV, g.f) < 0.9) return null;
         const t = x.p.flat(), op = v => { const q = t.map(p => pl(p, v)); return [Math.min(...q), Math.max(...q)]; }, [a0, a1] = op(g.u), [b0, b1] = op(g.f), [z0, z1] = op([0, 0, 1]);
         return b1 - b0 > 4 ? null : { x, a0, a1, b0, b1, z0, z1 }; }).filter(Boolean);
