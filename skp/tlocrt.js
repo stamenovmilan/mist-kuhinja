@@ -1,3 +1,4 @@
+import { zumSlike } from "./merac-crtez.js";
 // Izgled korpusa gledano odozgo (korisnik 27.12. uveče): bočne stranice, leđa, rasponke, front i ono što je u korpusu – bez radne ploče.
 // Isti crtež koriste „Složi odozgo“ za kuhinju (slaganje.js) i za ostale vrste izrade (odozgo.js).
 const D = 1.8, NS = "http://www.w3.org/2000/svg", r1 = v => Math.round(v * 10) / 10;
@@ -41,5 +42,23 @@ export function pokaziMesto(svg, t = null, l = [], [od, do_] = [0, 0], c = 0, w 
     const red = [...l].sort((a, b) => a.x - b.x), sred = e => e.x + e.sirina / 2, pre = red.filter(e => sred(e) <= c).pop(), posle = red.find(e => sred(e) > c), a = pre ? pre.x + pre.sirina : od, b = posle ? posle.x : do_, staje = b - a >= w - 0.1;
     let x = Math.max(a, Math.min(b - w, c - w / 2)); if (x - a < 15) x = a; else if (b - x - w < 15) x = b - w;
     const [p, q] = staje ? [x, x + w] : [(a + b) / 2 - 2.5, (a + b) / 2 + 2.5], v = staje ? 0 : 6, e = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
-    e.setAttribute("class", "sl-meta" + (staje ? "" : " izmedju")); e.setAttribute("points", [t(p, -v), t(q, -v), t(q, d + v), t(p, d + v)].map(k => k.map(n => n.toFixed(1)).join(",")).join(" ")); svg.append(e);
+    e.setAttribute("class", "sl-meta" + (staje ? "" : " izmedju")); e.setAttribute("points", [t(p, -v), t(q, -v), t(q, d + v), t(p, d + v)].map(k => k.map(n => n.toFixed(1)).join(",")).join(" ")); (svg.okret || svg).append(e);
+}
+
+// ⟲ ⟳ okretanje i zum nacrta u „Složi odozgo“ (korisnik 29.12.): dugmad su u samom prozoru sa nacrtom, okret po 90° sa obe strane, zum točkićem, dugmadima ili sa dva prsta. Pogled ostaje i posle svake izmene.
+const POGLED_ODOZGO = new Map();
+function okreniNacrt(svg, a) {   // svg.okret: grupa u kojoj je ceo crtež; natpisi ostaju čitljivi
+    if (!a) return; const NS = "http://www.w3.org/2000/svg", g = document.createElementNS(NS, "g"); g.append(...svg.childNodes); svg.append(g); g.setAttribute("transform", `rotate(${a})`); svg.okret = g;
+    for (const t of g.querySelectorAll("text")) { const tr = /rotate\(\s*(-?[\d.]+)/.exec(t.getAttribute("transform") || ""), sv = tr ? Number(tr[1]) : 0; let u = (((sv + a) % 360) + 360) % 360; if (u <= 90.1 || u >= 269.9) continue;
+        const v = Number(t.getAttribute("font-size")) || 9, x = Number(t.getAttribute("x")), y = Number(t.getAttribute("y")); t.setAttribute("transform", `${t.getAttribute("transform") || ""} rotate(180 ${x} ${(y - v * 0.35).toFixed(1)})`.trim()); }
+    const [x, y, w, h] = svg.getAttribute("viewBox").split(/[ ,]+/).map(Number), c = Math.round(Math.cos(a * Math.PI / 180)), s = Math.round(Math.sin(a * Math.PI / 180)), l = [[x, y], [x + w, y + h]].map(([p, q]) => [p * c - q * s, p * s + q * c]);
+    svg.setAttribute("viewBox", [Math.min(l[0][0], l[1][0]), Math.min(l[0][1], l[1][1]), Math.abs(l[0][0] - l[1][0]), Math.abs(l[0][1] - l[1][1])].join(" "));
+}
+/** okvir oko nacrta; crtaj() pravi nov crtež. Vraća nacrtaj() → svg u okviru, sa okretom i zumom. Poziva se pre ostalih osluškivača na okviru. */
+export function pogledOdozgo(okvir, id, crtaj) {
+    const P = POGLED_ODOZGO.get(id) || POGLED_ODOZGO.set(id, { a: 0, zum: {} }).get(id), zum = zumSlike(okvir, { vuci: true, pamti: P.zum, nemoj: "[data-sl], [data-el], [data-sank]" });
+    const dugme = (znak, ime, za, klasa) => { const b = document.createElement("button"); b.type = "button"; b.className = "okret-dugme " + klasa; b.title = ime; b.setAttribute("aria-label", ime); b.innerHTML = `${znak}<small>90°</small>`; for (const v of ["pointerdown", "pointerup", "contextmenu"]) b.addEventListener(v, e => e.stopPropagation()); b.addEventListener("click", e => { e.stopPropagation(); P.a = (P.a + za + 360) % 360; zum.vrati(); P.naOkret(); }); return b; };
+    const levo = dugme("⟲", "Okreni nacrt ulevo za 90°", -90, "levo"), desno = dugme("⟳", "Okreni nacrt udesno za 90°", 90, "desno");
+    const nacrtaj = () => { const svg = crtaj(); okreniNacrt(svg, P.a); okvir.replaceChildren(svg, levo, desno); zum.osvezi(); return svg; };
+    return { nacrtaj, naOkret: f => { P.naOkret = f; } };
 }
