@@ -12,21 +12,27 @@ export const krugOtvoren = () => !!O;
 export function zatvoriKrug() { if (!O) return; O.koren.remove(); O = null; proslo = Date.now(); }
 
 // el: crtež; nadji(e) → oznaka korpusa ili null; otvori(oznaka) → Promise izvora ili null
-// Otvara se samo desnim klikom, a na telefonu sa dva brza dodira (28.12.); levi klik i jedan dodir samo biraju korpus.
+// Otvara se desnim klikom, a na telefonu sa dva brza dodira ili kad se prst drži na korpusu (29.12.); levi klik i jedan dodir samo biraju korpus.
+const DRZI = 480;
 let dodir = null;                                                         // prvi dodir; pamti se i kad se crtež u međuvremenu nacrta ponovo
 export function drzanje(el, nadji, otvori) {
-    let p0 = null, proguta = 0;
-    const pokreni = async (id, x, y) => { proguta = Date.now(); const izvor = await otvori(id); if (izvor) await otvoriKrug(izvor, x, y); };
+    let p0 = null, proguta = 0, taj = 0;
+    const pokreni = async (id, x, y, dole) => { proguta = Date.now(); const st = { dole: !!dole }, pusti = () => { st.dole = false; proguta = Date.now(); }; if (dole) for (const v of ["pointerup", "pointercancel"]) addEventListener(v, pusti, { once: true });
+        const izvor = await otvori(id); if (izvor) await otvoriKrug(izvor, x, y, () => st.dole); };
     el.classList.add("krug-drzi");
     el.addEventListener("pointerdown", e => {
-        if (p0) { p0 = null; dodir = null; return; }                          // drugi prst: zum
+        clearTimeout(taj); if (p0) { p0 = null; dodir = null; return; }                          // drugi prst: zum
         if (e.button === 1 || O || (e.button === 0 && e.pointerType !== "touch")) return;
         const id = nadji(e); if (id == null) { dodir = null; return; }
         p0 = [e.clientX, e.clientY, e.button, id];
+        if (e.pointerType === "touch") { const q = p0, meta = e.target, pid = e.pointerId; taj = setTimeout(() => { if (p0 !== q || O) return; p0 = null; dodir = null; if (navigator.vibrate) navigator.vibrate(12);
+            try { if (meta.hasPointerCapture && meta.hasPointerCapture(pid)) meta.releasePointerCapture(pid); } catch (g) { }
+            meta.dispatchEvent(new PointerEvent("pointercancel", { pointerId: pid, pointerType: "touch", bubbles: true }));   // crtež se više ne okreće i korpus se ne pomera
+            pokreni(q[3], q[0], q[1], true); }, DRZI); }
     }, true);
-    el.addEventListener("pointermove", e => { if (p0 && Math.hypot(e.clientX - p0[0], e.clientY - p0[1]) > 10) p0 = null; }, true);
-    el.addEventListener("pointercancel", () => { p0 = null; }, true);
-    el.addEventListener("pointerup", e => { const q = p0; p0 = null; if (!q) return;
+    el.addEventListener("pointermove", e => { if (p0 && Math.hypot(e.clientX - p0[0], e.clientY - p0[1]) > 10) { p0 = null; clearTimeout(taj); } }, true);
+    el.addEventListener("pointercancel", () => { p0 = null; clearTimeout(taj); }, true);
+    el.addEventListener("pointerup", e => { clearTimeout(taj); const q = p0; p0 = null; if (!q) return;
         if (q[2] === 2) { if (e.button === 2) pokreni(q[3], q[0], q[1]); return; }
         const pre = dodir; dodir = [Date.now(), q[0], q[1]];
         if (pre && dodir[0] - pre[0] < 420 && Math.hypot(q[0] - pre[1], q[1] - pre[2]) < 34) { dodir = null; if (navigator.vibrate) navigator.vibrate(12); pokreni(q[3], q[0], q[1]); } }, true);
