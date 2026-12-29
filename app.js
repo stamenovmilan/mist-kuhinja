@@ -61,7 +61,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.83.3";
+const VERZIJA = "2.83.4";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -3216,13 +3216,13 @@ function prozorUBoksu(m) {
     return ["", "2", "3"].some((sf, i) => Number(m["prozor" + sf + "Sirina"]) > 0 && (i === 0 || (Number(m.prozora) || 1) > i) && (Number(m["prozor" + sf + "Parapet"]) || 90) + (Number(m["prozor" + sf + "Visina"]) || 140) + 2 > dnoG);
 }
 // „Ručice“: sistem otvaranja frontova (izbor na početku kuhinje, u Rasporedu i u Okovu)
-const OPIS_OTVARANJA = { rucica: "Ručica na svakom frontu.", push: "Bez ručica: po jedan push na svakim vratima, fioke na push klizačima. Ručicu ima samo deko maska ugradne mašine za sudove.",
+const OPIS_OTVARANJA = { rucica: "Ručica na svakom frontu.", push: "Bez ručica: po jedan Häfele push (utapa se) na svakim vratima, fioke na push klizačima. Ručicu ima samo deko maska ugradne mašine za sudove.",
     golaAlu: "Pravi gola profili: L ispod radne ploče i U između fioka (jedan za dve). Front je spušten 30 mm. Viseća vrata idu 10 mm ispod korpusa, a boksevi i visoki elementi su na push.",
     golaDeko: "Imitacija gole od iverice: front je spušten 30 mm, iza njega su dve deko lajsne u useku 50 × 36 mm. Viseća vrata idu 10 mm ispod korpusa, a boksevi i visoki elementi su na push.",
     gero: "Gornja ivica donjih vrata, svake fioke i deko maske mašine za sudove seče se pod 45° i kantuje. Front je spušten 30 mm, a iza kanala je deko lajsna 18 × 50 mm u dezenu fronta. Viseća vrata idu 10 mm ispod korpusa, a boksevi i visoki elementi su na push. Gerovanje se naplaćuje po frontu." };
 const izborPreko = sistem => [["ne", "Deko lajsna se prekida – standardna visina"], ["da", `Deko lajsna prelazi preko njih – kuhinja ${Math.round(visinaLajsne({ otvaranje: sistem, rucice: false }) * 10)} mm viša`]];
 // garderober (izbor korisnika 24.12.2026.): visoka vrata na push, lajsna ili kosina samo na vidljivim fiokama
-const OPIS_OTVARANJA_G = { rucica: "Ručica na svakim vratima i na vidljivim fiokama.", push: "Bez ručica: po jedan push na svakim vratima, vidljive fioke na push klizačima.",
+const OPIS_OTVARANJA_G = { rucica: "Ručica na svakim vratima i na vidljivim fiokama.", push: "Bez ručica: po jedan Häfele push sa kućicom na svakim vratima, vidljive fioke na push klizačima.",
     ...Object.fromEntries([["golaAlu", "imaju prave gola profile: L iznad prve i U između fioka"], ["golaDeko", "imaju dve deko lajsne od iverice u useku 50 × 36 mm"], ["gero", "imaju gornju ivicu sečenu pod 45° i kantovanu, a iza kanala je deko lajsna 18 × 50 mm (gerovanje se naplaćuje po frontu)"]].map(([k, t]) => [k, `Visoka vrata su na push. Vidljive fioke ${t}. Front fioke je spušten 30 mm.`])) };
 const imaVidljive = p => Object.values((p.garderober || {}).korpusi || {}).some(l => (l || []).some(k => k && k.vidljive));
 function izborOtvaranja(po, posle, opis = OPIS_OTVARANJA) {
@@ -7182,7 +7182,7 @@ function elementiSpoljnog(p) {
 const ceneRucneP = (p, svi) => { const r = p.ceneRucne || {}, lose = svi.filter(d => d.poTabli && Number(r[d.n]) === d.poTabli); return lose.length ? Object.fromEntries(Object.entries(r).filter(([k]) => !lose.some(d => d.n === k))) : r; };
 async function obracunSpoljnog(p, zaKupca = false) {
     const s = podesavanja(), baza = await dezeni();
-    return obracunSpoljni(saElementom(p), baza.dezeni, await ceneOkova(), { ...opcijeCene(p), ...obracunIzPodesavanja(), ...ceneRada(p.ceneOpcije, p), zaKupca, ceneRucne: ceneRucneP(p, baza.dezeni), opcijeS: opcijeSpoljnog(p), ...(imaKomad(p) ? { zaKroj: d => frontIzKomada(p, d, komadGrupe(p)).delovi } : {}), izostavljeni: p.izostavljeni || [], uredjajiSifre: uredjajiSaSifrom(p), pravilaOkova: s.pravilaOkova || {}, pravilaSifre: s.pravilaSifre || [] });
+    return obracunSpoljni(saElementom(p), baza.dezeni, await ceneOkova(), { ...opcijeCene(p), ...obracunIzPodesavanja(), ...ceneRada(p.ceneOpcije, p), zaKupca, ceneRucne: ceneRucneP(p, baza.dezeni), opcijeS: opcijeSpoljnog(p), garderober: jeGarderoberS(p), ...(imaKomad(p) ? { zaKroj: d => frontIzKomada(p, d, komadGrupe(p)).delovi } : {}), izostavljeni: p.izostavljeni || [], uredjajiSifre: uredjajiSaSifrom(p), pravilaOkova: s.pravilaOkova || {}, pravilaSifre: s.pravilaSifre || [] });
 }
 // SketchUp: ceo .skp model uz projekat prepoznat iz SketchUp-a (GitHub: skp/<id>.skp) – drugi računar ga uvozi isti
 function posaljiSkp(p) {

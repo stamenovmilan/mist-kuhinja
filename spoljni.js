@@ -300,6 +300,7 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     // opcije projekta (⚙ Opcije): push umesto ručica, LED, aspirator, sudopera, pop-up šuko – pre ručnih izmena okova
     const opc = o.opcijeS || {}, postavi = (art, kol, jed = "kom") => { if (kol > 0) okov.set(art, { artikal: art, kol, jed }); else okov.delete(art); };
     okovOtvaranja(okov, izD, opc);
+    if (o.garderober) postavi("Kućica za push", (okov.get("Push sistem za vrata") || {}).kol || 0);   // u garderoberu push ide u kućicu
     if (sistemS(opc) === "golaAlu") golaUOkov(okov, komadiProfila(delovi, o.izostavljeni), opc.golaBoja, cene);
     if (opc.led === "ne") { postavi("LED traka (po m)", 0); postavi("LED profil (po m)", 0); }
     else if (Number(opc.led) > 0) { postavi("LED traka (po m)", Number(opc.led), "m"); postavi("LED profil (po m)", Number(opc.led), "m"); }
