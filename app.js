@@ -60,7 +60,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.81.0";
+const VERZIJA = "2.82.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -257,7 +257,7 @@ function obracunIzPodesavanja() {
 // prevoz, ogledalo i staklo upisuju se u obračunu svakog projekta (28.12.); dok nisu upisani, važi ova vrednost
 const CENE_OBRACUNA = { prevozDinKm: 60, cenaOgledalaEur: 56, cenaStaklaEur: null }, upisana = v => v != null && v !== "" && isFinite(Number(v));
 const cenaPo = (co, k, kS = k) => upisana(objekat(co)[k]) ? Number(co[k]) : Number(podesavanja()[kS]) || CENE_OBRACUNA[kS];
-const ceneRada = (co, p = null) => ({ samoProjekat: !!objekat(co).samoProjekat, nacrt: imaNacrt(co) ? cenaNacrta(co, kmNacrta(p, co)) : null, prevozDinKm: cenaPo(co, "prevozDinKm"), ogledaloEur: cenaPo(co, "ogledaloEur", "cenaOgledalaEur"), stakloEur: cenaPo(co, "stakloEur", "cenaStaklaEur") });
+const ceneRada = (co, p = null) => ({ ...(staroSlaganje(p) ? { tableZa: (a, b, c, o) => tableIzKrojne(a, b, c, { ...o, staro: true }) } : {}), samoProjekat: !!objekat(co).samoProjekat, nacrt: imaNacrt(co) ? cenaNacrta(co, kmNacrta(p, co)) : null, prevozDinKm: cenaPo(co, "prevozDinKm"), ogledaloEur: cenaPo(co, "ogledaloEur", "cenaOgledalaEur"), stakloEur: cenaPo(co, "stakloEur", "cenaStaklaEur") });
 // ✏️ izrada nacrta (28.12.): km od Kragujevca – upisani ovde, ili km posla (kad se put računa od Kragujevca)
 const imaNacrt = co => !!(objekat(co).samoProjekat || objekat(co).nacrt);
 const uKragujevcu = t => String(t || "").trim().toLowerCase().startsWith("kragujevac");
@@ -269,6 +269,8 @@ function kmNacrta(p, co) {
     const km = p && p.kupacId && !p.nosiPrevoz ? p.kmKupca : co.km; return upisana(km) && Number(km) > 0 ? Number(km) : null;
 }
 const natpisCene = r => r && r.fin && r.fin.samoProjekat ? "Samo projekat, bez izrade nameštaja" : "Orijentaciona cena";
+// bolje slaganje na table (29.12.): novi projekti odmah, stari tek kad se nešto u njima promeni (krojBolji upisuje baza pri prvoj izmeni) – do tada cena ostaje ista
+const staroSlaganje = p => !!p && !p.krojBolji && !p.__probno;
 // iskorišćenost tabli iz krojne liste: dezen se prepoznaje po „šifra naziv“ iz izabranih materijala, a ako ga nema – po šifri iz baze
 function tableIzKrojne(krojna, materijali = [], mere = {}, opc = {}) {
     const svi = (DEZENI && DEZENI.dezeni) || [], norm = t => String(t || "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -9473,7 +9475,7 @@ async function blokoviPonude(p, m, zadnji, interno, zbirno = false) {
         ...(r.izradaProjekta ? [["Izrada projekta", din0(r.izradaProjekta) + " Din"]] : []),
         { podebljano: true, celije: ["UKUPNO Din", din0(r.ukupno) + " Din"] },
         ...(r.kurs ? [{ podebljano: true, celije: [interno ? "UKUPNO Eur" : "UKUPNO Eur (orijentaciono)", `${interno ? "" : "~ "}${din0(r.ukupno / r.kurs)} € (kurs ${String(r.kurs).replace(".", ",")})`] }] : []), ...avansR] } });
-    if (!fz.samoProjekat) b.push(...blokTabli(interno && (p.krojnaIzmene || p.krojnaTable) ? (p.krojnaIzmene ? (await nabavkaSaIzmenama(p, r)).table : tableIzKrojne(await krojnaOsnovna(p), [], p.krojnaTable)) : r.table, { kupac: !interno }));
+    if (!fz.samoProjekat) b.push(...blokTabli(interno && (p.krojnaIzmene || p.krojnaTable) ? (p.krojnaIzmene ? (await nabavkaSaIzmenama(p, r)).table : tableIzKrojne(await krojnaOsnovna(p), [], p.krojnaTable, { staro: staroSlaganje(p) })) : r.table, { kupac: !interno }));
     if (!interno) {
         if (p.komentar) b.push({ naslov: "Komentar" }, { tekst: p.komentar, okvir: true });
         if (!zbirno) b.push(fz.samoProjekat ? blokNapomeneProjekta : blokNapomenePonude(s));
@@ -9787,7 +9789,7 @@ async function pregledKrojne(p, dugme = "", grupa = null) {
         const skupljeno = (kl, naslov, opis, klasa, ...sadrzaj) => h("details", { class: "kroj-skup " + klasa, open: otvoreno.has(kl), ontoggle: e => { if (e.target === e.currentTarget) otvoreno[e.currentTarget.open ? "add" : "delete"](kl); } }, h("summary", {}, h("span", {}, h("b", {}, naslov), h("small", {}, opis))), ...sadrzaj);
         const brTabli = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "tabla" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "table" : "tabli"}`;
         const crtaj = () => {
-            const lista = svi_p.flatMap(q => primeniIzmeneKroja(osnovna.filter(r => r._p === q), q.krojnaIzmene, q.krojnaTrake)), table = tableIzKrojne(grupa ? lista.map(r => ({ ...r, materijal: kan(r.materijal), naziv: `${imeP(r._p)} · ${r.naziv}` })) : lista, uProjektu, mereTabli());
+            const lista = svi_p.flatMap(q => primeniIzmeneKroja(osnovna.filter(r => r._p === q), q.krojnaIzmene, q.krojnaTrake)), table = tableIzKrojne(grupa ? lista.map(r => ({ ...r, materijal: kan(r.materijal), naziv: `${imeP(r._p)} · ${r.naziv}` })) : lista, uProjektu, mereTabli(), { staro: !grupa && staroSlaganje(p) });
             const b = [], delovi = [], cele = [], kom = osnovna.reduce((a, r) => a + r.kom, 0);
             for (const mat of [...new Set(osnovna.map(r => kan(r.materijal)))]) {
                 const g = new Map();
@@ -9893,7 +9895,7 @@ async function nabavkaSaIzmenama(p, r) {
     razlika += dodato.reduce((a, n) => a + n.iznos, 0);
     const i = st.map(s => s.grupa).lastIndexOf("Ploče");
     st.splice(i < 0 ? st.length : i + 1, 0, ...dodato);
-    return { ...r, stavke: st, materijal: r.materijal + razlika, table: tableIzKrojne(lista, [], p.krojnaTable), razlikaKroja: razlika };
+    return { ...r, stavke: st, materijal: r.materijal + razlika, table: tableIzKrojne(lista, [], p.krojnaTable, { staro: staroSlaganje(p) }), razlikaKroja: razlika };
 }
 // 📐 krojna lista (po materijalu; kant trake kao oznake K1, K2… sa legendom)
 // ⭕ ogledala, leđa ogledala i drugi kružni delovi: nacrt za ručni unos na CNC-u (PDF) i DXF sa pravim lukovima; isto za jedan projekat i zbirno za kupca (traženo 24.12.)
@@ -10064,7 +10066,7 @@ async function stampaKrojne(p, m) {
     let rb = 0;
     const { kantMere, mmTekst: mm } = await import("./model3d.js");
     let prviMat = true;
-    const tablePo = tableIzKrojne(lista, p.vrsta === "spoljni" ? [] : Object.values(m || {}).filter(x => x && x.s), p.krojnaTable);
+    const tablePo = tableIzKrojne(lista, p.vrsta === "spoljni" ? [] : Object.values(m || {}).filter(x => x && x.s), p.krojnaTable, { staro: staroSlaganje(p) });
     for (const mat of [...new Set(lista.map(x => x.materijal))]) {
         const red = lista.filter(x => x.materijal === mat), deb = red[0] && red[0].debljina ? ` · ${String(Math.round(red[0].debljina * 100) / 10).replace(".", ",")} mm` : "";
         if (prviMat) prviMat = false; else b.push({ novaStrana: true });   // svaki sledeći dezen uvek na novom papiru
