@@ -165,7 +165,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 const kn = vidne("+y");                                         // kant samo na vidnim ivicama: napred
                 if (/^stranica/.test(naziv)) for (let i = 0; i < n; i++) { const x = i ? W - D : 0, zs = vrh - a; dodaj(naziv, "korpus", x, x + D, y0, y0 + b, zs, zs + a, kaoGornji ? vidne("+y", "-z", "+z") : kn); if (useci.length) L[L.length - 1].useci = useci.map(u => ({ z0: Math.round((vrh - u.do) * 100) / 100, z1: Math.round((vrh - u.od) * 100) / 100, dub: usD, ...(u.fioka ? { fioka: u.fioka } : {}) })); L[L.length - 1].strana = i ? "desna" : "leva"; }
                 else if (/^podnica$/.test(naziv)) dodaj(naziv, "korpus", (W - a) / 2, (W + a) / 2, y0, y0 + b, z0, z0 + D, a < W - 0.01 ? kn : vidne("+y", "-x", "+x"));   // cela širina ili između bočnih
-                else if (/^vrh$/.test(naziv)) dodaj(naziv, "korpus", D, W - D, y0, y0 + b, vrh - D, vrh, kn);
+                else if (/^vrh$/.test(naziv)) dodaj(naziv, "korpus", D, W - D, y0 + krF, y0 + krF + b, vrh - D, vrh, kn);
                 else if (/^dno i vrh/.test(naziv)) { dodaj("dno", "korpus", D, W - D, y0, y0 + b, z0, z0 + D, kn); dodaj("vrh", "korpus", D, W - D, y0, y0 + b, vrh - D, vrh, kn); }
                 else if (/^rasponka \(vertikalna/.test(naziv)) { dodaj(naziv, "korpus", D, W - D, yF - izaL - D, yF - izaL, vrh - RASP, vrh, vidne("-z")); dodaj(naziv, "korpus", D, W - D, y0, y0 + D, vrh - RASP, vrh, vidne("-z")); }
                 else if (/^rasponka dole pozadi/.test(naziv)) dodaj(naziv, "korpus", D, W - D, y0, y0 + D, z0 + D, z0 + D + RASP, vidne("+z"));
