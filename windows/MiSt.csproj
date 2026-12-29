@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType><TargetFramework>net48</TargetFramework><PlatformTarget>x64</PlatformTarget>
-    <AssemblyName>Konfirmator</AssemblyName><RootNamespace>MiSt</RootNamespace><Version>1.2.0</Version><Product>Konfirmator</Product><AssemblyTitle>Konfirmator</AssemblyTitle><Company>Konfirmator</Company>
+    <AssemblyName>Konfirmator</AssemblyName><RootNamespace>MiSt</RootNamespace><Version>1.3.0</Version><Product>Konfirmator</Product><AssemblyTitle>Konfirmator</AssemblyTitle><Company>Konfirmator</Company>
     <ApplicationIcon>mist.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest><LangVersion>7.3</LangVersion><EnableWindowsTargeting>true</EnableWindowsTargeting><DebugType>none</DebugType><SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>

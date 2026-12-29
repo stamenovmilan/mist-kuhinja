@@ -27,12 +27,14 @@ namespace MiSt
                 { if (r == null) return null; var b = new byte[r.Length]; int n = 0; while (n < b.Length) n += r.Read(b, n, b.Length - n); return Assembly.Load(b); }
             };
             if (a.Length > 0 && a[0] == "--proba") return Proba.Pokreni(a);
+            if (a.Length > 0 && a[0] == "--instaliraj") return Instalacija.Kopiraj();
             bool prvi; using (var m = new Mutex(true, "MiSt-Namestaj-program", out prvi))
             {
                 if (!prvi) { Prozori.PokaziPostojeci(); return 0; }
                 Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
-                Pokreni();
+                if (!Instalacija.Ponudi()) { Pokreni(); return 0; }
             }
+            Instalacija.Otvori();   // tek kad je ovaj program pušten, da se instalirani ne bi zatvorio kao drugi primerak
             return 0;
         }
         [MethodImpl(MethodImplOptions.NoInlining)] static void Pokreni() { Application.Run(new Prozor()); }
