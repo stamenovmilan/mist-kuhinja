@@ -136,7 +136,7 @@ function osnovniDelovi(e) {
         k.push(["stranica", H, Dub, 2], ["dno i vrh", unutra, Dub, 2]);
         if (e.shelfCount) k.push(["polica", unutra - POLICA_SIRE, Dub - POLICA_DUB, e.shelfCount]);
     } else if (e.tip === "PLAKAR") {                                   // visoki ormar: kao donji – podnica cele širine, stranice na njoj, gore dve rasponke
-        k.push(...podnicaIStranice(W, H, Dub), ["rasponka", unutra, RASPONKA, 2]);   // gore dve rasponke 100 mm, kao kod donjih
+        k.push(...podnicaIStranice(W, H, Dub), e.frizVrh && e.frizDeo === "donji" ? ["vrh", unutra, Dub - FRIZ_KRACE, 1] : ["rasponka", unutra, RASPONKA, 2]);   // gore dve rasponke 100 mm, kao kod donjih; ugradni frižider: cela ploča, od pozadi kraća 50 mm za vazduh (korisnik 29.12.)
         if (e.shelfCount) k.push(["polica", unutra - POLICA_SIRE, Dub - POLICA_DUB, e.shelfCount]);
         if (e.rerna) k.push(["pregrada niše", unutra, Dub, 2]);
     } else {
