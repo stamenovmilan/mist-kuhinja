@@ -500,7 +500,7 @@ export const NA_ZID = [
 ];
 // zumiranje crteža (25.12.): točkić miša približava oko strelice, na telefonu dva prsta; osvezi() posle svakog novog crtanja. Poziva se pre ostalih osluškivača.
 // crtaj(k): crtež ume da se nacrta za dato uvećanje (pogled odozgo) – tada se samo razmiče, a linije ostaju tanke (28.12.); pamti: pogled posle novog crtanja ostaje
-export function zumSlike(d, { vuci = false, crtaj = null, pamti = null } = {}) {
+export function zumSlike(d, { vuci = false, crtaj = null, pamti = null, nemoj = null } = {}) {
     const dug = document.createElement("div"); dug.className = "zum-dugmad"; d.classList.add("ima-zum");
     for (const [t, ime, f] of [["＋", "Približi", 1.5], ["−", "Udalji", 1 / 1.5], ["⤢", "Cela slika", 0]]) { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.title = ime; b.setAttribute("aria-label", ime); b.onclick = ev => { ev.stopPropagation(); if (!f) { k = 1; cx = cy = .5; } else k = Math.max(1, Math.min(8, k * f)); osvezi(); }; dug.append(b); }
     for (const v of ["pointerdown", "pointerup", "contextmenu"]) dug.addEventListener(v, e => e.stopPropagation());
@@ -516,7 +516,7 @@ export function zumSlike(d, { vuci = false, crtaj = null, pamti = null } = {}) {
     for (const v of ["touchend", "touchcancel"]) d.addEventListener(v, e => { if (!e.touches.length) setTimeout(() => { const b = dva; dva = null; if (b) osvezi(); }, 0); });
     for (const v of ["pointermove", "pointerup"]) d.addEventListener(v, e => { if (dva) e.stopImmediatePropagation(); });      // dva prsta ne okreću i ne biraju zid
     // uvećana slika se pomera prevlačenjem, a posle prevlačenja klik ne bira ništa
-    if (vuci) { let p = null, pomeren = false; d.addEventListener("pointerdown", e => { pomeren = false; p = k > 1.01 && !e.button ? [e.clientX, e.clientY] : null; }); d.addEventListener("pointermove", e => { if (!p || dva) return; if (!pomeren && Math.hypot(e.clientX - p[0], e.clientY - p[1]) < 7) return; const s = d.querySelector("svg"), m = s && s.getScreenCTM(); if (!m) return; cx -= (e.clientX - p[0]) / m.a / osnova[2]; cy -= (e.clientY - p[1]) / m.d / osnova[3]; p = [e.clientX, e.clientY]; pomeren = true; osvezi(); });
+    if (vuci) { let p = null, pomeren = false; d.addEventListener("pointerdown", e => { pomeren = false; p = k > 1.01 && !e.button && !(nemoj && e.target.closest && e.target.closest(nemoj)) ? [e.clientX, e.clientY] : null; }); d.addEventListener("pointermove", e => { if (!p || dva) return; if (!pomeren && Math.hypot(e.clientX - p[0], e.clientY - p[1]) < 7) return; const s = d.querySelector("svg"), m = s && s.getScreenCTM(); if (!m) return; cx -= (e.clientX - p[0]) / m.a / osnova[2]; cy -= (e.clientY - p[1]) / m.d / osnova[3]; p = [e.clientX, e.clientY]; pomeren = true; osvezi(); });
         for (const v of ["pointerup", "pointercancel", "pointerleave"]) d.addEventListener(v, () => { p = null; }); d.addEventListener("click", e => { if (pomeren) { pomeren = false; e.stopImmediatePropagation(); } }, true); }
     osvezi(); return { osvezi, uvecanje: () => kc, vrati: () => { k = 1; cx = cy = .5; osvezi(); } };
 }

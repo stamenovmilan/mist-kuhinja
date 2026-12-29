@@ -2,7 +2,7 @@
 import { napraviIzbor } from "./izbor.js";
 import { undoTaster, parVrati } from "./alatke.js";
 import { promeniVrstu, jedanKorpus, rasporedIzPlana, uskladiZid, promeniSirinu, startZida, krajZida, saDekoMaskama, pomicanGornji, STUB_RAZMAK, RAZMAK_UGLA, popuniSirenjem, srediSirine, zoneDonjih, GRANICE, klasaSirenja, DEKO_UZ_VISOKI, STANDARD, V3, mehanizamZice, smeSire } from "./plan.js";
-import { korpusOdozgo, pokaziMesto } from "./tlocrt.js";
+import { korpusOdozgo, pokaziMesto, pogledOdozgo } from "./tlocrt.js";
 import { crtajSankOdozgo } from "./sank.js";
 const r1 = v => Math.round(v * 10) / 10, NAJ = 15, ZICA_DO = 49.9, RED_SIRENJA = ["zica", "vrata", "fiokar", "polica", "ostava", "sudopera"], VRATA_UGLA = 30;   // cm: uža rupa se zatvara, ne dobija svoj korpus
 // [vrsta, naziv, širina, jedinstven u kuhinji, dozvoljene širine]
@@ -282,7 +282,7 @@ export function crtajTlocrt(plan, izabran, { gore = false, oznake = [] } = {}) {
     if ((o.sankLista || []).length) { const zz = plan.zidovi.map(z => ({ kljuc: z.kljuc, duzina: z.duzina, pocetak: Z[z.kljuc].o, pravac: Z[z.kljuc].u, normala: Z[z.kljuc].n })), dub = Object.fromEntries(plan.zidovi.map(z => [z.kljuc, z.donjiRed.length ? ploca(z.kljuc) : 0])), vb = [x0, y0, x0 + W, y0 + H];
         for (const [q, i] of o.sankLista) for (const [x, y] of crtajSankOdozgo(S, korpusOdozgo, s, q, zz, { dub }, { "data-sank": i, tabindex: 0, role: "button", "aria-label": "Šank" })) { vb[0] = Math.min(vb[0], x - 20); vb[1] = Math.min(vb[1], y - 20); vb[2] = Math.max(vb[2], x + 20); vb[3] = Math.max(vb[3], y + 20); }
         s.setAttribute("viewBox", [vb[0], vb[1], vb[2] - vb[0], vb[3] - vb[1]].map(r1).join(" ")); }
-    s.tacka = T; s.uZid = (cx, cy) => { const m = s.getScreenCTM(); if (!m) return null; const p = new DOMPoint(cx, cy).matrixTransform(m.inverse()); let naj = null;
+    s.tacka = T; s.uZid = (cx, cy) => { const m = (s.okret || s).getScreenCTM(); if (!m) return null; const p = new DOMPoint(cx, cy).matrixTransform(m.inverse()); let naj = null;
         for (const [k, z] of Object.entries(Z)) { const x = (p.x - z.o[0]) * z.u[0] + (p.y - z.o[1]) * z.u[1], d = (p.x - z.o[0]) * z.n[0] + (p.y - z.o[1]) * z.n[1], van = Math.max(0, -x, x - z.L); if (d < -45 || d > 130 || van > 45) continue; const r = Math.abs(d - 30) + van; if (!naj || r < naj.r) naj = { zid: k, x: Math.min(z.L, Math.max(0, x)), r }; } return naj; };
     return s;
 }
@@ -322,10 +322,11 @@ export function ekranSlaganja(o) {
     const unapred = o.koraci ? o.koraci.n : [], premotaj = async (iz, u, t) => { const q = iz.pop(); if (q.proj) { u.push({ proj: await o.projekat() }); await o.vratiProjekat(q.proj); o.poruka(t); return; } u.push(upamti.sad); vratiSliku(q); izabran = bira = uredj = null; upamti.sad = null; await osvezi(); o.poruka(t); };
     const dUndo = parVrati(h, { poruka: o.poruka, broj: n => (n ? unapred : koraci).length, vrati: () => premotaj(koraci, unapred, "↶ Poslednja izmena je vraćena."), ponovi: () => premotaj(unapred, koraci, "↷ Izmena je ponovljena."), atr: o.koraci ? { "data-vrati-sl": o.idProjekta } : {} });
     const upamti = cuvaj => { const potpis = JSON.stringify([st, sg, pun, { ...poSad, zadrzano: 0 }], (k, v) => v === null ? undefined : v); if (upamti.sad && cuvaj && potpis !== upamti.potpis) { koraci.push(upamti.sad); if (koraci.length > 30) koraci.shift(); unapred.length = 0; } if (!upamti.sad || cuvaj) { upamti.sad = slika(); upamti.potpis = potpis; } dUndo.pisi(); };
+    const pogl = pogledOdozgo(okvir, o.idProjekta || "", () => { const c = crtajTlocrt(plan, izabran, { gore, oznake: o.oznake || [] }); if (o.naSank) c.addEventListener("click", ev => { const g = ev.target.closest("[data-sank]"); if (g) o.naSank(Number(g.dataset.sank)); }); return c; }); pogl.naOkret(() => { svg = pogl.nacrtaj(); });
     const osvezi = async (cuvaj = true) => { let r; try { r = o.plan(st, sg, pun); } catch (e) { console.error(e); o.poruka("Ovaj raspored ne može da se složi. Poslednja izmena je vraćena."); [st, sg] = osvezi.pre || [[], []]; r = o.plan(st, sg, pun); }
         osvezi.pre = [st.map(s => ({ ...s })), sg.map(s => ({ ...s }))]; plan = r.plan; poruke = r.poruke; poSad = r.po;
         if (izabran && izabran === osvezi.izb && JEDINSTVEN.has(uredj) && ![...st, ...sg].some(s => s.id === izabran)) izabran = kljucUredjaja(uredj);   // isti uređaj i kad se posle izmene pomeri
-        const ni = izabran && nadji(izabran); if (!ni) izabran = null; else if (!bira) uredj = ni.red === "d" ? porodica(ni.e.ugao ? "ugao" : stavkaZa(ni.e)) : ni.e.aspirator ? "ga" : ni.e.boks ? "gb" : "gv"; osvezi.izb = izabran; svg = crtajTlocrt(plan, izabran, { gore, oznake: o.oznake || [] }); okvir.replaceChildren(svg); if (o.naSank) svg.addEventListener("click", ev => { const g = ev.target.closest("[data-sank]"); if (g) o.naSank(Number(g.dataset.sank)); }); crtajInfo(); crtajPaletu(); crtajDugmad();
+        const ni = izabran && nadji(izabran); if (!ni) izabran = null; else if (!bira) uredj = ni.red === "d" ? porodica(ni.e.ugao ? "ugao" : stavkaZa(ni.e)) : ni.e.aspirator ? "ga" : ni.e.boks ? "gb" : "gv"; osvezi.izb = izabran; svg = pogl.nacrtaj(); crtajInfo(); crtajPaletu(); crtajDugmad();
         crtajPod(); upamti(cuvaj); if (cuvaj) await o.sacuvaj(st, sg, pun, gore); };
     const kljucUredjaja = v => { for (const z of plan.zidovi) { const i = z.donjiRed.findIndex(e => !e.deko && !e.stub && !e.ugao && porodica(stavkaZa(e)) === v); if (i >= 0) return z.donjiRed[i]._moj || `${z.kljuc}:d:${i}`; } return null; };
     const vrstaZa = v => v === "friz" ? (poSad.frizider === "ugradni" ? "frizVisokar" : "friz") : v === "sporet" ? { sporet: "sporet", donji: "rerna" }[poSad.rerna] || "ploca" : v;
