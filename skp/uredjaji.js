@@ -7,7 +7,7 @@ export const izKataloga = (l, vrsta, sifra) => { const t = sredjenaSifra(sifra);
 const cm = v => v > 0 ? v / 10 : null;
 // zapis u projektu: stara polja u cm ostaju (štampa), uz njih opseg niše u mm
 export const zaProjekat = (u, sifra) => ({ sifra, vrsta: u.vrsta, proizvodjac: u.proizvodjac || "", naziv: u.naziv || "", ugradni: true, sirinaCm: cm(u.mere && u.mere[0]), visinaCm: cm(u.mere && u.mere[1]), dubinaCm: cm(u.mere && u.mere[2]),
-    nisaSirinaCm: cm(u.nisa.s && u.nisa.s[1]), nisaVisinaCm: cm(u.nisa.v && u.nisa.v[1]), nisaDubinaCm: cm(u.nisa.d && u.nisa.d[0]), nisaMm: u.nisa, brojRingli: u.ringle ?? null, indukciona: u.indukciona ?? null, brojVrata: u.vrata ?? null, sigurno: u.sigurno, napomena: u.napomena || "", izvor: u.izvor || "" });
+    nisaSirinaCm: cm(u.nisa.s && (u.nisa.s[1] ?? u.nisa.s[0])), nisaVisinaCm: cm(u.nisa.v && u.nisa.v[1]), nisaDubinaCm: cm(u.nisa.d && u.nisa.d[0]), nisaMm: u.nisa, brojRingli: u.ringle ?? null, indukciona: u.indukciona ?? null, brojVrata: u.vrata ?? null, sigurno: u.sigurno, napomena: u.napomena || "", izvor: u.izvor || "" });
 const par = (a, b) => a > 0 ? [Math.round(a * 10), Math.round((b > 0 ? b : a) * 10)] : null;
 // odgovor sa interneta (cm) → isti oblik; nikad nije „provereno“
 export const saInterneta = (u, vrsta) => ({ ...u, vrsta, mere: [u.sirinaCm, u.visinaCm, u.dubinaCm].map(v => v > 0 ? Math.round(v * 10) : null), nisa: { s: par(u.nisaSirinaCm, u.nisaSirinaDoCm), v: par(u.nisaVisinaCm, u.nisaVisinaDoCm), d: u.nisaDubinaCm > 0 ? [Math.round(u.nisaDubinaCm * 10), null] : null }, ringle: u.brojRingli, vrata: [1, 2].includes(u.brojVrata) ? u.brojVrata : null, sigurno: "internet", napomena: "" });
