@@ -23,7 +23,7 @@ export function proveriKuhinju(plan) {
             const van = l.reduce((m, e) => Math.max(m, kraj(e) - z.duzina, -e.x), 0); if (van > 0.35) javi("zid", 0, van, `${red === D ? "donji" : "gornji"} red je duži od zida za ${mm(van)} mm`); }
         for (const v of D.filter(visok)) for (const g of G.filter(g => !g.deko && !g.iznadFrizidera)) { const m = Math.min(kraj(g), kraj(v)) - Math.max(g.x, v.x);
             if (m > 0.35 && !(g.boks && !v.frizider && !v.frizRam && STANDARD.nogice + (v.visina || 210) <= (g.zOd || 0) + 0.05)) javi("visoki", g.x, m, `${ime(g)} prelazi preko: ${ime(v)}, ${mm(m)} mm`); }
-        const p = D.find(e => e.ploca), a = G.find(g => g.aspirator); if (p && a && Math.min(kraj(a), kraj(p)) - Math.max(a.x, p.x) < Math.min(a.sirina, p.sirina) - 8) javi("aspirator", a.x, 0, "aspirator nije iznad ploče");
+        const m = D.find(e => e.plocaX), p = D.find(e => e.ploca) || m && { x: m.plocaX.x, sirina: m.plocaX.w }, a = G.find(g => g.aspirator); if (p && a && Math.min(kraj(a), kraj(p)) - Math.max(a.x, p.x) < Math.min(a.sirina, p.sirina) - 8) javi("aspirator", a.x, 0, "aspirator nije iznad ploče");
     }
     return out;
 }
@@ -32,7 +32,7 @@ export function proveriKuhinju(plan) {
 const OTPADA = [
     [e => e.zica, o => o.zica, { zica: false }, () => "Žica nije stala."],
     [e => e.masina, o => o.masina, { masina: 0 }, () => "Mašina za sudove nije stala."],
-    [e => e.tip === "PLAKAR" && !e.kolona && !e.vrataPoVisini && !e.vertFioka, o => o.visokar, { visokar: false }, () => "Ostava nije stala."],
+    [e => e.tip === "PLAKAR" && !e.kolona && !e.vitrina && !e.vrataPoVisini && !e.vertFioka, o => o.visokar, { visokar: false }, () => "Ostava nije stala."],
     [e => e.kolona || e.tip === "PLAKAR" && (e.rerna || e.mikrotalasna), o => o.rerna === "stub" || o.mikrotalasna === "ugradna", o => ({ ...(o.rerna === "stub" ? { rerna: "donji" } : {}), mikrotalasna: "ne" }), o => o.rerna === "stub" ? "Stub sa rernom nije stao. Rerna je ispod ploče." : "Stub sa mikrotalasnom nije stao."],
     [e => e.frizider || e.frizRam || e.vrataPoVisini, o => o.frizider && o.frizider !== "ne", { frizider: "ne" }, () => "Frižider nije stao."]];
 const viskom = plan => plan.zidovi.filter(z => Math.max(0, ...z.donjiRed.map(kraj)) > krajZida(z) + 0.35);

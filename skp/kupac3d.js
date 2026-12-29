@@ -46,7 +46,7 @@ const MAT = {
     zid: { boja: "#d8d2c8" }, pod: { slika: slikaPoda, vel: [160, 160], ponovi: true, sjaj: 0.22, pod: true }, plocice: { slika: slikaPlocica, vel: [30, 20], ponovi: true, sjaj: 0.45 },
     okvir: { boja: "#f7f7f5", sjaj: 0.3 }, dan: { boja: "#e8f2fb", svetli: 1.25, dan: true }, celik: { boja: "#e2e4e5", metal: 0.6, sjaj: 0.7 }, hrom: { boja: "#dfe2e5", metal: 1, sjaj: 1 },
     korito: { boja: "#a9adb1", metal: 0.45, sjaj: 0.5 }, crnoStaklo: { boja: "#0c0e11", sjaj: 1 }, tamno: { boja: "#1b1d20", sjaj: 0.4 }, rucka: { boja: "#26282b", metal: 0.35, sjaj: 0.7 }, lampa: { boja: "#fff3d8", svetli: 1.6 }, plafon: { boja: "#efece6", plafon: true }, lajsna: { boja: "#f4f2ee", sjaj: 0.25 },
-    staklo: { boja: "#d5e6ea", alfa: 0.2, sjaj: 1 }, ogledalo: { boja: "#eef3f5", metal: 1, sjaj: 1 }, uredjaj: { boja: "#e9e9e7", sjaj: 0.45 }, hdf: { boja: "#f1efea" }, bez: { boja: "#e7e0d3" }, sifon: { boja: "#4a4d50", metal: 0.5, sjaj: 0.4 }
+    staklo: { boja: "#d5e6ea", alfa: 0.2, sjaj: 1 }, stakloV: { boja: "#dfe9ec", alfa: 0.07, sjaj: 0.6 }, ogledalo: { boja: "#eef3f5", metal: 1, sjaj: 1 }, uredjaj: { boja: "#e9e9e7", sjaj: 0.45 }, hdf: { boja: "#f1efea" }, bez: { boja: "#e7e0d3" }, sifon: { boja: "#4a4d50", metal: 0.5, sjaj: 0.4 }
 };
 
 // ---------- scena ----------
@@ -168,10 +168,11 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
             if (otv.length < l.length) { let z = z0 + 1.8; otv.length = 0; for (const t of l) { const v = t === "rerna" ? 59.5 : l.indexOf(t) === l.length - 1 ? z1 - 1.8 - z : 45.5; otv.push([z, z + v]); z += v + 1.8; } }
             l.forEach((t, i) => { const [d, v] = otv[i], A = a0 + 1.8, B = a1 - 1.8; if (v - d < 9) return; (/mikro/i.test(t) ? mikrotalasna : /kaf/i.test(t) ? U.kafa : /grejn/i.test(t) ? U.grejna : rerna)(P, A, B, bf, d, v); });
         } else if (/rern/i.test(n) && !/^stub|visokar/i.test(n) && z1 - z0 > 62 && z1 < 115 && !g.ploce.some(x => x.vrsta === "front" && Math.max(...x.p.flat().map(q => q[2])) > z1 - 40)) rerna(P, a0, a1, bf, z1 - 59.5 - (e && e.nadRernom || 0), z1 - (e && e.nadRernom || 0));
-        if (e ? e.ploca : !plan && !imaPlocu && W > 35 && (/ploč/i.test(n) && !/radn/i.test(n) || /rern/i.test(n) && !/stub|visokar|korpus za/i.test(n))) {
-            const r = naRadnu(g, 30), w = jeMala ? 30 : 58; if (r) { imaPlocu = true; ploca(P, e && e.plocaStrana ? e.plocaStrana === "levo" ? a0 + e.plocaOdIvice + w / 2 : a1 - e.plocaOdIvice - w / 2 : s, Math.max(b0 + 5, Math.min(b0 + 7, b1 - 54)), r.z, jeMala, ind); }
+        if (e ? e.ploca || e.plocaX : !plan && !imaPlocu && W > 35 && (/ploč/i.test(n) && !/radn/i.test(n) || /rern/i.test(n) && !/stub|visokar|korpus za/i.test(n))) {
+            const r = naRadnu(g, e && e.plocaX ? b1 - b0 - 30 : 30), w = jeMala ? 30 : 58; if (r) { imaPlocu = true; ploca(P, e && e.plocaX ? a0 + e.plocaX.x - e.x + w / 2 : e && e.plocaStrana ? e.plocaStrana === "levo" ? a0 + e.plocaOdIvice + w / 2 : a1 - e.plocaOdIvice - w / 2 : s, e && e.plocaX ? b1 - 54 : Math.max(b0 + 5, Math.min(b0 + 7, b1 - 54)), r.z, jeMala, ind); }
         }
         if (/za aspirator/i.test(n)) { aspirator(P, a0, a1, b0, b1, z0); lampe.push({ p: P(s, b1 - 6, z0 - 4), jac: 0.16, asp: true }); }
+        if (og.led !== false && /\bvitrina/i.test(n) && !(e && e.led === false)) { kutija(telo(matLed, { senka: false }), P, a1 - 2.6, a1 - 1.9, b1 - 5, b1 - 3.8, z0 + 2.2, z1 - 2.2); led.push([P(a1 - 4, b1 - 6, z0 + 6), P(a1 - 4, b1 - 6, z1 - 6)]); }   // uspravna LED traka desno u vitrini
         if (og.led !== false && g.nivo === 0 && z0 - najnize > 120 && z0 - najnize < 175 && W > 20 && imaLice(g)) { kutija(telo(MAT.celik, { senka: false }), P, a0 + 0.2, a1 - 0.2, b0 + 0.1, b0 + 1.7, z0 - 1.7, z0); const l = telo(matLed, { senka: false }), q = (a, b, z) => P(a, b0 + b, z0 + z);
             lice(l, [q(a0 + 0.3, 0.15, -1.85), q(a1 - 0.3, 0.15, -1.85), q(a1 - 0.3, 1.85, -0.15), q(a0 + 0.3, 1.85, -0.15)]); lice(l, [q(a0 + 0.3, 0.15, -1.75), q(a1 - 0.3, 0.15, -1.75), q(a1 - 0.3, 0.15, -1.85), q(a0 + 0.3, 0.15, -1.85)]);
             led.push([P(a0 + 1, b0 + 4, z0 - 2.2), P(a1 - 1, b0 + 4, z0 - 2.2)]); }   // LED profil u uglu između pločica i dna visećih (korisnik 28.12.), svetli koso na zid i radnu ploču
@@ -184,7 +185,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
         for (const e of z.donjiRed || []) { const x0 = e.x + 0.5, x1 = e.x + e.sirina - 0.5, c = (x0 + x1) / 2;
             if (e.masina && !e.samostojeca) oznaci(e.uredjajNaziv || "Mašina za sudove", P((x0 + x1) / 2, 58, 45));
             if (e.sporet) { U.ljuska(MAT.uredjaj, P, x0, x1, 3, 57.9, 1, 85, 0.6); kutija(telo(MAT.uredjaj), P, x0 + 0.3, x1 - 0.3, 58, 60, 2, 13.6); U.drska(P, c - 14, c + 14, 62.6, 10.5, null); rerna(P, x0, x1, 60, 14, 84); ploca(P, c, 5, 85, false, ind); }
-            else if (e.prazno && /frižider/i.test(e.naziv || "")) uNisu(P, e.x, e.x + e.sirina, e, sarkeFriza(planU.zidovi, z, e));
+            else if (e.prazno && /frižider/i.test(e.naziv || "")) uNisu(P, e.x, e.x + e.sirina, e, e.sarke || sarkeFriza(planU.zidovi, z, e));
             else if (e.masina && e.samostojeca) { oznaci("Mašina za sudove", P(c, 60, 45)); U.ljuska(MAT.uredjaj, P, x0, x1, 3, 57.8, 1, 85, 0.6); const v = U.naDole(P, 60, 9, { a0: x0, a1: x1, z0: 9, z1: 84 }), m = { pokret: v }; kutija(telo(MAT.uredjaj, m), P, x0 + 0.2, x1 - 0.2, 57.9, 60, 9, 84); kutija(telo(MAT.tamno, m), P, x0 + 2, x1 - 2, 60, 60.2, 76, 81); for (let i = 0; i < 4; i++) kutija(telo(MU.plavo, m), P, c + 6 + i * 3, c + 7.4 + i * 3, 60.2, 60.25, 78, 79.2); U.drska(P, x0 + 12, x1 - 12, 62.7, 72, v); U.masina(P, x0 + 0.6, x1 - 0.6, 3.6, 57.8, 1.6, 84.2, v); }
         } }
 
@@ -271,7 +272,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
     // ---------- ploče ----------
     for (const x of podaci.ploce) {
         const m = [...x.mere].sort((a, b) => a - b), d = dezenZa(x), blok = m[0] > 8;
-        const mat = x.vrsta === "alu" ? MAT.alu : x.vrsta === "aluCrna" ? MAT.aluCrna : x.vrsta === "staklo" ? MAT.staklo : x.vrsta === "ogledalo" ? MAT.ogledalo : d ? dezenMat(d) : blok ? (/^(tv\b|televizor)/i.test(x.naziv) ? MAT.crnoStaklo : /fri[zž]|rern|ma[sš]in|[sš]poret/i.test(x.naziv + " " + (lista.find(g => g.id === x.g) || {}).naziv) ? MAT.celik : MAT.uredjaj) : x.vrsta === "ledja" ? MAT.hdf : MAT.bez;
+        const mat = x.vrsta === "alu" ? MAT.alu : x.vrsta === "aluCrna" ? MAT.aluCrna : x.vrsta === "staklo" ? (/crni alu ram/i.test(x.naziv) ? MAT.stakloV : MAT.staklo) : x.vrsta === "ogledalo" ? MAT.ogledalo : d ? dezenMat(d) : blok ? (/^(tv\b|televizor)/i.test(x.naziv) ? MAT.crnoStaklo : /fri[zž]|rern|ma[sš]in|[sš]poret/i.test(x.naziv + " " + (lista.find(g => g.id === x.g) || {}).naziv) ? MAT.celik : MAT.uredjaj) : x.vrsta === "ledja" ? MAT.hdf : MAT.bez;
         const iv = x.iv || {}; let god = godPloce && godPloce(x);
         if (!god) { const gx = x.gx || (godS(x.src) ? "s" : "d");   // god po crvenoj osi komada iz SketchUp-a (dodatak 1.46+): "s" = po kraćoj strani
             if (gx === "s" && iv.d1 && iv.d2) god = jed(zb(sredina(iv.d1), sredina(iv.d2), -1)); else if (iv.s1 && iv.s2) god = jed(zb(sredina(iv.s1), sredina(iv.s2), -1)); else { const A = (x.p && x.p[0]) || [], kr = gx === "s"; let naj = kr ? Infinity : 0; A.forEach((q, i) => { const w = zb(A[(i + 1) % A.length], q, -1), l = Math.hypot(...w); if (l > 0.01 && (kr ? l < naj : l > naj)) { naj = l; god = jed(w); } }); god = god || [0, 0, 1]; } }
@@ -282,6 +283,10 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
             const rr = R.map(r => { const c = zb(r.c, O, -1), poU = Math.abs(sk(r.u, e1)) > 0.99, p1 = poU ? r.w : r.d, p2 = poU ? r.d : r.w, s = sk(c, e1), q = sk(c, e2); return [s - p1, s + p1, q - p2, q + p2]; });
             for (const [a, b, c, e] of oduzmi([0, L1, 0, L2], rr)) kutija(t, (p, q, z) => zb(zb(zb(O, e1, p), e2, q), [0, 0, 1], z), a, b, c, e, Math.min(0, dz), Math.max(0, dz), god);
         } else {
+            if (x.vrsta === "staklo" && /crni alu ram/i.test(x.naziv) && A && A.length === 4 && x.p[1]) {   // vitrina: crni alu ram 20 mm oko stakla
+                const O = A[0], v1 = zb(A[1], O, -1), v2 = zb(A[3], O, -1), L1 = Math.hypot(...v1), L2 = Math.hypot(...v2), e1 = jed(v1), e2 = jed(v2), c1 = sredina(x.p[1]), n0 = zb(c1, sredina(A), -1), dn = Math.hypot(...n0), en = dn > 0.01 ? jed(n0) : [0, 0, 1], ram = telo(MAT.aluCrna, { pokret: poPloci.get(x) || null, ploca: x });
+                for (const [a, b, c, e] of [[0, L1, 0, 2], [0, L1, L2 - 2, L2], [0, 2, 2, L2 - 2], [L1 - 2, L1, 2, L2 - 2]]) kutija(ram, (p, q, z) => zb(zb(zb(O, e1, p), e2, q), en, z), a, b, c, e, -0.05, dn + 0.05);
+            }
             // svaki front u redu ima svoj deo slike (bez ponavljanja iste šare), a fioke jedna ispod druge zajednički
             const c = sredina(x.p && x.p.length ? x.p.flat() : [[0, 0, 0]]), h = Math.abs(Math.sin(Math.round(c[0] / 4) * 12.9898 + Math.round(c[1] / 4) * 78.233) * 43758.5453) % 1, pom = god[2] > 0.9 && /front|maska/.test(x.vrsta) ? [h * 2, (h * 7.3) % 2] : [0, 0];
             for (const f of stranePloce(x)) lice(t, f, god, null, pom, h);
@@ -470,7 +475,10 @@ function staviDetalje({ podaci, lista, zidovi, zauzeto, puno, telo, kutija, cev,
         if (!f[0] === !f[1]) continue; kutija(telo(DM.crna), P, -W * 0.3, W * 0.3, 0, 3, H * 0.25, H * 0.75); kutija(telo(DM.crna), P, -W / 2, W / 2, 3, 5.4, 0, H); kutija(telo({ boja: "#07090c", sjaj: 1 }), P, -W / 2 + 0.7, W / 2 - 0.7, 5.4, 5.5, 1.4, H - 0.7);
         ploce.push({ x: { vrsta: "tv" }, g: [Math.min(P(-W / 2, 0, 0)[0], P(W / 2, 6, 0)[0]), Math.max(P(-W / 2, 0, 0)[0], P(W / 2, 6, 0)[0]), Math.min(P(-W / 2, 0, 0)[1], P(W / 2, 6, 0)[1]), Math.max(P(-W / 2, 0, 0)[1], P(W / 2, 6, 0)[1]), O[2], O[2] + H] }); break; }
     // otvorene police i komode: knjige, vaze, biljka; u visokom ormaru iza vrata složen veš (vidi se kad se vrata otvore)
-    const otv = ravne.filter(q => q.x.vrsta !== "radna" && (!kuhinja || q.g[5] - dno > 125)); let i = 0, ves = 0;
+    const uVitrini = new Set(lista.filter(g => /\bvitrina/i.test(g.naziv || "")).map(g => g.id)), otv = ravne.filter(q => !uVitrini.has(q.x.g) && q.x.vrsta !== "radna" && (!kuhinja || q.g[5] - dno > 125)); let i = 0, ves = 0;
+    for (const q of ravne) if (uVitrini.has(q.x.g) && !/vrh|lajsn/i.test(q.x.naziv)) {   // vitrina: flaše u redu na svakoj polici, desno je mesto za LED
+        const g = poG.get(q.x.g), P = (a, b, z) => [g.u[0] * a + g.f[0] * b, g.u[1] * a + g.f[1] * b, z], [a0, a1, b0, b1] = g.ok, n = Math.floor((a1 - a0 - 10) / 8.6), M = [DM.boca, DM.vino, DM.ulje, DM.boca, DM.vino];
+        for (let k = 0; k < n; k++) flasa((a, b, z) => P(a0 + 7 + (k + 0) * (a1 - a0 - 15) / Math.max(1, n - 1) + a, (b0 + b1) / 2 + b, q.g[5] + z), 0, 0, M[(k + Math.round(q.g[5] / 36)) % 5], 0.93 - (k % 3) * 0.05); }
     for (const q of otv.sort((a, b) => b.g[5] - a.g[5])) { if (q.g[5] - dno > 205 || q.g[5] - dno < 12) continue; const duz = Math.max(q.g[1] - q.g[0], q.g[3] - q.g[2]), kom = Math.min(4, Math.max(1, Math.round(duz / 65)));
         for (let k = 0; k < kom && i < 14; k++) for (let p = 0; p < POLICA.length; p++) { const d = POLICA[(i + p) % POLICA.length], m = naj(mesta(q, d[0], d[1], d[2], false).filter(m => !m.zatv), m => razmak(m) + R0() * 10); if (m && m[1] > 30) { zauzmi(m[0], d); i += p + 1; break; } }
         if (cipelar || !kuhinja && visok) for (let k = 0; k < 4 && ves < 24; k++) { const d = cipelar ? [10, 13.6, 10, par] : [14, 15, 23, gomila], m = naj(mesta(q, ...d.slice(0, 3), false).filter(m => m.zatv), m => razmak(m) - Math.abs(R0())); if (m && m[1] > (cipelar ? 23 : 32)) { zauzmi(m[0], d); ves++; } else break; } }
