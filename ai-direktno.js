@@ -76,9 +76,10 @@ export async function direktno(put, b, kljuc) {
         const lista = (b.uredjaji || []).filter(u => u && u.sifra).slice(0, 8);
         const upit = `Ti si pomoćnik stolara koji pravi kuhinje po meri. Za svaki kućni uređaj iz liste pronađi na internetu TAČNE mere po šifri modela, i za ugradne mere niše.
 Lista (vrsta, šifra): ${JSON.stringify(lista)}
-Vrati SAMO JSON: {"uredjaji":[{"sifra":"...","vrsta":"...","proizvodjac":"...","naziv":"...","ugradni":true,"sirinaCm":0,"visinaCm":0,"dubinaCm":0,"nisaSirinaCm":null,"nisaVisinaCm":null,"nisaDubinaCm":null,"brojRingli":null,"indukciona":null,"izvor":"","pouzdano":true}]}
-Mere u cm. Ako nije sigurno: "pouzdano": false i null – NIKAD ne izmišljaj.`;
-        return json(await pitaj(kljuc, upit, [], { pretraga: true }));
+Vrati SAMO JSON: {"uredjaji":[{"sifra":"...","vrsta":"...","proizvodjac":"...","naziv":"...","ugradni":true,"sirinaCm":0,"visinaCm":0,"dubinaCm":0,"nisaSirinaCm":null,"nisaSirinaDoCm":null,"nisaVisinaCm":null,"nisaVisinaDoCm":null,"nisaDubinaCm":null,"brojVrata":null,"brojRingli":null,"indukciona":null,"izvor":"","pouzdano":true}]}
+Mere u cm. Niša: najmanja i najveća (Do) širina i visina, a dubina je najmanja potrebna. Ako nije sigurno: "pouzdano": false i null – NIKAD ne izmišljaj.`;
+        if (!kljuc) throw new Error("za pretragu interneta treba Google ključ");   // besplatni AI bez pretrage izmišlja mere
+        return json(await pitajGemini(kljuc, upit, [], { pretraga: true }));
     }
     throw new Error("nepoznat AI zahtev");
 }
