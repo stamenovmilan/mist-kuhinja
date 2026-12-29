@@ -1,6 +1,7 @@
 // 📡 Laser: svako merenje može da se izmeri tri puta, najmanja je sama ponuđena, a dodirom se menja (korisnik 27.12., obavezno za sva merenja laserom).
 // Sve mere sa lasera (Bluetooth i SketchUp) prolaze ovuda, pa novi ekran ne mora ništa posebno da uradi.
 import { zvuk } from "./zvuk.js";
+import { saberi, samoTraka } from "./racun.js";
 // „1 merenje / 3 merenja“ ispod svakog polja za meru (korisnik 28.12.); pamti se posebno za zidove, stvari na zidu i razmak zidova
 const POCETNO = { zid: 3, stvar: 1, razmak: 1 }, kljuc = v => "mist_merenja_" + v;
 const zapisano = v => { try { return Number(localStorage.getItem(kljuc(v))) || 0; } catch (e) { return 0; } };
@@ -41,9 +42,9 @@ export function triMere(mm, uzmi, rucna = false, { broj = 3, sam = false } = {})
     const dugme = (t, f) => { const b = el("button", "", t); b.type = "button"; b.onclick = f; return b; };
     dno.append(dugme("↺ Izmeri ponovo", () => { mere.length = 0; rucno = -1; crtaj(); opis.textContent = "Pritisnite dugme na laseru."; }), dugme("Odustani", zatvori));
     // mera može i da se ukuca, ako laser nije pri ruci
-    const unos = el("div", "merac-unos tri-unos"), lab = el("label"), u = el("input"), dodajU = () => { const n = Number(u.value.replace(/\s|\.(?=\d{3}(\D|$))/g, "").replace(",", ".")); if (!(n > 0)) { u.focus(); return; } u.value = ""; if (otvoren) otvoren.dodaj(n); if (mere.length < BR) u.focus(); else uzmiDugme.focus(); };
+    const unos = el("div", "merac-unos tri-unos"), lab = el("label"), u = el("input"), dodajU = () => { const n = Number(String(saberi(u.value)).replace(/\s|\.(?=\d{3}(\D|$))/g, "").replace(",", ".")); if (!(n > 0)) { u.focus(); return; } u.value = ""; if (otvoren) otvoren.dodaj(n); if (mere.length < BR) u.focus(); else uzmiDugme.focus(); };
     if (BR === 1) unos.classList.add("jedna");
-    u.type = "text"; u.inputMode = "decimal"; u.autocomplete = "off"; u.placeholder = BR === 1 ? "ili upišite drugu meru" : "ili upišite meru"; u.setAttribute("aria-label", "Sledeća mera, mm"); u.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); dodajU(); } }; lab.append(u, el("span", "", "mm")); unos.append(lab, dugme(BR === 1 ? "Zameni" : "＋ Dodaj", dodajU));
+    samoTraka(u); u.type = "text"; u.inputMode = "decimal"; u.autocomplete = "off"; u.placeholder = BR === 1 ? "ili upišite drugu meru" : "ili upišite meru"; u.setAttribute("aria-label", "Sledeća mera, mm"); u.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); dodajU(); } }; lab.append(u, el("span", "", "mm")); unos.append(lab, dugme(BR === 1 ? "Zameni" : "＋ Dodaj", dodajU));
     kar.append(naslov, opis, red, unos, uzmiDugme, dno); fon.append(kar); document.body.append(fon); if (pre && pre.blur) pre.blur();   // tastatura i traka „+ −“ se sklanjaju
     otvoren = { dodaj: v => { if (BR === 1) { mere.length = 0; rucno = -1; } if (mere.length >= BR) { opis.textContent = "Već imate 3 mere. Uzmite jednu ili dodirnite „Izmeri ponovo“."; zvuk("ne"); return; } mere.push(v); if (sam && mere.length === BR) { const n = Math.min(...mere); zatvori(); zvuk("upisano"); uzmi(n); return; } zvuk(BR > 1 && mere.length === BR ? "treca" : "mera"); crtaj(); } };
     window.addEventListener("hashchange", zatvori); document.addEventListener("keydown", tast, true); otvoren.dodaj(mm); if (rucna) u.focus();

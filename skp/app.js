@@ -8,7 +8,7 @@ import { NA_ZID, zumSlike, crtez3D, crtezPlana, crtezProstora, motorZapisa, najb
 import { crtajSpreda, crtajOtvore, crtajKosi, crtajBocno, crtajPerspektiva, crtajProstor, crtajProstor3D, razmestiKote } from "./crtez.js";
 import { cenaNacrta, NACRT, saDodatim, postaviRadnuDuz, obracunaj, okovKorpusa, imaGola, imaLedja, kmPutem, BARSKI, OTPAD, PROCENTI_ZARADE } from "./obracun.js";
 import { ai, planIzAnalize } from "./ai.js";
-import { poljeRacun } from "./racun.js";
+import { poljeRacun, ukljuciRacun } from "./racun.js";
 import { napraviIzbor, postaviZeljene } from "./izbor.js";
 import { podesavanja, sacuvajPodesavanja, osveziKurs, procitajKurs, nazivKursa, korakaPodesavanja, premotajPodesavanja } from "./podesavanja.js";
 import { primeniIzradu, NACINI_IZRADE, ZAZORI_IZRADE, IZRADA_PODRAZUMEVANO } from "./izrada.js";
@@ -62,7 +62,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.84.0";
+const VERZIJA = "2.84.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -119,7 +119,7 @@ function izdvoj(l, x = null, y = null) {
     const d = w.document, naslov = (l.querySelector(".list-vrh b") || {}).textContent || "Prozor"; d.title = naslov + " – MiSt Enterijer"; d.documentElement.lang = document.documentElement.lang || "sr";
     const osnova = d.createElement("base"); osnova.href = location.href.split("#")[0]; d.head.append(osnova);
     for (const e of document.querySelectorAll('link[rel="stylesheet"], link[rel="icon"], style')) { const k = d.importNode(e, true); if (e.href) k.href = e.href; d.head.append(k); }
-    d.body.className = document.body.className + " prozor-izdvojen"; l.removeAttribute("style"); IZDVOJENI.add(w); aktivniIzd = w;
+    d.body.className = document.body.className + " prozor-izdvojen"; l.removeAttribute("style"); IZDVOJENI.add(w); ukljuciRacun(w); aktivniIzd = w;
     for (let q = l; q; q = q.roditelj) d.body.prepend(q);                    // prozor iz koga je otvoren ide sa njim („‹ Nazad“)
     for (const n of ["pointerdown", "keydown"]) w.addEventListener(n, () => { aktivniIzd = w; }, true);
     d.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[href]"); if (!a || a.download || a.target === "_blank" || !(a.getAttribute("href") || "").startsWith("#")) return; e.preventDefault(); const kuda = a.getAttribute("href"); window.focus(); if (location.hash === kuda) prikazi(); else location.hash = kuda; });
