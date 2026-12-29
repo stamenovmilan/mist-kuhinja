@@ -1,5 +1,5 @@
 # encoding: UTF-8
-# Most ka programu „MiSt Nameštaj“ za Windows: program radi sa SketchUp-om isto kao prozor aplikacije u samom SketchUp-u.
+# Most ka programu „Konfirmator“ za Windows: program radi sa SketchUp-om isto kao prozor aplikacije u samom SketchUp-u.
 # Program sluša samo na ovom računaru (127.0.0.1) i upisuje port i jednokratni ključ u fajl u profilu korisnika; dodatak ga nađe i poveže se.
 # Poruke su JSON, po jedna u redu. Dodatak šalje { js: … } (isto što i execute_script), program šalje { poziv: ime komande, arg: … }.
 require 'json'

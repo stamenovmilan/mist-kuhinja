@@ -1,7 +1,7 @@
 # encoding: UTF-8
-# MiSt Nameštaj u SketchUp-u: uvoz kuhinje iz aplikacije (fajl .mist ili GitHub) – svaka ploča kao posebna grupa
+# Konfirmator u SketchUp-u: uvoz kuhinje iz aplikacije (fajl .mist ili GitHub) – svaka ploča kao posebna grupa
 # sa materijalom (dezen) i kantom po ivicama, tako da OpenCutList prepozna ploče, debljine, dezene i kantove.
-# Aplikacija MiSt Nameštaj može da se otvori i u prozoru SketchUp-a (sve opcije kao na telefonu) i da projekat pošalje pravo u model.
+# Aplikacija Konfirmator može da se otvori i u prozoru SketchUp-a (sve opcije kao na telefonu) i da projekat pošalje pravo u model.
 require 'sketchup.rb'
 require 'json'
 require 'net/http'
@@ -29,8 +29,8 @@ module MiSt
     def pisi(k, v) Sketchup.write_default(PODESAVANJA, k, v.to_s) end
 
     def podesavanja_github
-      r = UI.inputbox(["Repozitorijum (vlasnik/ime)", "GitHub token", "Adresa aplikacije (MiSt Nameštaj)"],
-                      [repo, citaj("token").empty? ? "" : "••• (nepromenjen)", adresa_aplikacije(citaj("app_url"))], "MiSt Nameštaj – GitHub i aplikacija")
+      r = UI.inputbox(["Repozitorijum (vlasnik/ime)", "GitHub token", "Adresa aplikacije (Konfirmator)"],
+                      [repo, citaj("token").empty? ? "" : "••• (nepromenjen)", adresa_aplikacije(citaj("app_url"))], "Konfirmator – GitHub i aplikacija")
       return unless r
       pisi("repo", r[0].strip.sub(%r{\Ahttps?://github\.com/}, "").sub(/\.git\z/, ""))
       pisi("token", r[1].strip) unless r[1].start_with?("•••")
@@ -41,7 +41,7 @@ module MiSt
 
     def github(put, metod = :get, telo = nil, sirovo = false)
       repo, token = self.repo, citaj("token")
-      raise "Upišite GitHub repozitorijum i token (MiSt Nameštaj → GitHub podešavanja)." if repo.empty? || token.empty?
+      raise "Upišite GitHub repozitorijum i token (Konfirmator → GitHub podešavanja)." if repo.empty? || token.empty?
       uri = URI("https://api.github.com/repos/#{repo}#{put}")
       zahtev = metod == :put ? Net::HTTP::Put.new(uri) : Net::HTTP::Get.new(uri)
       zahtev["Authorization"] = "Bearer #{token}"
@@ -75,7 +75,7 @@ module MiSt
     end
 
     def povezi_kodom
-      r = UI.inputbox(["Kod sa povezanog uređaja (MIST-…)"], [""], "MiSt – poveži sa postojećim uređajem")
+      r = UI.inputbox(["Kod sa povezanog uređaja (MIST-…)"], [""], "Konfirmator – poveži sa postojećim uređajem")
       return unless r
       rp, tk = procitaj_kod(r[0])
       pisi("repo", rp)
@@ -83,15 +83,15 @@ module MiSt
       github("")                                     # provera veze
       github_veza_iz_aplikacije("")                  # otvorena aplikacija u SketchUp-u dobija novu vezu
       MiSt::Kuhinja.poruka_su("✓ Povezano sa GitHub-om (#{rp}).
-Projekti sa telefona i drugih uređaja: Extensions → MiSt Nameštaj → Uvezi projekat sa GitHub-a.
-Aplikacija MiSt Nameštaj u SketchUp-u dobija vezu sama.")
+Projekti sa telefona i drugih uređaja: Extensions → Konfirmator → Uvezi projekat sa GitHub-a.
+Aplikacija Konfirmator u SketchUp-u dobija vezu sama.")
     rescue StandardError => e
       MiSt::Kuhinja.poruka_su("Povezivanje nije uspelo:
 #{e.message}")
     end
 
     def prikazi_kod
-      UI.inputbox(["Kod (označite i kopirajte: Ctrl+A, Ctrl+C)"], [kod_povezivanja], "MiSt – kod za drugi uređaj (vredi kao lozinka – šaljite ga samo sebi)")
+      UI.inputbox(["Kod (označite i kopirajte: Ctrl+A, Ctrl+C)"], [kod_povezivanja], "Konfirmator – kod za drugi uređaj (vredi kao lozinka – šaljite ga samo sebi)")
     rescue StandardError => e
       MiSt::Kuhinja.poruka_su(e.message)
     end
@@ -152,7 +152,7 @@ Aplikacija MiSt Nameštaj u SketchUp-u dobija vezu sama.")
       m = JSON.parse(odg.body.force_encoding("UTF-8").sub(/\A\uFEFF/, ""))   # bez BOM-a na početku (inače JSON ne prolazi)
       nova = m["verzija"].to_s
       unless novija?(nova, sada)
-        MiSt::Kuhinja.poruka_su("MiSt Elementi #{sada} je najnovija verzija.") if javi
+        MiSt::Kuhinja.poruka_su("Konfirmator dodatak #{sada} je najnovija verzija.") if javi
         return false
       end
       baza = AZURIRANJE.sub(/verzija\.json\z/, "")
@@ -170,7 +170,7 @@ Aplikacija MiSt Nameštaj u SketchUp-u dobija vezu sama.")
         File.binwrite(cilj, telo)
       end
       MiSt::Elementi.ponovo_ucitaj(false) if MiSt::Elementi.respond_to?(:ponovo_ucitaj)
-      MiSt::Kuhinja.poruka_su("MiSt Elementi je ažuriran: #{sada} → #{nova}.
+      MiSt::Kuhinja.poruka_su("Konfirmator dodatak je ažuriran: #{sada} → #{nova}.
 Nova verzija je učitana (restart nije potreban).")
       true
     rescue StandardError => e
@@ -594,7 +594,7 @@ Nova verzija je učitana (restart nije potreban).")
       ploce, ostalo = razvrstaj_delove(delovi_modela(model))
       return MiSt::Kuhinja.poruka_su("U modelu (ili izboru) nema ploča – izaberite kuhinju ili ostavite prazan izbor za ceo model.") if ploce.empty?
       ime = File.basename(model.path.to_s, ".skp"); ime = "Kuhinja iz SketchUp-a" if ime.empty?
-      put = UI.savepanel("Sačuvaj model za aplikaciju MiSt", Dir.home, "#{ime}.mist-skp.json")
+      put = UI.savepanel("Sačuvaj model za aplikaciju Konfirmator", Dir.home, "#{ime}.mist-skp.json")
       return unless put
       put += ".json" unless put =~ /\.json\z/i
       skice = skice_modela(model)
@@ -897,7 +897,7 @@ Nova verzija je učitana (restart nije potreban).")
     end
 
     # ---------- Bosch laser preko dodatka „Bosch GLM 50-27 C Bridge“ (glm_bridge; njegovi fajlovi se ne menjaju) ----------
-    # Bridge meru kuca u SketchUp alat samo kad je napred glavni prozor. Kad je napred MIST Merenje ili MiSt Nameštaj, mera ide u taj prozor.
+    # Bridge meru kuca u SketchUp alat samo kad je napred glavni prozor. Kad je napred MIST Merenje ili Konfirmator, mera ide u taj prozor.
     module LaserPrimalac
       private
 
@@ -922,13 +922,13 @@ Nova verzija je učitana (restart nije potreban).")
     # true = mera je predata prozoru, Bridge je ne kuca u SketchUp
     def primi_laser(payload)
       naslov = (GLMBridge::FocusGuard::WindowsWindowApi.new.foreground_window || {})
-      if naslov[:process_id] != Process.pid                 # Windows program „MiSt Nameštaj“ je napred: mera ide njemu
-        return false unless MiSt::Most.prozor && naslov[:title].to_s.start_with?("MiSt Nameštaj")
+      if naslov[:process_id] != Process.pid                 # Windows program „Konfirmator“ je napred: mera ide njemu
+        return false unless MiSt::Most.prozor && naslov[:title].to_s.start_with?("Konfirmator", "MiSt Nameštaj")
         @dlg = MiSt::Most.prozor
-      elsif naslov[:title].to_s.start_with?("MiSt Nameštaj")
+      elsif naslov[:title].to_s.start_with?("Konfirmator", "MiSt Nameštaj")
         @dlg = @dlg_prozor
       end
-      cilj = naslov[:title].to_s.start_with?("MIST Merenje") ? prozor_merenja : (naslov[:title].to_s.start_with?("MiSt Nameštaj") ? @dlg : nil)
+      cilj = naslov[:title].to_s.start_with?("MIST Merenje") ? prozor_merenja : (naslov[:title].to_s.start_with?("Konfirmator", "MiSt Nameštaj") ? @dlg : nil)
       return false unless cilj
       metri = GLMBridge::Protocol.distance_meters(JSON.parse(payload))
       return false unless metri
@@ -1003,7 +1003,7 @@ Nova verzija je učitana (restart nije potreban).")
       lx0 = (q.map { |a| a[0] } + [x0]).min; ly0 = (q.map { |a| a[1] } + [y0]).min
       pom = bb.valid? && !bb.empty? ? [bb.max.x.to_f * 2.54 + 200 - lx0, bb.min.y.to_f * 2.54 - ly0] : [-lx0, -ly0]
       tc = ->(a, z = 0) { Geom::Point3d.new((a[0] + pom[0]).cm, (a[1] + pom[1]).cm, z.to_f.cm) }
-      model.start_operation("MiSt: skica prostora", true)
+      model.start_operation("Konfirmator: skica prostora", true)
       g = model.active_entities.add_group
       g.name = "Prostor – #{paket['naziv']}"
       g.set_attribute("mist", "prostor_projekat", paket["id"].to_s)
@@ -1154,7 +1154,7 @@ Nova verzija je učitana (restart nije potreban).")
       put = File.join(Dir.tmpdir, "mist_uvoz_#{id}.skp")
       File.binwrite(put, podaci)
       model = Sketchup.active_model
-      model.start_operation("MiSt: uvoz modela sa GitHub-a", true)
+      model.start_operation("Konfirmator: uvoz modela sa GitHub-a", true)
       defn = model.definitions.load(put)
       defn.name = model.definitions.unique_name(naziv.empty? ? "MiSt model" : naziv) rescue nil
       inst = model.active_entities.add_instance(defn, Geom::Transformation.new)
@@ -1195,7 +1195,7 @@ Nova verzija je učitana (restart nije potreban).")
     end
 
     def uvezi_iz_fajla
-      put = UI.openpanel("Izaberi projekat MiSt Nameštaj", nil, "MiSt projekat (*.mist;*.json)|*.mist;*.json||")
+      put = UI.openpanel("Izaberi projekat Konfirmator", nil, "Konfirmator projekat (*.mist;*.json)|*.mist;*.json||")
       return unless put
       uvezi_paket(JSON.parse(File.read(put, encoding: "UTF-8")))
     rescue StandardError => e
@@ -1227,7 +1227,7 @@ Nova verzija je učitana (restart nije potreban).")
       otvoreno = postojao ? (model.active_path || []).to_a : []
       @tiho = true
       begin model.active_path = nil rescue nil end
-      model.start_operation(postojao ? "MiSt: izmena kuhinje" : "MiSt: uvoz kuhinje", true)
+      model.start_operation(postojao ? "Konfirmator: izmena kuhinje" : "Konfirmator: uvoz kuhinje", true)
       @bez_teksture = []
       mats = materijali(model, m)
       broj = 0
@@ -1341,7 +1341,7 @@ Nova verzija je učitana (restart nije potreban).")
       end
       @tiho = false
       if postojao
-        puts "MiSt Nameštaj: izmena – nepromenjeno #{zadrzano}, pomereno #{pomereno}, ponovo nacrtano #{jedinice.size}"
+        puts "Konfirmator: izmena – nepromenjeno #{zadrzano}, pomereno #{pomereno}, ponovo nacrtano #{jedinice.size}"
         izaberi_korpus(paket["izaberi"]) if paket["izaberi"]
       elsif paket["zameni"]
         begin model.active_path = [koren] rescue nil end
@@ -1350,7 +1350,7 @@ Nova verzija je učitana (restart nije potreban).")
       else
         javi_projekte_u_modelu
         begin model.active_path = [koren] rescue nil end  # kuhinja je otvorena: klik bira korpus (grupu), ne celu kuhinju
-        MiSt::Kuhinja.poruka_su("Uvezen#{vrsta == 'kuhinja' ? 'a' : ''} #{vrsta} „#{naziv}“: #{m['elementi'].size} elemenata, #{broj} ploča.\nKlik na korpus u modelu bira ga i u aplikaciji MiSt Nameštaj (korak 4).\nIzmene iz aplikacije se crtaju od iste anker tačke.\nOpenCutList: Extensions → OpenCutList → Lista (materijali i kantovi su podešeni).")
+        MiSt::Kuhinja.poruka_su("Uvezen#{vrsta == 'kuhinja' ? 'a' : ''} #{vrsta} „#{naziv}“: #{m['elementi'].size} elemenata, #{broj} ploča.\nKlik na korpus u modelu bira ga i u aplikaciji Konfirmator (korak 4).\nIzmene iz aplikacije se crtaju od iste anker tačke.\nOpenCutList: Extensions → OpenCutList → Lista (materijali i kantovi su podešeni).")
       end
     rescue StandardError => e
       model.abort_operation if model
@@ -1752,8 +1752,8 @@ Nova verzija je učitana (restart nije potreban).")
     def popravi_dezene_ocl
       model = Sketchup.active_model
       defs = model.definitions.select { |d| d.get_attribute("mist", "mat") && !d.image? }
-      return MiSt::Kuhinja.poruka_su("U modelu nema ploča iz MiSt aplikacije.") if defs.empty?
-      model.start_operation("MiSt: dezeni za OpenCutList", true)
+      return MiSt::Kuhinja.poruka_su("U modelu nema ploča iz aplikacije Konfirmator.") if defs.empty?
+      model.start_operation("Konfirmator: dezeni za OpenCutList", true)
       n = 0
       defs.each do |df|
         lica = df.entities.grep(Sketchup::Face)
@@ -1775,7 +1775,7 @@ Nova verzija je učitana (restart nije potreban).")
     def posalji_na_github
       model = Sketchup.active_model
       koren = svi_koreni.find { |g| g.get_attribute("mist", "paket") }
-      return MiSt::Kuhinja.poruka_su("U modelu nema kuhinje uvezene iz MiSt aplikacije.") unless koren
+      return MiSt::Kuhinja.poruka_su("U modelu nema kuhinje uvezene iz aplikacije Konfirmator.") unless koren
       paket = JSON.parse(koren.get_attribute("mist", "paket"))
       paket["sacuvano"] = Time.now.utc.iso8601
       (paket["projekat"] ||= {})["sketchupModel"] = model.title.to_s
@@ -1788,7 +1788,7 @@ Nova verzija je učitana (restart nije potreban).")
       MiSt::Kuhinja.poruka_su("Slanje nije uspelo:\n#{e.message}")
     end
 
-    # ---------- aplikacija MiSt Nameštaj u prozoru SketchUp-a (sve opcije kao na telefonu) ----------
+    # ---------- aplikacija Konfirmator u prozoru SketchUp-a (sve opcije kao na telefonu) ----------
     # SketchUp ima svoju kopiju aplikacije (folder skp/), telefon ostaje na adresi iznad nje; isti sajt, pa su projekti isti (2.8.0)
     APP_URL = "https://stamenovmilan.github.io/mist-kuhinja/skp/".freeze
     STARA_ADRESA = %r{\Ahttps?://stamenovmilan\.github\.io/mist-kuhinja/?(index\.html)?(#.*)?\z}i
@@ -1805,7 +1805,7 @@ Nova verzija je učitana (restart nije potreban).")
       pisi("app_url", url)
       if @dlg_prozor && @dlg_prozor.visible? then @dlg_prozor.bring_to_front; return end
       # običan Windows prozor (umanji / uvećaj / promena veličine); aplikacija se sama raspoređuje u širini (nacrt levo, kontrole desno)
-      @dlg = @dlg_prozor = d = UI::HtmlDialog.new(dialog_title: "MiSt Nameštaj", preferences_key: "MiSt_Kuhinja_prozor", width: 1360, height: 860,
+      @dlg = @dlg_prozor = d = UI::HtmlDialog.new(dialog_title: "Konfirmator", preferences_key: "MiSt_Kuhinja_prozor", width: 1360, height: 860,
                                 min_width: 400, min_height: 560, resizable: true, style: UI::HtmlDialog::STYLE_WINDOW)
       prijavi_komande(d)
       d.set_on_closed do
@@ -1849,7 +1849,7 @@ Nova verzija je učitana (restart nije potreban).")
     end
 
     def most_spojen(p)
-      MiSt::Elementi.prikazi_traku if MiSt::Elementi.respond_to?(:prikazi_traku)   # program je pokrenut: traka „MiSt Nameštaj“ se pojavi
+      MiSt::Elementi.prikazi_traku if MiSt::Elementi.respond_to?(:prikazi_traku)   # program je pokrenut: traka „Konfirmator“ se pojavi
       @dlg = p unless @dlg && @dlg.visible?
       dodaj_posmatraca
     end
@@ -1878,7 +1878,7 @@ Nova verzija je učitana (restart nije potreban).")
     def otvori_dezene
       url = adresa_aplikacije(citaj("app_url")).sub(/#.*\z/, "")
       if @dlg_dezeni && @dlg_dezeni.visible? then @dlg_dezeni.bring_to_front; return end
-      @dlg_dezeni = UI::HtmlDialog.new(dialog_title: "MiSt – Dezeni", preferences_key: "MiSt_Dezeni", width: 1100, height: 780,
+      @dlg_dezeni = UI::HtmlDialog.new(dialog_title: "Konfirmator – Dezeni", preferences_key: "MiSt_Dezeni", width: 1100, height: 780,
                                        min_width: 400, min_height: 500, resizable: true, style: UI::HtmlDialog::STYLE_WINDOW)
       @dlg_dezeni.add_action_callback("ubaci_dezen") { |_c, json| ubaci_dezen(JSON.parse(json)) }
       @dlg_dezeni.add_action_callback("materijali_modela") { |_c, _j| @dlg_dezeni.execute_script("window.mistMaterijaliModela && window.mistMaterijaliModela(#{JSON.generate(materijali_modela)})") }
@@ -1889,7 +1889,7 @@ Nova verzija je učitana (restart nije potreban).")
     def ubaci_dezen(paket)
       model = Sketchup.active_model
       d = paket["materijal"] || {}
-      model.start_operation("MiSt: dezen #{d['sifra']}", true)
+      model.start_operation("Konfirmator: dezen #{d['sifra']}", true)
       @bez_teksture = []
       mat = ploca_materijal(model, d)
       trake = (paket["kantovi"] || {}).map { |ime, k| kant_materijal(model, ime, k).name }
@@ -1926,7 +1926,7 @@ Nova verzija je učitana (restart nije potreban).")
       kantovi = paket["kantovi"] || {}
       km = {}
       n = 0
-      model.start_operation("MiSt: kant dela", true)
+      model.start_operation("Konfirmator: kant dela", true)
       obidji = lambda do |ents, mat_r, tr|
         ents.each do |e|
           next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
@@ -1975,7 +1975,7 @@ Nova verzija je učitana (restart nije potreban).")
       kantovi = paket["kantovi"] || {}
       trake = (paket["trake"] || {}).map { |a, b| [a.to_s, b.to_s] }.to_h
       @bez_teksture = []
-      model.start_operation("MiSt: dezen i kant delova", true)
+      model.start_operation("Konfirmator: dezen i kant delova", true)
       novi = paket["novo"] ? ploca_materijal(model, paket["novo"]) : nil
       km = {}
       n = 0
@@ -2021,7 +2021,7 @@ Nova verzija je učitana (restart nije potreban).")
     end
     def zameni_dezen(paket)
       model = Sketchup.active_model
-      model.start_operation("MiSt: zamena dezena", true)
+      model.start_operation("Konfirmator: zamena dezena", true)
       @bez_teksture = []
       mapa = {}
       kantovi = paket["kantovi"] || {}
@@ -2056,7 +2056,7 @@ Nova verzija je učitana (restart nije potreban).")
     def otvori_jedan_korpus
       url = adresa_aplikacije(citaj("app_url")).sub(/#.*\z/, "")
       if @dlg_korpus && @dlg_korpus.visible? then @dlg_korpus.bring_to_front; return end
-      @dlg_korpus = UI::HtmlDialog.new(dialog_title: "MiSt – Jedan korpus", preferences_key: "MiSt_Jedan_korpus", width: 1150, height: 780,
+      @dlg_korpus = UI::HtmlDialog.new(dialog_title: "Konfirmator – Jedan korpus", preferences_key: "MiSt_Jedan_korpus", width: 1150, height: 780,
                                        min_width: 400, min_height: 500, resizable: true, style: UI::HtmlDialog::STYLE_WINDOW)
       @dlg_korpus.add_action_callback("ubaci_korpus") { |_c, json| ubaci_korpus(JSON.parse(json)) }
       @dlg_korpus.set_url(url + "#/korpus")
@@ -2072,7 +2072,7 @@ Nova verzija je učitana (restart nije potreban).")
       poruka = case j["radnja"].to_s
                when "mere" then primeni_mere(g, j) ? "Mere korpusa su promenjene." : "Mere su iste – ništa nije menjano."
                when "ukloni"
-                 model.start_operation("MiSt: ukloni korpus", true)
+                 model.start_operation("Konfirmator: ukloni korpus", true)
                  g.erase!
                  model.commit_operation
                  "Korpus je uklonjen."
@@ -2088,7 +2088,7 @@ Nova verzija je učitana (restart nije potreban).")
     # novi korpus iz aplikacije: okrene se kao postojeći (frontovi na istu stranu), poravna uz zid i pod; levo / desno od njega ili na njegovo mesto
     def postavi_korpus_uz(g, j)
       model = Sketchup.active_model
-      model.start_operation("MiSt: korpus iz aplikacije", true)
+      model.start_operation("Konfirmator: korpus iz aplikacije", true)
       defn = definicija_korpusa(model, j)
       inst = g.parent.entities.add_instance(defn, Geom::Transformation.new)
       inst.name = defn.name.sub(/\AMiSt – /, "")
@@ -2158,7 +2158,7 @@ Nova verzija je učitana (restart nije potreban).")
       m = paket["model"]
       raise "Korpus nije napravljen." unless m && m["elementi"] && !m["elementi"].empty?
       model = Sketchup.active_model
-      model.start_operation("MiSt: jedan korpus", true)
+      model.start_operation("Konfirmator: jedan korpus", true)
       @bez_teksture = []
       mats = materijali(model, m)
       definicije = postojece_definicije(model)
@@ -2192,7 +2192,7 @@ Nova verzija je učitana (restart nije potreban).")
       # korpus prati miš (tačka miša = zadnji levi donji ugao, kod zida i na podu); klik ga spušta; više komada – klik za svaki, Esc završava
       skp_napred
       model.place_component(defn, paket["kolicina"].to_i > 1)
-      puts "MiSt Nameštaj: jedan korpus „#{naziv}“ – #{broj} ploča"
+      puts "Konfirmator: jedan korpus „#{naziv}“ – #{broj} ploča"
       javi_bez_teksture
     rescue StandardError => e
       begin model.abort_operation rescue nil end if model
@@ -2348,7 +2348,7 @@ Nova verzija je učitana (restart nije potreban).")
 
     def primeni_mere(k, j)
       model = Sketchup.active_model
-      model.start_operation("MiSt: promena mera korpusa", true)
+      model.start_operation("Konfirmator: promena mera korpusa", true)
       k.make_unique if k.is_a?(Sketchup::Group) || k.definition.count_instances > 1
       jedinstveni_kontejneri(k.definition.entities)
       p = podaci_mera(k)
@@ -2468,7 +2468,7 @@ Nova verzija je učitana (restart nije potreban).")
         posalji_mere_dijalogu
         return
       end
-      @dlg_mere = UI::HtmlDialog.new(dialog_title: "MiSt – Promeni mere korpusa", preferences_key: "MiSt_Promena_mera_2", width: 860, height: 660,
+      @dlg_mere = UI::HtmlDialog.new(dialog_title: "Konfirmator – Promeni mere korpusa", preferences_key: "MiSt_Promena_mera_2", width: 860, height: 660,
                                      min_width: 360, min_height: 460, resizable: true, style: UI::HtmlDialog::STYLE_UTILITY)
       @dlg_mere.add_action_callback("spremno") { |_c, _a| posalji_mere_dijalogu }
       @dlg_mere.add_action_callback("ucitaj") { |_c, _a| posalji_mere_dijalogu }
@@ -2755,7 +2755,7 @@ Nova verzija je učitana (restart nije potreban).")
       paket = koren ? JSON.parse(koren.get_attribute("mist", "paket").to_s) : nil
       unless paket
         javi_anker(pid, "odustao")
-        return MiSt::Kuhinja.poruka_su("U modelu nema kuhinje iz aplikacije MiSt Nameštaj.\nPrvo je uvezite (⬆ Izvezi).")
+        return MiSt::Kuhinja.poruka_su("U modelu nema kuhinje iz aplikacije Konfirmator.\nPrvo je uvezite (⬆ Izvezi).")
       end
       pokreni_anker(paket, koren)
     rescue StandardError => e
@@ -2767,7 +2767,7 @@ Nova verzija je učitana (restart nije potreban).")
       model = Sketchup.active_model
       put = put_do_korena(koren)[0...-1]               # kuhinja u drugoj grupi: tačka sveta → ose te grupe
       van = put.inject(Geom::Transformation.new) { |a, g| a * g.transformation }
-      model.start_operation("MiSt: anker tačka", true)
+      model.start_operation("Konfirmator: anker tačka", true)
       koren.transformation = van.inverse * tr
       model.commit_operation
     rescue StandardError => e
@@ -3207,8 +3207,8 @@ Nova verzija je učitana (restart nije potreban).")
     end
 
     unless file_loaded?(__FILE__)
-      meni = UI.menu("Extensions").add_submenu("MiSt Nameštaj")
-      meni.add_item("Otvori aplikaciju MiSt Nameštaj…") { MiSt::Kuhinja.otvori_aplikaciju }
+      meni = UI.menu("Extensions").add_submenu("Konfirmator")
+      meni.add_item("Otvori aplikaciju Konfirmator…") { MiSt::Kuhinja.otvori_aplikaciju }
       meni.add_item("Jedan korpus (podešavanja → ubaci u model)…") { MiSt::Kuhinja.otvori_jedan_korpus }
       meni.add_item("📏 Promeni mere izabranog korpusa…") { MiSt::Kuhinja.otvori_promenu_mera }
       meni.add_separator
