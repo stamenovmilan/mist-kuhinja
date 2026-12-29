@@ -10,7 +10,9 @@ const opisE = e => ({ friz: "Frižider", frizVisokar: "Ugradni frižider", sudop
 export function proveriPlan(plan, o = plan.opcije || {}) {
     const P = PRAVILA_RASPOREDA, greske = [], saveti = [], losa = (k, t) => { if (!greske.some(q => q.t.startsWith(t) || t.startsWith(q.t))) greske.push({ k, t }); }, slabo = (k, poena, t) => saveti.push({ k, poena, t }), Z = plan.zidovi, zraci = zraciZidova(Z), nadji = {};
     for (const z of Z) for (const e of z.donjiRed) { const v = !e.deko && !e.stub && !(e.prazno && e.maska) && (e.ploca && !e.sporet && !e.rerna ? "ploca" : vrstaElementa(e)); if (v) (nadji[v] = nadji[v] || []).push({ z, e }); }
-    const ima = (...v) => v.flatMap(k => nadji[k] || []), friz = ima("friz", "frizVisokar")[0], sud = ima("sudopera")[0], mas = ima("masina")[0], plo = ima("sporet", "rerna", "ploca").find(q => q.e.ploca || q.e.sporet), stub = ima("stub")[0], zica = ima("zica")[0];
+    const ima = (...v) => v.flatMap(k => nadji[k] || []); let plo = ima("sporet", "rerna", "ploca").find(q => q.e.ploca || q.e.sporet);
+    const friz = ima("friz", "frizVisokar")[0], sud = ima("sudopera")[0], mas = ima("masina")[0], stub = ima("stub")[0], zica = ima("zica")[0];
+    if (!plo) for (const z of Z) for (const e of z.donjiRed) if (e.plocaX && !plo) plo = { z, iznad: true, e: { ploca: true, tip: "DONJI", x: e.plocaX.x, sirina: e.plocaX.w } };   // ploča iznad mašine za sudove
     // 1. sve što je traženo mora da bude u kuhinji
     if (!sud) losa("nema", "Sudopera nije stala."); if (!plo) losa("nema", "Ploča ili šporet nisu stali.");
     for (const t of plan.izostavljeno || []) losa("nema", t);   // pravila.js: izostavljeno jer ne staje na zid
@@ -29,7 +31,7 @@ export function proveriPlan(plan, o = plan.opcije || {}) {
             if (e.hasSink && e.sirina < 60) losa("sudopera", "Korpus sudopere je uži od 600 mm."); else if (e.hasSink && e.sirina < 78) slabo("sudopera", 6, "Korpus sudopere je uži od 800 mm.");
             if (!visok(e) && !e.masina && !e.zica && !e.sporet && e.sirina < 15) losa("uzak", `${opisE(e)} ima samo ${mm(e.sirina)}.`); else if (!visok(e) && !e.masina && !e.zica && e.sirina < P.najuzi) slabo("uzak", 10, `${opisE(e)} ima ${mm(e.sirina)}.`);
             if (e.frontCount === 1 && !visok(e) && !e.masina && e.sirina > 60.5) slabo("vrata", 12, `${opisE(e)}: jedna vrata su široka ${mm(e.sirina)}.`);
-            if (o.sirenje !== false && e.tip === "DONJI" && klasaSirenja(e) === "fiokar" && e.sirina < GRANICE.fiokar[0] - 0.05) losa("front", `${opisE(e)}: fiokar je širok ${mm(e.sirina)}, a najmanje je 400 mm.`); else if (o.sirenje !== false) { const n = e.frontCount || (e.drawerCount ? 1 : 0), f = n && !e.zica && !e.masina && !e.rerna && !e.vertFioka && !e.kolona && !e.vrataPoVisini && (e.tip === "DONJI" || e.tip === "PLAKAR") ? e.sirina / n - 0.3 : 0; if (f && (f < FRONT_MIN - 0.06 || f > FRONT_MAX + 0.06)) losa("front", `${opisE(e)}: front je širok ${mm(f)}, a treba od 297 do 597 mm.`); }
+            if (o.sirenje !== false && e.tip === "DONJI" && klasaSirenja(e) === "fiokar" && e.sirina < GRANICE.fiokar[0] - 0.05) losa("front", `${opisE(e)}: fiokar je širok ${mm(e.sirina)}, a najmanje je 400 mm.`); else if (o.sirenje !== false) { const n = e.frontCount || (e.drawerCount ? 1 : 0), f = n && !e.zica && !e.masina && !e.rerna && !e.vertFioka && !e.kolona && !e.vitrina && !e.vrataPoVisini && (e.tip === "DONJI" || e.tip === "PLAKAR") ? e.sirina / n - 0.3 : 0; if (f && (f < FRONT_MIN - 0.06 || f > FRONT_MAX + 0.06)) losa("front", `${opisE(e)}: front je širok ${mm(f)}, a treba od 297 do 597 mm.`); }
             if (e.kosinaSmeta) losa("kosina", `${opisE(e)} ne staje pod kosinu.`);
         }
         const g = (z.gornjiRed || []).filter(e => !e.boks).sort((a, b) => a.x - b.x), dno = STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina + STANDARD.razmak;   // preklapanje samo ako se seku i po visini (maska iznad prozora prolazi ispod visećeg)
@@ -42,7 +44,7 @@ export function proveriPlan(plan, o = plan.opcije || {}) {
     const uUgao = q => { const i = Z.indexOf(q.z), l = i > 0, d = i < Z.length - 1; return { l: q.e.x - (l ? 0 : startZida(q.z)), d: q.z.duzina - q.e.x - q.e.sirina, ugL: l, ugD: d }; };
     // 3. ploča: ne uz sudoperu, frižider, visoki ormar i bočni zid
     if (plo) { const a = izm(plo, sud); if (a != null) { if (a < 15) losa("vodaVatra", `Ploča je samo ${mm(a)} od sudopere.`); else if (a < P.sudoperaPloca) slabo("vodaVatra", 25, `Između ploče i sudopere je ${mm(a)}, treba bar ${mm(P.sudoperaPloca)}.`); else if (a < P.radnaPovrs[0]) slabo("povrs", 8, `Između ploče i sudopere je ${mm(a)} radne površine.`); }
-        for (const v of svi(visok)) { const b = izm(plo, v); if (b != null && v.e !== plo.e) { if (b < 14.5) losa("vatraVisoki", `Ploča stoji uz: ${opisE(v.e).toLowerCase()}.`); else if (b < P.plocaVisoki) slabo("vatraVisoki", 15, `Ploča je ${mm(b)} od visokog ormara.`); } }
+        for (const v of svi(visok)) { const b = izm(plo, v); if (b != null && v.e !== plo.e) { if (b < 14.5 && !plo.iznad) losa("vatraVisoki", `Ploča stoji uz: ${opisE(v.e).toLowerCase()}.`); else if (b < P.plocaVisoki) slabo("vatraVisoki", 15, `Ploča je ${mm(b)} od visokog ormara.`); } }
         const u = uUgao(plo), kraj = Math.min(u.ugL ? 1e3 : u.l, u.ugD ? 1e3 : u.d); if (kraj < 14) slabo("plocaZid", 35, "Ploča je uz sam bočni zid ili kraj radne ploče."); else if (kraj < P.plocaZid) slabo("plocaZid", 8, `Ploča je ${mm(kraj)} od bočnog zida.`); }
     // 4. mašina uz sudoperu (isti odvod); bez mesta za rad uz ugao
     if (mas && sud) { const a = izm(mas, sud); if (a == null || a > 60) losa("masina", "Mašina za sudove nije uz sudoperu."); else if (a > 0.5) slabo("masina", 15, `Između mašine i sudopere je ${mm(a)}.`); }

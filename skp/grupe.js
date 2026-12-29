@@ -48,5 +48,8 @@ export function sarkeFriza(zidovi, z, e) {
 export function oznaciFriz(plan) {
     for (const z of plan.zidovi) { const f = (z.donjiRed || []).filter(jeFriz); for (const e of f) e.sarkeF = sarkeFriza(plan.zidovi, z, e);
         for (const g of z.gornjiRed || []) if (g.iznadFrizidera && f.length) { const s = g.x + g.sirina / 2, q = f.reduce((a, b) => Math.abs(b.x + b.sirina / 2 - s) < Math.abs(a.x + a.sirina / 2 - s) ? b : a); g.sarkeF = q.sarkeF; } }
+    // smer otvaranja koji je izabrao korisnik (29.12.): donji i visoki u svom zapisu, viseći po mestu
+    const G = (plan.opcije || {}).sarkeGornjih || {};
+    for (const z of plan.zidovi) { for (const e of z.donjiRed || []) if (e.sarke && !e.deko) e.sarkeF = e.sarke; for (const g of z.gornjiRed || []) { const v = !g.deko && !g.boks && G[z.kljuc + ":" + (g.x0 ?? Math.round(g.x))]; if (v) g.sarke = g.sarkeF = v; } }
     return plan;
 }
