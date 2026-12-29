@@ -685,7 +685,8 @@ export function prikazKupca(podaci, opcije = {}) {
     const zakazi = () => { if (!zakazano && !mrtav) zakazano = requestAnimationFrame(kadar); };
     const kreniP = () => { if (uzorak >= UZORAKA) uzorak = UZORAKA - 1; zakazi(); };   // pokret vrata: kadar sam vidi šta se pomera
     function iznova() { uzorak = 0; brziVazi = false; zakazi(); }
-    const ro = new ResizeObserver(() => iznova()); ro.observe(platno);
+    const nizak = () => { omot.classList.toggle("k3-nizak", omot.clientHeight > 0 && (omot.clientHeight < 520 || omot.clientWidth <= 640)); omot.classList.toggle("k3-polozen", omot.clientHeight < 520 && omot.clientWidth > 640); };
+    const ro = new ResizeObserver(() => { nizak(); iznova(); }); ro.observe(platno);
     function zatvori() { if (mrtav) return; mrtav = true; ro.disconnect(); cancelAnimationFrame(zakazano); gl.getExtension("WEBGL_lose_context")?.loseContext(); }
 
     // ---------- miš i prsti ----------
