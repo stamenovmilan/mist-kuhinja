@@ -42,7 +42,7 @@ import { postaviOpsta, MARKE_OKOVA, OPSTA_PRAVILA, GRUPE_OPSTIH, OP, LED_BOJE, L
 import { cncOblici } from "./cnc.js";
 import { malaSlika, oznaciLinije, pratiCrteze } from "./linije.js";
 import { komadDelova, komadModela } from "./komad.js";
-import { razmakPolica } from "./razmak.js";
+import { razmakPolica, razmakGrupe } from "./razmak.js";
 import { drzanje, otvoriKrug, zatvoriKrug } from "./krug.js";
 import { OTVARANJA, RUCICE_MASINE, vrstaRuciceMasine, otvaranje, jeGola, jeGero, imaLajsnu, postaviOtvaranje, GOLA_BOJE, visinaLajsne, povisenje } from "./hvat.js";
 import { KANT_CRTEZI, crtezKanta, crtezPloce, plocaNaCrtezu, kratkoIme, okreniKant, samoPrednje, praviloKanta, postaviKant, bezPravilaKanta } from "./kant.js";
@@ -62,7 +62,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.83.6";
+const VERZIJA = "2.83.7";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -7099,6 +7099,7 @@ async function frontSaMeramaSpoljnog(p) {
 // a ispod tabela: broj, naziv, š × v × d (mm). Zid = elementi kojima frontovi gledaju na istu stranu.
 // montaža (21.12., posle prve probe): svaki zid kao prava 3D slika u dezenima (isti crtač kao 3D nacrt na prvoj strani), gledano pravo spreda,
 // samo elementi tog zida; broj u krugu na najvećoj ploči svakog elementa, ispod tabela. Bez WebGL-a: crtež zidoviSpreda.
+const fiokeGrupe = grupe => { const f = new Set(grupe.filter(g => /^fiok/i.test(g.naziv || "")).map(g => g.id)); for (let n = -1; n !== f.size;) { n = f.size; for (const g of grupe) if (f.has(g.rod)) f.add(g.id); } return f; };
 async function zidoviSpreda3d(p) {
     if (!(p.skice && p.skice.p3 && p.skice.p3.length)) return [];
     const svi = (await dezeni()).dezeni, iz = izvor3dSkice(p, svi), lista = stablo(iz.podaci).filter(g => !g.nivo && g.ploce && g.ploce.length && g.f);
@@ -7122,7 +7123,7 @@ async function zidoviSpreda3d(p) {
         el.sort((a, b) => (a.ok[4] > 100) - (b.ok[4] > 100) || a.ok[0] - b.ok[0]).forEach((g, i) => {   // donji red pa gornji, sleva nadesno
             const pl = g.ploce.filter(x => x.p && x.p[0] && x.mere), naj = pl.reduce((a, x) => (x.mere[0] * x.mere[1] > a.mere[0] * a.mere[1] ? x : a), pl[0]);
             if (naj) { const t = naj.p.flat(); brojevi.push({ br: i + 1, tacka: [0, 1, 2].map(k => t.reduce((s, q) => s + q[k], 0) / t.length) }); }
-            redovi.push([String(i + 1), imeElementa(g.naziv), `${mm(g.ok[1] - g.ok[0])} × ${mm(g.ok[5] - g.ok[4])} × ${mm(g.ok[3] - g.ok[2])}`]);
+            redovi.push([String(i + 1), imeElementa(g.naziv), `${mm(g.ok[1] - g.ok[0])} × ${mm(g.ok[5] - g.ok[4])} × ${mm(g.ok[3] - g.ok[2])}`, razmakGrupe(g, fiokeGrupe(iz.podaci.grupe))]);
         });
         const slika = await otvoriKupca({ ...iz, podaci: pod }, { samoSlika: true, projekat: null, brojevi, yaw: Math.atan2(f[0], -f[1]), pitch: 0.04, rucke: sistemS(opcijeSpoljnog(p)) === "rucica", ruckaMasine: ruckaMasineS(p) }).catch(() => null);
         if (!slika) return [];
@@ -7154,7 +7155,7 @@ async function zidoviSpreda(p) {
             const pl = ploce.filter(q => q.g === g), veca = pl.reduce((a, q) => (q.u1 - q.u0) * (q.z1 - q.z0) > (a.u1 - a.u0) * (a.z1 - a.z0) ? q : a, pl[0]), cx = (veca.u0 + veca.u1) / 2, cz = (veca.z0 + veca.z1) / 2, br = String(i + 1);
             svg.append(at(document.createElementNS(NS, "circle"), { cx, cy: -cz, r: fs * 0.95, fill: "#fff", stroke: "#d2322d", "stroke-width": 2, "vector-effect": "non-scaling-stroke" }));
             const t = at(document.createElementNS(NS, "text"), { x: cx, y: -cz + fs * 0.38, "text-anchor": "middle", "font-size": fs * 1.05, "font-weight": 700, fill: "#d2322d", "font-family": "system-ui, sans-serif" }); t.textContent = br; svg.append(t);
-            redovi.push([br, imeElementa(g.naziv), `${mm(g.ok[1] - g.ok[0])} × ${mm(g.ok[5] - g.ok[4])} × ${mm(g.ok[3] - g.ok[2])}`]);
+            redovi.push([br, imeElementa(g.naziv), `${mm(g.ok[1] - g.ok[0])} × ${mm(g.ok[5] - g.ok[4])} × ${mm(g.ok[3] - g.ok[2])}`, razmakGrupe(g, fiokeGrupe(iz.podaci.grupe))]);
         });
         out.push({ naziv: `Zid ${zi + 1}`, svg, redovi, sirina: mm(X1 - X0) });
     });
@@ -10317,7 +10318,7 @@ async function blokoviMontaze(p, m, zadnji, zbirno = false) {
         let zid = await zidoviSpreda3d(p).catch(e => { console.error(e); return []; });   // svaki zid: 3D u dezenima spreda, brojevi, tabela (21.12.)
         if (!zid.length) zid = (await zidoviSpreda(p).catch(e => { console.error(e); return []; })).map(z => ({ ...z, svgZid: z.svg }));   // bez WebGL-a: crtež
         if (zid.length) for (const z of zid) b.push({ novaStrana: true }, { naslov: `Pogled spreda – ${z.naziv} (${z.sirina} mm) – elementi i mere`, slika: z.slika || await svgUSliku(z.svgZid, 1700), maxH: 820 },
-            { tabela: { vel: 19, zaglavlje: ["Br.", "Element", "š × v × d (mm)"], kolone: [[90, true], [690, false], [300, true]], redovi: z.redovi } });
+            { tabela: { vel: 19, zaglavlje: ["Br.", "Element", "š × v × d (mm)", "Razmak između polica"], kolone: [[70, true], [460, false], [270, true], [280, true]], redovi: z.redovi } });
         else { const fr = await frontSaMeramaSpoljnog(p).catch(() => null);   // stari projekat bez skice iz mera: slika iz SketchUp-a
             if (fr) b.push({ novaStrana: true }, { naslov: "Pogled spreda – mere elemenata (š × v × d, mm)", slika: uSirinu(fr.slika), maxH: 1360 },
                 ...(fr.priblizno ? [{ tekst: "≈ mere su približne (iz razmere slike). Za tačne mere: u SketchUp ekstenziji „⬇ Uvezi“ (iz SketchUp-a) (dodatak 1.33.0).", vel: 17 }] : [])); }
