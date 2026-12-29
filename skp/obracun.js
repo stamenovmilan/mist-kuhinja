@@ -279,6 +279,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
         if (z.podBoksomKraj && seg.length) seg[seg.length - 1][1] = Math.max(seg[seg.length - 1][0], Math.min(seg[seg.length - 1][1], z.duzina - rb));
         seg.forEach(([a, b]) => { const d = b - a; lajsnaM += d; lajsnaKom += Math.ceil(d / DEKO_LAJSNA_KOMAD - 1e-9); });
         for (const e of g) if (e.kos && !e.deko) lajsnaM += e.sirina * (Math.hypot(1, (e.kos.d - e.kos.l) / e.sirina) - 1);   // lajsna po kosini je duža
+        for (const e of z.gornjiRed || []) if (e.maskaDole) { const sd = (e.dubina || STANDARD.gornjiDubina) + 0.3 + D; dekoM2 += e.sirina * sd / 10000; dekoKant += 2 * (e.sirina + sd) / 100; }   // viseći iznad vrata sobe: maska odozdo
         // boksevi: horizontalna deko maska ispod bokseva (od fronta bokseva do 50 mm od zida) + deko maska razmaka u uglu
         const bk = (z.gornjiRed || []).filter(e => e.boks).sort((a, b) => a.x - b.x), segB = [];
         for (const e of bk) { const p = segB[segB.length - 1]; if (p && e.x - p[1] < 0.5) p[1] = e.x + e.sirina; else segB.push([e.x, e.x + e.sirina]); }
