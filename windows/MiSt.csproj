@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType><TargetFramework>net48</TargetFramework><PlatformTarget>x64</PlatformTarget>
-    <AssemblyName>MiSt-Namestaj</AssemblyName><RootNamespace>MiSt</RootNamespace><Version>1.0.0</Version><Product>MiSt Nameštaj</Product><AssemblyTitle>MiSt Nameštaj</AssemblyTitle><Company>MiSt Enterijer</Company>
+    <AssemblyName>MiSt-Namestaj</AssemblyName><RootNamespace>MiSt</RootNamespace><Version>1.1.0</Version><Product>MiSt Nameštaj</Product><AssemblyTitle>MiSt Nameštaj</AssemblyTitle><Company>MiSt Enterijer</Company>
     <ApplicationIcon>mist.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest><LangVersion>7.3</LangVersion><EnableWindowsTargeting>true</EnableWindowsTargeting><DebugType>none</DebugType><SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>

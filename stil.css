@@ -888,6 +888,8 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
 .donja-izbor small { display: block; font-weight: 400; opacity: .85; }
 .donja-izbor.aktivan { outline: 2px solid var(--hrast); }
 .donja-dugme { display: block; margin: 3px 0; }
+.obavestenje { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; padding: 8px 10px; border-left: 4px solid #4FA3FF; border-radius: 8px; background: rgba(79, 163, 255, .16); font-size: .88rem; font-weight: 600; line-height: 1.35; } .donja-obavest { display: flex; align-items: center; gap: 8px; } .donja-obavest .obavestenje { flex: 1; } .donja-obavest button { flex: 0 0 auto; }
+.obavestenje > b { flex: 0 0 auto; color: #7CBBFF; }
 .donja-napomena { color: var(--zeleno); }
 .barski-sl svg { display: block; width: 100%; max-width: 330px; margin: 0 auto; }
 /* okov projekta: pregledna lista sa − / + */
