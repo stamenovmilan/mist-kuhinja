@@ -58,9 +58,9 @@ async function upisi(napravi) {
 }
 const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 export function stranica(id, naslov, verzija) {
-    const u = adresa3d(id), n = esc(`${naslov} – 3D prikaz`), o = "MiSt Enterijer – okrećite nameštaj u 3D i otvorite vrata dodirom.", s = `${u}slika.jpg?v=${verzija}`;
+    const u = adresa3d(id), n = esc(`${naslov} – 3D prikaz`), o = "Konfirmator – okrećite nameštaj u 3D i otvorite vrata dodirom.", s = `${u}slika.jpg?v=${verzija}`;
     return `<!DOCTYPE html><html lang="sr" prefix="og: https://ogp.me/ns#"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><title>${n}</title><meta name="description" content="${o}">
-<meta property="og:type" content="website"><meta property="og:site_name" content="MiSt Enterijer"><meta property="og:title" content="${n}"><meta property="og:description" content="${o}"><meta property="og:url" content="${u}"><meta property="og:image" content="${s}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${s}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Konfirmator"><meta property="og:title" content="${n}"><meta property="og:description" content="${o}"><meta property="og:url" content="${u}"><meta property="og:image" content="${s}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${s}">
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#0c1d47}iframe{border:0;width:100%;height:100vh;height:100dvh;display:block}</style></head><body><iframe src="${APLIKACIJA}investitor.html#m=${id}&amp;v=${verzija}" title="${n}" allow="fullscreen"></iframe></body></html>
 `;
 }

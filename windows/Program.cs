@@ -1,4 +1,4 @@
-// MiSt Nameštaj za Windows: ista aplikacija kao u SketchUp-u (skp/), u svom prozoru, povezana sa SketchUp-om preko dodatka (Most.cs).
+// Konfirmator za Windows: ista aplikacija kao u SketchUp-u (skp/), u svom prozoru, povezana sa SketchUp-om preko dodatka (Most.cs).
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -63,7 +63,7 @@ namespace MiSt
 
     sealed class Prozor : Form
     {
-        const string ADRESA = "https://stamenovmilan.github.io/mist-kuhinja/skp/", NAZIV = "MiSt Nameštaj";
+        const string ADRESA = "https://stamenovmilan.github.io/mist-kuhinja/skp/", NAZIV = "Konfirmator";
         readonly WebView2 web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(9, 24, 66) };
         readonly Label stanje = new Label { Dock = DockStyle.Bottom, Height = 26, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(10, 0, 0, 0), BackColor = Color.FromArgb(9, 24, 66), ForeColor = Color.White, Font = new Font("Segoe UI", 9.5f) };
         Most most;
@@ -99,9 +99,9 @@ namespace MiSt
             try
             {
                 var l = Dodatak.KomeTreba(); if (l.Count == 0) return;
-                if (MessageBox.Show(this, "Da bi program radio sa SketchUp-om, treba da se ubaci ili ažurira MiSt dodatak (" + Dodatak.UProgramu() + ") u:\n\n" + string.Join("\n", l.Keys) + "\n\nUbaciti sada?", NAZIV, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                if (MessageBox.Show(this, "Da bi program radio sa SketchUp-om, treba da se ubaci ili ažurira Konfirmator dodatak (" + Dodatak.UProgramu() + ") u:\n\n" + string.Join("\n", l.Keys) + "\n\nUbaciti sada?", NAZIV, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 foreach (var p in l.Values) Dodatak.Ubaci(p);
-                MessageBox.Show(this, "MiSt dodatak je ubačen." + (Process.GetProcessesByName("SketchUp").Length > 0 ? "\n\nSačuvajte rad, zatvorite SketchUp i ponovo ga otvorite. Tada se pojavi traka „MiSt Nameštaj“." : "\n\nOtvorite SketchUp i pojaviće se traka „MiSt Nameštaj“."), NAZIV);
+                MessageBox.Show(this, "Konfirmator dodatak je ubačen." + (Process.GetProcessesByName("SketchUp").Length > 0 ? "\n\nSačuvajte rad, zatvorite SketchUp i ponovo ga otvorite. Tada se pojavi traka „Konfirmator“." : "\n\nOtvorite SketchUp i pojaviće se traka „Konfirmator“."), NAZIV);
             }
             catch (Exception x) when (x is IOException || x is UnauthorizedAccessException) { MessageBox.Show(this, "Dodatak nije ubačen:\n" + x.Message + "\n\nZatvorite SketchUp i pokrenite program ponovo.", NAZIV); }
         }

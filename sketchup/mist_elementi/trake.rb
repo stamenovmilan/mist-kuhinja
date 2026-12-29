@@ -220,7 +220,7 @@ module MiSt
       puts "MiSt položaj natpisa: #{e.message}"
     end
 
-    # Sve ivice u modelu: natpisi na sredinu trake, a na pločama iz MiSt aplikacije ivica bez trake dobija sirovu ivericu. Poziva se u okviru započete izmene.
+    # Sve ivice u modelu: natpisi na sredinu trake, a na pločama iz aplikacije Konfirmator ivica bez trake dobija sirovu ivericu. Poziva se u okviru započete izmene.
     def oznaci_ivice(model)
       sirova = nil
       model.definitions.each do |df|
@@ -247,7 +247,7 @@ module MiSt
       return MiSt::Kuhinja.poruka_su("U modelu nema kant traka.") if trake.empty?
       novi_model = trake.any? { |m| m.get_attribute("mist", "traka_slika").to_s.empty? }
       pisi("natpisi_traka", natpisi_ukljuceni? && !novi_model ? "0" : "1")
-      model.start_operation(natpisi_ukljuceni? ? "MiSt: prikaži natpise na trakama" : "MiSt: sakrij natpise na trakama", true)
+      model.start_operation(natpisi_ukljuceni? ? "Konfirmator: prikaži natpise na trakama" : "Konfirmator: sakrij natpise na trakama", true)
       trake.each { |m| obelezi_traku(m) }
       oznaci_ivice(model)
       model.commit_operation

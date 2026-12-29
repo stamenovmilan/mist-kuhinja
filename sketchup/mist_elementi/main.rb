@@ -7,7 +7,7 @@ require File.join(File.dirname(__FILE__), 'kuhinja')
 
 module MiSt
   module Elementi
-    VERZIJA = "2.13.0".freeze
+    VERZIJA = "2.14.0".freeze
     FASCIKLA = File.dirname(__FILE__)
     FAJLOVI_KODA = %w[merenje kuhinja main].freeze
 
@@ -24,7 +24,7 @@ module MiSt
       ensure
         $VERBOSE = stari
       end
-      UI.messagebox("MiSt Nameštaj (dodatak) #{MiSt::Elementi::VERZIJA} je učitan.\nRestart SketchUp-a nije potreban.") if javi
+      UI.messagebox("Konfirmator (dodatak) #{MiSt::Elementi::VERZIJA} je učitan.\nRestart SketchUp-a nije potreban.") if javi
       true
     rescue StandardError, ScriptError => e
       UI.messagebox("Ponovno učitavanje nije uspelo:\n#{e.message}")
@@ -33,7 +33,7 @@ module MiSt
 
     # Instalira izabrani .rbz preko postojeće verzije i odmah učitava novi kod.
     def azuriraj_iz_rbz
-      putanja = UI.openpanel("Izaberi novu verziju dodatka MiSt Nameštaj", nil, "SketchUp dodatak (*.rbz)|*.rbz||")
+      putanja = UI.openpanel("Izaberi novu verziju dodatka Konfirmator", nil, "SketchUp dodatak (*.rbz)|*.rbz||")
       return if putanja.nil?
       unless File.basename(putanja).downcase.end_with?(".rbz")
         UI.messagebox("Izaberi .rbz fajl dodatka.")
@@ -50,13 +50,13 @@ module MiSt
     end
 
     unless file_loaded?(__FILE__)
-      meni = UI.menu("Extensions").add_submenu("MiSt dodatak")
+      meni = UI.menu("Extensions").add_submenu("Konfirmator")
       meni.add_item("Ažuriraj dodatak (.rbz)…") { MiSt::Elementi.azuriraj_iz_rbz }
       meni.add_item("Ponovo učitaj dodatak") { MiSt::Elementi.ponovo_ucitaj(true) }
       file_loaded(__FILE__)
     end
 
-    # Traka sa alatima „MiSt Nameštaj“: prva ikonica otvara aplikaciju MiSt Nameštaj, druga (pored nje) „Jedan korpus“.
+    # Traka sa alatima „Konfirmator“: prva ikonica otvara aplikaciju Konfirmator, druga (pored nje) „Jedan korpus“.
     # Stara traka „MiSt Elementi“ (prepoznavanje) se sakriva ako je još otvorena u ovom pokretanju.
     def prikazi_traku
       napravi_traku unless @traka_kuhinja
@@ -75,13 +75,13 @@ module MiSt
         @traka = nil
       end
       unless @traka_kuhinja
-        cmd = UI::Command.new("Otvori MiSt Nameštaj") { MiSt::Kuhinja.otvori_aplikaciju }
+        cmd = UI::Command.new("Otvori Konfirmator") { MiSt::Kuhinja.otvori_aplikaciju }
         ikona = File.join(FASCIKLA, "ikone", "kuhinja.svg")
         cmd.small_icon = ikona
         cmd.large_icon = ikona
-        cmd.tooltip = "Otvori aplikaciju MiSt Nameštaj"
-        cmd.status_bar_text = "Otvara aplikaciju MiSt Nameštaj u prozoru SketchUp-a."
-        traka = UI::Toolbar.new("MiSt Nameštaj")
+        cmd.tooltip = "Otvori aplikaciju Konfirmator"
+        cmd.status_bar_text = "Otvara aplikaciju Konfirmator u prozoru SketchUp-a."
+        traka = UI::Toolbar.new("Konfirmator")
         traka.add_item(cmd)
         @traka_kuhinja = traka
         @traka_nova = true
@@ -196,7 +196,7 @@ module MiSt
       end
       @traka_kuhinja
     rescue StandardError => e
-      puts "MiSt Nameštaj: traka sa alatima nije napravljena (#{e.message})"
+      puts "Konfirmator: traka sa alatima nije napravljena (#{e.message})"
       nil
     end
     napravi_traku

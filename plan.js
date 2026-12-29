@@ -1922,7 +1922,7 @@ export function uzSlepiUgao(z, i) {
     const posl = red.map(x => !x.prazno || !!x.maska).lastIndexOf(true);
     return ((z.pocetak || 0) > 0 && i === prvi) || ((z.krajUgla || 0) > 0 && i === posl);
 }
-// ===== Jedan korpus (SketchUp: Extensions → MiSt Nameštaj → Jedan korpus) – svi postojeći korpusi kuhinje, svaki sa svojim podešavanjima =====
+// ===== Jedan korpus (SketchUp: Extensions → Konfirmator → Jedan korpus) – svi postojeći korpusi kuhinje, svaki sa svojim podešavanjima =====
 export const VRSTE_JEDNOG = [
     ["donji", "Donji sa vratima"], ["fiokar", "Fiokar"], ["sudopera", "Element sudopere"], ["rerna", "Element za ugradnu rernu"], ["zica", "Element za žicu"],
     ["masina", "Front mašine za sudove"], ["donjiUgao", "Donji ugaoni – slepi ugao"], ["gornji", "Gornji sa vratima"], ["aspirator", "Gornji za aspirator"],
