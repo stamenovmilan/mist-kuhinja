@@ -451,12 +451,12 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     const osvezi = () => { if (zakazano) return; zakazano = true; requestAnimationFrame(() => { zakazano = false; crtaj(); }); };
     new ResizeObserver(osvezi).observe(platno);
     // ploča ispod tačke: zrak kroz ekran, najbliža vidljiva strana
-    function podTackom(cx, cy, medju = S.g.ploce) {
+    function podTackom(cx, cy, medju = S.g.ploce, iSkriveni = false) {
         if (!K) return null;
         const b = platno.getBoundingClientRect(), X = cx - b.left, Y = cy - b.top, s = (X - K.W / 2 - S.px) / K.sk + K.cx, v = -(Y - K.H / 2 - S.py) / K.sk + K.cy, o = [0, 1, 2].map(i => K.r[i] * s + K.g[i] * v);
         let naj = null;
         for (const x of medju) {
-            if (!S.frontovi && x.vrsta === "front") continue;
+            if (!S.frontovi && !iSkriveni && x.vrsta === "front") continue;
             for (const f of x._s || []) {
                 const n = normala(f), q = pl(n, K.d); if (Math.abs(q) < 1e-6) continue;
                 const t = pl(raz(f[0], o), n) / q; if (naj && t >= naj.t) continue;
