@@ -63,7 +63,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.85.0";
+const VERZIJA = "2.85.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -6038,11 +6038,12 @@ function karticaUredjaja(p, po, posle) {
         const [zn, op] = OPIS_SIGURNO[u.sigurno] || OPIS_SIGURNO.internet, n = u.nisaMm, sd = sada(k), { redovi, nove } = sd ? uporedi(u, sd) : { redovi: [], nove: {} }, lose = Object.keys(nove).length > 0;
         return h("div", { class: "ur-rez" }, h("div", {}, h("b", { class: u.sigurno === "internet" ? "upozorenje" : "ur-ok" }, zn), " ", h("span", { class: "sitno" }, op), u.izvor && /^https?:/.test(u.izvor) ? h("a", { href: u.izvor, target: "_blank", rel: "noopener", class: "ur-izvor" }, "izvor") : null),
             u.naziv ? h("div", {}, `${u.proizvodjac} ${u.naziv}`.trim()) : null,
-            h("div", {}, h("b", {}, sam(k) ? "Frižider: " : "Niša: "), [["širina", n.s], ["visina", n.v], ["dubina", n.d]].filter(q => q[1]).map(([t, o]) => `${t} ${opsegTekst(o)}`).join(" · ") + " mm"),
+            !sam(k) && !n.s && !n.v && !n.d ? h("div", {}, u.sirinaCm ? h("div", {}, h("b", {}, "Uređaj: "), `širina ${mmTxt(u.sirinaCm)} · visina ${mmTxt(u.visinaCm)} · dubina ${mmTxt(u.dubinaCm)}`) : null, h("b", { class: "upozorenje" }, "Mere niše nisu nađene, upišite ih iz uputstva."))
+                : h("div", {}, h("b", {}, sam(k) ? "Frižider: " : "Niša: "), [["širina", n.s], ["visina", n.v], ["dubina", n.d]].filter(q => q[1]).map(([t, o]) => `${t} ${opsegTekst(o)}`).join(" · ") + " mm"),
             u.napomena ? h("div", { class: "sitno" }, u.napomena) : null,
             redovi.length ? h("div", { class: "ur-poredi" }, h("span", { class: "sitno" }, "U projektu sada:"), ...redovi.map(r => h("span", { class: "ur-cip " + (r.ok ? "ur-ok" : "ur-lose") }, `${r.ok ? "✓" : "✗"} ${r.ime} ${r.sada}${r.tekst ? ", " + r.tekst : ""}`))) : null,
             lose && model ? h("div", { class: "sitno" }, "Mere su iz SketchUp modela. Ispravite korpus u rasporedu ili u SketchUp-u.") : lose ? h("button", { class: "glavno", onclick: () => upisi(k, nove) }, `${sam(k) ? "Upiši u kuhinju" : "Upiši u korpus"}: ${Object.entries(nove).map(([o, v]) => `${{ s: "širina", v: "visina", d: "dubina", vrata: "vrata" }[o]} ${v}`).join(", ")}`) : null,
-            k !== "sudopera" && ["internet", "rucno"].includes(u.sigurno) ? rucno(k) : null); };
+            k !== "sudopera" && (["internet", "rucno", "srodan"].includes(u.sigurno) || !n.s && !n.v) ? rucno(k) : null); };
     const crtaj = () => { polja.replaceChildren(...lista.map(([k, oznaka]) => h("div", { class: "ur-red" }, h("label", { class: "polje" }, oznaka,
             h("input", { type: "text", value: (p.uredjaji[k] || {}).sifra || "", placeholder: "šifra modela", list: "ur-kat-" + k, autocapitalize: "characters", onchange: async e => { const s = e.target.value.trim(), u = izKataloga(KAT, vK(k), s); if (!s) { p.uredjaji[k] = null; await projekti.sacuvaj(p); } else if (u) await zapisi(k, u, s); else { p.uredjaji[k] = { sifra: s, nijeNadjen: true }; await projekti.sacuvaj(p); } crtaj(); } })),
             h("datalist", { id: "ur-kat-" + k }, ...KAT.filter(u => u.vrsta === vK(k)).map(u => h("option", { value: u.sifra }, `${u.proizvodjac} ${u.naziv}`))), rezultat(k))));

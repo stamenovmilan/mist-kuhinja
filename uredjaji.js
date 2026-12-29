@@ -2,13 +2,13 @@
 // Mere niše se porede sa korpusom u projektu i na dugme upisuju. Sve mere ovde su u mm: s širina [od, do], v visina [od, do], d dubina [najmanje, najviše ili null].
 let KATALOG = null;
 export const ucitajUredjaje = async () => KATALOG || (KATALOG = (await (await fetch("podaci/uredjaji.json", { cache: "no-cache" })).json()).uredjaji);
-export const sredjenaSifra = s => String(s || "").toUpperCase().replace(/\/\d{2}$/, "").replace(/[^A-Z0-9]/g, "");
+export const sredjenaSifra = s => String(s || "").toUpperCase().trim().replace(/(\w)[ _]\d{7,}$/, "$1").replace(/\/[A-Z0-9]{2,3}$/, "").replace(/[^A-Z0-9]/g, "");
 export const izKataloga = (l, vrsta, sifra) => { const t = sredjenaSifra(sifra); return t ? l.find(u => u.vrsta === vrsta && sredjenaSifra(u.sifra) === t) || null : null; };
 const cm = v => v > 0 ? v / 10 : null;
 // zapis u projektu: stara polja u cm ostaju (štampa), uz njih opseg niše u mm
 // samostojeći frižider („frizSam“): nema nišu, porede se njegove tačne mere (mesto oko njega aplikacija dodaje sama)
 const tacno = m => ({ s: m[0] > 0 ? [m[0], m[0]] : null, v: m[1] > 0 ? [m[1], m[1]] : null, d: m[2] > 0 ? [m[2], m[2]] : null });
-export const zaProjekat = (u0, sifra) => { const u = u0.nisa ? u0 : { ...u0, nisa: tacno(u0.mere) }; return { sifra, vrsta: u.vrsta, proizvodjac: u.proizvodjac || "", naziv: u.naziv || "", ugradni: u.vrsta !== "frizSam", sirinaCm: cm(u.mere && u.mere[0]), visinaCm: cm(u.mere && u.mere[1]), dubinaCm: cm(u.mere && u.mere[2]),
+export const zaProjekat = (u0, sifra) => { const u = u0.nisa ? u0 : { ...u0, nisa: u0.vrsta === "frizSam" ? tacno(u0.mere) : { s: null, v: null, d: null } }; return { sifra, vrsta: u.vrsta, proizvodjac: u.proizvodjac || "", naziv: u.naziv || "", ugradni: u.vrsta !== "frizSam", sirinaCm: cm(u.mere && u.mere[0]), visinaCm: cm(u.mere && u.mere[1]), dubinaCm: cm(u.mere && u.mere[2]),
     nisaSirinaCm: cm(u.nisa.s && (u.nisa.s[1] ?? u.nisa.s[0])), nisaVisinaCm: cm(u.nisa.v && u.nisa.v[1]), nisaDubinaCm: cm(u.nisa.d && u.nisa.d[0]), nisaMm: u.nisa, brojRingli: u.ringle ?? null, indukciona: u.indukciona ?? null, brojVrata: u.vrata ?? null, sigurno: u.sigurno, napomena: u.napomena || "", izvor: u.izvor || "" }; };
 const par = (a, b) => a > 0 ? [Math.round(a * 10), Math.round((b > 0 ? b : a) * 10)] : null;
 // odgovor sa interneta (cm) → isti oblik; nikad nije „provereno“
