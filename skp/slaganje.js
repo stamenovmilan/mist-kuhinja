@@ -58,7 +58,7 @@ export function prilagodiUglu(ras, stari, nov, opcije) {
     return { raspored: r, izm };
 }
 const VISE_KOMADA = new Set(["visokar", "zica"]);                       // ostava i žica mogu da budu dve; sudopera, frižider, šporet, mašina i stub su jedan, pa se nov samo premešta
-export const menjaDonji = izm => Object.keys(izm).some(k => /^(friz|sudopera|ploca|stub|rerna|mikro|masina|zica|visokar|slepi|vf|nise|ugao)/.test(k));
+export const menjaDonji = izm => Object.keys(izm).some(k => /^(friz|sudopera|ploca|stub|rerna|mikro|masina|zica|visokar|slepi|vf|nise|ugao|duzinaReda)/.test(k));
 export function opcijeSlaganja(o, stavke) {
     const n = v => stavke.find(s => s.v === v), po = { ...o }, fr = n("friz") || n("frizVisokar"), kuv = n("sporet") || n("rerna") || n("ploca");
     if (fr) { po.frizider = fr.v === "friz" ? "samostojeci" : "ugradni"; po.frizZid = fr.zid; po.frizKraj = fr.x < 10 ? "levo" : "desno"; if (fr.v === "friz") { if (fr.s) po.frizSirina = fr.s; if (fr.vis) po.frizVisina = fr.vis; if (fr.dub) po.frizDubina = fr.dub; } }

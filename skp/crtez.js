@@ -339,6 +339,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             if (e.deko) { s.el("rect", { x: X(e.x), y: y(e.zOd + e.visina), width: Math.max(2, e.sirina * S), height: e.visina * S, fill: fE(e, opts.dekoGornji || opts.deko || front, fKG), stroke: B.linija, "stroke-width": 1 }); continue; }
             const top = (e.zOd ?? GORNJI_DNO) + e.visina;
             s.el("rect", { x: X(e.x), y: y(top + 1.8), width: e.sirina * S, height: 1.8 * S, fill: e.iznadVrata ? fK : fKG, stroke: B.linija, "stroke-width": .8 });   // deko lajsna (položena, u ravni fronta)
+            if (e.maskaDole) s.el("rect", { x: X(e.x), y: y(e.zOd), width: e.sirina * S, height: 1.8 * S, fill: fK, stroke: B.linija, "stroke-width": .8 });   // maska odozdo
             const x = X(e.x), w = e.sirina * S, slepo = (e.ugaoL ? e.ugaoL.krak : e.slepoCm || 0) * S, ugaoDesno = !!slepo && (e.slepoDesno ?? e.zid === "A");
             const ruckaL = ruckaLevo(e, ugaoDesno), fy = y((e.zOd ?? GORNJI_DNO) + e.visina), fh0 = e.visina * S, fh = fh0 + ispodDna(e) * S;   // gola: vrata 10 mm ispod korpusa
             const sf = slepo ? slepo + 2 * S : 0;                       // gornji slepi: fiksni front 20 mm širi od slepog dela (u dezenu gornjih)
@@ -622,6 +623,8 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
             if (uloga(z) === "levo") { const y1 = z.duzina - e.x; kutije.push({ ...la, x0: yf - sl, x1: yf, y0: y1 - e.sirina, y1, frontX: true }); }
             else if (uloga(z) === "desno") kutije.push({ ...la, x0: Bd - yf, x1: Bd - yf + sl, y0: e.x, y1: e.x + e.sirina, frontXm: true });
             else kutije.push({ ...la, x0: e.x, x1: e.x + e.sirina, y0: yf - sl, y1: yf });
+            if (e.maskaDole) { const md = { e: { maskaPloca: true, lajsna: true, donji: true }, z0: e.zOd - 1.8, z1: e.zOd, gore: true }, y1 = z.duzina - e.x;
+                kutije.push(uloga(z) === "levo" ? { ...md, x0: 0, x1: yf, y0: y1 - e.sirina, y1, frontX: true } : uloga(z) === "desno" ? { ...md, x0: Bd - yf, x1: Bd, y0: e.x, y1: e.x + e.sirina, frontXm: true } : { ...md, x0: e.x, x1: e.x + e.sirina, y0: 0, y1: yf }); }
         }
     }
     if (L && zidN) {

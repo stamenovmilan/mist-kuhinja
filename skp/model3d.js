@@ -226,6 +226,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
             }
             if (e.hvat && e.hvat.gero && !e.hvat.rerna) for (const d of L) if (/^(vrata|front fioke)/.test(d.naziv)) geruj(d, "gore");
             for (const u of useci) if (u.fioka) L.push(...e.hvat.gero ? geroLajsna(GERO_FIOKE, 0, W, yF, vrh - u.od, true) : e.hvat.alu ? golaProfil("U", 0, W, yF, vrh - u.od) : golaLajsna(LAJSNA_FIOKE, 0, W, yF, vrh - u.od));
+            if (e.maskaDole) dodaj("deko maska ispod visećeg", dekoMat, 0, W, 0, yFr + D, z0 - D, z0, svi4(KANTOVI.abs));   // iznad vrata sobe se vidi odozdo: cela dubina sa frontom, u dezenu (korisnik 30.12.)
             if (e.kos) zakosi(L, e, z0);
             ploce(e, L);
         }
