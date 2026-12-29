@@ -45,32 +45,35 @@ export function slozi(delovi, tabla = [280, 207], opc = {}) {
         komadi.push({ a, b, okret: !d.grain, naziv: d.naziv, zamena: !!d.zamena, dodata: d.dodata });
     }
     komadi.sort((x, y) => y.b - x.b || y.a - x.a);                       // najviši delovi prvi (traka dobija njihovu visinu)
-    const table = [];                                                    // tabla: { trake: [{ y, visina, zauzeto, kolone: [{ x, sirina, slobodno }] }], visinaZauzeta, povrsina, delovi: [{ x, y, a, b }] }
+    const pakuj = (red, najuze = false) => { const table = [];             // tabla: { trake: [{ y, visina, zauzeto, kolone: [{ x, sirina, slobodno }] }], visinaZauzeta, povrsina, delovi: [{ x, y, a, b }] }
     const stavi = k0 => {
         const ops = k0.okret && k0.a !== k0.b ? [k0, { a: k0.b, b: k0.a }].filter(o => o.a <= D && o.b <= S) : [k0];
+        if (k0.obrni) ops.reverse();
         const probaj = fn => { for (const k of ops) if (fn(k)) return true; return false; };
         const deo = (t, x, y, k) => t.delovi.push({ x: x + OKRAJAK, y: y + OKRAJAK, a: k.a, b: k.b, naziv: k0.naziv, zamena: k0.zamena, ...(k0.dodata ? { dodata: k0.dodata } : {}) });   // položaj dela na tabli (za crtež rasporeda)
         const P1 = k => { for (const t of table) for (const tr of t.trake) { const c = tr.kolone.find(c => k.a <= c.sirina && k.b + REZ <= c.slobodno); if (c) { deo(t, c.x, tr.y + tr.visina - c.slobodno + REZ, k); c.slobodno -= k.b + REZ; t.povrsina += k.a * k.b; return true; } } return false; };
-        const P2 = k => { for (const t of table) for (const tr of t.trake) if (k.b <= tr.visina && tr.zauzeto + k.a <= D) { deo(t, tr.zauzeto, tr.y, k); tr.kolone.push({ x: tr.zauzeto, sirina: k.a, slobodno: tr.visina - k.b }); tr.zauzeto += k.a + REZ; t.povrsina += k.a * k.b; return true; } return false; };
+        const P2 = k => { if (najuze) { let n = null, nt; for (const t of table) for (const tr of t.trake) if (k.b <= tr.visina && tr.zauzeto + k.a <= D && (!n || tr.visina - k.b < n.visina - k.b - 1e-6)) { n = tr; nt = t; }   // u najužu traku u koju staje
+                if (!n) return false; deo(nt, n.zauzeto, n.y, k); n.kolone.push({ x: n.zauzeto, sirina: k.a, slobodno: n.visina - k.b }); n.zauzeto += k.a + REZ; nt.povrsina += k.a * k.b; return true; }
+            for (const t of table) for (const tr of t.trake) if (k.b <= tr.visina && tr.zauzeto + k.a <= D) { deo(t, tr.zauzeto, tr.y, k); tr.kolone.push({ x: tr.zauzeto, sirina: k.a, slobodno: tr.visina - k.b }); tr.zauzeto += k.a + REZ; t.povrsina += k.a * k.b; return true; } return false; };
         const P3 = k => { for (const t of table) if (t.visinaZauzeta + k.b <= S) { deo(t, 0, t.visinaZauzeta, k); t.trake.push({ y: t.visinaZauzeta, visina: k.b, zauzeto: k.a + REZ, kolone: [{ x: 0, sirina: k.a, slobodno: 0 }] }); t.visinaZauzeta += k.b + REZ; t.povrsina += k.a * k.b; return true; } return false; };
         if (probaj(P1) || probaj(P2) || probaj(P3)) return;
         const k = k0;                                                    // 1) iznad dela u koloni, 2) nova kolona u traci, 3) nova traka – inače nova tabla
         table.push({ trake: [{ y: 0, visina: k.b, zauzeto: k.a + REZ, kolone: [{ x: 0, sirina: k.a, slobodno: 0 }] }], visinaZauzeta: k.b + REZ, povrsina: k.a * k.b, delovi: [] });   // 4) nova tabla
         deo(table[table.length - 1], 0, 0, k);
     };
-    komadi.forEach(stavi);
+    red.forEach(stavi); return table; };
+    let table = pakuj(komadi);
     const P = tabla[0] * tabla[1];
-    const n = table.length;
     // ostaci posle giljotinskog kroja: pojas ispod traka (cela dužina table), desno od svake trake, iznad delova u kolonama
-    const ostaci = [];
-    table.forEach((t, ti) => {
+    const ostaciOd = table => { const ostaci = []; table.forEach((t, ti) => {
         const dole = tabla[1] - OKRAJAK - t.visinaZauzeta; if (dole > 0.5) ostaci.push({ tabla: ti, a: tabla[0], b: dole, x: 0, y: t.visinaZauzeta + OKRAJAK });
         for (const tr of t.trake) {
             const desno = D - tr.zauzeto + OKRAJAK; if (desno > 0.5) ostaci.push({ tabla: ti, a: desno, b: tr.visina, x: tr.zauzeto + OKRAJAK, y: tr.y + OKRAJAK });
             for (const c of tr.kolone) if (c.slobodno > 0.5) ostaci.push({ tabla: ti, a: c.sirina, b: c.slobodno, x: c.x + OKRAJAK, y: tr.y + OKRAJAK + tr.visina - c.slobodno });
         }
-    });
+    }); return ostaci; };
     const jeKoristan = o => o.a >= MIN_VISAK[0] && o.b >= MIN_VISAK[1], korM2 = l => l.filter(jeKoristan).reduce((s, o) => s + o.a * o.b, 0);
+    const zavrsi = table => { const n = table.length, ostaci = ostaciOd(table);
     if (n && !opc.bezAlt) {                                              // poslednja tabla: vodoravni rez ide celom dužinom table (traženo 24.12.); poprečni kroj samo kad vodoravnim ne ostaje korisni višak
         const z = table[n - 1], alt = slozi(z.delovi.map(d => ({ duzina: d.b, sirina: d.a, kom: 1, grain: true, naziv: d.naziv, zamena: d.zamena, dodata: d.dodata })), [tabla[1], tabla[0]], { bezAlt: true });
         if (alt.table === 1) {
@@ -78,6 +81,10 @@ export function slozi(delovi, tabla = [280, 207], opc = {}) {
             if (!sad.some(jeKoristan) && altO.some(jeKoristan)) { ostaci.splice(0, ostaci.length, ...ostaci.filter(o => o.tabla !== n - 1), ...altO); z.delovi = alt.raspored[0].map(d => ({ ...d, x: d.y, y: d.x, a: d.b, b: d.a })); }
         }
     }
+    return { table, ostaci }; };
+    let ostaci; ({ table, ostaci } = zavrsi(table));
+    if (!opc.bezAlt && !opc.staro && komadi.length > 1) { const b = traziBolje(komadi, { pakuj, ostaciOd, zavrsi, korM2, P, D, S, sad: { table, ostaci } }); if (b) ({ table, ostaci } = b); }
+    const n = table.length;
     for (const o of ostaci) o.koristan = jeKoristan(o);
     const m2 = l => Math.round(l.reduce((s, o) => s + o.a * o.b, 0) / 100) / 100;
     const korisni = ostaci.filter(o => o.koristan), nekorisni = ostaci.filter(o => !o.koristan), korisniM2 = m2(korisni);
@@ -92,8 +99,36 @@ export function slozi(delovi, tabla = [280, 207], opc = {}) {
     };
 }
 
+// 🧠 bolje slaganje (29.12.): umesto jednog prolaza isproba se mnogo redosleda, pa ostaje najbolji. Red važnosti: manje tabli, manje m² za naplatu, manje traka (lakše sečenje).
+// Uvek isti rezultat za istu listu (bez slučajnosti sa sata) i nikad lošiji od prvog prolaza. Rezovi ostaju isti: traka celom dužinom table, pa kolone.
+const kesBolje = new Map();
+function traziBolje(komadi, { pakuj, ostaciOd, zavrsi, korM2, P, D, S, sad }) {
+    const kljuc = [P, D, S, REZ, OKRAJAK, MIN_VISAK, ...komadi.map(k => `${k.a},${k.b},${k.okret ? 1 : 0}`)].join(";"), najmanje = Math.ceil(komadi.reduce((s, k) => s + (k.a + REZ) * (k.b + REZ), 0) / ((D + REZ) * (S + REZ)) - 1e-9);
+    const naplata = r => r.table.length * P - korM2(r.ostaci), traka = r => r.table.reduce((s, t) => s + t.trake.length, 0);
+    let red = kesBolje.get(kljuc);
+    if (red === undefined) {
+        let seme = 20261229; const sl = n => { seme = (seme + 0x6D2B79F5) | 0; let t = Math.imul(seme ^ seme >>> 15, 1 | seme); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) % n; };
+        // ocena: table, pa za naplatu, pa koliko je ostalo na najpraznijoj tabli (da se ona isprazni), pa broj traka
+        const prava = t => t.length * 1e7 + (t.length * P - korM2(ostaciOd(t))) + t.reduce((s, x) => s + x.trake.length, 0) * 40;
+        const vodi = t => -Math.max(...t.map(x => S - x.visinaZauzeta)) * D * 0.5;   // vodi ka cilju: skupiti slobodan pojas na jednoj
+        const idx = komadi.map((_, i) => i), po = f => [...idx].sort((x, y) => f(komadi[x], komadi[y]) || x - y), nizovi = [idx, po((x, y) => y.a - x.a || y.b - x.b), po((x, y) => y.a * y.b - x.a * x.b), po((x, y) => Math.max(y.a, y.b) - Math.max(x.a, x.b)), po((x, y) => Math.min(y.a, y.b) - Math.min(x.a, x.b) || y.a - x.a)];
+        const okr = komadi.some(k => k.okret && k.a !== k.b), gradi = g => pakuj(g.r.map(i => g.o[i] ? { ...komadi[i], obrni: true } : komadi[i]), g.u);
+        let naj = null; const sve = [];
+        for (const r of nizovi) for (const u of [false, true]) for (const o of okr ? [0, 1] : [0]) { const g = { r, u, o: komadi.map(k => !!o && k.okret) }; g.t = gradi(g); g.p = prava(g.t); sve.push(g); }
+        sve.sort((x, y) => x.p - y.p); naj = sve[0]; const n = komadi.length, ukupno = Math.max(150, Math.min(4000, Math.round(BUDZET / n)));
+        for (const poc of [sve[0], sve[0], sve[1], sve[2]]) { if (!poc) continue; let g = { ...poc, c: poc.p + vodi(poc.t) }, t = P * 0.02;                // tri najbolja početka; u početku sme i malo lošije, da ne zapne
+            for (let i = 0, m = ukupno / 4; i < m; i++) { const h = { r: [...g.r], u: g.u, o: g.o }, x = sl(n), v = sl(10);
+                if (v < 4) { const y = sl(n); [h.r[x], h.r[y]] = [h.r[y], h.r[x]]; } else if (v < 8 || !okr) { const [e] = h.r.splice(x, 1); h.r.splice(sl(n), 0, e); } else if (v < 9) { h.o = [...g.o]; h.o[h.r[x]] = !h.o[h.r[x]]; } else { const d = 1 + sl(Math.min(8, n)), b = h.r.splice(Math.min(x, n - d), d); h.r.splice(sl(h.r.length + 1), 0, ...b); }
+                const tt = gradi(h); h.p = prava(tt); h.c = h.p + vodi(tt); if (h.c <= g.c + t * (1 - i / m) * (sl(1000) / 1000)) g = h; if (h.p < naj.p) naj = h; } }
+        red = naj; if (kesBolje.size > 400) kesBolje.clear(); kesBolje.set(kljuc, red);
+    }
+    const r = zavrsi(pakuj(red.r.map(i => red.o[i] ? { ...komadi[i], obrni: true } : komadi[i]), red.u)), a = naplata(r), b = naplata(sad);
+    return r.table.length <= sad.table.length && (a < b - 1 || a <= b + 1 && (r.table.length < sad.table.length || traka(r) < traka(sad))) ? r : null;
+}
+const BUDZET = 90000;                                                    // koliko se proba: velika kuhinja oko pola sekunde, pa se pamti
+
 // iskorišćenost po materijalu iz krojne liste: [{ materijal, debljina, tabla, ... rezultat slozi }]; radna ploča se ne kroji iz table
-export function tablePoMaterijalu(krojna, dezenZa = () => null, mere = {}, { podela = null, uracunaj = false } = {}) {
+export function tablePoMaterijalu(krojna, dezenZa = () => null, mere = {}, { podela = null, uracunaj = false, staro = false } = {}) {
     const grupe = new Map();
     for (const r of primeniPodelu(krojna, podela) || []) {
         if (r.radna || /radna plo/i.test(r.materijal || "") || /^radna$/i.test(r.materijal || "")) continue;
@@ -106,7 +141,7 @@ export function tablePoMaterijalu(krojna, dezenZa = () => null, mere = {}, { pod
         const deb = [...brD].sort((a, b) => b[1] - a[1])[0][0], d = dezenZa(materijal, Number(deb));
         const mr = (mere || {})[materijal];                             // ploča iz reslova (mera u mm iz pregleda krojne liste)
         const tabla = mr ? [mr[0] / 10, mr[1] / 10] : d && d.tabla && d.tabla[0] ? [d.tabla[0] / 10, d.tabla[1] / 10] : [280, 207];
-        return { materijal, debljina: Number(deb), tabla, dezen: d, reslov: !!mr, ...slozi(l, tabla, { uracunaj }) };
+        return { materijal, debljina: Number(deb), tabla, dezen: d, reslov: !!mr, ...slozi(l, tabla, { uracunaj, staro }) };
     }).filter(x => x.table > 0 || x.nemaMesta);
 }
 
