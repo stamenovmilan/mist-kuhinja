@@ -179,7 +179,7 @@ export function vrataFrizidera(e) {
 }
 function frontovi(e) {
     if (e.ugaoL) return [[...vrataL(e, FUGA, LESONIT)[0], 1]];
-    if (e.ugaoLKrak) return [[...vrataL({ ...e, dubina: e.ugaoLKrak.dub, ugaoL: { b: e.ugaoLKrak.b, krak: 0 } }, FUGA, LESONIT)[1], 1]];   // druga vrata L ugaonog
+    if (e.ugaoLKrak) return [[...vrataL({ ...e, dubina: e.ugaoLKrak.dub, ugaoL: { b: e.ugaoLKrak.b, krak: 0, nap: e.ugaoLKrak.nap } }, FUGA, LESONIT)[1], 1]];   // druga vrata L ugaonog
     // bočna deko maska: u dezenu fronta, visina korpusa + cokla, širina bočne stranice + 3 mm lesonit + 20 mm vrata
     if (e.vertFioka) { const v = vfMere(e), nm = (e.vfMaskaL ? 1 : 0) + (e.vfMaskaD ? 1 : 0);   // front (fuga 1,5 mm u krug) + vertikalne deko maske (visina H, do ravni fronta)
         return [[v.W - FUGA, v.H - FUGA, 1], ...(nm ? [[DEKO_MASKA_DUB, v.H, nm]] : [])]; }

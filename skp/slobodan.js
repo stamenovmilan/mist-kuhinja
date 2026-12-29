@@ -3,6 +3,7 @@
 import { KANTOVI, kantStrane, merePloce } from "./model3d.js";
 import { kutijaFioke, visinaStraniceFioke, visineFrontovaFioka, KONSTR } from "./obracun.js";
 import { G } from "./garderober.js";
+import { HOD_PUSH } from "./hvat.js";
 import { jeSank, nazivSanka, sankElementi } from "./sank.js";
 import { mestaRasponki, RASPONKA_LEDJA } from "./usek.js";
 const r2 = v => Math.round(v * 100) / 100, svi4 = k => ({ d1: k, d2: k, s1: k, s2: k });
@@ -53,12 +54,12 @@ export function slobodanElement(s, rb = 0, opc = {}) {
     if (lajsna) dod("gornja deko lajsna", [mL, W - mD, Math.max(0, Dub - G.lajsnaGore), Dub, H - G.D, H], duz);
     return el;
 }
-export function korpusSlobodnog(s, rb = 0, { gornji = false } = {}) {
+export function korpusSlobodnog(s, rb = 0, { gornji = false, hod: pushHod = false } = {}) {
     s = { ...SLOBODAN_PODRAZ, ...(s.cipelar ? { police: null } : {}), ...s }; const meh = s.cipelar && MEHANIZMI_CIPELARA.find(q => q[0] && q[0] === s.mehanizam), preklop = meh && /^p/.test(meh[0]);
     if (meh) s = { ...s, police: 0, fioke: 0, vrata: preklop ? 0 : meh[0] === "izvlacni" ? 1 : s.vrata || 2 };
     else if (s.cipelar && s.police == null) s.police = Math.max(1, Math.round((Number(s.visina) - coklaSlobodnog(s) - 3.6 + 1.8) / 18.8) - 1);
     const D = G.D, L = [], poruke = [], W = Number(s.sirina), nv = Math.min(6, Math.round(Number(s.vrata) || 0)), nf = Math.min(10, Math.round(Number(s.fioke) || 0)), np = Math.min(12, Math.round(Number(s.police) || 0)), ima = nv + nf > 0 || !!preklop;
-    const C = coklaSlobodnog(s), z0 = s.visi ? Number(s.zOd) || 0 : C, H = Number(s.visina) - C, Dub = Number(s.dubina) - G.LES - (ima ? D : 0), y0 = G.LES, yF = y0 + Dub, vrh = z0 + H, sa = KONSTR.korpus === "saStrane" || s.visi, front = s.visi && gornji ? "frontGornji" : "front";
+    const C = coklaSlobodnog(s), z0 = s.visi ? Number(s.zOd) || 0 : C, H = Number(s.visina) - C, hod = pushHod && nf ? r2(HOD_PUSH - (s.cipelar ? G.sarka : 0)) : 0, Dub = r2(Number(s.dubina) - G.LES - (ima ? D : 0) - hod), y0 = G.LES, yF = y0 + Dub, yFr = yF + hod, vrh = z0 + H, sa = KONSTR.korpus === "saStrane" || s.visi, front = s.visi && gornji ? "frontGornji" : "front";
     const put = (naziv, mat, b, strane, fioka) => { const box = b.map(r2); L.push({ naziv, mat, box, kant: Array.isArray(strane) ? kantStrane(box, naziv, strane, KANTOVI.pvc) : { ...(strane || {}) }, ...(fioka ? { fioka: String(fioka) } : {}) }); };
     const el = { naziv: nazivSlobodnog(s) + (rb ? ` (${rb})` : ""), zid: s.zid, x: Number(s.x) || 0, sirina: W, delovi: L, slobodan: { id: s.id, poruke, greska: false } }, ne = m => { poruke.push(m); el.slobodan.greska = true; };   // greska: tako ne može da se napravi
     if (!s.visi && !(C >= 3 && C <= 30)) { ne((s.bezCokle ? "Visina nogica" : "Visina cokle") + " treba da bude od 30 do 300 mm."); return el; }
@@ -73,7 +74,7 @@ export function korpusSlobodnog(s, rb = 0, { gornji = false } = {}) {
     const lm = KONSTR.lesonitManji; if ((s.ledja || "lesonit") === "lesonit") put("leđa", "hdf", [lm, W - lm, 0, G.LES, z0 + lm, vrh - lm], null);
     const yP = y0 + (/^(puna|rasponke)$/.test(s.ledja || "") ? D : 0); if (s.ledja === "puna") put("leđa pune (18 mm)", "korpus", [D, W - D, y0, y0 + D, z0 + D, vrh - D], []);
     if (s.ledja === "rasponke") for (const v of mestaRasponki(H - 2 * D)) put("rasponka na leđima", "korpus", [D, W - D, y0, y0 + D, z0 + D + v, z0 + D + v + RASPONKA_LEDJA], ["+z", "-z"]);
-    if (C && !s.bezCokle) put("cokla", "front", [0, W, yF - G.coklaUvucena - D, yF - G.coklaUvucena, 0, C], { d1: KANTOVI.abs, d2: KANTOVI.abs });
+    if (C && !s.bezCokle) put("cokla", "front", [0, W, yFr - G.coklaUvucena - D, yFr - G.coklaUvucena, 0, C], { d1: KANTOVI.abs, d2: KANTOVI.abs });
     // srednje vertikale: tri i više vrata (šarke moraju imati na šta), ili element širi od 1000 mm
     const gr = [0]; if (nv > 2) for (let i = 2; i < nv; i += 2) gr.push(i * W / nv); else if (W > 100) gr.push(W / 2); gr.push(W);
     const kol = gr.slice(0, -1).map((a, i) => ({ a, b: gr[i + 1], xa: i ? a + D / 2 : D, xb: i < gr.length - 2 ? gr[i + 1] - D / 2 : W - D }));
@@ -82,6 +83,7 @@ export function korpusSlobodnog(s, rb = 0, { gornji = false } = {}) {
     let hs = nf ? sve ? H : red * (G.fiokaFront + FUGA) : 0;
     if (nf && !kl) ne("Za fioke treba najmanje 285 mm dubine.");
     if (nf && !sve && H - hs < 20) ne(`${nf} fioka ne staje: iznad fioka mora ostati bar 200 mm.`);
+    if (hod && nv) poruke.push("Fioke su na push, pa je ceo korpus uvučen 25 mm. Na vratima podigni šarke za 5 mm.");
     const moze = nf && kl && (sve || H - hs >= 20); if (!moze) hs = 0;
     const deliFioke = nf && !poKol && kol.length > 1;                          // manje fioka nego delova: fioke preko cele širine
     if (deliFioke) poruke.push("Fioke idu preko cele širine elementa. Za uže fioke izaberi bar " + kol.length + ".");
@@ -92,13 +94,13 @@ export function korpusSlobodnog(s, rb = 0, { gornji = false } = {}) {
         stub.forEach((n, i) => { const c = poKol ? kol[i] : { a: 0, b: W, xa: D, xb: W - D }; let v = sve ? visineFrontovaFioka({ drawerCount: n, visina: H, jednakeFioke: n > 4 }) : Array(n).fill(hs / n - FUGA), zg = z0 + hs;
             if (v[v.length - 1] < 12) v = visineFrontovaFioka({ drawerCount: n, visina: H, jednakeFioke: true }); if (Math.min(...v) < 9) ne("Fioke su preniske: smanji broj fioka ili povećaj visinu.");
             v.forEach((hf, j) => { br++; const dno = zg - FUGA / 2 - hf, zk = j === n - 1 ? z0 + D + 1 + G.LES : dno + 2 - FUGA / 2;
-                put("front fioke", front, [c.a + FUGA / 2, c.b - FUGA / 2, yF, yF + D, dno, dno + hf], svi4(KANTOVI.abs), br); kutijaUOtvoru(put, br, c.xa, c.xb, yF, zk, visinaStraniceFioke(hf), kl); zg = dno - FUGA / 2; }); });
+                put("front fioke", front, [c.a + FUGA / 2, c.b - FUGA / 2, yFr, yFr + D, dno, dno + hf], svi4(KANTOVI.abs), br); kutijaUOtvoru(put, br, c.xa, c.xb, yFr, zk, visinaStraniceFioke(hf), kl); zg = dno - FUGA / 2; }); });
     }
     if (kol.length > 1 && !(sve && deliFioke)) { const od = !moze || poKol ? z0 + D : zi, delovi = moze && poKol && !sve ? [[z0 + D, z0 + hs - D / 2], [zi, vrh - D]] : [[od, vrh - D]]; for (const c of kol.slice(1)) for (const [a, b] of delovi) if (b - a > 1) put("srednja vertikala", "korpus", [c.a - D / 2, c.a + D / 2, yP, yF, a, b], ["+y"]); }
     if (!sve) for (const c of kol) { const Hi = vrh - D - zi, sv = (Hi - np * D) / (np + 1); if (np && sv < 8) { if (c === kol[0]) ne(`${np} polica ne staje u visinu elementa.`); continue; } for (let i = 0; i < np; i++) { const z = zi + (i + 1) * sv + i * D; put("polica", "korpus", [c.xa + 0.05, c.xb - 0.05, yP, yF - G.policaUvucena, z, z + D], ["+y"]); } }
     else if (np && nf) poruke.push("Element je do vrha sa fiokama, pa police nemaju mesta.");
     if (preklop) { const n = Math.max(1, Math.floor(H / meh[4])), v = H / n; for (let i = 0; i < n; i++) { if (i) put("pregrada cipelara", "korpus", [D, W - D, yP, yF, z0 + i * v - D / 2, z0 + i * v + D / 2], ["+y"]); put("front preklopa", front, [FUGA / 2, W - FUGA / 2, yF, yF + D, z0 + i * v + FUGA / 2, z0 + (i + 1) * v - FUGA / 2], svi4(KANTOVI.abs)); } }
-    if (nv) { const w = W / nv, zv = z0 + hs; if (w > 60.05) poruke.push(`Vrata su široka ${Math.round((w - FUGA) * 10)} mm. Bolje je najviše 600 mm, dodaj još jedna vrata.`); if (w < 15) ne("Vrata su preuska: smanji broj vrata."); for (let i = 0; i < nv; i++) put(meh && meh[0] === "izvlacni" ? "front izvlačnog dela" : "vrata", front, [i * w + FUGA / 2, (i + 1) * w - FUGA / 2, yF, yF + D, zv + FUGA / 2, vrh - FUGA / 2], svi4(KANTOVI.abs)); }
+    if (nv) { const w = W / nv, zv = z0 + hs; if (w > 60.05) poruke.push(`Vrata su široka ${Math.round((w - FUGA) * 10)} mm. Bolje je najviše 600 mm, dodaj još jedna vrata.`); if (w < 15) ne("Vrata su preuska: smanji broj vrata."); for (let i = 0; i < nv; i++) put(meh && meh[0] === "izvlacni" ? "front izvlačnog dela" : "vrata", front, [i * w + FUGA / 2, (i + 1) * w - FUGA / 2, yFr, yFr + D, zv + FUGA / 2, vrh - FUGA / 2], svi4(KANTOVI.abs)); }
     return el;
 }
 // šank stoji u svom okviru: on se dodaje među zidove modela ({ sank: true }), pa ga 3D i SketchUp postave kao i ostalo
