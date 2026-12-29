@@ -1,4 +1,6 @@
-import { korpusOdozgo } from "./tlocrt.js";
+import { korpusOdozgo, pokaziMesto } from "./tlocrt.js";
+import { parVrati, undoTaster } from "./alatke.js";
+import { crtajSankOdozgo } from "./sank.js";
 import { napraviIzbor } from "./izbor.js";
 // 🧩 „Složi odozgo“ za sve ostale vrste izrade (korisnik 27.12.): garderober, TV set, cipelar, obloga, jedan korpus i projekti iz SketchUp-a.
 // Isti izgled i isti pokreti kao kod kuhinje (slaganje.js). Šta koja vrsta sme da menja, daje app.js preko „podaci“ i funkcija.
@@ -13,7 +15,7 @@ export function slicicaO(v) {
     return s;
 }
 // podaci: { zidovi: [{ kljuc, naziv, duzina, pocetak, pravac, normala }], stavke: [{ id, zid, x, sirina, dubina, naziv, moze }], okvir: [{ x0, x1, y0, y1, naziv }], prozori }
-export function crtajOdozgo({ zidovi, stavke, okvir = [], prozori = [] }, izabran) {
+export function crtajOdozgo({ zidovi, stavke, okvir = [], prozori = [], sank = [], naSank }, izabran) {
     const s = S("svg", { class: "sl-tlocrt", role: "group", "aria-label": "Prostor gledano odozgo" }), po = new Map(zidovi.map(z => [z.kljuc, z])), T = (z, x, d) => [z.pocetak[0] + z.pravac[0] * x + z.normala[0] * d, z.pocetak[1] + z.pravac[1] * x + z.normala[1] * d];
     const sve = [...zidovi.flatMap(z => [T(z, 0, 0), T(z, z.duzina, 0), T(z, 0, 110), T(z, z.duzina, 110)]), ...okvir.flatMap(o => [[o.x0, o.y0], [o.x1, o.y1]])], X = sve.map(q => q[0]), Y = sve.map(q => q[1]), x0 = Math.min(...X) - 34, y0 = Math.min(...Y) - 34, W = Math.max(...X) + 34 - x0, H = Math.max(...Y) + 34 - y0; s.setAttribute("viewBox", [x0, y0, W, H].map(r1).join(" ")); const f = Math.max(9, W / 42);
     const cetvor = (z, a, b, d0, d1, at, u = s) => S("polygon", { points: [T(z, a, d0), T(z, b, d0), T(z, b, d1), T(z, a, d1)].map(q => q.map(r1).join(",")).join(" "), ...at }, u);
@@ -25,7 +27,9 @@ export function crtajOdozgo({ zidovi, stavke, okvir = [], prozori = [] }, izabra
     // plići preko dubljih, da se svaki vidi i može da se uhvati
     for (const e of [...stavke].sort((a, b) => (b.dubina || 0) - (a.dubina || 0))) { const z = po.get(e.zid); if (!z) continue; const g = S("g", { class: "sl-el" + (e.moze ? " moj" : " prepreka") + (e.id === izabran ? " izabran" : ""), "data-sl": e.moze ? e.id : null, ...(e.moze ? { tabindex: 0, role: "button", "aria-label": e.naziv } : {}) }, s), d = Math.max(9, e.dubina || 9);
         if (e.kor) korpusOdozgo(g, (x, y) => T(z, x, y), { a: e.x, b: e.x + e.sirina, d1: d, pozadi: e.pozadi > 0 ? e.pozadi : 0.5, ...e.kor }); else cetvor(z, e.x, e.x + e.sirina, e.pozadi > 0 ? e.pozadi : 0.5, d, {}, g); const o0 = e.pozadi > 0 ? e.pozadi : 0; natpis(z, e.x + e.sirina / 2, d > 30 ? o0 + (d - o0) * 0.38 : d / 2, e.naziv, {}, g, d > 14 ? e.sirina : e.sirina * 0.7); if (d > 30) natpis(z, e.x + e.sirina / 2, o0 + (d - o0) * 0.72, String(Math.round(e.sirina * 10)), { class: "sl-sir" }, g, e.sirina); }
-    s.uZid = (cx, cy) => { const m = s.getScreenCTM(); if (!m) return null; const p = new DOMPoint(cx, cy).matrixTransform(m.inverse()); let naj = null;
+    { const vb = [x0, y0, x0 + W, y0 + H]; for (const [q, i] of sank) for (const [x, y] of crtajSankOdozgo(S, korpusOdozgo, s, q, zidovi, {}, { "data-sank": i, tabindex: 0, role: "button", "aria-label": "Šank" })) { vb[0] = Math.min(vb[0], x - 20); vb[1] = Math.min(vb[1], y - 20); vb[2] = Math.max(vb[2], x + 20); vb[3] = Math.max(vb[3], y + 20); }
+        if (sank.length) { s.setAttribute("viewBox", [vb[0], vb[1], vb[2] - vb[0], vb[3] - vb[1]].map(r1).join(" ")); s.addEventListener("click", ev => { const g = ev.target.closest("[data-sank]"); if (g && naSank) naSank(Number(g.dataset.sank)); }); } }
+    s.tacka = (k, x, d) => T(po.get(k), x, d); s.uZid = (cx, cy) => { const m = s.getScreenCTM(); if (!m) return null; const p = new DOMPoint(cx, cy).matrixTransform(m.inverse()); let naj = null;
         for (const z of zidovi) { const a = p.x - z.pocetak[0], b = p.y - z.pocetak[1], x = a * z.pravac[0] + b * z.pravac[1], d = a * z.normala[0] + b * z.normala[1], van = Math.max(0, -x, x - z.duzina); if (d < -45 || d > 130 || van > 45) continue; const r = Math.abs(d - 30) + van; if (!naj || r < naj.r) naj = { zid: z.kljuc, x: Math.min(z.duzina, Math.max(0, x)), r }; } return naj; };
     return s;
 }
@@ -34,10 +38,11 @@ export function privuci(x, sirina, duzina, susedi) {
     const k = [0, duzina - sirina, ...susedi.flatMap(q => [q.x + q.sirina, q.x - sirina])].filter(v => v >= -0.05 && v <= duzina - sirina + 0.05), n = k.sort((a, b) => Math.abs(a - x) - Math.abs(b - x))[0];
     return r1(Math.max(0, Math.min(Math.max(0, duzina - sirina), n != null && Math.abs(n - x) <= 5 ? n : x)));
 }
-/** o: { h, poruka, naslovPalete, paleta: [[v, naziv]], uzmi() → podaci, dodaj(v, zid, x), pomeri(id, zid, x sredine), skini(id), sirine(e) → [mm], sirina(id, cm|null), izmeni(id), vrati(), imaVrati(), nazad(), opis, polja(e, uradi) → mere i izbori ispod dugmadi, podesavanja(uradi) → izbori za ceo raspored } – funkcije vraćaju tekst greške ili ništa */
+/** o: { h, poruka, naslovPalete, paleta: [[v, naziv]], uzmi() → podaci, dodaj(v, zid, x), pomeri(id, zid, x sredine), skini(id), sirine(e) → [mm], sirina(id, cm|null), izmeni(id), vrati(napred), brojKoraka(napred), nazad(), opis, polja(e, uradi) → mere i izbori ispod dugmadi, podesavanja(uradi) → izbori za ceo raspored } – funkcije vraćaju tekst greške ili ništa */
 export function ekranOdozgo(o) {
     const { h } = o, { meni } = napraviIzbor(h); let izabran = null, bira = null, svg = null, pod = null, radi = false; const okvir = h("div", { class: "sl-okvir" }), info = h("div", { class: "sl-info" }), paleta = h("div", { class: "sl-paleta" }), dugmad = h("div", { class: "sl-dugmad" });
-    const osvezi = async () => { pod = await o.uzmi(); svg = crtajOdozgo(pod, izabran); okvir.replaceChildren(svg); crtajInfo(); crtajPaletu(); dugmad.replaceChildren(h("button", { disabled: !o.imaVrati(), onclick: () => uradi(() => o.vrati()) }, "↶ Vrati korak"), h("button", { class: "glavno", onclick: () => o.nazad() }, "✓ Gotovo")); };
+    const par = parVrati(h, { poruka: o.poruka, broj: o.brojKoraka, vrati: () => uradi(() => o.vrati(false)), ponovi: () => uradi(() => o.vrati(true)), atr: o.id ? { "data-vrati-sl": o.id } : {} });
+    const osvezi = async () => { par.pisi(); pod = await o.uzmi(); svg = crtajOdozgo(pod, izabran); okvir.replaceChildren(svg); crtajInfo(); crtajPaletu(); dugmad.replaceChildren(h("button", { class: "glavno", onclick: () => o.nazad() }, "✓ Gotovo")); };
     const uradi = async fn => { if (radi) return; radi = true; try { const g = await fn(); if (typeof g === "string") o.poruka(g); await osvezi(); } catch (e) { console.error(e); o.poruka("Ovo ne može da se uradi."); } finally { radi = false; } };
     function crtajInfo() { const e = pod.stavke.find(q => q.id === izabran), red = [];
         if (bira) red.push(h("p", {}, `${o.paleta.find(q => q[0] === bira)[1]}: dodirnite mesto na zidu.`));
@@ -46,16 +51,20 @@ export function ekranOdozgo(o) {
     function crtajPaletu() { paleta.replaceChildren(...o.paleta.map(([v, t]) => { const b = h("button", { type: "button", class: "sl-plocica" + (bira === v ? " aktivan" : ""), "data-vrsta": v }, slicicaO(v), h("span", {}, t)); b.addEventListener("pointerdown", ev => vuci(ev, v, null)); b.addEventListener("keydown", ev => { if (ev.key !== "Enter" && ev.key !== " ") return; ev.preventDefault(); bira = bira === v ? null : v; izabran = null; crtajPaletu(); crtajInfo(); }); return b; })); }
     function vuci(ev, v, stari) { if (ev.button > 0) return; if (ev.pointerType === "mouse") ev.preventDefault(); const x0 = ev.clientX, y0 = ev.clientY; let senka = null, vuce = false;
         const pomeri = e => { const dx = e.clientX - x0, dy = e.clientY - y0; if (!vuce) { if (Math.hypot(dx, dy) < 7) return; if (!stari && e.pointerType === "touch" && Math.abs(dy) > Math.abs(dx) * 1.4) { kraj(); return; } vuce = true; senka = h("div", { class: "sl-senka" }, slicicaO(v), h("span", {}, stari ? stari.naziv : o.paleta.find(q => q[0] === v)[1])); document.body.append(senka); }
-            e.preventDefault(); senka.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; const m = svg.uZid(e.clientX, e.clientY), g = m && o.lose ? zasto(m) : null; senka.classList.toggle("moze", !!m && !g); senka.classList.toggle("lose", !!g); if (senka.razlog !== g) { senka.razlog = g; senka.querySelector("i")?.remove(); if (g) senka.append(h("i", {}, g)); } };
+            e.preventDefault(); senka.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; const m = svg.uZid(e.clientX, e.clientY), g = m && o.lose ? zasto(m) : !m && stari && !uCrtezu(e) ? "Pustite da skinete" : null; meta(m); senka.classList.toggle("moze", !!m && !g); senka.classList.toggle("lose", !!g); if (senka.razlog !== g) { senka.razlog = g; senka.querySelector("i")?.remove(); if (g) senka.append(h("i", {}, g)); } };
         const znam = new Map(), zasto = m => { const k = m.zid + Math.round(m.x); if (!znam.has(k)) { let g = null; try { g = o.lose(v, stari, m) || null; } catch (e) { console.error(e); } znam.set(k, g); } return znam.get(k); };
+        const uCrtezu = e => { const b = okvir.getBoundingClientRect(); return e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom; };
+        const meta = m => { const z = m && pod.zidovi.find(q => q.kljuc === m.zid); if (!z) { pokaziMesto(svg); return; } const red = pod.stavke.some(q => /^k:/.test(q.id)) && (stari ? /^k:/.test(stari.id) : !["cipelar", "pomeri"].includes(v)), w = stari ? stari.sirina : o.meraNove ? o.meraNove(v) : 60;   // garderober: korpus ide između dva korpusa
+            const l = red ? pod.stavke.filter(q => q.zid === m.zid && q !== stari && /^[ku]/.test(q.id)) : []; if (red) pokaziMesto(svg, (x, y) => svg.tacka(m.zid, x, y), l, [0, z.duzina], m.x, 1e6, 60); else { const x = stari || o.privuciNov !== false ? privuci(m.x - w / 2, w, z.duzina, pod.stavke.filter(q => q !== stari && q.zid === m.zid)) : m.x - w / 2; pokaziMesto(svg, (a, b) => svg.tacka(m.zid, a, b), [], [x, x + w], x + w / 2, w, stari ? stari.dubina || 30 : 35); } };
         const pusti = e => { const bilo = vuce; kraj(); if (!bilo) { if (stari) { izabran = izabran === stari.id ? null : stari.id; bira = null; osvezi(); } else { bira = bira === v ? null : v; izabran = null; crtajPaletu(); crtajInfo(); } return; }
-            const m = svg.uZid(e.clientX, e.clientY); if (m) uradi(() => { izabran = null; return stari ? o.pomeri(stari.id, m.zid, m.x) : o.dodaj(v, m.zid, m.x); }); else if (stari) uradi(() => { izabran = null; return o.skini(stari.id); }); };
-        const kraj = () => { removeEventListener("pointermove", pomeri); removeEventListener("pointerup", pusti); removeEventListener("pointercancel", kraj); if (senka) senka.remove(); };
+            const m = svg.uZid(e.clientX, e.clientY); if (m) uradi(() => { izabran = null; return stari ? o.pomeri(stari.id, m.zid, m.x) : o.dodaj(v, m.zid, m.x); }); else if (stari && uCrtezu(e)) o.poruka("Ostalo je na svom mestu. Da ga skinete, prevucite ga van crteža."); else if (stari) uradi(() => { izabran = null; return o.skini(stari.id); }); };
+        const kraj = () => { removeEventListener("pointermove", pomeri); removeEventListener("pointerup", pusti); removeEventListener("pointercancel", kraj); if (senka) senka.remove(); pokaziMesto(svg); };
         if (stari) ev.preventDefault(); addEventListener("pointermove", pomeri, { passive: false }); addEventListener("pointerup", pusti); addEventListener("pointercancel", kraj); }
     const nadji = ev => { const g = ev.target.closest && ev.target.closest("[data-sl]"); return g && pod.stavke.find(q => q.id === g.getAttribute("data-sl")); };
+    if (o.krug) o.krug.drzanje(okvir, ev => { const e = bira ? null : nadji(ev); return e && /^[kstu]/.test(e.id) ? e.id : null; }, id => o.krug.izvor(id));
     okvir.addEventListener("pointerdown", ev => { const e = nadji(ev); if (e && !bira) vuci(ev, e.vrsta, e); });
     okvir.addEventListener("click", ev => { if (!bira) return; const m = svg.uZid(ev.clientX, ev.clientY), v = bira; if (m) uradi(() => { bira = null; return o.dodaj(v, m.zid, m.x); }); });
     okvir.addEventListener("keydown", ev => { const e = nadji(ev); if (!e) return; if (ev.key === "Delete") uradi(() => { izabran = null; return o.skini(e.id); }); else if (ev.key === "Enter") { izabran = e.id; osvezi(); } });
-    const el = h("section", { class: "karta sl-ekran" }, h("div", { class: "sl-vrh" }, h("h2", {}, "🧩 Složi odozgo"), h("button", { class: "sl-nazad", onclick: () => o.nazad() }, "↩ Povratak na raspored")), h("div", { class: "sl-deo" }, h("div", { class: "sl-levo" }, okvir, info), paleta), dugmad);
+    const el = h("section", { class: "karta sl-ekran" }, h("div", { class: "sl-vrh" }, h("h2", {}, "🧩 Složi odozgo"), h("div", { class: "sl-desno" }, par, h("button", { class: "sl-nazad", onclick: () => o.nazad() }, "↩ Povratak na raspored"))), h("div", { class: "sl-deo" }, h("div", { class: "sl-levo" }, okvir, info), paleta), dugmad);
     return osvezi().then(() => el);
 }

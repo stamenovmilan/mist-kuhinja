@@ -79,6 +79,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
     const elementi = [], dzEl = {};
     plan.zidovi.forEach(z => [...z.donjiRed, ...z.gornjiRed].forEach(e => { if (e.dezenLica) dzEl[e.dezenLica.s] = e.dezenLica; }));
     if (Object.keys(dzEl).length) mat = { ...mat, dz: { ...(mat.dz || {}), ...dzEl } };
+    for (const d of Object.values(mat.sankDz || {})) mat = { ...mat, dz: { ...(mat.dz || {}), [d.s]: d } };   // 🍸 dezen šanka
     if (mat.lajsna) mat = { ...mat, dz: { ...(mat.dz || {}), [mat.lajsna.s]: mat.lajsna } };
     const lajsnaMat = mat.lajsna ? "dz:" + mat.lajsna.s : "front", gero = geroZid(plan.zidovi), golaAlu = aluBoja(plan.zidovi), aluMat = golaAlu === "crna" ? "aluCrna" : "alu";
     const { golaProfil, golaLajsna, geroLajsna, geruj } = lajsneSistema(lajsnaMat, aluMat);
@@ -209,12 +210,12 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
             if (e.slepoCm && !kaoGornji && f.length >= 2) {                            // slepi ugao: vrata + slepi front + prednja rasponka ugla
                 const [sl, vr] = f, xs = e.slepoDesno ? W - sl[0] : 0, xv = e.slepoDesno ? FUGA / 2 : sl[0] + FUGA / 2;
                 dodaj("slepi front", frontMat, xs, xs + sl[0], yf0, yf1, z0, z0 + sl[1], kf);
-                dodaj("vrata", frontMat, xv, xv + vr[0], yf0, yf1, zV, zV + vr[1], kf);
+                for (let i = 0; i < vr[2]; i++) dodaj("vrata", frontMat, xv + i * (vr[0] + FUGA), xv + i * (vr[0] + FUGA) + vr[0], yf0, yf1, zV, zV + vr[1], kf);
                 /* prednja maska ugla (dezen fronta) se crta u spoju ugla na drugom zidu */
             } else if (e.slepoCm && kaoGornji && f.length >= 2) {                     // gornji slepi: fiksni front (slepi deo + 20 mm) + vrata sa šarkama za slepi ugao
                 const [fx, vr] = f, xs = e.slepoDesno ? W - fx[0] : 0, xv = e.slepoDesno ? FUGA / 2 : fx[0] + FUGA / 2;
                 dodaj("slepi front (fiksni)", frontMat, xs, xs + fx[0], yf0, yf1, z0 - ispodDna(e), z0 - ispodDna(e) + fx[1], kf);
-                dodaj("vrata", frontMat, xv, xv + vr[0], yf0, yf1, zV, zV + vr[1], kf);
+                for (let i = 0; i < vr[2]; i++) dodaj("vrata", frontMat, xv + i * (vr[0] + FUGA), xv + i * (vr[0] + FUGA) + vr[0], yf0, yf1, zV, zV + vr[1], kf);
             } else if (vrata) {                                                       // vrata jedna pored drugih
                 let x = FUGA / 2; for (const [a, b, n] of f) for (let i = 0; i < n; i++) { dodaj(e.boks ? "klapna" : e.staklo ? "staklena vrata (alu ram)" : "vrata", frontMat, x, x + a, yf0, yf1, zV, zV + b, kf); x += a + FUGA; }
             } else {                                                                  // fioke / vrata po visini: odozgo nadole
@@ -345,7 +346,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         // obloga zida (nema pločica): iverica 18 mm uz zid, od vrha radne ploče do dna gornjih; komadi do 2800 mm
         if (mat.obloga && plan.opcije && plan.opcije.obloga) {
             const zo = NOG + STANDARD.donjiVisina + STANDARD.radnaDebljina;
-            for (const [a, b] of oblogaZida(z, plan.opcije)) {
+            for (const [a, b] of oblogaZida(z, plan.opcije, plan.zidovi)) {
                 const n = Math.max(1, Math.ceil((b - a) / OBLOGA_KOMAD - 1e-9)), k = (b - a) / n;
                 for (let i = 0; i < n; i++) dod("obloga zida", "obloga", [a + i * k, i === n - 1 ? b : a + (i + 1) * k, 0, OBLOGA_DEB, zo, zo + STANDARD.razmak], { d1: KANTOVI.abs, d2: KANTOVI.abs, s1: KANTOVI.abs, s2: KANTOVI.abs });
             }
@@ -363,7 +364,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         const T = plociceIzaZida(el.zid), pom = T > 0 && el.delovi.length && el.delovi.every(d => !d.box || d.box[2] >= T - 0.01) && Math.min(...el.delovi.filter(d => d.box).map(d => d.box[4])) < 100 ? T : 0;
         if (el.kljuc) { if (el.delovi.some(d => d.mat === "korpus")) porukeUseka.push(...useciElement(el.delovi, P, el.x, el.sirina, { pomak: pom, naziv: el.naziv })); else el.delovi.filter(d => /maska/.test(d.naziv) && d.box[1] - d.box[0] < D + 0.1).forEach(d => { const b = d.box; d.box = [b[0] + el.x, b[1] + el.x, ...b.slice(2)]; useciPlocu(d, P, pom); d.box = [r2z(d.box[0] - el.x), r2z(d.box[1] - el.x), ...d.box.slice(2)]; }); }
         else { pomeriOblogu(el, P, /^obloga zida$/); for (const d of el.delovi) if (/^radna ploča|^deko maska ispod bokseva|^bočna deko maska|^deko maska/.test(d.naziv)) useciPlocu(d, P, d.mat === "radna" ? T : 0); } }
-    if (mat.slobodni) elementi.push(...napraviSlobodne(mat.slobodni, zidovi, { gornji: !!mat.gornji }));   // ⬜ elementi po meri
+    if (mat.slobodni) elementi.push(...napraviSlobodne(mat.slobodni, zidovi, { gornji: !!mat.gornji, sank: mat.sankMat, dub: Object.fromEntries(plan.zidovi.map(z => [z.kljuc, dubinaRedaS(z)])), T: Object.fromEntries(plan.zidovi.map(z => [z.kljuc, plociceIzaZida(z.kljuc)])) }));   // ⬜ elementi po meri
     if (mat.niskiZidovi) elementi.push(...napraviNiske(mat.niskiZidovi, zidovi, (plan.opcije || {}).visinaProstora || 260));   // zid niži od ostalih: ploča i letvice do plafona
     if (mat.oblogeZida) {                                                    // 🧱 obloge zida (24.12.): samo slobodan deo zida; prazna mesta (frižider, šporet) se preskaču
         const nise = Object.fromEntries(plan.zidovi.map(z => [z.kljuc, (z.donjiRed || []).filter(e => e.prazno && !e.maska).map(e => ({ x0: e.x, x1: e.x + e.sirina, z0: 0, z1: e.frizRam || e.frizider || /friž/i.test(e.naziv || "") ? (Number(e.frizVisina) || 186) + 5 : 86 }))]));
@@ -375,6 +376,12 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
 }
 // Materijali (dezeni) i kant trake modela: svaka ploča dobija kant u dezenu svog materijala (front, deko: PVC u dezenu), korpus PVC, radna ABS 2/42.
 // Zajedničko za kuhinju i garderober (menja d.kant u imena kant traka).
+// zidovi u prostoru: početak, pravac i normala (gledano odozgo)
+export function zidoviPlana(plan) {
+    const uloge = plan.uloge || Object.fromEntries(plan.zidovi.map((z, i) => [z.kljuc, plan.zidovi.length === 1 ? "nazad" : plan.zidovi.length === 2 ? ["levo", "nazad"][i] : ["levo", "nazad", "desno"][i]])), duz = k => (plan.zidovi.find(z => z.kljuc === k) || {}).duzina || 0, kZad = Object.keys(uloge).find(k => uloge[k] === "nazad"), Wz = kZad ? duz(kZad) : 300;
+    return plan.zidovi.map(z => { const u = uloge[z.kljuc] || "nazad"; return { kljuc: z.kljuc, naziv: z.naziv, uloga: u, duzina: z.duzina, pocetak: u === "levo" ? [0, z.duzina] : u === "desno" ? [Wz, 0] : [0, 0], pravac: u === "levo" ? [0, -1] : u === "desno" ? [0, 1] : [1, 0], normala: u === "levo" ? [1, 0] : u === "desno" ? [-1, 0] : [0, 1] }; });
+}
+export const dubinaRedaS = z => (z.donjiRed || []).length ? (Number((STANDARD.dubineZidova || {})[z.kljuc]) || 60) + plociceIzaZida(z.kljuc) : 0;   // dokle od zida ide donji red (ivica radne ploče)
 export function materijaliIKantovi(elementi, mat, ceneKanta = {}) {
     const slikaUrl = u => { if (!u) return null; try { return new URL(u, typeof location !== "undefined" ? location.href : "https://stamenovmilan.github.io/mist-kuhinja/").href; } catch (e) { return u; } };   // SketchUp dodatak skida sliku sa pune adrese (i za uzorke iz aplikacije)
     const slikaD = d => slikaUrl(d && (d.slika ? d.slika + "?god=1" : d.img));   // slika dezena (?god=1: okrenuta, god levo-desno – SketchUp skida novu) sa GitHub-a (1024 px), a ako je nema – sa Pinoles-a
@@ -569,7 +576,7 @@ function pravaTraka(ime, kantovi = {}) {
 }
 // tekst na nalepnici dela (polje ima 25 znakova): prvo trake, pa oznaka i naziv koliko stane.
 // jasno = false: trake ne staju cele, ili dve različite trake imaju isti broj u Wintable-u (ne vidi se koja je na kojoj ivici)
-export function tekstNalepnice(kant, kantovi = {}, naziv = "", max = 25, { imeDezena = null, oznaka = "" } = {}) {
+export function tekstNalepnice(kant, kantovi = {}, naziv = "", max = 25) {
     const m = new Map();
     for (const s of ["d1", "d2", "s1", "s2"]) if (kant && kant[s]) { const x = pravaTraka(kant[s], kantovi); m.set(x.sf + "|" + x.vr, x); }
     const l = [...m.values()];
@@ -580,13 +587,14 @@ export function tekstNalepnice(kant, kantovi = {}, naziv = "", max = 25, { imeDe
     const kratko = v => v.replace("0.5/22", "0.5"), sifre = [...new Set(l.map(x => x.sf))];
     const oblici = [spoj(x => x, x => x), spoj(zbij, x => x), spoj(zbij, kratko)];
     if (new Set(sifre.map(prva)).size === sifre.length) oblici.push(spoj(prva, kratko));   // bez oznake obrade (W908 SM → W908) samo kad se šifre i tako razlikuju
-    const trake = oblici.find(x => x.length <= max);
-    if (!trake) return { tekst: oblici[oblici.length - 1].slice(0, max), jasno: false };
-    // jedna traka: iza šifre ide naziv dezena trake („ABS1/22 539 bela visoki sjaj“), a oznaka elementa na kraju ako staje (traženo 23.12.)
-    const ime = sifre.length === 1 && imeDezena ? imeDezena(sifre[0]) : "";
-    if (ime) naziv = oznaka && max - trake.length - oznaka.length - 2 >= 4 ? `${ime.slice(0, max - trake.length - oznaka.length - 2).trim()} ${oznaka}` : ime;
-    const ost = max - trake.length - 1;
-    return { tekst: ost >= 3 && naziv ? `${trake} ${naziv.slice(0, ost).trim()}` : trake, jasno: new Set(l.map(x => x.br)).size === l.length };
+    if (!oblici.some(x => x.length <= max)) return { tekst: oblici[oblici.length - 1].slice(0, max), jasno: false };
+    // napomena (28.12.): prvo traka, uvek cela i što kraća, pa koji je deo. Naziv boje se ne piše (dezen ploče je već na nalepnici).
+    // Oznaka obrade (W908 SM) ostaje dok i deo staje ceo; „Bočna - sudopera“ se po potrebi skrati na „Bočna“.
+    const jasno = new Set(l.map(x => x.br)).size === l.length, nazivi = [...new Set([naziv, naziv.split(" - ")[0]].map(x => x.trim()).filter(Boolean))];
+    for (const nz of nazivi) for (const t of oblici) if (t.length + 1 + nz.length <= max) return { tekst: `${t} ${nz}`, jasno };
+    const trake = oblici.filter(x => x.length <= max).reduce((a, x) => x.length < a.length ? x : a), ost = max - trake.length - 1, nz = nazivi[nazivi.length - 1] || "";
+    const reci = nz.slice(0, ost).replace(/\s+\S*$/, "") || nz.slice(0, ost), kraj = nz.length <= ost ? nz : reci;   // ne seče se usred reči kad ne mora
+    return { tekst: ost >= 3 && kraj ? `${trake} ${kraj}` : trake, jasno };
 }
 export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = () => null, dezenZa = null, meraTable = null } = {}) {
     // tabla = dezen + debljina; dezen se prepoznaje po šifri iz kataloga, pa isti dezen pod različitim imenima iz SketchUp-a
@@ -617,11 +625,11 @@ export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = (
             x.kom += r.kom; x.nazivi.add(nz); x.oznake.add(r.oznaka || "");
         }
         return [...m.values()].map(x => {
-            const bezBr = new Set([...x.nazivi].map(n => n.replace(/\s*\d+\s*/g, " ").replace(/\s{2,}/g, " ").trim()));
-            return { ...x, kratko: x.nazivi.size === 1 ? x.kratko : bezBr.size === 1 ? [...bezBr][0] : x.kratko, oznaka: x.oznake.size === 1 ? [...x.oznake][0] : "" };
+            const bezBr = new Set([...x.nazivi].map(n => n.replace(/\s*\d+\s*/g, " ").replace(/\s{2,}/g, " ").trim())), osnova = new Set([...x.nazivi].map(n => n.split(" - ")[0].trim()));   // „Bočna - donji“ i „Bočna - sudopera“ → „Bočna“
+            return { ...x, kratko: x.nazivi.size === 1 ? x.kratko : bezBr.size === 1 ? [...bezBr][0] : osnova.size === 1 ? [...osnova][0] : x.kratko, oznaka: x.oznake.size === 1 ? [...x.oznake][0] : "" };
         });
     });
-    const delovi = [], nejasne = [], imenaDz = new Map(), imeDezena = sf => { if (!imenaDz.has(sf)) { const d = dezen(sf, 18); imenaDz.set(sf, d ? nazivDezena(d, true).replace(/^\s*(univer|iverica|mdf|hdf|radna plo\S*)\s+/i, "").replace(/\s{2,}/g, " ").trim() : ""); } return imenaDz.get(sf); };
+    const delovi = [], nejasne = [];
     for (const rr of spojeni) for (const r of rr) { let n = r.kom; while (n > 0) { const k = Math.min(n, 255); delovi.push({ ...r, kom: k }); n -= k; } }
     const trake = Uint8Array.from(atob(TRAKE_PROGRAMA), c => c.charCodeAt(0));
     const nTr = 3, t = 1421 + 79 * delovi.length, s0 = t + 100 * nTr + 22;
@@ -639,11 +647,11 @@ export function wintableProjekat(lista, { projekat = "", kantovi = {}, dezen = (
         dv.setUint16(o + 31, r.kom, true);
         ["d1", "d2", "s1", "s2"].forEach((s, j) => { const k = r.kant && r.kant[s]; if (k) b[o + 43 + j] = traka(k); });
         b[o + 50] = r.tabla;
-        const np = tekstNalepnice(r.kant, kantovi, `${r.oznaka ? r.oznaka + " " : ""}${r.kratko || r.naziv || ""}`, 25, { imeDezena, oznaka: r.oznaka || "" });
+        const np = tekstNalepnice(r.kant, kantovi, r.kratko || r.naziv || "", 25);   // bez oznake korpusa (AD4): samo traka i naziv ploče (28.12.)
         if (!np.jasno) nejasne.push(r);
         if (r.kant && ["d1", "d2", "s1", "s2"].some(s => r.kant[s])) { pascal(b, o + 53, np.tekst, 25); return; }
-        const nz = r.kratko || r.naziv || "", pun = `${r.oznaka ? r.oznaka + " " : ""}${nz}`;
-        pascal(b, o + 53, pun.length > 25 && / - /.test(nz) ? `${r.oznaka ? r.oznaka + " " : ""}${nz.split(" - ")[0]}` : pun, 25);
+        const nz = r.kratko || r.naziv || "";
+        pascal(b, o + 53, nz.length > 25 && / - /.test(nz) ? nz.split(" - ")[0] : nz, 25);
     });
     b.set(trake, t);
     table.forEach((tb, j) => {

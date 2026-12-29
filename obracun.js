@@ -187,8 +187,9 @@ function frontovi(e) {
     if (e.deko) return [[e.gornjiDeko ? e.dubina + 0.3 + 2 : maskaDubina(e), e.gornjiDeko ? e.visina : e.visina + COKLA, 1]];   // donja i visoka: 603 mm   // gornja: visina gornjeg + lajsna
     const slepo = !e.slepoCm ? 0 : e.tip === "DONJI" ? slepiDeo(e) : e.slepoCm;
     const W = e.sirina - slepo - FUGA, H = Math.round(visinaVrata(e, FUGA) * 100) / 100, HF = Math.round((e.visina - (e.hvat ? HVAT.zazor : 0) + ispodDna(e)) * 100) / 100;               // ugaoni: vrata samo na vidljivom delu
-    if (slepo && e.tip === "DONJI") return [[slepo, HF, 1], [W, H, 1], ...(RAZMAK_UGLA > 0.05 ? [[ugaoPloca() ? UGAO_PLOCA_SIR : RAZMAK_UGLA, HF, ugaoPloca() || 1]] : [])];   // slepi front (fiksan, puna visina korpusa) + vrata + prednja rasponka ugla (dezen fronta)
-    if (slepo) { const fiks = slepo + SLEPI_GORNJI_DODATAK; return [[fiks, HF, 1], [e.sirina - fiks - FUGA, H, 1]]; }   // gornji slepi: fiksni front (slepi deo + 20 mm, puna visina) + vrata (šarke za slepi ugao)
+    const krila = (w, uk) => Math.round(Number(e.frontCount) || 0) === 2 ? [Math.round((uk / 2 - FUGA) * 100) / 100, H, 2] : [w, H, 1];   // slepi ugao: jedna ili dvoja vrata
+    if (slepo && e.tip === "DONJI") return [[slepo, HF, 1], krila(W, e.sirina - slepo), ...(RAZMAK_UGLA > 0.05 ? [[ugaoPloca() ? UGAO_PLOCA_SIR : RAZMAK_UGLA, HF, ugaoPloca() || 1]] : [])];   // slepi front (fiksan, puna visina korpusa) + vrata + prednja rasponka ugla (dezen fronta)
+    if (slepo) { const fiks = slepo + SLEPI_GORNJI_DODATAK; return [[fiks, HF, 1], krila(e.sirina - fiks - FUGA, e.sirina - fiks)]; }   // gornji slepi: fiksni front (slepi deo + 20 mm, puna visina) + vrata (šarke za slepi ugao)
     if (e.aspirator && e.tip === "GORNJI") return (e.frontCount || (W > ASP_JEDNA_VRATA_MAX ? 2 : 1)) > 1 ? [[Math.round((e.sirina / 2 - FUGA) * 100) / 100, H, 2]] : [[W, H, 1]];   // aspirator: po izboru, inače po težini (jedna vrata do 600 mm)
     const r = [];
     const fi = Math.round(e.drawerCount || 0), fr = Math.round(e.frontCount || 0);
@@ -312,14 +313,15 @@ export function obracunaj(plan, mat, cene, o = {}) {
     });
     // Obloga zida (nema pločica): iverica 18 mm od radne ploče do dna gornjih, duž radne ploče; kant PVC u dezenu na gornjoj ivici i krajevima
     let oblogaM2 = 0;
-    if (mat.obloga && plan.opcije && plan.opcije.obloga) for (const z of zidoviPlana) for (const [a, b] of oblogaZida(z, plan.opcije)) {
+    if (mat.obloga && plan.opcije && plan.opcije.obloga) for (const z of zidoviPlana) for (const [a, b] of oblogaZida(z, plan.opcije, zidoviPlana)) {
         const n = Math.max(1, Math.ceil((b - a) / OBLOGA_KOMAD - 1e-9));
         oblogaM2 += (b - a) * STANDARD.razmak / 10000; dekoKant += ((b - a) + 2 * n * STANDARD.razmak) / 100;
     }
     const oz = {}; if ((mat.oblogeZida || mat.niskiZidovi) && o.oblogaKuhinje) try { Object.assign(oz, merilaObloge(o.oblogaKuhinje(plan, mat))); } catch (e) { console.error(e); }   // 🧱 obloge zida (24.12.)
     let slob = []; if (mat.slobodni && o.slobodniKuhinje) try { slob = o.slobodniKuhinje(plan, mat); } catch (e) { console.error(e); }   // ⬜ elementi po meri
     { const q = merilaSlobodnih(slob), v = (k, s) => (q[k] || {})[s] || 0; korpusM2 += v("korpus", "m2"); ledjaM2 += v("hdf", "m2"); frontDonjiM2 += v("front", "m2"); if (q.frontGornji) frontGornjiM2 += q.frontGornji.m2; dekoM2 += v("cokla", "m2");
-        korpusKant += v("korpus", "pvc"); frontKant += v("front", "abs") + v("frontGornji", "abs"); dekoKant += v("cokla", "pvc") + v("cokla", "abs"); }
+        korpusKant += v("korpus", "pvc"); frontKant += v("front", "abs") + v("frontGornji", "abs"); dekoKant += v("cokla", "pvc") + v("cokla", "abs");
+        for (const [k, w] of Object.entries(q)) if (/^dz:/.test(k)) { const d = Object.values(mat.sankDz || {}).find(x => x.s === k.slice(3)); if (!d) continue; (poElementu[d.s] = poElementu[d.s] || { d, m2: 0 }).m2 += w.m2; frontKant += w.abs; dekoKant += w.pvc; } }
     // ploče izbačene iz liste (🗑) i ploče u drugom dezenu (🎨 samo taj deo): m² po materijalu modela (kuhinja, 21.12.)
     const pd = o.plocaDelta || {}, nn = v => Math.max(0, v);
     for (const [k, v] of Object.entries(pd)) { if (k === "dodatno" || !v) continue;
@@ -380,7 +382,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     {   // montaža i učvršćivanje (vinkle, montaž kit, maske, radna ploča, T lajsna) iz svih delova modela; kabal za LED
         const l = []; if (o.deloviKuhinje) try { l.push(...okovMontaze(o.deloviKuhinje(plan, mat))); } catch (e) { console.error(e); }
         l.push(...okovSlobodnih(slob, { push: o.rucice === false, rucicaMasine: (plan.opcije || {}).rucicaMasine }).filter(x => x.artikal !== "Šnale za coklu"));   // šnale su već izbrojane gore, iz krojne liste
-        for (const x of l) if (x.kol > 0) { const r = okov.get(x.artikal) || { naziv: x.naziv || x.artikal, kol: 0, jed: x.jed }; r.kol += x.kol; okov.set(x.artikal, r); }
+        for (const x of l) if (x.kol > 0) { const r = okov.get(x.artikal) || { naziv: (x.naziv || x.artikal) + (x.artikal === "Dekorativne nogice" ? x.dodatak || "" : ""), kol: 0, jed: x.jed }; r.kol += x.kol; okov.set(x.artikal, r); }
     }
     if (gerovano > 0) okov.set(GEROVANJE, { naziv: "Gerovanje frontova", kol: gerovano, jed: "kom" });
     if (golaAlu) golaUOkov(okov, { L: komL, U: komU }, golaAlu, cene);
@@ -518,8 +520,9 @@ export const PROCENTI_ZARADE = [20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 
 export function zavrsiObracun(st, o = {}) {
     // ručni iznosi (ploče, okov, prevoz) važe samo za kupca: obračun je uvek stvaran, a cena za kupca ide uz njega (fin.kupac)
     const imaRucno = ["rucnoPlocasti", "rucnoOkov", "rucnoPrevoz"].some(k => o[k] != null && o[k] !== "" && isFinite(Number(o[k])));
+    const samo = !!o.samoProjekat, nacrt = o.nacrt || null;           // samo projekat: kupac plaća nacrt, bez nameštaja
     let kupac = null;
-    if (imaRucno && !o.zaKupca) { const k = zavrsiObracun(st.map(s => ({ ...s })), { ...o, zaKupca: true }); kupac = { ukupno: k.ukupno, materijal: k.materijal, izrada: k.izrada, prevoz: k.prevoz, fin: k.fin }; o = { ...o, rucnoPlocasti: null, rucnoOkov: null, rucnoPrevoz: null }; }
+    if (imaRucno && !o.zaKupca && !samo) { const k = zavrsiObracun(st.map(s => ({ ...s })), { ...o, zaKupca: true }); kupac = { ukupno: k.ukupno, materijal: k.materijal, izrada: k.izrada, prevoz: k.prevoz, fin: k.fin }; o = { ...o, rucnoPlocasti: null, rucnoOkov: null, rucnoPrevoz: null }; }
     if (o.table) primeniTable(st, o.table);                         // ploče po broju tabli 2800 × 2070 (višak > pola table se ne naplaćuje)
     dodajFinansije(st, o);                                          // uvećanje okova i ostali materijali (staklo, metal, …)
     // Uvećanje cene (podešavanja): na ukupnu cenu ili samo na materijal; kupac vidi samo konačne iznose
@@ -537,23 +540,35 @@ export function zavrsiObracun(st, o = {}) {
     };
     const autoPlocasti = postavi(jePlocasti, o.rucnoPlocasti, "Pločasti materijali sa kantom", "Ploče");
     const autoOkov = postavi(s => s.grupa === "Okov", o.rucnoOkov, "Okov", "Okov");
-    const materijal = st.reduce((a, s) => a + s.iznos, 0);
+    const materijal = samo ? 0 : st.reduce((a, s) => a + s.iznos, 0);
     const procenat = Math.min(100, Math.max(20, Math.round((o.procenat ?? 30) / 5) * 5));
     const izrada = materijal * procenat / 100;
     const km = o.km || 0;
     const autoPrevoz = (km * 2 * (Number(o.prevozDinKm) || PREVOZ_DIN_KM) + (o.sprat || 0) * (o.spratCena || 0)) * k2;   // prevoz = put + spratovi bez lifta
-    const prevoz = o.rucnoPrevoz != null && o.rucnoPrevoz !== "" && isFinite(Number(o.rucnoPrevoz)) ? Number(o.rucnoPrevoz) : autoPrevoz;
-    const dodatno = (Number(o.dodatno) || 0) * k2;
-    const izradaProjekta = (Number(o.izradaProjekta) || 0) * k2;      // izrada projekta (fiksni iznos, bez zarade)
+    const prevoz = samo ? 0 : o.rucnoPrevoz != null && o.rucnoPrevoz !== "" && isFinite(Number(o.rucnoPrevoz)) ? Number(o.rucnoPrevoz) : autoPrevoz;
+    const dodatno = samo ? 0 : (Number(o.dodatno) || 0) * k2;
+    const izradaProjekta = (Number(o.izradaProjekta) || 0) * k2 + (nacrt ? nacrt.iznos : 0);      // izrada projekta: ranije upisan iznos + nacrt po satima (bez zarade i uvećanja)
     const ukupno = materijal + izrada + prevoz + dodatno + izradaProjekta;
     const kurs = Number(o.kurs) || 0;
     const ost = n => zbirG(s => s.grupa === "Ostali materijali" && s.naziv === n);
     const fin = { plocasti: zbirG(jePlocasti), okov: zbirG(s => s.grupa === "Okov"), staklo: ost("Staklo i ogledala"), metal: ost("Metalne konstrukcije"), plast: ost("Plastifikacija"),
         tapacirani: ost("Tapacirani elementi"), izradaProjekta, prevoz, dodatno, autoPlocasti, autoOkov, autoPrevoz };
+    if (samo) for (const k of ["plocasti", "okov", "staklo", "metal", "plast", "tapacirani", "autoPlocasti", "autoOkov", "autoPrevoz"]) fin[k] = 0;
+    fin.samoProjekat = samo; fin.nacrt = nacrt;
     fin.ostalo = fin.staklo + fin.metal + fin.plast + fin.tapacirani + prevoz + dodatno + izradaProjekta;
     fin.materijalZbirno = fin.plocasti + fin.okov + fin.ostalo;      // materijal zbirno bez zarade (kao u obračunu naplate)
     if (kupac && Math.abs(kupac.ukupno - ukupno) >= 1) fin.kupac = kupac;
     return { materijal, procenat, izrada, km, prevoz, dodatno, izradaProjekta, ukupno, kurs, uv, fin };
+}
+// ✏️ Izrada nacrta (28.12.): sati nacrta, merenje i put po gradu × satnica + gorivo i ispravke; van Kragujevca se dodaje vreme puta tamo i nazad.
+export const NACRT = { nacrtSati: 1, nacrtSatnica: 1500, nacrtMerenje: 2, nacrtGrad: 1, nacrtGorivo: 1000, nacrtBrzina: 80 }, NACRT_GRAD_KM = 15;   // do 15 km se računa kao grad
+export function cenaNacrta(co = {}, km = null) {
+    const v = k => co[k] != null && co[k] !== "" && isFinite(Number(co[k])) ? Math.max(0, Number(co[k])) : NACRT[k], S = v("nacrtSatnica"), dolazak = co.nacrtDolazak !== false;
+    const red = (kljuc, naziv, sati) => ({ kljuc, naziv, sati, iznos: Math.round(sati * S) }), redovi = [red("nacrt", "Izrada nacrta", v("nacrtSati"))];
+    const van = dolazak && Number(km) > NACRT_GRAD_KM;
+    if (dolazak) { redovi.push(red("merenje", "Merenje", v("nacrtMerenje")), red("grad", "Put po gradu", v("nacrtGrad")), { kljuc: "gorivo", naziv: "Gorivo i ispravke", iznos: Math.round(v("nacrtGorivo")) });
+        if (van) redovi.push(red("put", "Put van Kragujevca", Number(km) * 2 / (v("nacrtBrzina") || NACRT.nacrtBrzina))); }
+    return { redovi, dolazak, van, km: van ? Number(km) : 0, iznos: redovi.reduce((a, r) => a + r.iznos, 0) };
 }
 // Iz obračuna naplate (🛠 u koraku 6): uvećanje okova u % i ostali materijali (paušalni iznosi) – ulaze u osnovicu za izradu (zaradu)
 export function dodajFinansije(st, o = {}) {

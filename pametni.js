@@ -8,11 +8,12 @@ const visok = e => e.tip === "PLAKAR" || e.visoki && !e.deko || e.kolona || e.fr
 const opisE = e => ({ friz: "Frižider", frizVisokar: "Ugradni frižider", sudopera: "Sudopera", masina: "Mašina za sudove", sporet: "Šporet", rerna: "Rerna", ploca: "Ploča", zica: "Žica", visokar: "Ostava", stub: "Stub sa uređajima" }[vrstaElementa(e)] || e.naziv || "Korpus");
 // greske: raspored ne sme tako; saveti: može, ali nije dobro (svaki nosi kaznene poene)
 export function proveriPlan(plan, o = plan.opcije || {}) {
-    const P = PRAVILA_RASPOREDA, greske = [], saveti = [], losa = (k, t) => greske.push({ k, t }), slabo = (k, poena, t) => saveti.push({ k, poena, t }), Z = plan.zidovi, zraci = zraciZidova(Z), nadji = {};
+    const P = PRAVILA_RASPOREDA, greske = [], saveti = [], losa = (k, t) => { if (!greske.some(q => q.t.startsWith(t) || t.startsWith(q.t))) greske.push({ k, t }); }, slabo = (k, poena, t) => saveti.push({ k, poena, t }), Z = plan.zidovi, zraci = zraciZidova(Z), nadji = {};
     for (const z of Z) for (const e of z.donjiRed) { const v = !e.deko && !e.stub && !(e.prazno && e.maska) && (e.ploca && !e.sporet && !e.rerna ? "ploca" : vrstaElementa(e)); if (v) (nadji[v] = nadji[v] || []).push({ z, e }); }
     const ima = (...v) => v.flatMap(k => nadji[k] || []), friz = ima("friz", "frizVisokar")[0], sud = ima("sudopera")[0], mas = ima("masina")[0], plo = ima("sporet", "rerna", "ploca").find(q => q.e.ploca || q.e.sporet), stub = ima("stub")[0], zica = ima("zica")[0];
     // 1. sve što je traženo mora da bude u kuhinji
     if (!sud) losa("nema", "Sudopera nije stala."); if (!plo) losa("nema", "Ploča ili šporet nisu stali.");
+    for (const t of plan.izostavljeno || []) losa("nema", t);   // pravila.js: izostavljeno jer ne staje na zid
     if (o.masina && !mas) losa("nema", "Mašina za sudove nije stala."); if (["ugradni", "samostojeci"].includes(o.frizider) && !friz) losa("nema", "Frižider nije stao.");
     if (o.visokar && !ima("visokar").length) losa("nema", "Ostava nije stala."); if (o.zica && !zica) losa("nema", "Žica nije stala."); if ((o.rerna === "stub" || o.rerna === "visokar") && !stub) losa("nema", "Stub sa rernom nije stao.");
     for (const z of Z) {

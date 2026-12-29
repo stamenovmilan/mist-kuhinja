@@ -29,7 +29,18 @@ export function podesavanja() {
 export const nazivKursa = () => podesavanja().kursRucno ? "ručni kurs" : "kurs NBS";
 // upisan kurs: prima i zarez i tačku; null = nije ispravan (kurs evra je između 50 i 500 din)
 export const procitajKurs = t => { const v = Number(String(t).trim().replace(/\s/g, "").replace(",", ".")); return v >= 50 && v <= 500 ? Math.round(v * 10000) / 10000 : null; };
-export function sacuvajPodesavanja(p) { localStorage.setItem(KLJUC, JSON.stringify(p)); }
+// ↶ Vrati / ↷ Ponovi u podešavanjima; kurs i GitHub veza se ne vraćaju
+const IST = { l: [], n: [], polje: null }, STALNO = /^(kurs|github|abs122v220|radna4100|rok30|procenat30)/, bitno = s => JSON.stringify(Object.entries({ ...PODRAZUMEVANO, ...JSON.parse(s || "{}") }).filter(([k]) => !STALNO.test(k)).sort((a, b) => a[0] < b[0] ? -1 : 1));
+const upisi = s => { localStorage.setItem(KLJUC, s); document.querySelectorAll('[data-vrati="podesavanja"]').forEach(b => b.dispatchEvent(new Event("mist-koraci"))); };
+export function sacuvajPodesavanja(p) {
+    const pre = localStorage.getItem(KLJUC) || "{}", s = JSON.stringify(p); try { if (bitno(pre) !== bitno(s)) { const a = document.activeElement, e = a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|radio|range|button|file)$/.test(a.type) ? a : null; if (!(e && e === IST.polje && IST.l.length)) { IST.l.push(pre); if (IST.l.length > 30) IST.l.shift(); } IST.polje = e; IST.n.length = 0; } } catch (e) { console.error(e); }
+    upisi(s);
+}
+export const korakaPodesavanja = napred => IST[napred ? "n" : "l"].length;
+export function premotajPodesavanja(napred) {
+    const [iz, u] = napred ? [IST.n, IST.l] : [IST.l, IST.n]; if (!iz.length) return; const sad = localStorage.getItem(KLJUC) || "{}", q = JSON.parse(iz.pop()); u.push(sad); IST.polje = null;
+    for (const k of Object.keys(q)) if (STALNO.test(k)) delete q[k]; for (const [k, v] of Object.entries(JSON.parse(sad))) if (STALNO.test(k)) q[k] = v; upisi(JSON.stringify(q));
+}
 
 // Prodajni (devizni) kurs evra po kursnoj listi NBS, jednom dnevno; servis kurs.resenje.org prenosi kursnu listu NBS
 export async function osveziKurs(sila = false) {

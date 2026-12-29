@@ -35,3 +35,11 @@ export function korpusOdozgo(u, T, o) {
     if (o.klizna) { const s = (b - a) / 2; q(a, a + s + 1, d1 - 4.6, d1 - 2.8, "sl-front"); q(a + s - 1, b, d1 - D, d1, "sl-front"); return; }
     for (let i = 0; i < n; i++) q(f0 + i * w + 0.25, f0 + (i + 1) * w - 0.25, d1 - D, d1, "sl-front");
 }
+// dok se korpus vuče, na zidu se vidi gde će stati (korisnik 28.12.): isprekidan okvir na praznom mestu, a deblja crta između dva korpusa kad se ubacuje među njih
+export function pokaziMesto(svg, t = null, l = [], [od, do_] = [0, 0], c = 0, w = 60, d = 60) {
+    svg.querySelectorAll(".sl-meta").forEach(e => e.remove()); if (!t) return;
+    const red = [...l].sort((a, b) => a.x - b.x), sred = e => e.x + e.sirina / 2, pre = red.filter(e => sred(e) <= c).pop(), posle = red.find(e => sred(e) > c), a = pre ? pre.x + pre.sirina : od, b = posle ? posle.x : do_, staje = b - a >= w - 0.1;
+    let x = Math.max(a, Math.min(b - w, c - w / 2)); if (x - a < 15) x = a; else if (b - x - w < 15) x = b - w;
+    const [p, q] = staje ? [x, x + w] : [(a + b) / 2 - 2.5, (a + b) / 2 + 2.5], v = staje ? 0 : 6, e = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+    e.setAttribute("class", "sl-meta" + (staje ? "" : " izmedju")); e.setAttribute("points", [t(p, -v), t(q, -v), t(q, d + v), t(p, d + v)].map(k => k.map(n => n.toFixed(1)).join(",")).join(" ")); svg.append(e);
+}

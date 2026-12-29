@@ -1,11 +1,11 @@
 import { poljeRacun } from "./racun.js";
 // Kružni meni korpusa (24.12.2026.): desni klik na korpus (na telefonu dva dodira) → krug oko prsta, izabrani deo se širi u sledeći prsten. Isto za sve vrste projekata.
 // Meni ne zna ništa o projektu: izvor = { naslov, mera, opcije: async () => [stavka] ili null }.
-// stavka: { t, z, i (ikona), boja, slika, akt, deca: [stavka] } | { …, unos: { naslov, mm, min, max, primeni(cm) } } | { …, uradi, kraj (zatvori pre radnje) }
+// stavka: { t, z, i (ikona), boja, slika, akt, deca: [stavka] } | { …, unos: { naslov, mm, min, max, primeni(cm) } } | { …, uradi } – posle radnje se krug uvek zatvori
 const NS = "http://www.w3.org/2000/svg";
 const E = (t, a = {}, ...d) => { const e = document.createElementNS(NS, t); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); e.append(...d.filter(x => x != null)); return e; };
 const IKONE = { ledja: "M-9 -10H9V10H-9ZM-9 -5H9M-9 5H9M-4 -5V5M4 -5V5", ogledalo: "M-7 -11H7V11H-7ZM-3 -1L3 -7M-3 6L4 -1", obloga: "M-10 -10H10V10H-10ZM-6 -10V10M-2 -10V10M2 -10V10M6 -10V10", letvice: "M-11 -11H11V-8H-11ZM-11 8H11V11H-11ZM-9 -8V8M-4.5 -8V8M0 -8V8M4.5 -8V8M9 -8V8", ploca: "M-11 -2H8V3H-11ZM-11 -2L-7 -7H12L8 -2M12 -7V-2L8 3", editor: "M-10 10L-8 3L4 -9L9 -4L-3 8ZM1 -6L6 -1", mere: "M-11 5H11M-11 1V9M11 1V9M-6 -9V-1M0 -9V-1M6 -9V-1M-11 -5H11", front: "M-9 -10H9V10H-9ZM0 -10V10M-3 -1V3M3 -1V3", dezen: "M-10 9V-9H10V9ZM-5 -9C-2 -3 -7 3 -4 9M2 -9C5 -3 0 3 3 9",
-    rucica: "M-10 -5H10M-7 -5V1M7 -5V1M-7 1H7", unutra: "M-9 -10H9V10H-9ZM-9 -3H9M-9 4H9", kant: "M-10 7H10V3H-10ZM-10 3L-4 -7H16L10 3", okov: "M-9 0A5 5 0 1 0 1 0A5 5 0 1 0 -9 0M1 0H11M11 -4V4", gotovo: "M-9 1L-3 7L10 -7", deko: "M-3 -11H3V10H-3ZM-10 -5H-3M-10 -5V10H-3M10 -5H3M10 -5V10H3", dodaj: "M-9 -10H9V8H-9ZM0 -6V4M-5 -1H5", ukloni: "M-9 -6H9M-3 -6V-9H3V-6M-7 -6L-6 10H6L7 -6M-2 -2V6M2 -2V6", spoji: "M-11 -8H-1V8H-11ZM11 -8H1V8H11ZM-7 0H7M-4 -3L-7 0L-4 3M4 -3L7 0L4 3", podeli: "M-11 -8H11V8H-11ZM0 -11V-6M0 -3V3M0 6V11", pomeri: "M-11 0H11M-7 -4L-11 0L-7 4M7 -4L11 0L7 4", jos: "M-8 0H-7.9M0 0H.1M8 0H8.1" };
+    rucica: "M-10 -5H10M-7 -5V1M7 -5V1M-7 1H7", vrsta: "M-9 -4H7M3 -8L7 -4L3 0M9 5H-7M-3 1L-7 5L-3 9", unutra: "M-9 -10H9V10H-9ZM-9 -3H9M-9 4H9", kant: "M-10 7H10V3H-10ZM-10 3L-4 -7H16L10 3", okov: "M-9 0A5 5 0 1 0 1 0A5 5 0 1 0 -9 0M1 0H11M11 -4V4", gotovo: "M-9 1L-3 7L10 -7", deko: "M-3 -11H3V10H-3ZM-10 -5H-3M-10 -5V10H-3M10 -5H3M10 -5V10H3", dodaj: "M-9 -10H9V8H-9ZM0 -6V4M-5 -1H5", ukloni: "M-9 -6H9M-3 -6V-9H3V-6M-7 -6L-6 10H6L7 -6M-2 -2V6M2 -2V6", spoji: "M-11 -8H-1V8H-11ZM11 -8H1V8H11ZM-7 0H7M-4 -3L-7 0L-4 3M4 -3L7 0L4 3", podeli: "M-11 -8H11V8H-11ZM0 -11V-6M0 -3V3M0 6V11", pomeri: "M-11 0H11M-7 -4L-11 0L-7 4M7 -4L11 0L7 4", levo: "M10 0H-9M-3 -6L-9 0L-3 6", desno: "M-10 0H9M3 -6L9 0L3 6", siriL: "M-11 -9V9M10 0H-7M-2 -5L-7 0L-2 5", siriD: "M11 -9V9M-10 0H7M2 -5L7 0L2 5", jos: "M-8 0H-7.9M0 0H.1M8 0H8.1" };
 const POLUPRECNIK = 186;
 let O = null, proslo = 0;   // otvoren meni; vreme zatvaranja (klik koji stiže posle puštanja prsta se ne računa)
 export const krugOtvoren = () => !!O;
@@ -44,6 +44,7 @@ export async function otvoriKrug(izvor, x, y, dole = () => false) {
     koren.className = "krug-omot";   // uz ikonicu uvek piše i šta je (traženo 25.12.)
     const vrh = document.createElement("div"); vrh.className = "krug-vrh"; koren.append(svg, vrh); document.body.append(koren);
     O = { koren, svg, vrh, izvor, lista, x: s(x, innerWidth), y: s(y, innerHeight), put: [], drzi: dole() ? [x, y] : null, vuce: false, radi: false };
+    const pr = izvor.prvo ? lista.findIndex(o => o.t === izvor.prvo && o.deca) : -1; if (pr >= 0) O.put = [pr];   // odmah otvorena jedna grana
     nacrtaj(true); requestAnimationFrame(() => koren.classList.add("vid"));
 }
 const nivoi = () => { let l = O.lista; const n = [l]; for (const i of O.put) { l = l[i].deca; n.push(l); } return n; };
@@ -56,24 +57,25 @@ function uklopi([d, r1, r2, c, pola, cx, cy]) {
     const pomaci = []; for (let x = -24; x <= 24; x += 2) for (let y = -24; y <= 24; y += 2) pomaci.push([x, y]); pomaci.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
     for (const m of [1, .94, .88, .82, .76, .7, .62]) {
         tekst.forEach((t, j) => { t.style.fontSize = m === 1 ? "" : vel[j] * m + "px"; });
-        const kut = tekst.map(t => { const b = t.getBBox(); return { x: b.x, y: b.y + b.height * .16, width: b.width, height: b.height * .68 }; }); if (ziv.length > tekst.length) kut.push({ x: cx - 11, y: cy - 21, width: 22, height: 22 });
+        const kut = tekst.map(t => { const b = t.getBBox(); return { x: b.x, y: b.y + b.height * .16, width: b.width, height: b.height * .68 }; }); if (ziv.length > tekst.length) kut.push(d.querySelector(".kr-sl") ? { x: cx - 14, y: cy - 24, width: 28, height: 24 } : { x: cx - 11, y: cy - 21, width: 22, height: 22 });
         const p = pomaci.find(([x, y]) => kut.every(b => staje(b, x, y))); if (!p) continue;
         for (const n of ziv) if (n.tagName === "text") n.setAttribute("transform", `translate(${p[0]} ${p[1]})`); else { n.style.setProperty("--px", p[0] + "px"); n.style.setProperty("--py", p[1] + "px"); } return true;
     }
     d.setAttribute("data-nestaje", ""); return false;
 }
 function nacrtaj(nov) {
-    const n = nivoi(), g = E("g", { transform: `translate(${O.x} ${O.y})` }), ime = [], staju = []; let r = n[0].length > 8 ? 48 : 40, ugao = -Math.PI / 2;
+    const n = nivoi(), g = E("g", { transform: `translate(${O.x} ${O.y})` }), ime = [], staju = []; let r = n[0].length > 9 ? 48 : 42, ugao = -Math.PI / 2;
     n.forEach((l, nn) => {
-        const zad = nn === n.length - 1, r1 = r + 3, r2 = r1 + (zad ? nn || l.length <= 8 ? 80 : innerWidth > 700 ? 122 : 102 : n.length > 3 ? 20 : 27), rs = (r1 + r2) / 2, kor = nn ? Math.min(2 * Math.PI / l.length, Math.max(76 / rs, .5)) : 2 * Math.PI / l.length;
+        const zad = nn === n.length - 1, r1 = r + 3, r2 = r1 + (zad ? nn || l.length <= 8 ? 82 : l.length === 9 ? 96 : innerWidth > 700 ? 122 : 102 : n.length > 3 ? 20 : 27), rs = (r1 + r2) / 2, kor = nn ? Math.min(2 * Math.PI / l.length, Math.max(76 / rs, .5)) : 2 * Math.PI / l.length;
         const od = nn ? ugao - kor * l.length / 2 : -Math.PI / 2 - kor / 2, pr = E("g", { class: "prsten" + (zad && nov ? "" : " vid") }); let sled = 0;
         l.forEach((o, i) => {
             const a = od + i * kor, c = a + kor / 2, cx = rs * Math.cos(c), cy = rs * Math.sin(c), put = O.put[nn] === i; if (put) { sled = c; ime.push(o.t); }
-            const d = E("g", { class: "deo" + (put ? " put" : o.akt ? " akt" : ""), role: "menuitem", "aria-label": o.t + (o.z ? " " + o.z : ""), "data-n": nn, "data-i": i }, E("path", { class: "p", d: isecak(r1, r2, a, a + kor) }));
+            const d = E("g", { class: "deo" + (o.siv ? " siv" : put ? " put" : o.akt ? " akt" : ""), "aria-disabled": o.siv ? "true" : null, role: "menuitem", "aria-label": o.t + (o.z ? " " + o.z : ""), "data-n": nn, "data-i": i }, E("path", { class: "p", d: isecak(r1, r2, a, a + kor) }));
             if (!zad) { if (o.i) d.append(E("path", { class: "i", d: IKONE[o.i], transform: `translate(${cx} ${cy}) scale(.72)` })); else if (put) d.append(E("circle", { cx, cy, r: 4, class: "tacka" })); }
             else {
-                const red = (o.i || o.boja || o.slika ? 1 : 0) + (o.z ? 1 : 0); let yy = cy + 4 - (red ? 9 : 0);
+                const sv = !o.i && !o.boja && !o.slika && o.sl ? o.sl() : null, red = (o.i || o.boja || o.slika || sv ? 1 : 0) + (o.z ? 1 : 0); let yy = cy + 4 - (red ? 9 : 0);
                 if (o.i) { d.append(E("path", { class: "i", d: IKONE[o.i], transform: `translate(${cx} ${cy - 9})` })); yy = cy + 19; }
+                else if (sv) { sv.removeAttribute("class"); for (const [q, v] of [["class", "kr-sl"], ["x", cx - 17], ["y", cy - 25], ["width", 34], ["height", 25]]) sv.setAttribute(q, v); d.append(sv); yy = cy + 15; }
                 else if (o.boja || o.slika) { const id = `kk${nn}-${i}`; d.append(E("circle", { cx, cy: cy - 12, r: 12, fill: o.boja || "#cfc4b2", stroke: "#fff", "stroke-width": 1.5 }));
                     if (o.slika) d.append(E("clipPath", { id }, E("circle", { cx, cy: cy - 12, r: 11 })), E("image", { href: o.slika, x: cx - 12, y: cy - 24, width: 24, height: 24, preserveAspectRatio: "xMidYMid slice", "clip-path": `url(#${id})` })); yy = cy + 15; }
                 d.append(E("text", { x: cx, y: yy }, (o.akt ? "✓ " : "") + o.t)); if (o.z) d.append(E("text", { x: cx, y: yy + 15, class: "z" }, o.z));
@@ -95,21 +97,25 @@ async function osvezi() {   // posle izmene: iste stavke sa novim stanjem; putan
     const put = []; let q = l, st = m.lista; for (const i of m.put) { const t = st[i].t, j = (q || []).findIndex(o => o.t === t && o.deca); if (j < 0) break; put.push(j); q = q[j].deca; st = st[i].deca; }
     m.lista = l; m.put = put; nacrtaj();
 }
-async function izvrsi(fn) { const m = O; m.radi = true; m.koren.classList.add("radi"); try { await fn(); } catch (e) { console.error(e); } m.radi = false; m.koren.classList.remove("radi"); if (O === m) await osvezi(); }
+// posle poslednjeg izbora krug se sam zatvori (korisnik 28.12.), u svim menijima; ostaje samo za „Razliku uzima“, jer se posle toga još upisuje mera
+async function izvrsi(fn, ostani = false) { if (!ostani) { zatvoriKrug(); try { await fn(); } catch (e) { console.error(e); } return; }
+    const m = O; m.radi = true; m.koren.classList.add("radi"); try { await fn(); } catch (e) { console.error(e); } m.radi = false; m.koren.classList.remove("radi"); if (O === m) await osvezi(); }
 function izaberi(n, i) {
-    const o = nivoi()[n][i]; O.put = O.put.slice(0, n);
+    const o = nivoi()[n][i]; if (o.siv) { sredina(o.t, "ne važi ovde"); return; } O.put = O.put.slice(0, n);
     if (o.deca) { O.put.push(i); nacrtaj(true); }
-    else if (o.unos) { nacrtaj(); unos(o.unos); }
-    else if (o.kraj) { zatvoriKrug(); o.uradi(); }
+    else if (o.unos) { nacrtaj(); unos(o.unos, o.t); }
     else izvrsi(o.uradi);
 }
-function unos(u) {
+function unos(u, ime, upisano) {   // gotovi izbori (600, kao red…) su uz upis; „Razliku uzima“ ne zatvara upis
     O.koren.querySelectorAll(".krug-unos").forEach(x => x.remove());
     const f = document.createElement("form"); f.className = "krug-unos";
-    f.innerHTML = `<label><span></span><input type="number" inputmode="numeric" step="1"></label><p role="alert"></p><button class="glavno">Potvrdi</button>`;
-    f.querySelector("span").textContent = u.naslov + " (mm)"; const v = poljeRacun(f.querySelector("input")); v.value = u.mm;
+    f.innerHTML = `<label><span></span><input type="number" inputmode="numeric" step="1"></label><p role="alert"></p><div class="krug-brzo"></div><div class="krug-uzima"></div><button class="glavno">Potvrdi</button>`;
+    f.querySelector("span").textContent = u.naslov + " (mm)"; const v = poljeRacun(f.querySelector("input")); v.value = upisano ?? u.mm;
+    const dug = (o, klik) => { const b = document.createElement("button"); b.type = "button"; b.className = "cip" + (o.akt ? " aktivan" : ""); b.setAttribute("aria-pressed", String(!!o.akt)); b.textContent = o.t + (o.z && o.z !== "se menja" ? " " + o.z : ""); b.onclick = klik; return b; };
+    f.querySelector(".krug-brzo").append(...(u.brzo || []).map(o => dug(o, () => { f.remove(); if (!o.akt) izvrsi(o.uradi); })));
+    if ((u.uzima || []).length) f.querySelector(".krug-uzima").append("Razliku uzima:", ...u.uzima.map(o => dug(o, async () => { if (o.akt) return; const m = O, sad = v.value; f.remove(); await izvrsi(o.uradi, true); if (O !== m) return; const n = nivoi().pop().find(q => q.t === ime && q.unos); if (n) unos(n.unos, ime, sad); })));
     f.onsubmit = e => { e.preventDefault(); const mm = Math.round(Number(v.value)); if (!(mm >= u.min && mm <= u.max)) { f.querySelector("p").textContent = `Upišite meru od ${u.min} do ${u.max} mm.`; return; } f.remove(); izvrsi(() => u.primeni(mm / 10)); };
-    O.koren.append(f); v.focus(); v.select();
+    O.koren.append(f); const [w, vi] = [f.offsetWidth / 2 + 8, f.offsetHeight / 2 + 8]; f.style.left = Math.max(w, Math.min(innerWidth - w, O.x)) + "px"; f.style.top = Math.max(vi + 60, Math.min(innerHeight - vi, O.y)) + "px"; v.focus(); v.select();   // upis je tu gde je i krug
 }
 const nadjiDeo = e => { const t = document.elementFromPoint(e.clientX, e.clientY); return t && t.closest && t.closest(".krug .deo, .krug .sred"); };
 addEventListener("pointermove", e => {
@@ -119,7 +125,7 @@ addEventListener("pointermove", e => {
     const d = nadjiDeo(e); clearTimeout(O.t); O.svg.querySelectorAll(".deo.nad").forEach(x => x !== d && x.classList.remove("nad"));
     if (!d || !d.dataset.n) { sredina(...O.stalno); return; }
     const n = +d.dataset.n, i = +d.dataset.i, o = nivoi()[n][i]; if (!d.classList.contains("nad")) { if (d !== d.parentNode.lastChild) d.parentNode.append(d); d.classList.add("nad"); }
-    if (d.classList.contains("ima-sl") && O.koren.classList.contains("ikonice")) sredina(...O.stalno); else sredina(o.t, o.z);     // bez ikonice (ili prstom): u sredini piše koji je to meni
+    if (d.classList.contains("ima-sl") && O.koren.classList.contains("ikonice")) sredina(...O.stalno); else sredina(o.t, o.siv ? "ne važi ovde" : o.z);     // bez ikonice (ili prstom): u sredini piše koji je to meni
     if (O.drzi && o.deca && O.put[n] !== i) { const m = O; O.t = setTimeout(() => O === m && m.drzi && izaberi(n, i), 220); }
 });
 addEventListener("pointerup", e => {

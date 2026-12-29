@@ -39,7 +39,7 @@ const kantPravougaonika = (w, h, s) => { const k = KANTOVI.abs, r = {}, st = (im
 // šta nameštaj zauzima na svakom zidu: [{x0,x1,z0,z1}] po ključu zida. elementi sa ključem ceo korpus, ostali po ploči
 export function zauzetoNaZidu(elementi, zidovi, { razmakRadne = 0 } = {}) {
     const poZ = new Map(zidovi.map(z => [z.kljuc, z])), kutije = [];
-    for (const el of elementi) { if (jeOblogaEl(el)) continue; const z = poZ.get(el.zid) || zidovi[0]; if (!z) continue; const ex = Number(el.x) || 0;
+    for (const el of elementi) { if (jeOblogaEl(el)) continue; const z = el.osa || poZ.get(el.zid) || zidovi[0]; if (!z) continue; const ex = Number(el.x) || 0;
         const l = (el.delovi || []).filter(d => d.box).map(d => ({ b: d.box, radna: d.mat === "radna" })); if (!l.length) continue;
         const u = b => { const t = [[b[0], b[2]], [b[1], b[3]]].map(([x, y]) => [z.pocetak[0] + z.pravac[0] * (ex + x) + z.normala[0] * y, z.pocetak[1] + z.pravac[1] * (ex + x) + z.normala[1] * y]); return [Math.min(t[0][0], t[1][0]), Math.max(t[0][0], t[1][0]), Math.min(t[0][1], t[1][1]), Math.max(t[0][1], t[1][1]), b[4], b[5]]; };
         if (el.kljuc || el.slobodan) kutije.push({ k: u([0, 1, 2, 3, 4, 5].map(i => (i % 2 ? Math.max : Math.min)(...l.map(q => q.b[i])))) });

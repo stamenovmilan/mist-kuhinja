@@ -5,7 +5,7 @@
 import { obrisIzreza } from "./usek.js";
 import { tamnaBoja } from "./linije.js";
 import { brojSarki } from "./okov.js";
-import { nogiceElementa } from "./spoljni.js";
+import { nogiceElementa, dekoNogice } from "./spoljni.js";
 
 // mere u mm, sa jednom decimalom samo kad nije ceo broj (348,5)
 export const mm1 = cm => { const v = Math.round(cm * 100) / 10; return (Number.isInteger(v) ? String(v) : v.toFixed(1)).replace(".", ","); };
@@ -108,6 +108,16 @@ export function podaciSkice(p3, nazivi = {}, roditelji = null, opisPloce = () =>
     if (!roditelji) roditeljiPoOkviru(grupe, ploce);
     return { ploce, grupe };
 }
+// Vrata sama određuju gde je napred (28.12.): pozadi je strana na kojoj odmah iza njih počinju police, bočne i dno. Važi i kad je ugaoni ormar jedna grupa,
+// gde sredina grupe ništa ne govori. Bez korpusa iza vrata vraća null (tada odlučuje osaGrupe).
+export function smerVrata(x, ploce) {
+    if (!x.p || !x.p[0]) return null; const n = normala(x.p[0]); if (Math.abs(n[2]) > 0.3) return null;
+    const f = jed([n[0], n[1], 0]), u = [-f[1], f[0], 0], opseg = (y, v) => { const q = y.p.flat().map(t => pl(t, v)); return [Math.min(...q), Math.max(...q)]; }, op = y => [opseg(y, u), opseg(y, f), opseg(y, [0, 0, 1])], sece = (a, b) => Math.min(a[1], b[1]) - Math.max(a[0], b[0]);
+    const [A, B, Z] = op(x); let napred = 0, nazad = 0;
+    for (const y of ploce) { if (y === x || y.vrsta === "front" || !y.p || !y.p[0]) continue; const [a, b, z] = op(y), dub = Math.min(60, b[1] - b[0]), w = Math.max(0, sece(A, a)) * Math.max(0, sece(Z, z)) * dub; if (dub < 8 || w <= 0) continue;
+        if (b[0] > B[1] - 0.5 && b[0] < B[1] + 8) napred += w; else if (b[1] < B[0] + 0.5 && b[1] > B[0] - 8) nazad += w; }
+    return napred === nazad ? null : napred > nazad ? f.map(v => -v || 0) : f;
+}
 // smer fronta (ka posmatraču) i mere po osama elementa: širina po u, dubina po f, visina po z – tačno i kad je element zaokrenut u prostoru
 function osaGrupe(ploce, zadat) {
     const t = tackePloca(ploce);
@@ -115,13 +125,14 @@ function osaGrupe(ploce, zadat) {
     let f = zadat ? jed([zadat[0], zadat[1], 0]) : null, nagadjano = false;
     if (!f) {
         const c = [0, 1].map(i => (Math.min(...t.map(q => q[i])) + Math.max(...t.map(q => q[i]))) / 2), zbir = [];
-        const glas = (poly, tez) => {
+        const glas = (poly, tez, smer) => {
             const n = normala(poly); if (Math.abs(n[2]) > 0.3) return;
+            if (smer) { const z = zbir.find(q => pl(q.n, smer) > 0.999); if (z) z.w += tez; else zbir.push({ n: smer, w: tez }); return; }
             const s = [0, 1].map(i => poly.reduce((a, q) => a + q[i], 0) / poly.length), zn = (s[0] - c[0]) * n[0] + (s[1] - c[1]) * n[1] < 0 ? -1 : 1, m = jed([n[0] * zn, n[1] * zn, 0]);
             const z = zbir.find(q => q.n[0] * m[0] + q.n[1] * m[1] > 0.999); if (z) z.w += tez; else zbir.push({ n: m, w: tez });
         };
         for (const x of ploce) {
-            if (x.vrsta === "front" && x.p && x.p[0]) glas(x.p[0], 1000 + x.mere[0] * x.mere[1]);
+            if (x.vrsta === "front" && x.p && x.p[0]) glas(x.p[0], 1000 + x.mere[0] * x.mere[1], x.smerV);
             else for (const [s, v] of Object.entries(x.iv || {})) if (x.kant[s]) glas(v, x.mere[0]);
         }
         zbir.sort((a, b) => b.w - a.w);
@@ -136,13 +147,15 @@ function osaGrupe(ploce, zadat) {
     }
     f = f.map(v => Math.abs(v) < 1e-6 ? 0 : v);
     const u = [-f[1], f[0], 0], op = o => { const v = t.map(q => pl(q, o)); return [Math.min(...v), Math.max(...v)]; };
-    return { f, u, ok: [...op(u), ...op(f), ...op([0, 0, 1])], nagadjano };
+    const z = op([0, 0, 1]); for (const x of ploce) { const n = dekoNogice(x.naziv) / 10; if (n) z[0] = Math.min(z[0], Math.min(...tackePloca([x]).map(q => q[2])) - n); }   // dekorativne nogice ulaze u ukupnu visinu
+    return { f, u, ok: [...op(u), ...op(f), ...z], nagadjano };
 }
 // spisak: ploče svake grupe sa podgrupama, nivo, smer fronta i mere; omotač cele kuhinje (jedna grupa oko svih) se preskače
 export function stablo({ ploce, grupe }) {
     const G = new Map(grupe.map(g => [g.id, g]));
     for (const g of grupe) { const bilo = new Set([g.id]); let r = G.get(g.rod); while (r) { if (bilo.has(r.id)) { g.rod = null; break; } bilo.add(r.id); r = G.get(r.rod); } if (g.rod && !G.has(g.rod)) g.rod = null; }
     const deca = id => grupe.filter(g => g.rod === id), skupi = g => [...ploce.filter(x => x.g === g.id), ...deca(g.id).flatMap(skupi)];
+    for (const x of ploce) x.smerV = x.vrsta === "front" ? smerVrata(x, ploce) : null;
     for (const g of grupe) { g.ploce = skupi(g); Object.assign(g, osaGrupe(g.ploce, g.front)); }
     // element bez frontova i kanta (otvorene police): lice je strana okrenuta ka sredini kuhinje (prostoriji), ne zidu
     const sveT = tackePloca(ploce), C = sveT.length ? [0, 1].map(i => sveT.reduce((a, q) => a + q[i], 0) / sveT.length) : [0, 0];
@@ -157,7 +170,7 @@ export function stablo({ ploce, grupe }) {
     const raspusti = g => !omotac(g) ? [g] : [...deca(g.id).filter(x => x.ploce.length).flatMap(raspusti), ...ploce.filter(x => x.g === g.id).map(x => { const s = { id: "p" + ploce.indexOf(x), naziv: x.naziv, rod: null, ploce: [x] }; return Object.assign(s, osaGrupe(s.ploce)); })];
     vrh = vrh.flatMap(raspusti);
     // front koji je sam za sebe (nije u grupi sa korpusom): lice je strana suprotna od korpusa iza njega, da se vrata otvaraju ka napred
-    for (const g of vrh) if (!g.front && g.ploce.length && g.ploce.every(x => x.vrsta === "front")) {
+    for (const g of vrh) if (!g.front && g.ploce.length && g.ploce.every(x => x.vrsta === "front" && !x.smerV)) {
         const [a0, a1, b0, b1, z0, z1] = g.ok, sr = (b0 + b1) / 2; let zbir = 0;
         for (const x of ploce) { if (x.vrsta === "front") continue; const t = (x.p || []).flat(); if (!t.length) continue; const op = v => { const q = t.map(p => pl(p, v)); return [Math.min(...q), Math.max(...q)]; }, A = op(g.u), B = op(g.f), Z = op([0, 0, 1]);
             if (A[1] < a0 - 3 || A[0] > a1 + 3 || Z[1] < z0 - 3 || Z[0] > z1 + 3) continue; const d = (B[0] + B[1]) / 2 - sr; if (Math.abs(d) < 75) zbir += d; }
@@ -165,6 +178,9 @@ export function stablo({ ploce, grupe }) {
     const smer = g => Math.round(Math.atan2(g.f[0], -g.f[1]) * 10), red = (a, b) => smer(a) - smer(b) || (a.ok[4] > 100) - (b.ok[4] > 100) || a.ok[0] - b.ok[0];   // po zidu, donji pa gornji, sleva nadesno
     const lista = [], uredi = (l, nivo) => { for (const g of l) { g.nivo = nivo; lista.push(g); uredi(deca(g.id).filter(x => x.ploce.length), nivo + 1); } };
     uredi(vrh.some(g => g.el) ? vrh : [...vrh].sort(red), 0);
+    // frižider i korpus iznad njega (28.12.): šarke do zida, ručica do kuhinje; kuhinja je tamo gde ima više elemenata sa frontovima na istom zidu, a ako je sam na zidu, tamo gde je ostatak
+    const osn = lista.filter(g => !g.nivo), F = osn.filter(g => /fri[zž]/i.test(g.naziv || "") && !/mask|lajsn|zamrziva/i.test(g.naziv || "")), ost = F.length ? osn.filter(g => !/fri[zž]/i.test(g.naziv || "") && g.ploce.some(x => x.vrsta === "front")) : [];
+    for (const g of F) { const sr = q => [0, 1].map(i => q.u[i] * (q.ok[0] + q.ok[1]) / 2 + q.f[i] * (q.ok[2] + q.ok[3]) / 2), c = sr(g), od = q => { const p = sr(q); return [0, 1].reduce((s, i) => s + (p[i] - c[i]) * g.u[i], 0); }, w = q => Math.min(150, q.ok[1] - q.ok[0]) * Math.sign(od(q)), isti = ost.filter(q => pl(q.f, g.f) > 0.9 && Math.abs(q.ok[2] - g.ok[2]) < 40), z = l => l.reduce((s, q) => s + w(q), 0), a = z(isti), k = Math.abs(a) > 1 ? a : z(ost); if (Math.abs(k) > 1) g.sarkeF = k < 0 ? "desno" : "levo"; }
     return lista;
 }
 
@@ -173,7 +189,12 @@ const kosV = o => o.x.src && o.x.src.kos;
 // frontovi elementa u njegovim osama: a = po širini, b = po dubini (b1 lice), z = visina
 // L ugaoni ima vrata na dve strane: druga strana je ista grupa gledana sa drugog zida
 export function straneGrupe(g) {
-    if (!/L ugaoni/.test(g.naziv || "") || g.drugaStrana) return [g];
+    if (g.drugaStrana) return [g];
+    if (!g.front && !g.el) {                                          // uvezen iz SketchUp-a: u istoj grupi mogu biti vrata na više strana (ugaoni ormar)
+        const smerovi = []; for (const x of g.ploce) if (x.vrsta === "front" && x.smerV && pl(x.smerV, g.f) < 0.9 && !smerovi.some(f => pl(f, x.smerV) > 0.9)) smerovi.push(x.smerV);
+        if (smerovi.length) { const t = tackePloca(g.ploce), op = v => { const q = t.map(p => pl(p, v)); return [Math.min(...q), Math.max(...q)]; };
+            return [g, ...smerovi.map(f => { const u = [-f[1], f[0], 0]; return { ...g, f, u, ok: [...op(u), ...op(f), g.ok[4], g.ok[5]], drugaStrana: true }; })]; } }
+    if (!/L ugaoni/.test(g.naziv || "")) return [g];
     const F = frontoviGrupe(g); if (!F.length) return [g];
     const z = (F[0].a0 + F[0].a1) / 2 < (g.ok[0] + g.ok[1]) / 2 ? -1 : 1, f = g.u.map(v => v * z), u = g.f.map(v => v * -z), t = tackePloca(g.ploce), op = v => { const q = t.map(p => pl(p, v)); return [Math.min(...q), Math.max(...q)]; };
     return [g, { ...g, f, u, ok: [...op(u), ...op(f), g.ok[4], g.ok[5]], drugaStrana: true }];
@@ -181,7 +202,7 @@ export function straneGrupe(g) {
 export function frontoviGrupe(g) {
     const otvorena = /otvoren/i.test(g.naziv || "");                  // otvorena polica: ceo korpus je u dezenu fronta, ali vrata nema
     return g.ploce.filter(x => x.vrsta === "front" && (!otvorena || /^(vrata|front|klapn)/i.test(x.naziv)) && x.p && x.p[0] && !/fiksn|slepi|mask|lajsn|cokl|rasponk|pregrad|leđ|ledj/i.test(x.naziv) && Math.abs(normala(x.p[0])[2]) < 0.3).map(x => {
-        if (Math.abs(pl(normala(x.p[0]), g.f)) < 0.9) return null;
+        if (Math.abs(pl(normala(x.p[0]), g.f)) < 0.9 || !g.front && !g.el && x.smerV && pl(x.smerV, g.f) < 0.9) return null;
         const t = x.p.flat(), op = v => { const q = t.map(p => pl(p, v)); return [Math.min(...q), Math.max(...q)]; }, [a0, a1] = op(g.u), [b0, b1] = op(g.f), [z0, z1] = op([0, 0, 1]);
         return b1 - b0 > 4 ? null : { x, a0, a1, b0, b1, z0, z1 }; }).filter(Boolean);
 }
@@ -192,9 +213,10 @@ export function otvaranjeFronta(q, F, g) {
     if (!/fiok/i.test(q.x.naziv)) { if (/na ?dole|obara/i.test(q.x.naziv)) return "masina"; if (/^klapn/i.test(q.x.naziv)) return "klapna"; }   // piše u nazivu: klapna TV boksa na dole, klapna boksa na gore
     const kv = kosV(q), W = q.a1 - q.a0, H = kv ? Math.min(kv[1] - kv[0], kv[3] - kv[2]) : q.z1 - q.z0, n = `${q.x.naziv} ${g.naziv}`, gore = g.ok[4] > 110, sr = (q.a0 + q.a1) / 2;
     if (/\bVF\b|vertikalna fioka|fiok/i.test(q.x.naziv) || !gore && H < 45 && W > H * 1.15 && !/mašin/i.test(n)) return "fioka";
-    if (/mašin|žic/i.test(n) && !gore) return /žic/i.test(n) ? "fioka" : "masina";
+    if (/mašin|žic/i.test(n) && !/zamrziva|vinsk|ma[sš]in\S* za ve[sš]/i.test(g.naziv || "") && !gore) return /žic/i.test(n) ? "fioka" : "masina";
     if (gore && !kv && (/boks/i.test(n) || W > H * 1.2)) return "klapna";
     const par = F.filter(o => o !== q && Math.abs(o.z0 - q.z0) < 1 && (Math.abs(o.z1 - q.z1) < 1 || kosV(o) && kv));   // par krila: levo levo, desno desno; jedna kosa vrata: šarke na višoj strani
+    if (!par.length && g.sarkeF) return g.sarkeF;                      // frižider: šarke do zida
     return par.some(o => o.a1 <= q.a0 + 1.5) && !par.some(o => Math.abs(o.a0 - q.a1) < 1.5) || par.length > 1 && (par.filter(o => o.a0 < q.a0).length % 2 === 1) || !par.length && /ugaon|slepi/i.test(g.naziv) && sr < (g.ok[0] + g.ok[1]) / 2 - 2 || !par.length && kv && kv[1] < kv[3] ? "desno" : "levo";
 }
 // linija otvaranja: iz oba ugla na strani šarki do sredine ivice gde je ručica; T = [ugao, vrh, ugao] u osama elementa (a, z)
@@ -218,7 +240,7 @@ export function nogiceModela(ploce, grupe, vrhovi, pravila) {
     for (const [id, l] of po) for (const [i, n] of nogiceElementa({ element: ime.get(id) || "", ploce: l.map(x => ({ naziv: x.naziv, duz: Math.max(x.mere[0], x.mere[1]), z: zP(x)[0] })) }, pravila)) {
         const x = l[i], g = vrhovi.find(v => v.ploce.includes(x)); if (!g) continue;
         const t = x.p.flat(), op = v => { const q = t.map(p => pl(p, v)); return [Math.min(...q), Math.max(...q)]; }, [a0, a1] = op(g.u), [b0, b1] = op(g.f), z1 = zP(x)[0], svoj = Math.min(...g.ploce.map(q => zP(q)[0]));
-        const h = [z1 - svoj, z1 - pod].find(v => v >= 3 && v <= 30) || 10, ua = Math.min(6, (a1 - a0) / 4), uz = Math.min(5, (b1 - b0) / 4), up = Math.min(10, (b1 - b0) / 3);   // napred iza cokle
+        const h = dekoNogice(x.naziv) / 10 || [z1 - svoj, z1 - pod].find(v => v >= 3 && v <= 30) || 10, ua = Math.min(6, (a1 - a0) / 4), uz = Math.min(5, (b1 - b0) / 4), up = Math.min(10, (b1 - b0) / 3);   // napred iza cokle
         const usek = x.src && (x.src.izrezi || []).find(q => q.napred) || /L ugaoni/.test(g.naziv || "") && x.p[0].length === 6;
         if (usek) {                                                      // L ugaoni: nogica u svakom od 6 uglova, nijedna ispod useka
             const T = x.p[0].map(p => [pl(p, g.u), pl(p, g.f)]), P2 = T.reduce((s, p, i) => { const r = T[(i + 1) % T.length]; return s + p[0] * r[1] - r[0] * p[1]; }, 0);
@@ -287,7 +309,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     // vrata: isprekidane linije otvaranja na licu i šarke (vide se kad su frontovi providni)
     const LIN = { otvaranje: [], sarke: [] };
     const duzi = (x, l, isp) => { const od = L.length / 8; for (const [A, B] of l) { const d = Math.hypot(...raz(B, A)), k = isp ? Math.max(1, Math.round(d / 7)) : 1; for (let i = 0; i < k; i++) { const T = t => A.map((v, j) => v + (B[j] - v) * t), a = T(i / k), b = T(isp ? (i + 0.58) / k : 1); for (const [t, s] of [[0, -1], [0, 1], [1, -1], [1, -1], [0, 1], [1, 1]]) L.push(...a, ...b, t, s); } } return { x, _l: [od, L.length / 8 - od] }; };
-    for (const g of vrhovi) { const F = frontoviGrupe(g), P = (a, b, z) => [g.u[0] * a + g.f[0] * b, g.u[1] * a + g.f[1] * b, z];
+    for (const g of vrhovi.flatMap(straneGrupe)) { const F = frontoviGrupe(g), P = (a, b, z) => [g.u[0] * a + g.f[0] * b, g.u[1] * a + g.f[1] * b, z];
         for (const q of F) { const o = otvaranjeFronta(q, F, g); if (/klizno|fioka/.test(o)) continue;
             const { a0, a1, z0, z1 } = q, b = q.b1 + 0.08;
             const [s, vrhT, e] = linijaOtvaranja(q, o), T = t => P(t[0], b, t[1]);
@@ -521,7 +543,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         const ok = S.g.ok; izborEl.value = S.g.id == null ? "" : S.g.id;
         for (const [g, b] of stavke) { const a = g === S.g; b.classList.toggle("aktivan", a); b.setAttribute("aria-selected", a); if (a && b.isConnected && stubac.clientHeight && (b.offsetTop < stubac.scrollTop || b.offsetTop + b.offsetHeight > stubac.scrollTop + stubac.clientHeight)) stubac.scrollTop = b.offsetTop - stubac.clientHeight / 2; }
         opis.textContent = `${S.g.naziv}: širina ${mm1(ok[1] - ok[0])} × visina ${mm1(ok[5] - ok[4])} × dubina ${mm1(ok[3] - ok[2])} mm · ploča: ${S.g.ploce.filter(x => !(x.src && x.src.bezKroja)).length}${(n => n ? ` · nogica: ${n}` : "")(NOG.filter(o => S.g.ploce.includes(o.x)).length)}`;
-        okl.forEach(b => b.classList.toggle("aktivan", S.okolina === b.dataset.v)); fr.classList.toggle("aktivan", S.frontovi); me.classList.toggle("aktivan", S.mere);
+        okl.forEach(b => b.classList.toggle("aktivan", S.okolina === b.dataset.v)); fr.dataset.uTraci = "1"; fr.classList.toggle("aktivan", S.frontovi); me.classList.toggle("aktivan", S.mere);
     }
     const omot = elem("div", { class: "p3 " + klasa },
         elem("div", { class: "p3-red p3-biraj" }, dug("‹", () => korak(-1), "Prethodni element"), izborEl, dug("›", () => korak(1), "Sledeći element"), uvecaj ? dug("⤢", () => uvecaj(S.g.id), "Preko celog ekrana") : null),
@@ -529,7 +551,8 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         elem("div", { class: "p3-sredina" }, stubac, okvir), info);
     if (pocetni != null) { const g = lista.find(q => q.id === String(pocetni)); if (g) { S.g = g; if (!prati && !POGLEDI.has(pamti)) uklopi = true; } }
     stanje();
-    omot.v3 = { podTackom, vrhPloce, lista, sve, linijeGoda, stanje: S, izaberi, osvezi, crtaj, okvir, platno,
+    omot.v3 = { frontovi: da => { S.frontovi = !!da; stanje(); osvezi(); }, uvecaj: f => { if (!f) { pocetak(); return; } Object.assign(S, naZum(S.zum * f, platno.clientWidth / 2, platno.clientHeight / 2, S)); osvezi(); },   // traka slike u Rasporedu
+        podTackom, vrhPloce, lista, sve, linijeGoda, stanje: S, izaberi, osvezi, crtaj, okvir, platno,
         // istakni ploču (skok: prikaži element kome pripada); vraća njenu sredinu u px platna – za strelicu prozorčića
         istakni(x, { skok = true, isti = null } = {}) {
             if (x && skok && (S.g === sve ? vrhovi.length > 1 : !S.g.ploce.includes(x))) { const g = vrhPloce(x); if (g) izaberi(g.id, { tiho: true }); }

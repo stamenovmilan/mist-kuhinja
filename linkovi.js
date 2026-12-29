@@ -1,7 +1,7 @@
 // 🔗 Kratak link za investitora (traženo 24.12.): mala stranica po projektu u javnom repozitorijumu <vlasnik>/mist-3d (GitHub Pages).
 // Na njoj su samo 3D model i njegova slika: bez cena, imena kupca, telefona i adrese. Kad se projekat završi, stranica se briše.
 import { podesavanja } from "./podesavanja.js";
-const API = "https://api.github.com", REPO = "mist-3d", APLIKACIJA = "https://stamenovmilan.github.io/mist-kuhinja/";
+const API = "https://api.github.com", REPO = "mist-3d", APLIKACIJA = "https://stamenovmilan.github.io/mist-kuhinja/skp/";   // kupac vidi isti prikaz kao program (28.12.); stari linkovi i dalje rade na staroj adresi
 const vlasnik = () => { const r = String(podesavanja().githubRepo || "").trim().replace(/^https?:\/\/github\.com\//, "").split("/")[0]; return /^[\w-]+$/.test(r) ? r : ""; };
 export const imaVezu = () => !!(podesavanja().githubToken && vlasnik());
 export const adresa3d = id => `https://${vlasnik().toLowerCase()}.github.io/${REPO}/${id}/`;
