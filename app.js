@@ -62,7 +62,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.84.4";
+const VERZIJA = "2.84.5";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -8092,10 +8092,11 @@ async function krugGarderobera(p, kljuc, tiho = false, krilo = null) {   // kril
             (() => { if (k.otvoren) return null; const og = kk.ogledalo, zaj = !!kk.zajVrata && mozeZajedno(k), nk = brKrila(k), sva = k.vrata === "klizna" ? [] : [...new Set(pl.l.map(x => x.d).filter(d => d.naziv === "vrata" && d.krilo).map(d => d.krilo))].sort();   // ogledalo samo na vrata na koja se klikne (29.12.)
                 const ima = sva.filter(q => imaOgledalo(og, q, nk, zaj)), ovo = sva.length === 1 ? sva[0] : sva.includes(krilo) ? krilo : null, ime = q => { const t = imeKrila(q, sva); return t ? t + " vrata" : "vrata"; }, KR = { "gornja leva": ["Gornja", "leva"], "gornja desna": ["Gornja", "desna"], "donja leva": ["Donja", "leva"], "donja desna": ["Donja", "desna"] };
                 const na = (l, off) => { if (l.length) kk.ogledalo = { off: off ?? (og ? og.off : null) ?? 0.2, vrata: [...l].sort() }; else delete kk.ogledalo; }, dodaj = [...new Set([...ima, ...(ovo ? [ovo] : sva)])], imaNa = sva.length ? ovo ? ima.includes(ovo) : ima.length > 0 : !!og;
-                const od = kUnos("Koliko da ogledalo bude manje od vrata, sa svake strane (standard 2 mm)", og ? og.off : 0.2, 0, 300, cm => sva.length ? na(imaNa ? ima : dodaj, cm) : (kk.ogledalo = { ...(og || {}), off: cm }), "Odmak", mmK(og ? og.off ?? 0.2 : 0.2) + " mm");   // dodavanje ne pita (29.12.): uvek 2 mm u krug, odmak se menja tek kad ogledalo već stoji
-                const stavke = !sva.length || ovo ? (!imaNa ? [S("Dodaj", false, () => sva.length ? na(dodaj) : (kk.ogledalo = { off: 0.2 }), { z: "odmak 2 mm" })]
+                const od = kUnos("Koliko da ogledalo bude manje od vrata, sa svake strane (standard 2 mm)", og ? og.off : 0.2, 0, 300, cm => sva.length ? na(imaNa ? ima : dodaj, cm) : (kk.ogledalo = { ...(og || {}), off: cm }), "Odmak", mmK(og ? og.off ?? 0.2 : 0.2) + " mm");
+                const pitaj = f => ({ naslov: "Odmak ogledala od ivice vrata, u krug. Preporučeno 2", mm: mmK(og ? og.off ?? 0.2 : 0.2), min: 0, max: 300, primeni: f });   // u krugu dodavanje pita za odmak, 2 mm je već upisano (29.12.)
+                const stavke = !sva.length || ovo ? (!imaNa ? [S("Dodaj", false, () => sva.length ? na(dodaj) : (kk.ogledalo = { off: 0.2 }), { z: "odmak 2 mm", pitaj: pitaj(cm => sva.length ? na(dodaj, cm) : (kk.ogledalo = { off: cm })) })]
                         : [od, S("Skini", false, () => na(ima.filter(q => q !== ovo)), { z: sva.length > 1 ? ime(ovo) : "ogledalo" }), sva.length > 1 && ima.length < sva.length ? S("Stavi", false, () => na(sva), { z: "na sva vrata" }) : null, ima.length > 1 ? S("Skini", false, () => na([]), { z: "sva ogledala" }) : null])
-                    : [...sva.map(q => { const t = imeKrila(q, sva), [a, z] = KR[t] || [t.charAt(0).toUpperCase() + t.slice(1), "vrata"]; return S(a, ima.includes(q), () => na(ima.includes(q) ? ima.filter(x => x !== q) : [...ima, q]), { z }); }), ima.length ? od : null, ima.length ? S("Skini", false, () => na([]), { z: "sva ogledala" }) : null];
+                    : [...sva.map(q => { const t = imeKrila(q, sva), [a, z] = KR[t] || [t.charAt(0).toUpperCase() + t.slice(1), "vrata"]; return S(a, ima.includes(q), () => na(ima.includes(q) ? ima.filter(x => x !== q) : [...ima, q]), { z, ...(ima.includes(q) ? {} : { pitaj: pitaj(cm => na([...ima, q], cm)) }) }); }), ima.length ? od : null, ima.length ? S("Skini", false, () => na([]), { z: "sva ogledala" }) : null];
                 return kPrsten("Ogledalo", "ogledalo", stavke); })(),
             k.bojler ? null : kPrsten("Leđa", "ledja", LEDJA.map(([v, t, z]) => S(t, (k.ledja || "lesonit") === v, () => { if (v === "lesonit") delete kk.ledja; else kk.ledja = v; }, { z }))),
             await kKant(p, kljuc), kOkov(p, "okov"),
@@ -8105,7 +8106,7 @@ async function krugGarderobera(p, kljuc, tiho = false, krilo = null) {   // kril
 }
 // svaka radnja menija: izmena → čuvanje → ekran se ponovo nacrta (false = odustao)
 function kSacuvaj(l, cuvaj) {
-    return l.filter(Boolean).map(o => o.deca ? { ...o, deca: kSacuvaj(o.deca, cuvaj) } : o.unos ? { ...o, unos: { ...o.unos, primeni: cm => cuvaj(() => o.unos.primeni(cm))() } }
+    return l.filter(Boolean).map(o => o.deca ? { ...o, deca: kSacuvaj(o.deca, cuvaj) } : o.unos ? { ...o, unos: { ...o.unos, primeni: cm => cuvaj(() => o.unos.primeni(cm))() } } : o.pitaj ? { ...o, uradi: cuvaj(o.uradi), pitaj: { ...o.pitaj, primeni: cm => cuvaj(() => o.pitaj.primeni(cm))() } }
         : o.uradi && !/^(Drugi…|Okov)$/.test(o.t) ? { ...o, uradi: cuvaj(o.uradi) } : o);
 }
 const KRATKO_OTV = { rucica: ["Ručica", ""], push: ["Push", ""], golaAlu: ["Gola", "L i U"], golaDeko: ["Gola", "deko"], gero: ["Gerovana", ""] };
@@ -8310,7 +8311,7 @@ function sazmiKrug(l, mera) {
     // donja polovina kruga ide zdesna nalevo: desne radnje su desno, leve levo, ostale na kraju
     const desnoLevo = l => { const s = q => smerKruga(q.z) || (/^(Levo|Desno)$/.test(q.t) ? q.t.toLowerCase() : null), d = l.filter(q => s(q) === "desno"), v = l.filter(q => s(q) === "levo").reverse(); return [...d, ...v, ...l.filter(q => !s(q))]; };
     const O = [...(ostalo.siv ? [] : ostalo.deca).map(q => q.i === "dezen" && q.deca ? { ...q, z: aktivno(q.deca.find(x => x.deca) || q) || undefined, deca: q.deca.flatMap(x => x.deca && /^(Ovaj|Frontovi|Pravac)$/.test(x.t) ? x.deca : [x]) } : q.i === "rucica" ? { ...q, z: "za sve" } : q), ...pusti.filter(q => q.t === "Skini").map(q => ({ ...q, t: "Prepusti", z: "aplikaciji", i: "ogledalo" === q.i ? undefined : "vrsta" }))];
-    const ogl = deko.siv ? [] : grupa(deko, /^(Deko|Deko maska|Maska)$/), dvaPuta = q => q.t === "Ogledalo" && q.deca && q.deca.length === 1 && q.deca[0].t === "Dodaj" ? { ...q, deca: undefined, t: "Ogledalo", z: "dodaj", kraj: false, uradi: q.deca.find(x => x.t === "Dodaj" && x.uradi).uradi } : q;
+    const ogl = deko.siv ? [] : grupa(deko, /^(Deko|Deko maska|Maska)$/), saUnosom = x => { const { uradi, pitaj, ...o } = x; return pitaj ? { ...o, unos: pitaj } : x; }, dvaPuta = q => q.t !== "Ogledalo" || !q.deca ? q : q.deca.length === 1 && q.deca[0].pitaj ? { ...q, deca: undefined, z: "dodaj", kraj: false, unos: q.deca[0].pitaj } : { ...q, deca: q.deca.map(saUnosom) };
     const iliSiv = (d, t, i) => d.length ? { t, i, deca: d } : siv(t, i);
     return [iliSiv(M, "Mere", "mere"), vrsta.siv || !vrsta.deca ? vrsta : { t: "Vrsta", i: "vrsta", deca: saSlicicom(V, gore) }, vrata.siv ? vrata : { ...vrata, t: "Vrata", z: undefined },
         U.length === 1 && L ? { t: "Unutra", z: "leđa", i: "unutra", deca: L.deca } : iliSiv(U, "Unutra", "unutra"),
