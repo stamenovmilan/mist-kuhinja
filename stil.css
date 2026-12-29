@@ -450,7 +450,7 @@ nav.koraci, .dno-omot, .donji-red { flex-shrink: 0; }
 .obr-ukupno > div { display: flex; justify-content: space-between; align-items: center; background: var(--hrast); color: var(--na-hrastu); border-radius: 10px; padding: 10px 14px; font-weight: 700; }
 .crtez-garderobera { width: 100%; height: auto; display: block; margin: 0 auto; }
 
-/* Jedan korpus (SketchUp: Extensions → MiSt Nameštaj → Jedan korpus) */
+/* Jedan korpus (SketchUp: Extensions → Konfirmator → Jedan korpus) */
 .jedan-raspored { display: grid; gap: 14px; grid-template-columns: 1fr; }
 @media (min-width: 900px) { .jedan-raspored { grid-template-columns: minmax(320px, 420px) 1fr; align-items: start; } .jedan-pregled { position: sticky; top: 8px; } }
 .jedan-forma { display: flex; flex-direction: column; gap: 8px; }

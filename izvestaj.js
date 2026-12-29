@@ -92,7 +92,7 @@ export async function pdfDokument({ naslov, podnaslov = "", logo = null, blokovi
         s.y += kratko ? 72 : 116 + Math.max(0, linije.length - 1) * 30;
         if (pon) { metarNaPapiru(s.g, M, s.y - 10, sir, 16); s.y += 18; } else { s.g.fillStyle = BOJA.tinta; s.g.fillRect(M, s.y - 10, sir, 3); s.g.fillRect(M, s.y - 10, 180, 6); }
     }
-    const podnozje = () => { font(18); s.g.fillStyle = pon ? BOJA.siva : "#999"; s.g.fillText(`MiSt Enterijer · ${naslov === "MiSt Enterijer" ? String(podnaslov).split("\n")[0].toLowerCase() : naslov}${String(podnaslov).includes("\n") ? " · " + String(podnaslov).split("\n").slice(naslov === "MiSt Enterijer" ? 1 : 0).join(" · ") : ""} · strana ${strane.length + 1}`, M, A4.h - 40); };
+    const podnozje = () => { font(18); s.g.fillStyle = pon ? BOJA.siva : "#999"; s.g.fillText(`Konfirmator · ${naslov === "Konfirmator" ? String(podnaslov).split("\n")[0].toLowerCase() : naslov}${String(podnaslov).includes("\n") ? " · " + String(podnaslov).split("\n").slice(naslov === "Konfirmator" ? 1 : 0).join(" · ") : ""} · strana ${strane.length + 1}`, M, A4.h - 40); };
     const nova = () => { podnozje(); strane.push(s.c); s = novaStrana(); zaglavlje(true); };
     const mesto = h => { if (s.y + h > A4.h - M - 40) nova(); };
     const pisi = (t, vel = 22, deb = 400, boja = "#222", x = M, sirina = sir) => {
