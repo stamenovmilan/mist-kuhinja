@@ -2015,3 +2015,19 @@ body.tamno .mreza.nesacuvano { background: #FFC72C; color: #0B1C45; cursor: poin
 @container (max-width: 640px) { .kd-panel { top: auto; left: 0; width: auto; height: 52%; border-radius: 16px 16px 0 0; } .kd-otvoren .k3-platno { width: 100%; height: 48%; } .kd-otvoren .k3-traka { display: none; } .kd-otvoren .k3-uputstvo { display: none; } .ik-telo { display: block; overflow: auto; } .ik-crtez svg { height: auto; } .ik-desno { margin-top: 12px; overflow: visible; } }
 .izbor-kupca { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; border-color: #FFC72C; } .izbor-kupca ul { margin: 6px 0 0; padding-left: 18px; } .izbor-kupca .red { flex-wrap: wrap; gap: 8px; } .izbor-kupca button { width: auto; } .izbor-kupca.primenjen { justify-content: flex-start; padding: 6px 12px; } .izbor-kupca.primenjen button { min-height: 32px; padding: 3px 10px; } .inst-korpus { display: block; margin: 6px 0 2px; color: #FFC72C; font-weight: 700; }
 .znacka.zuta { background: #FFC72C; color: #101B33; }
+
+/* izbor dezena na niskom ekranu (telefon): sve gore u dva tanka reda, ostalo mesto dezenima */
+.kd-glava, .kd-filter { display: flex; flex-direction: column; gap: 9px; flex: 0 0 auto; min-width: 0; }
+.k3-nizak .kd-panel { gap: 6px; padding: 8px; }
+.k3-nizak .kd-glava { flex-direction: row-reverse; align-items: center; gap: 5px; } .k3-nizak .kd-glava .kd-vrh b { display: none; } .k3-nizak .kd-glava .kd-izabran { flex: 1 1 auto; min-width: 0; }
+.k3-nizak .kd-izabran .kd-uzorak { flex-basis: 32px; width: 32px; height: 32px; } .k3-nizak .kd-izabran b { font-size: 13px; line-height: 1.15; } .k3-nizak .kd-izabran small { font-size: 11px; -webkit-line-clamp: 1; } .k3-nizak .kd-panel .kd-vrati { font-size: 0; } .k3-nizak .kd-vrati::before { content: "\21BA"; font-size: 15px; }
+.k3-nizak .kd-panel .kd-mali { min-height: 36px; padding: 2px 9px; white-space: nowrap; }
+.k3-nizak .kd-filter { flex-direction: row; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; } .k3-nizak .kd-filter > * { flex: 0 0 auto; } .k3-nizak .kd-filter::-webkit-scrollbar { display: none; }
+.k3-nizak .kd-panel .kd-trazi { width: 128px; min-height: 34px; padding: 2px 10px; } .k3-nizak .kd-grupe { flex-wrap: nowrap; } .k3-nizak .kd-panel .kd-grupe button { white-space: nowrap; min-height: 34px; }
+.k3-nizak .kd-uprojektu small { display: none; } .k3-nizak .kd-uprojektu .kd-uzorak { flex-basis: 28px; width: 28px; height: 28px; }
+.k3-nizak .kd-mreza { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; } .k3-nizak .kd-panel .kd-dezen { min-height: 104px; } .k3-nizak .kd-dezen .kd-uzorak { flex-basis: 56px; } .k3-nizak .kd-dezen b { font-size: 12.5px; } .k3-nizak .kd-dezen small { -webkit-line-clamp: 1; }
+.k3-nizak .kd-dno { flex-wrap: nowrap; } .k3-nizak .kd-dno button { min-height: 36px; padding: 2px 8px; font-size: 13px; } .k3-nizak .kd-opis { font-size: 12.5px; line-height: 1.25; }
+.k3-nizak.kd-otvoren .k3-traka, .k3-nizak.kd-otvoren .k3-uputstvo { display: none; }
+@container (min-width: 641px) { .k3-nizak .kd-panel { width: 46%; } .k3-nizak.kd-otvoren .k3-platno { width: 54%; } }
+.k3-polozen .k3-traka { gap: 5px; bottom: calc(6px + env(safe-area-inset-bottom)); } .k3-polozen .k3-traka .p3-dugme { min-height: 32px; padding: 3px 9px; font-size: 12.5px; }
+@container (max-width: 640px) { .k3-nizak .kd-panel { height: 58%; } .k3-nizak.kd-otvoren .k3-platno { height: 42%; } }
