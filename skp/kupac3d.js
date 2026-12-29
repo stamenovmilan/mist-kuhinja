@@ -512,6 +512,18 @@ if(ogE.x>0.&&abs(dot(w,ogR.xyz)-ogR.w)<.25&&abs(dot(n0,ogR.xyz))>.995)c=texture(
 o=vec4(c,a);}`;
 const VSS = `#version 300 es
 layout(location=0) in vec3 a;uniform mat4 m;void main(){gl_Position=m*vec4(a,1.);}`;
+// slika u pokretu (29.12.): sva svetla odjednom, jedno crtanje umesto šest; discard samo u ogledalu (inače telefon crta i ono što se ne vidi)
+const zam = (s, l) => { for (const [a, b] of l) { if (!s.includes(a)) throw new Error("šejder: " + a.slice(0, 40)); s = s.replace(a, b); } return s; };
+const KLIP = "if(dot(w,klip.xyz)<klip.w)discard;", FS0 = zam(FS, [[KLIP, ""]]);
+const VSB = `#version 300 es
+invariant gl_Position;layout(location=0) in vec3 a;layout(location=1) in vec3 n;layout(location=2) in vec2 t;
+uniform mat4 m;out vec3 w,N;out vec2 T;void main(){w=a;N=n;T=t;gl_Position=m*vec4(a,1.);}`;
+const VSD = `#version 300 es
+invariant gl_Position;layout(location=0) in vec3 a;uniform mat4 m;void main(){gl_Position=m*vec4(a,1.);}`;
+const FSBK = zam(FS, [["in vec4 S;", ""], ["uniform sampler2DShadow senke,senkeD;", "uniform sampler2DArrayShadow senke,senkeD;uniform mat4 mB[6],mDB[6];uniform vec3 LB[6],bB[6],poB[6];uniform float slB[6];uniform int nB;"],
+    [/float vid\([^]*?return v\/9\.;\}/.exec(FS)[0], "float vid(int i,vec3 p,vec3 n){vec4 q=mB[i]*vec4(p+n*.55+LB[i]*.3,1.);vec3 c=q.xyz*.5+.5;if(any(lessThan(c,vec3(0.)))||any(greaterThan(c,vec3(1.))))return 1.;float k=.75/1024.,z=c.z-.0009;return .25*(texture(senke,vec4(c.xy+vec2(-k,-.4*k),slB[i],z))+texture(senke,vec4(c.xy+vec2(.4*k,-k),slB[i],z))+texture(senke,vec4(c.xy+vec2(k,.4*k),slB[i],z))+texture(senke,vec4(c.xy+vec2(-.4*k,k),slB[i],z)));}"],
+    [/float v=1\.;vec4 c=mD[^]*?return cD\*e\*v;\}/.exec(FS)[0], "float v=0.;for(int i=0;i<nB;i++){float r=1.,d=distance(p,poB[i]);if(d<110.){vec4 c=mDB[i]*vec4(p+n*min(1.6,.6+d*.012),1.);if(c.w>0.){vec3 k=c.xyz/c.w*.5+.5;if(all(greaterThan(k.xy,vec2(0.)))&&all(lessThan(k.xy,vec2(1.))))r=mix(.25,1.,texture(senkeD,vec4(k.xy,slB[i],k.z-.0006)));}}v+=r;}return cD*e*v/float(nB);}"],
+    ["float nl=max(dot(n,L),0.),v=dot(n0,L)>0.?vid(w,n0):0.;", "float v=0.;vec3 sB=vec3(0.);for(int i=0;i<nB;i++)if(dot(n0,LB[i])>0.){float q=vid(i,w,n0);v+=q;sB+=bB[i]*max(dot(n,LB[i]),0.)*q;}v/=float(nB);"], ["bl*nl*v", "sB"]]), FSB = zam(FSBK, [[KLIP, ""]]);
 const FSS = `#version 300 es
 precision mediump float;void main(){}`;
 const VSP = `#version 300 es
@@ -519,9 +531,13 @@ out vec2 t;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
 const FSZ = `#version 300 es
 precision highp float;in vec2 t;out vec4 o;uniform sampler2D x;void main(){o=vec4(texture(x,t).rgb,1.);}`;
 const FSK = `#version 300 es
-precision highp float;in vec2 t;out vec4 o;uniform sampler2D x,y;uniform float n,ny,mz;
+precision highp float;in vec2 t;out vec4 o;uniform sampler2D x,y,sj;uniform float n,ny,mz;
 vec3 sl(float l,vec2 q){vec3 c=vec3(0.);if(mz>0.)c+=textureLod(x,q,l).rgb*(mz/n);if(mz<1.)c+=textureLod(y,q,l).rgb*((1.-mz)/ny);return c;}
-void main(){vec3 c=sl(0.,t)*1.06,b=vec3(0.);vec2 e=1./vec2(textureSize(x,0));for(float l=2.;l<5.5;l+=1.)for(int i=0;i<4;i++)b+=max(sl(l,t+e*exp2(l)*(vec2(i&1,i>>1)-.5)*1.4)-1.05,0.);c+=min(b,vec3(4.))*.05;vec3 h=.55+.45*(1.-exp(-(c-.55)/.45));c=mix(c,h,step(.55,c));vec3 q=pow(c,vec3(1./2.2));q=mix(q,q*q*(3.-2.*q),.22);vec2 k=(t-.5)*vec2(1.,.9);q*=1.-.16*smoothstep(.25,.75,dot(k,k)*2.);o=vec4(q,1.);}`;
+void main(){vec3 c=sl(0.,t)*1.06;c+=texture(sj,t).rgb;vec3 h=.55+.45*(1.-exp(-(c-.55)/.45));c=mix(c,h,step(.55,c));vec3 q=pow(c,vec3(1./2.2));q=mix(q,q*q*(3.-2.*q),.22);vec2 k=(t-.5)*vec2(1.,.9);q*=1.-.16*smoothstep(.25,.75,dot(k,k)*2.);o=vec4(q,1.);}`;
+const FSJ = `#version 300 es
+precision highp float;in vec2 t;out vec4 o;uniform sampler2D x,y;uniform float n,ny,mz;uniform vec2 e;
+vec3 sl(float l,vec2 q){vec3 c=vec3(0.);if(mz>0.)c+=textureLod(x,q,l).rgb*(mz/n);if(mz<1.)c+=textureLod(y,q,l).rgb*((1.-mz)/ny);return c;}
+void main(){vec3 b=vec3(0.);for(float l=2.;l<5.5;l+=1.)for(int i=0;i<4;i++)b+=max(sl(l,t+e*exp2(l)*(vec2(i&1,i>>1)-.5)*1.4)-1.05,0.);o=vec4(min(b,vec3(4.))*.05,1.);}`;   // sjaj oko svetla: računa se u maloj slici
 const POZADINA = [0.80, 0.775, 0.735], VECE = [0.10, 0.088, 0.078];
 const mnozi = (a, b) => { const r = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) r[j * 4 + i] += a[k * 4 + i] * b[j * 4 + k]; return r; };
 const gledaj = (o, c, g = [0, 0, 1]) => { const z = jed(zb(o, c, -1)), x = jed(vek(Math.abs(z[2]) > 0.995 ? [0, 1, 0] : g, z)), y = vek(z, x); return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -sk(x, o), -sk(y, o), -sk(z, o), 1]); };
@@ -537,7 +553,7 @@ export function prikazKupca(podaci, opcije = {}) {
     const gl = platno.getContext("webgl2", { antialias: false, alpha: false, preserveDrawingBuffer: true }); gl.getExtension("EXT_color_buffer_float"); gl.getExtension("OES_texture_float_linear");
     const an = gl.getExtension("EXT_texture_filter_anisotropic");
     const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); const u = {}; return { p, u: n => n in u ? u[n] : u[n] = gl.getUniformLocation(p, n) }; };
-    const G = prog(VS, FS), SE = prog(VSS, FSS), ZB = prog(VSP, FSZ), KR = prog(VSP, FSK);
+    const lenj = (v, f) => { let p = null; return () => p || (p = prog(v, f)); }, G0 = prog(VS, FS0), GK = lenj(VS, FS), GB = prog(VSB, FSB), GBK = lenj(VSB, FSBK), DU = lenj(VSD, FSS), SE = prog(VSS, FSS), ZB = prog(VSP, FSZ), KR = prog(VSP, FSK), SJ = prog(VSP, FSJ), sj = { t: gl.createTexture(), f: gl.createFramebuffer() };
     const [X0, X1, Y0, Y1, Z0, Z1] = sc.ok, C = [(X0 + X1) / 2, (Y0 + Y1) / 2, (Z0 + Z1) / 2], Rs = Math.hypot(X1 - X0, Y1 - Y0, Z1 - Z0) / 2 + 12;
     const POC = { yaw: opcije.yaw ?? sc.yaw, pitch: opcije.pitch ?? 0.16, zum: 1, cilj: [C[0], C[1], Z0 + (Z1 - Z0) * 0.47] }, S = { ...POC, cilj: [...POC.cilj], rucke: opcije.ruckeVidljive !== false, detalji: opcije.detaljiVidljivi !== false };
 
@@ -569,22 +585,30 @@ export function prikazKupca(podaci, opcije = {}) {
     const grupe = new Map(); for (const t of sc.tela) { const k = t.zid ? t.zid : t.senka ? "n" : "p", r = grupe.get(t.mat) || grupe.set(t.mat, new Map()).get(t.mat); if (!r.has(k)) r.set(k, []); r.get(k).push(t); if (t.mat.slika || t.mat.dezen || t.mat.url) cekaSlike.push(tekstura(t.mat)); }
     red = [...grupe].flatMap(([mat, r]) => [...r].map(([k, l]) => ({ mat, l, zid: typeof k === "object" ? k : null, senka: k === "n" && !(mat.alfa < 1) }))).sort((a, b) => (b.senka - a.senka) || ((a.mat.alfa || 1) < 1) - ((b.mat.alfa || 1) < 1)); };
     poredaj();
-    const bafer = gl.createBuffer(); let sveV = new Float32Array(sc.tela.reduce((s, t) => s + t.v.length, 0)), brSenke = 0;
-    function sloziGeometriju() {                                            // pomerena vrata i fioke
-        let i = 0; brSenke = 0;
-        for (const r of red) { r.od = i / 8;
-            for (const t of r.l) { if ((t.rucka && !S.rucke || t.detalj && !S.detalji)) continue; const p = t.pokret, e = p ? p.t * p.t * p.t * (p.t * (p.t * 6 - 15) + 10) : 0;
-                if (p && p.vrsta === "voda") { t.od = i; if (e) { const v = t.v; for (let j = 0; j < v.length; j += 8) { for (let k = 0; k < 8; k++) sveV[i + k] = v[j + k]; if (!t.mat.zar) sveV[i + 2] = t.vodaOd - (t.vodaOd - v[j + 2]) * e; i += 8; } } t.do = i; continue; }   // meko kreće i meko staje (kao šarka i klizač sa usporivačem)
+    const bafer = gl.createBuffer(); const sveze = new Set(); let sveV = new Float32Array(sc.tela.reduce((s, t) => s + t.v.length, 0)), brSenke = 0;
+    for (const t of sc.tela) if (!(t.v instanceof Float32Array)) t.v = new Float32Array(t.v);
+    // vrata u pokretu: računa se i šalje samo ono što se pomera, a ne ceo nameštaj
+    function pomeriGeometriju() {
+        if (!red.length || sc.tela.some(t => t.pokret && t.pokret.vrsta === "voda" && t.eB !== undefined && t.eB !== t.pokret.t)) return sloziGeometriju();
+        gl.bindBuffer(gl.ARRAY_BUFFER, bafer); for (const r of red) for (const t of r.l) if (t.pokret && t.eB !== undefined && t.eB !== t.pokret.t) { const od = t.od; upisi(t, od); gl.bufferSubData(gl.ARRAY_BUFFER, od * 4, sveV, od, t.do - od); }
+        lampeStare = true; sveze.clear(); }
+    function upisi(t, i) {
+
+                const p = t.pokret; t.eB = p ? p.t : 0; const e = p ? p.t * p.t * p.t * (p.t * (p.t * 6 - 15) + 10) : 0;
+                if (p && p.vrsta === "voda") { t.od = i; if (e) { const v = t.v; for (let j = 0; j < v.length; j += 8) { for (let k = 0; k < 8; k++) sveV[i + k] = v[j + k]; if (!t.mat.zar) sveV[i + 2] = t.vodaOd - (t.vodaOd - v[j + 2]) * e; i += 8; } } t.do = i; return i; }   // meko kreće i meko staje (kao šarka i klizač sa usporivačem)
                
-                if (!e) { sveV.set(t.v, i); t.od = i; i += t.v.length; t.do = i; continue; }
+                if (!e) { sveV.set(t.v, i); t.od = i; i += t.v.length; t.do = i; return i; }
                 const v = t.v, ug = p.vrsta === "obrt" ? p.ugao * e : 0, c = Math.cos(ug), s = Math.sin(ug), k = p.osa, ob = q => { const x = vek(k, q), d = sk(k, q) * (1 - c); return [q[0] * c + x[0] * s + k[0] * d, q[1] * c + x[1] * s + k[1] * d, q[2] * c + x[2] * s + k[2] * d]; };
                 t.od = i;
                 if (t.strut) { const { S0, F0, d } = t.strut, F1 = zb(ob(zb(F0, p.o, -1)), p.o), v0 = jed(zb(F0, S0, -1)), v1 = jed(zb(F1, S0, -1)), c1 = sk(v0, v1), s1 = sk(vek(v0, v1), k), A0 = d === "S" ? S0 : F0, A1 = d === "S" ? S0 : F1, o2 = q => { const x = vek(k, q), y = sk(k, q) * (1 - c1); return [q[0] * c1 + x[0] * s1 + k[0] * y, q[1] * c1 + x[1] * s1 + k[1] * y, q[2] * c1 + x[2] * s1 + k[2] * y]; };
-                    for (let j = 0; j < v.length; j += 8) { sveV.set(zb(o2(zb([v[j], v[j + 1], v[j + 2]], A0, -1)), A1), i); sveV.set(o2([v[j + 3], v[j + 4], v[j + 5]]), i + 3); i += 8; } t.do = i; continue; }
+                    for (let j = 0; j < v.length; j += 8) { sveV.set(zb(o2(zb([v[j], v[j + 1], v[j + 2]], A0, -1)), A1), i); sveV.set(o2([v[j + 3], v[j + 4], v[j + 5]]), i + 3); i += 8; } t.do = i; return i; }
                 for (let j = 0; j < v.length; j += 8) { let a = [v[j], v[j + 1], v[j + 2]], n = [v[j + 3], v[j + 4], v[j + 5]]; if (ug) { a = zb(ob(zb(a, p.o, -1)), p.o); n = ob(n); } else a = zb(a, p.smer, p.duz * e); sveV.set(a, i); sveV.set(n, i + 3); sveV[i + 6] = v[j + 6]; sveV[i + 7] = v[j + 7]; i += 8; }
-                t.do = i; }
+                t.do = i;  return i; }
+    function sloziGeometriju() {
+        let i = 0; brSenke = 0; for (const t of sc.tela) t.eB = undefined;
+        for (const r of red) { r.od = i / 8; for (const t of r.l) if (!(t.rucka && !S.rucke || t.detalj && !S.detalji)) i = upisi(t, i);
             r.n = i / 8 - r.od; if (r.senka) brSenke = i / 8; }
-        gl.bindBuffer(gl.ARRAY_BUFFER, bafer); gl.bufferData(gl.ARRAY_BUFFER, sveV, gl.DYNAMIC_DRAW); lampeStare = true;
+        gl.bindBuffer(gl.ARRAY_BUFFER, bafer); gl.bufferData(gl.ARRAY_BUFFER, sveV, gl.DYNAMIC_DRAW); lampeStare = true; sveze.clear();
     }
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, bafer); [[0, 3, 0], [1, 3, 12], [2, 2, 24]].forEach(([l, n, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 32, o); });
     // mapa senki
@@ -600,20 +624,21 @@ export function prikazKupca(podaci, opcije = {}) {
     gl.bindTexture(gl.TEXTURE_2D, tS); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, VSEN, VSEN);
     for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fS); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tS, 0); gl.drawBuffers([gl.NONE]);
-    const cilj = () => ({ t: gl.createTexture(), f: gl.createFramebuffer() }), A = cilj(), O = cilj(); let Z = cilj(), R = cilj(); const dub = gl.createRenderbuffer(), dubO = gl.createRenderbuffer(); let vel = "";
+    const cilj = () => ({ t: gl.createTexture(), f: gl.createFramebuffer() }), A = cilj(), O = cilj(); const Z = cilj(); const dub = gl.createRenderbuffer(), dubO = gl.createRenderbuffer(); let vel = "";
     // 🪞 ogledalo (28.12.): prava slika prostora – ista scena iz ogledane tačke; važi najveća ravan ogledala, a ogledalo na otvorenim vratima dobija samo sjaj
     const OG = (() => { const l = []; for (const t of sc.tela) if (t.mat === MAT.ogledalo) for (let i = 0; i < t.v.length; i += 24) { const a = t.v.slice(i, i + 3), b = t.v.slice(i + 8, i + 11), c = t.v.slice(i + 16, i + 19), v = vek(zb(b, a, -1), zb(c, a, -1)), pov = Math.hypot(...v); if (pov < 40) continue; let n = v.map(x => x / pov); if (n[0] + n[1] * 1.7 + n[2] * 2.3 < 0) n = n.map(x => -x); const d = sk(n, a), q = l.find(o => sk(o.n, n) > 0.999 && Math.abs(o.d1 - d) < 2.5); if (q) { q.pov += pov; q.d0 = Math.min(q.d0, d); q.d1 = Math.max(q.d1, d); } else l.push({ n, d0: d, d1: d, pov }); } return l.sort((a, b) => b.pov - a.pov)[0] || null; })(), Q = OG ? { t: gl.createTexture(), f: gl.createFramebuffer() } : null;
     const ogRavan = oko => !OG ? null : sk(oko, OG.n) > OG.d1 + 1 ? { n: OG.n, d: OG.d1 } : sk(oko, OG.n) < OG.d0 - 1 ? { n: OG.n.map(v => -v), d: -OG.d0 } : null;
     function velicina() {
         const dpr = Math.min(2, window.devicePixelRatio || 1), W = S.vel ? S.vel[0] : Math.round(platno.clientWidth * dpr), H = S.vel ? S.vel[1] : Math.round(platno.clientHeight * dpr); if (!W || !H) return false;
         if (vel === W + "x" + H) return true; vel = W + "x" + H; platno.width = W; platno.height = H;
-        for (const c of [A, Z, R]) { gl.bindTexture(gl.TEXTURE_2D, c.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, c !== A ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
+        for (const c of [A, Z]) { gl.bindTexture(gl.TEXTURE_2D, c.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, c !== A ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
             gl.bindFramebuffer(gl.FRAMEBUFFER, c.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, c.t, 0); }
         gl.bindRenderbuffer(gl.RENDERBUFFER, dub); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, A.f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, dub);
         if (Q) { gl.bindTexture(gl.TEXTURE_2D, Q.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v); gl.bindFramebuffer(gl.FRAMEBUFFER, Q.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, Q.t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, dub); }
         {   // odraz u podu: pola rezolucije
             const w = Math.max(1, W >> 1), h = Math.max(1, H >> 1); gl.bindTexture(gl.TEXTURE_2D, O.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
             gl.bindRenderbuffer(gl.RENDERBUFFER, dubO); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, O.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, O.t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, dubO); }
+        sj.W = Math.max(1, W >> 2); sj.H = Math.max(1, H >> 2); gl.bindTexture(gl.TEXTURE_2D, sj.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, sj.W, sj.H, 0, gl.RGBA, gl.HALF_FLOAT, null); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v); gl.bindFramebuffer(gl.FRAMEBUFFER, sj.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sj.t, 0);
         uzorak = 0; brziVazi = false; return true;
     }
     // svetla: svaki treći uzorak je sunce kroz prozor (malo pomereno – meka senka), ostali su svetlo neba, a svaki šesti svetlo odbijeno od poda; uz svaki uzorak svetle i reflektori i LED
@@ -633,7 +658,18 @@ export function prikazKupca(podaci, opcije = {}) {
         return { oko, d, D, fx, fy, M: mnozi(P, M), r: jed(vek([0, 0, 1], d)) }; };
     let zbirU = 0;                                                         // koliko uzoraka je u slici Z (tokom pokreta stara slika postepeno bledi)
     // Slika dok se nešto pomera (okretanje, zum, vrata): uvek ista svetla, pa ništa ne treperi; kad se stane, čista slika se polako pretopi preko nje (28.12.)
-    let brziVazi = false, zbirR = 1, nivo = 6, spori = 0; const BRZI = { 6: [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1]], 3: [[0, 1], [1, 1.5], [5, 0.5]], 1: [[0, 1 / 3, 0.2]] };
+    let brziVazi = false, nivo = 6, spori = 0; const BRZI = { 6: [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1]], 3: [[0, 1], [1, 1.5], [5, 0.5]], 1: [[0, 1 / 3, 0.2]] };
+    const svetlaU = (u, dodaj) => { gl.uniform1i(u("nL"), S.bezSvetla ? 0 : LAMPE.length); gl.uniformMatrix4fv(u("mL"), false, mL); gl.uniform4fv(u("pL"), pL); gl.uniform3fv(u("cL"), S.vece ? [0.95, 0.80, 0.60] : [0.42, 0.37, 0.29]); gl.uniform1i(u("nD"), S.bezSvetla ? 0 : TRAKE.length); if (TRAKE.length) { gl.uniform3fv(u("La"), TRAKE.flatMap(t => t[0])); gl.uniform3fv(u("Lb"), TRAKE.flatMap(t => t[1])); }
+        gl.uniform3fv(u("cD"), sc.ledBoja.map(v => v * (S.vece ? 1.25 : 0.78))); gl.uniform3fv(u("amb"), (S.vece ? [0.062, 0.058, 0.056] : [0.125, 0.124, 0.123]).map(v => v + dodaj * (S.vece ? 0.26 : 1))); gl.uniform1f(u("zivo"), S.vece ? 0.34 : 1); };
+    function delovi(u, og, OR, oko2, K, W, H) {
+        for (const r of red) {
+            if (!r.n || r.zid && (S.bezZidova && !r.zid.obloga || sk(zb(og === 2 ? oko2 : K.oko, r.zid.P(0, 0, 0), -1), r.zid.n) < 0)) continue;                         // zid ispred posmatrača se ne vidi
+            const m = r.mat, t = tek.get(m); if (og === 1 && m.pod || S.bezSvetla && m === MAT.lampa && r.zid) continue; gl.bindTexture(gl.TEXTURE_2D, t || prazna); gl.uniform1f(u("ima"), t ? 1 : 0); gl.uniform3fv(u("boja"), m.l || (m.l = lin(m.boja || "#e7e0d3"))); gl.uniform4f(u("s"), m.sjaj || 0, m.metal || 0, m.zar ? m.alfa * m.zar.t : m.alfa || 1, m.sija || 0); gl.uniform1f(u("svetli"), (m.svetli || 0) * (m.dan && S.vece ? 0.09 : (m === MAT.lampa || m === MU.lampa || m.led) && S.bezSvetla ? 0.35 : 1));
+            gl.uniform2f(u("ogE"), m === MAT.ogledalo && OR && !og ? W : 0, H); gl.uniform3f(u("pod"), C[0], C[1], m.pod ? Rs * 2.6 : m.plafon ? -Rs * 2.6 : 0);
+            if (m.alfa < 1) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
+            gl.drawArrays(gl.TRIANGLES, r.od, r.n); if (m.alfa < 1) { gl.disable(gl.BLEND); gl.depthMask(true); }
+        }
+    }
     function jedan(K, i, brisi = i === 0, jac = 1, dodaj = 0) {
         const [L, bl0] = svetla[i] || (svetla[i] = svetlo(i)), bl = jac === 1 ? bl0 : bl0.map(v => v * jac), MS = mnozi(new Float32Array([1 / Rs, 0, 0, 0, 0, 1 / Rs, 0, 0, 0, 0, -1 / (Rs * 2), 0, 0, 0, -1, 1]), gledaj(zb(C, L, Rs * 2), C));
         gl.bindVertexArray(vao); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
@@ -647,39 +683,87 @@ export function prikazKupca(podaci, opcije = {}) {
         for (const og of [imaOdraz && 1, OR && 2, 0].filter(v => v || v === 0)) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, og === 2 ? Q.f : og ? O.f : A.f); gl.viewport(0, 0, og === 1 ? Math.max(1, W >> 1) : W, og === 1 ? Math.max(1, H >> 1) : H); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearColor(...POZ, 1); 
         gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, og ? prazna : O.t); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        gl.useProgram(G.p); const u = G.u; gl.uniformMatrix4fv(u("m"), false, og === 2 ? mnozi(K.M, new Float32Array([0, 1, 2].flatMap(j => [0, 1, 2].map(i => (i === j ? 1 : 0) - 2 * OR.n[i] * OR.n[j]).concat(0)).concat(OR.n.map(v => 2 * OR.d * v), 1))) : og ? mnozi(K.M, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 2 * Z0, 1])) : K.M); gl.uniformMatrix4fv(u("ms"), false, MS); gl.uniform4fv(u("klip"), og === 2 ? [...OR.n, OR.d + 0.15] : [0, 0, 0, -1]); gl.uniform4fv(u("ogR"), OR ? [...OR.n, OR.d] : [0, 0, 0, 0]); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, OR && !og ? Q.t : prazna); gl.uniform1i(u("ogSl"), 5); gl.uniform3fv(u("oko"), og === 2 ? oko2 : og ? [K.oko[0], K.oko[1], 2 * Z0 - K.oko[2]] : K.oko);
+        const GG = og === 2 ? GK() : G0; gl.useProgram(GG.p); const u = GG.u; gl.uniformMatrix4fv(u("m"), false, og === 2 ? mnozi(K.M, new Float32Array([0, 1, 2].flatMap(j => [0, 1, 2].map(i => (i === j ? 1 : 0) - 2 * OR.n[i] * OR.n[j]).concat(0)).concat(OR.n.map(v => 2 * OR.d * v), 1))) : og ? mnozi(K.M, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 2 * Z0, 1])) : K.M); gl.uniformMatrix4fv(u("ms"), false, MS); gl.uniform4fv(u("klip"), og === 2 ? [...OR.n, OR.d + 0.15] : [0, 0, 0, -1]); gl.uniform4fv(u("ogR"), OR ? [...OR.n, OR.d] : [0, 0, 0, 0]); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, OR && !og ? Q.t : prazna); gl.uniform1i(u("ogSl"), 5); gl.uniform3fv(u("oko"), og === 2 ? oko2 : og ? [K.oko[0], K.oko[1], 2 * Z0 - K.oko[2]] : K.oko);
         gl.uniform1i(u("odraz"), 2); { const m = (i * 0.618034) % 1 * Math.PI * 2, q = Math.sqrt((i * 0.754877 + 0.3) % 1) * 0.009; gl.uniform4f(u("ekr"), og || !imaOdraz ? 0 : W, H, Math.cos(m) * q * 0.5, Math.sin(m) * q * 1.6); } gl.uniform3fv(u("L"), L); gl.uniform3fv(u("bl"), bl); gl.uniform3fv(u("poz"), POZ);
         gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tL); gl.uniform1i(u("senkeL"), 3); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, tD); gl.uniform1i(u("senkeD"), 4);
         gl.uniform1i(u("nL"), S.bezSvetla ? 0 : LAMPE.length); gl.uniformMatrix4fv(u("mL"), false, mL); gl.uniform4fv(u("pL"), pL); gl.uniform3fv(u("cL"), S.vece ? [0.95, 0.80, 0.60] : [0.42, 0.37, 0.29]); gl.uniform1i(u("nD"), S.bezSvetla ? 0 : TRAKE.length); if (TRAKE.length) { gl.uniform3fv(u("La"), TRAKE.flatMap(t => t[0])); gl.uniform3fv(u("Lb"), TRAKE.flatMap(t => t[1])); gl.uniformMatrix4fv(u("mD"), false, MD); gl.uniform3fv(u("poD"), PD); }
         gl.uniform3fv(u("cD"), sc.ledBoja.map(v => v * (S.vece ? 1.25 : 0.78))); gl.uniform3fv(u("amb"), (S.vece ? [0.062, 0.058, 0.056] : [0.125, 0.124, 0.123]).map(v => v + dodaj * (S.vece ? 0.26 : 1))); gl.uniform1f(u("zivo"), S.vece ? 0.34 : 1); { const m = (i * 0.618034 + 0.2) % 1 * Math.PI * 2, q = Math.sqrt((i * 0.754877 + 0.1) % 1) * 0.011; gl.uniform2f(u("mek"), Math.cos(m) * q, Math.sin(m) * q); }
         const a = (i * 0.754877) % 1, b = (i * 0.56984) % 1; gl.uniform2f(u("pom"), (a - 0.5) * 2 / W, (b - 0.5) * 2 / H);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tS); gl.uniform1i(u("senke"), 1); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u("slika"), 0);
-        for (const r of red) {
-            if (!r.n || r.zid && (S.bezZidova && !r.zid.obloga || sk(zb(og === 2 ? oko2 : K.oko, r.zid.P(0, 0, 0), -1), r.zid.n) < 0)) continue;                         // zid ispred posmatrača se ne vidi
-            const m = r.mat, t = tek.get(m); if (og === 1 && m.pod || S.bezSvetla && m === MAT.lampa && r.zid) continue; gl.bindTexture(gl.TEXTURE_2D, t || prazna); gl.uniform1f(u("ima"), t ? 1 : 0); gl.uniform3fv(u("boja"), m.l || (m.l = lin(m.boja || "#e7e0d3"))); gl.uniform4f(u("s"), m.sjaj || 0, m.metal || 0, m.zar ? m.alfa * m.zar.t : m.alfa || 1, m.sija || 0); gl.uniform1f(u("svetli"), (m.svetli || 0) * (m.dan && S.vece ? 0.09 : (m === MAT.lampa || m === MU.lampa || m.led) && S.bezSvetla ? 0.35 : 1));
-            gl.uniform2f(u("ogE"), m === MAT.ogledalo && OR && !og ? W : 0, H); gl.uniform3f(u("pod"), C[0], C[1], m.pod ? Rs * 2.6 : m.plafon ? -Rs * 2.6 : 0);
-            if (m.alfa < 1) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
-            gl.drawArrays(gl.TRIANGLES, r.od, r.n); if (m.alfa < 1) { gl.disable(gl.BLEND); gl.depthMask(true); }
-        } }
+        delovi(u, og, OR, oko2, K, W, H);
+        }
         gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, Z.f); gl.viewport(0, 0, W, H); if (brisi) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); zbirU = 0; } zbirU++;
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(ZB.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A.t); gl.uniform1i(ZB.u("x"), 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND);
     }
-    let zakazano = 0, poKadru = 6, proslo = 0;
+    // ---------- brza slika dok se nešto pomera (29.12.): jedno crtanje, sva svetla odjednom, senke se pamte dok nameštaj miruje ----------
+    const DODIR = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches), VB = 1024, VT = 512, KOR = [[6, 1], [6, 0.75], [3, 0.75], [3, 0.6], [1, 0.5]];   // stepenice: koliko svetala i kolika slika
+    let stepen = (() => { let s = 0; try { s = Number(sessionStorage.getItem("mist-3d-brzina")) || 0; } catch (e) { } return Math.max(DODIR ? 2 : 0, Math.min(KOR.length - 1, s)); })();
+    nivo = KOR[stepen][0];
+    const tB = gl.createTexture(), tT = gl.createTexture(), fB = gl.createFramebuffer(), mB = new Float32Array(96), mDB = new Float32Array(96), pB = new Float32Array(18);
+    for (const [x, v] of [[tB, VB], [tT, VT]]) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, x); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.DEPTH_COMPONENT24, x === tT && !TRAKE.length ? 1 : v, x === tT && !TRAKE.length ? 1 : v, 6); zaSenke(gl.TEXTURE_2D_ARRAY); }
+    const suncevaM = (L, r) => mnozi(new Float32Array([1 / Rs, 0, 0, 0, 0, 1 / Rs, 0, 0, 0, 0, -1 / (Rs * 2), 0, 0, 0, -1, 1]), gledaj(zb(C, L, Rs * 2), C));
+    function senkeBrze(l) {
+        const f = l.filter(([i]) => !sveze.has(i)); if (!f.length) return;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fB); gl.drawBuffers([gl.NONE]); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); gl.useProgram(SE.p);
+        const crt = (x, i, v, m) => { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, x, 0, i); gl.viewport(0, 0, v, v); gl.clear(gl.DEPTH_BUFFER_BIT); gl.uniformMatrix4fv(SE.u("m"), false, m); gl.drawArrays(gl.TRIANGLES, 0, brSenke); };
+        for (const [i] of f) { sveze.add(i); const m = suncevaM((svetla[i] || (svetla[i] = svetlo(i)))[0]); mB.set(m, i * 16); crt(tB, i, VB, m); const P = nasumicnaTraka(i); if (P) { const q = izLampe(P, 2.6, 1.5); mDB.set(q, i * 16); pB.set(P, i * 3); crt(tT, i, VT, q); } }
+        gl.disable(gl.POLYGON_OFFSET_FILL); }
+    // slike za brzi prikaz: glavna (meke ivice), odraz u podu, ogledalo
+    const B = { vel: "", f: gl.createFramebuffer(), c: gl.createRenderbuffer(), d: gl.createRenderbuffer(), r: { t: gl.createTexture(), f: gl.createFramebuffer() }, o: { t: gl.createTexture(), f: gl.createFramebuffer(), d: gl.createRenderbuffer() }, q: OG ? { t: gl.createTexture(), f: gl.createFramebuffer(), d: gl.createRenderbuffer() } : null };
+    const VRSTA = DODIR ? [gl.R11F_G11F_B10F, gl.RGB, gl.HALF_FLOAT] : [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT], MEKO = Math.min(4, ...[Math.max(0, ...(gl.getInternalformatParameter(gl.RENDERBUFFER, VRSTA[0], gl.SAMPLES) || [0]))]);
+    function velicinaB(raz) {
+        const W = Math.max(1, Math.round(platno.width * raz)), H = Math.max(1, Math.round(platno.height * raz)); if (B.vel === W + "x" + H) return; B.vel = W + "x" + H; B.W = W; B.H = H;
+        const sl = (x, w, h, d) => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, x.t); gl.texImage2D(gl.TEXTURE_2D, 0, VRSTA[0], w, h, 0, VRSTA[1], VRSTA[2], null); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, x === B.r ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, x.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x.t, 0); x.W = w; x.H = h; if (d) { gl.bindRenderbuffer(gl.RENDERBUFFER, d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d); } };
+        sl(B.r, W, H); sl(B.o, Math.max(1, W >> 1), Math.max(1, H >> 1), B.o.d); if (B.q) sl(B.q, Math.max(1, Math.round(W * 0.75)), Math.max(1, Math.round(H * 0.75)), B.q.d);
+        gl.bindRenderbuffer(gl.RENDERBUFFER, B.c); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, MEKO, VRSTA[0], W, H); gl.bindRenderbuffer(gl.RENDERBUFFER, B.d); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, MEKO, gl.DEPTH_COMPONENT24, W, H);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, B.f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, B.c); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, B.d); }
+    let parni = 0;
+    function brza(K) {
+        const l = BRZI[nivo], raz = S.stalanNivo ? 1 : KOR[stepen][1], dodaj = l[0][2] || 0; velicinaB(raz); gl.bindVertexArray(vao);
+        if (nivo === 6 || !pomera || !(parni++ % 2) || sveze.size === 0 && !imaSenke) { senkeBrze(l); if (lampeStare) senkeLampi(); imaSenke = true; }   // slabiji uređaj: dok se vrata otvaraju, senke u svakom drugom kadru
+        const POZ = S.vece ? VECE : POZADINA, imaOdraz = K.oko[2] > Z0 + 1, OR = ogRavan(K.oko), oko2 = OR && zb(K.oko, OR.n, -2 * (sk(K.oko, OR.n) - OR.d));
+        for (const og of [imaOdraz && sc.tela.some(t => t.mat.pod) && 1, OR && 2, 0].filter(v => v || v === 0)) {
+            const c = og === 2 ? B.q : og ? B.o : B, M = og === 2 ? mnozi(K.M, new Float32Array([0, 1, 2].flatMap(j => [0, 1, 2].map(i => (i === j ? 1 : 0) - 2 * OR.n[i] * OR.n[j]).concat(0)).concat(OR.n.map(v => 2 * OR.d * v), 1))) : og ? mnozi(K.M, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 2 * Z0, 1])) : K.M;
+            gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, og ? prazna : B.o.t); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, OR && !og ? B.q.t : prazna); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, prazna);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, c.f); gl.viewport(0, 0, c.W, c.H); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.clearColor(...POZ, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+            const vidi = r => r.n && !(r.zid && (S.bezZidova && !r.zid.obloga || sk(zb(og === 2 ? oko2 : K.oko, r.zid.P(0, 0, 0), -1), r.zid.n) < 0));
+            if (!DODIR && og !== 2) { const D = DU(); gl.useProgram(D.p); gl.uniformMatrix4fv(D.u("m"), false, M); gl.colorMask(false, false, false, false); for (const r of red) if (!(r.mat.alfa < 1) && vidi(r) && !(og === 1 && r.mat.pod)) gl.drawArrays(gl.TRIANGLES, r.od, r.n); gl.colorMask(true, true, true, true); gl.depthFunc(gl.LEQUAL); }   // prvo samo dubina: skupo svetlo se računa jednom po tački
+            const P = og === 2 ? GBK() : GB, u = P.u; gl.useProgram(P.p); gl.uniformMatrix4fv(u("m"), false, M); if (og === 2) gl.uniform4fv(u("klip"), [...OR.n, OR.d + 0.15]); gl.uniform4fv(u("ogR"), OR ? [...OR.n, OR.d] : [0, 0, 0, 0]); gl.uniform1i(u("ogSl"), 5); gl.uniform1i(u("odraz"), 2);
+            gl.uniform3fv(u("oko"), og === 2 ? oko2 : og ? [K.oko[0], K.oko[1], 2 * Z0 - K.oko[2]] : K.oko); gl.uniform4f(u("ekr"), og || !imaOdraz ? 0 : c.W, c.H, 0, 0); gl.uniform3fv(u("poz"), POZ);
+            gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tB); gl.uniform1i(u("senke"), 1); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tT); gl.uniform1i(u("senkeD"), 4); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tL); gl.uniform1i(u("senkeL"), 3);
+            const sv = l.map(([i, j]) => [i, svetla[i] || (svetla[i] = svetlo(i)), j]), po = (a, k) => new Float32Array(l.flatMap(([i]) => [...a.subarray(i * k, i * k + k)]));
+            gl.uniform1i(u("nB"), l.length); gl.uniform1fv(u("slB"), l.map(q => q[0])); gl.uniform3fv(u("LB"), sv.flatMap(q => q[1][0])); gl.uniform3fv(u("bB"), sv.flatMap(q => q[1][1].map(v => v * q[2] / l.length))); gl.uniformMatrix4fv(u("mB"), false, po(mB, 16)); gl.uniformMatrix4fv(u("mDB"), false, po(mDB, 16)); gl.uniform3fv(u("poB"), po(pB, 3));
+            svetlaU(u, dodaj); gl.uniform2f(u("mek"), 0, 0); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u("slika"), 0);
+            delovi(u, og, OR, oko2, K, c.W, c.H); gl.depthFunc(gl.LESS);
+        }
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, B.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, B.r.f); gl.blitFramebuffer(0, 0, B.W, B.H, 0, 0, B.W, B.H, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, B.r.t); gl.generateMipmap(gl.TEXTURE_2D); uzorak = 0; brziVazi = true;
+    }
+    // grafička kartica dobija nov posao tek kad završi prethodni: prst i miš se zato odmah vide
+    let straza = null, poslato = 0, brzoJe = false, prvih = 6, imaSenke = false, pomera = false, mirno = 0;
+    const gotovo = sad => { if (!straza) return true; const s = gl.clientWaitSync(straza, 0, 0); if (s === gl.TIMEOUT_EXPIRED && sad - poslato < 1500) return false; gl.deleteSync(straza); straza = null; const ms = sad - poslato;
+        if (brzoJe) { if (prvih > 0) prvih--; else { spori = ms > 40 ? spori + (ms > 90 ? 2 : 1) : Math.max(0, spori - 1); if (spori > 3 && !S.stalanNivo && stepen < KOR.length - 1) { stepen++; nivo = KOR[stepen][0]; spori = 0; prvih = 2; try { sessionStorage.setItem("mist-3d-brzina", stepen); } catch (e) { } } } }
+        else if (ms > 45) { if (poKadru > 1) poKadru >>= 1; else if (ms > 110 && UZORAKA === 180) UZORAKA = 72; } else if (ms < 22 && poKadru < 6) poKadru++;
+        return true; };
+    let zakazano = 0, poKadru = DODIR ? 1 : 2, proslo = 0;
     function kadar(sad) {
         zakazano = 0; if (mrtav) return; if (!platno.isConnected) { if (S.bio) zatvori(); else zakazi(); return; } S.bio = true;
+        if (!S.vel && !S.odmah && !gotovo(sad)) { zakazi(); return; }
         const dt = proslo ? sad - proslo : 16; proslo = sad; let mice = false;
         for (const p of sc.pokreti) if (p.t !== p.cilj) { mice = true; if (p.ceka > 0) { p.ceka -= Math.min(50, dt); continue; } const k = Math.min(0.05, dt / 1000) / (p.vrsta === "obrt" ? 0.95 : p.traje || (p.vrsta === "voda" ? 0.4 : 0.75)); const n = p.cilj > p.t ? Math.min(p.cilj, p.t + k) : Math.max(p.cilj, p.t - k); const ud = n > p.t && sc.udara(p, n); if (ud) { if (ud.t < 0.02 && !ud.cilj) p.cilj = Math.max(0, p.t - 0.1); else postavi(p, false); p.ceka = 0; javi(); } else p.t = n; mice = true; }   // udari u otvorena vrata ili fioku: vrati se; ručica zatvorenog fronta u uglu: udari, malo se odbije i tu stane
-        if (mice || S.slozi) { S.slozi = false; sloziGeometriju(); uzorak = 0; brziVazi = false; }
+        pomera = mice; if (mice || S.slozi) { if (S.slozi) { S.slozi = false; sloziGeometriju(); } else pomeriGeometriju(); uzorak = 0; brziVazi = false; }
         if (!velicina()) { proslo = 0; return; }
         if (uzorak >= UZORAKA) { proslo = 0; return; }
-        if (dt > 140 && poKadru > 1) poKadru = 1; else if (dt > 45 && poKadru > 3) poKadru = 3; else if (dt < 20 && poKadru < 6 && uzorak > 30) poKadru = 6;   // broj svetala u pokretu se ne vraća gore-dole: to je treperilo
         const K = kamera();
         if (!brziVazi && !S.vel) {
-            spori = dt > 36 && dt < 1500 ? spori + (dt > 120 ? 2 : 1) : Math.max(0, spori - 1); if (spori > 5 && nivo > 1 && !S.stalanNivo) { nivo = nivo > 3 ? 3 : 1; spori = 0; }   // sporiji računar: manje svetala, ali opet uvek ista
-            BRZI[nivo].forEach(([i, jac, dodaj], k) => jedan(K, i, !k, jac, dodaj)); [Z, R] = [R, Z]; zbirR = zbirU; zbirU = 0; uzorak = 0; brziVazi = true; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.t); gl.generateMipmap(gl.TEXTURE_2D);
-        } else for (let i = 0; i < poKadru && uzorak < UZORAKA; i++) jedan(K, uzorak++);
-        const x = S.vel ? 1 : Math.max(0, Math.min(1, (uzorak - 6) / 60)), mz = zbirU ? x * x * (3 - 2 * x) : 0;
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, platno.width, platno.height); gl.useProgram(KR.p); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mz < 1 ? R.t : prazna); gl.uniform1i(KR.u("y"), 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mz > 0 ? Z.t : prazna); if (mz > 0) gl.generateMipmap(gl.TEXTURE_2D); gl.uniform1i(KR.u("x"), 0); gl.uniform1f(KR.u("n"), Math.max(1, zbirU)); gl.uniform1f(KR.u("ny"), zbirR); gl.uniform1f(KR.u("mz"), mz); gl.drawArrays(gl.TRIANGLES, 0, 3);
+            brza(K); brzoJe = true; mirno = sad;
+        } else { if (!S.vel && !S.odmah && sad - mirno < 140) { zakazi(); return; } brzoJe = false; for (let i = 0; i < poKadru && uzorak < UZORAKA; i++) jedan(K, uzorak++); }   // čista slika se računa tek kad se stane
+        const x = S.vel ? 1 : Math.max(0, Math.min(1, (uzorak - 6) / Math.min(60, UZORAKA - 20))), mz = zbirU ? x * x * (3 - 2 * x) : 0;
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mz < 1 ? B.r.t : prazna); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mz > 0 ? Z.t : prazna); if (mz > 0) gl.generateMipmap(gl.TEXTURE_2D);
+        for (const q of [SJ, KR]) { gl.bindFramebuffer(gl.FRAMEBUFFER, q === SJ ? sj.f : null); gl.viewport(0, 0, q === SJ ? sj.W : platno.width, q === SJ ? sj.H : platno.height); gl.useProgram(q.p); gl.uniform1i(q.u("x"), 0); gl.uniform1i(q.u("y"), 1); gl.uniform1f(q.u("n"), Math.max(1, zbirU)); gl.uniform1f(q.u("ny"), 1); gl.uniform1f(q.u("mz"), mz);
+            if (q === SJ) gl.uniform2f(q.u("e"), 1 / platno.width, 1 / platno.height); else { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, sj.t); gl.uniform1i(q.u("sj"), 2); } gl.drawArrays(gl.TRIANGLES, 0, 3); }
+        if (!S.vel && !S.odmah) { straza = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); poslato = performance.now(); }
         zakazi();
     }
     const zakazi = () => { if (!zakazano && !mrtav) zakazano = requestAnimationFrame(kadar); };
@@ -770,8 +854,8 @@ export function prikazKupca(podaci, opcije = {}) {
         for (const b of brojevi) { const q = ekran(b.tacka); if (!q) continue; g.fillStyle = "#fff"; g.strokeStyle = "#d2322d"; g.lineWidth = Math.max(2, r / 7); g.beginPath(); g.arc(q[0], q[1], r, 0, Math.PI * 2); g.fill(); g.stroke(); g.fillStyle = "#d2322d"; g.fillText(String(b.br), q[0], q[1] + 1); }
         return new Promise(ok => c.toBlob(ok, "image/jpeg", 0.93)); };
     const gotovaSlika = async ({ sOznakama = false, brojevi = null } = {}) => {
-        await Promise.race([Promise.allSettled(cekaSlike), new Promise(ok => setTimeout(ok, 15000))]); UZORAKA = 90; uzorak = 0;   // za štampu je dovoljno manje uzoraka (brže)
-        for (let i = 0; i < 400 && !mrtav && (uzorak < UZORAKA || S.slozi); i++) { cancelAnimationFrame(zakazano); kadar(performance.now()); await new Promise(ok => setTimeout(ok)); }
+        await Promise.race([Promise.allSettled(cekaSlike), new Promise(ok => setTimeout(ok, 15000))]); UZORAKA = 90; uzorak = 0; S.odmah = true; try {   // za štampu je dovoljno manje uzoraka (brže)
+        for (let i = 0; i < 400 && !mrtav && (uzorak < UZORAKA || S.slozi); i++) { cancelAnimationFrame(zakazano); kadar(performance.now()); await new Promise(ok => setTimeout(ok)); } } finally { S.odmah = false; }
         return mrtav || uzorak < UZORAKA ? null : brojevi && brojevi.length ? slikaSaBrojevima(brojevi) : sOznakama && sc.oznake.length ? slikaSaOznakama() : slika();
     };
     // 🎨 render (28.12.): isti pogled u visokoj rezoluciji, do kraja izračunato svetlo; vrata ostaju kako stoje
