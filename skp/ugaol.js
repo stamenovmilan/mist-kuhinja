@@ -20,7 +20,7 @@ export function parUgla(u, red, o = {}) {
 }
 // delovi L korpusa: [{ naziv, vrsta: "korpus" | "hdf" | "front", box, strane, izrezi, kantUseka }], z od dna korpusa
 export function deloviL(e, { fuga = 0.3, les = 0.3, manji = 0.2, policaUza = 0.1, policaKraca = 1 } = {}) {
-    const { b: B, krak: aN } = e.ugaoL, W = e.sirina, H = e.visina, y0 = les, yF = les + e.dubina, xF = W - aN, Wk = W - les, gornji = e.tip === "GORNJI", out = [];
+    const { b: B, krak: aN } = e.ugaoL, W = e.sirina, H = e.visina, [nO, nN] = e.ugaoL.nap || [0, 0], y0 = les + nO, yF = y0 + e.dubina, xF = W - aN, Wk = W - les - nN, gornji = e.tip === "GORNJI", out = [];
     const dod = (naziv, vrsta, box, x = {}) => out.push({ naziv, vrsta, box, ...x });
     const elka = (naziv, x0, x1, y1, z, pov = 0, y = y0) => dod(naziv, "korpus", [x0, x1, y, y1, z, z + D], { izrezi: [{ x0, x1: xF + pov, dub: y1 - (yF - pov), napred: true, oko: "ugao" }], kantUseka: xF + pov - x0 + y1 - (yF - pov) });
     const zS = gornji ? 0 : D, st = gornji ? ["-z", "+z"] : [];
@@ -29,7 +29,7 @@ export function deloviL(e, { fuga = 0.3, les = 0.3, manji = 0.2, policaUza = 0.1
     dod("stranica (drugi zid)", "korpus", [xF, Wk, B - D, B, zS, H], { strane: ["-x", ...st] });
     elka("plafon", D, Wk, B - D, H - D);
     dod("leđa pune (18 mm)", "korpus", [D, Wk, y0, y0 + D, D, H - D], { strane: [] });
-    dod("leđa", "hdf", [Wk, W, y0 + manji, B - manji, manji, H - manji]);
+    dod("leđa", "hdf", [Wk, Wk + les, y0 + manji, B - manji, manji, H - manji]);
     const n = Number(e.shelfCount) || 0;
     for (let i = 0; i < n; i++) elka("polica", D + policaUza / 2, Wk - policaUza / 2, B - D - policaUza / 2, D + (H - 2 * D - n * D) / (n + 1) * (i + 1) + D * i, policaKraca, y0 + D);
     const [vA, vB] = vrataL(e, fuga, les);
@@ -42,4 +42,4 @@ export function deloviL(e, { fuga = 0.3, les = 0.3, manji = 0.2, policaUza = 0.1
     return out;
 }
 // mere vrata [širina, visina]: prva idu do useka, druga su kraća za debljinu prvih
-export function vrataL(e, fuga = 0.3, les = 0.3) { const { b: B, krak: aN } = e.ugaoL, h = r2(e.visina - fuga); return [[r2(e.sirina - aN - fuga), h], [r2(B - (les + e.dubina) - D - 1.5 * fuga), h]]; }
+export function vrataL(e, fuga = 0.3, les = 0.3) { const { b: B, krak: aN, nap } = e.ugaoL, h = r2(e.visina - fuga); return [[r2(e.sirina - aN - fuga), h], [r2(B - (les + (nap ? nap[0] : 0) + e.dubina) - D - 1.5 * fuga), h]]; }

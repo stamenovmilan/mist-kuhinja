@@ -4,7 +4,7 @@ import { OP, golaUOkov, snaleCokle, okovMontaze, primeniLed, BEZ_CENE, samoBarsk
 // Jedinice: cm. Koordinate ploče su u okviru zida: x duž zida (od levog kraja), y od zida ka prostoriji, z od poda.
 // Pravila korisnika (specifikacija-garderober-boksevi.md): sve mere su predlozi i menjaju se u projektu.
 import { KANTOVI, kantStrane, materijaliIKantovi, krojnaLista, zakosi, merePloce, deloviZaMontazu, lajsneSistema } from "./model3d.js";
-import { otvaranje, jeGola, mereGole, kutijaGole, razmaciFioka, useciStranice, LAJSNA_TOP, LAJSNA_FIOKE, GERO_TOP, GERO_FIOKE, GEROVANJE } from "./hvat.js";
+import { otvaranje, jeGola, mereGole, kutijaGole, razmaciFioka, useciStranice, LAJSNA_TOP, LAJSNA_FIOKE, GERO_TOP, GERO_FIOKE, GEROVANJE, HOD_PUSH, imaHod } from "./hvat.js";
 import { napraviOblogu, NAZIV_OZ } from "./obloga.js";
 import { imaPod, napraviNiske } from "./nizizid.js";
 import { napraviSlobodne, kutijaUOtvoru, klizacZa } from "./slobodan.js";
@@ -375,14 +375,15 @@ export function modelGarderobera(plan, mat = {}, ceneKanta = {}) {
         for (const k of z.korpusi) {
             const L = [], info = { sipke: [], fioke: [], police: 0 };
             const DubK = k.klizna ? Dub - G.kliznoPlice : k.otvoren && !klizni ? r2(yF - G.LES) : Dub;              // mešano: klizni korpus plići (mesto za šine ispred njega)
-            const poz = k.pozadi || 0, korpus = (zOd, h, opc) => { const p = korpusPloce(k.sirina, r2(DubK - poz), zOd, h, poz && opc.prepreke ? { ...opc, prepreke: opc.prepreke.filter(q => q.d1 > poz).map(q => ({ ...q, d1: q.d1 - poz })) } : opc); if (poz) for (const d of p.delovi) { d.box[2] = r2(d.box[2] + poz); d.box[3] = r2(d.box[3] + poz); } return p; };   // poz: koliko je korpus kraći pozadi
+            const poz = k.pozadi || 0, korpus = (zOd, h, opc) => { const p = korpusPloce(k.sirina, r2(DubK - poz - (opc.hod || 0)), zOd, h, poz && opc.prepreke ? { ...opc, prepreke: opc.prepreke.filter(q => q.d1 > poz).map(q => ({ ...q, d1: q.d1 - poz })) } : opc); if (poz) for (const d of p.delovi) { d.box[2] = r2(d.box[2] + poz); d.box[3] = r2(d.box[3] + poz); } return p; };   // poz: koliko je korpus kraći pozadi
             const Pz = naZ(z).filter(p => !(p.vrsta === "stub" && poz >= p.dubina + RAZMAK_STUBA - 0.01)), klMax = klizacIspred(Pz, k.x, k.sirina, G.LES + DubK), usek = (l, s) => { const t = useciElement(l, Pz, k.x, k.sirina, { naziv: "Korpus" }); if (t.length) (info.smeta = info.smeta || []).push(...t.map(q => [s, q.replace(/^Korpus: |\.$/g, "")])); return l; };
             const tesno = klMax != null && klMax < 290 && /fioke/.test(k.vrsta), vrstaK = tesno ? { "sipka-fioke": "sipka", "fioke-police": "police" }[k.vrsta] || k.vrsta : k.vrsta;   // ispred dubokog stuba fioke ne mogu: ostaju police
             if (tesno) (info.smeta = info.smeta || []).push([k.delovi[0], "ispred stuba nema mesta za fioke (klizač bi bio kraći od 250 mm) – umesto fioka su police"]);
             if (klMax != null && klMax < 250 && k.vidljive) (info.smeta = info.smeta || []).push([k.delovi[0], "ispred stuba nema mesta za vidljive fioke (klizač bi bio kraći od 250 mm) – isključite ih ili pomerite podelu"]);
             for (const s of k.delovi) {
                 if (s.deo === "vidljive") {
-                    const p = usek(korpus(s.zOd, s.h, { gornji: true, ledja: k.ledja }).delovi.filter(d => !/^polica/.test(d.naziv)), s), kl = Math.min(klizacZa(DubK - poz - (/^(puna|rasponke)$/.test(k.ledja || "") ? D : 0)), klMax == null ? 99 : Math.max(25, Math.floor(klMax / 50) * 5)), W = k.sirina, vf = k.vidVis, br0 = /fioke/.test(k.vrsta) ? k.fioke : 0; L.push(...p);
+                    const hod = imaHod(o) ? r2(HOD_PUSH - G.sarka) : 0;   // vidljive fioke na push: njihov korpus je 5 mm plići (front 7 mm ispred njega), a frontovi ostaju u ravni sa vratima
+                    const p = usek(korpus(s.zOd, s.h, { gornji: true, ledja: k.ledja, hod }).delovi.filter(d => !/^polica/.test(d.naziv)), s), kl = Math.min(klizacZa(DubK - poz - hod - (/^(puna|rasponke)$/.test(k.ledja || "") ? D : 0)), klMax == null ? 99 : Math.max(25, Math.floor(klMax / 50) * 5)), W = k.sirina, vf = k.vidVis, br0 = /fioke/.test(k.vrsta) ? k.fioke : 0; L.push(...p);
                     const n = k.vidljive, hv = hvatFioka(o), gola = !!hv.hvat, M = mereGole(hv), top = r2(s.zOd + s.h), rz = razmaciVidljivih(n, o), useci = useciStranice(hv, Array(n).fill(vf), 2 * G.zazorVrata);
                     if (gola) for (const d of p) { if (/^bočna/.test(d.naziv)) d.useci = useci.map(u => ({ z0: r2(top - u.do), z1: r2(Math.min(d.box[5], top - u.od)), dub: M.dub, ...(u.fioka ? { fioka: u.fioka } : {}) })); else if (d.naziv === "plafon") d.box[3] = r2(d.box[3] - M.dub); }   // plafon je kraći za lajsnu
                     const put = (naziv, mat, b, strane, fioka) => { const box = b.map(r2); L.push({ naziv, mat, box, kant: strane ? kantStrane(box, naziv, strane, KANTOVI.pvc) : {}, fioka: String(fioka) }); };
@@ -498,7 +499,7 @@ export function modelGarderobera(plan, mat = {}, ceneKanta = {}) {
     const zidovi = plan.zidovi.map(z => { const u = uloge[z.kljuc];
         return { kljuc: z.kljuc, naziv: z.naziv, uloga: u, duzina: z.duzina, pocetak: u === "levo" ? [0, z.duzina] : [0, 0], pravac: u === "levo" ? [0, -1] : [1, 0], normala: u === "levo" ? [1, 0] : [0, 1] }; });
     void Wz;
-    if (mat.slobodni) elementi.push(...napraviSlobodne(mat.slobodni, zidovi));   // ⬜ elementi po meri
+    if (mat.slobodni) elementi.push(...napraviSlobodne(mat.slobodni, zidovi, { hod: imaHod(plan.opcije) }));   // ⬜ elementi po meri
     if (mat.niskiZidovi) elementi.push(...napraviNiske(mat.niskiZidovi, zidovi, H + G.visinaOduzmi));   // zid niži od ostalih
     if (mat.oblogeZida) { const l = napraviOblogu(mat.oblogeZida, zidovi, elementi); for (const el of l) pomeriOblogu(el, izb.filter(p => p.zid === el.zid)); elementi.push(...l); }   // 🧱 obloge zida (24.12.)
     const { materijali, kantovi } = materijaliIKantovi(elementi, { korpus: mat.korpus, front: mat.front, deko: mat.front, dekoGornji: mat.front, gornji: null, hdf: mat.hdf, kantKorpusa: mat.kantKorpusa || mat.korpus, oz: mat.oz }, ceneKanta);
