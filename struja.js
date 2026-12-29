@@ -16,10 +16,15 @@ export function predlogKuhinje(plan, m = {}) {
     const out = [], br = {}, o = plan.opcije || {}, dod = (tip, zid, x, z, vrsta, naziv, jos = {}) => { const n = br[tip] = (br[tip] || 0) + 1; out.push({ id: n === 1 ? tip : `${tip}${n}`, zid, x: r1(x), z: r1(z), vrsta, naziv, ...jos }); };
     const vrhRadne = STANDARD.nogice + STANDARD.donjiVisina + STANDARD.radnaDebljina;
     const dva = (tip, z, e, ime, zIza) => { const s = susedni(z.donjiRed, e), sr = e.x + e.sirina / 2; dod(tip, z.kljuc, s ? s.x : sr, s ? Z_STRUJE.dole : zIza, "uticnica", ime, { mesta: { ...(s ? { sused: { x: r1(s.x), z: Z_STRUJE.dole, od: s.od, do: s.do } } : {}), iza: { x: r1(sr), z: zIza } }, gde: s ? "sused" : "iza" }); };
-    const kuva = [];
+    const kuva = [], sudopere = plan.zidovi.flatMap(z => (z.donjiRed || []).filter(e => e.hasSink).map(e => [z, e]));
+    // mašina za sudove se vezuje u sudoperi (korisnik 29.12.): dupla utičnica, druga slobodna za bojler ili filter; voda i odvod su zajednički
+    const masinaKodSudopere = (z, e) => { const naj = sudopere.map(([w, s]) => ({ w, s, d: w === z ? Math.abs(s.x + s.sirina / 2 - e.x - e.sirina / 2) : 1e4 })).sort((a, b) => a.d - b.d)[0]; if (!naj) { dva("masina", z, e, "Mašina za sudove", Z_STRUJE.dole); return; }
+        const { w, s } = naj, desno = w === z && e.x > s.x, x = desno ? s.x + s.sirina - OD_STRANICE : s.x + OD_STRANICE, sr = e.x + e.sirina / 2, sused = { x: r1(x), z: Z_STRUJE.dole, od: s.x + 2, do: s.x + s.sirina - 2 };
+        dod("masina", w.kljuc, x, Z_STRUJE.dole, "dupla", "Mašina za sudove i slobodna (bojler, filter)", { mesta: { sused, ...(w === z ? { iza: { x: r1(sr), z: Z_STRUJE.dole } } : {}) }, gde: "sused" }); };
+    const imaMasinu = plan.zidovi.some(z => (z.donjiRed || []).some(e => e.masina)), imeVode = "Voda (topla i hladna" + (imaMasinu ? ", ventil za mašinu" : "") + ")", imeOdvoda = "Odvod" + (imaMasinu ? " (sudopera i mašina)" : "");
     for (const z of plan.zidovi) for (const e of z.donjiRed || []) {
         const sr = e.x + e.sirina / 2;
-        if (e.masina) dva("masina", z, e, "Mašina za sudove", Z_STRUJE.dole);
+        if (e.masina) masinaKodSudopere(z, e);
         if (e.sporet) { kuva.push([z.kljuc, e]); dod("ploca", z.kljuc, sr, Z_STRUJE.dole, "trofazna", "Šporet"); }
         const nise = (e.delovi || []).filter(d => d.deo === "nise"), n0 = nise.length ? STANDARD.nogice + (nise[0].z0 || 0) : 0, nh = nise.reduce((a, d) => a + d.visina, 0);
         if (e.rerna) dva("rerna", z, e, "Rerna", e.kolona ? r1(n0 + (e.mikrotalasna ? 0.3 : 0.5) * nh) : Z_STRUJE.dole);
@@ -27,7 +32,7 @@ export function predlogKuhinje(plan, m = {}) {
         if (e.tip === "PLAKAR" && e.vrataPoVisini) dva("friz", z, e, "Ugradni frižider", Z_STRUJE.frizider);
         if (e.prazno && (e.frizRam || e.frizider)) dod("friz", z.kljuc, sr, Z_STRUJE.frizider, "uticnica", "Samostojeći frižider");
         if (e.ploca) { kuva.push([z.kljuc, e]); const im = typeof m.struja === "number" && (m.strujaZid || "A") === z.kljuc; dod("ploca", z.kljuc, im ? m.struja : sr, im && m.strujaVisina > 0 ? m.strujaVisina : Z_STRUJE.dole, "trofazna", "Ploča za kuvanje" + (m.strujaFaza === "tro" ? " (trofazna)" : m.strujaFaza === "mono" ? " (monofazna, poseban vod)" : ""), im ? { izMerenja: true } : {}); }
-        if (e.hasSink) { const im = typeof m.voda === "number" && (m.vodaZid || "A") === z.kljuc; dod("voda", z.kljuc, im ? m.voda : sr, m.vodaVisina > 0 ? m.vodaVisina : 55, "voda", "Voda (topla i hladna)", im ? { izMerenja: true } : {}); dod("odvod", z.kljuc, im ? m.voda : sr, m.odvodVisina > 0 ? m.odvodVisina : 45, "odvod", "Odvod", im ? { izMerenja: true } : {}); }
+        if (e.hasSink) { const im = typeof m.voda === "number" && (m.vodaZid || "A") === z.kljuc; dod("voda", z.kljuc, im ? m.voda : sr, m.vodaVisina > 0 ? m.vodaVisina : 55, "voda", imeVode, im ? { izMerenja: true } : {}); dod("odvod", z.kljuc, im ? m.voda : sr, m.odvodVisina > 0 ? m.odvodVisina : 45, "odvod", imeOdvoda, im ? { izMerenja: true } : {}); }
     }
     for (const z of plan.zidovi) for (const e of z.gornjiRed || []) if (e.aspirator) { const im = typeof m.aspirator === "number" && (m.aspiratorZid || "A") === z.kljuc, d = e.zOd ?? vrhRadne + STANDARD.razmak; dod("aspirator", z.kljuc, im ? m.aspirator : e.x + e.sirina / 2, im && m.aspiratorVisina > 0 ? m.aspiratorVisina : Math.max(d + 5, Math.min(d + e.visina - 5, Z_STRUJE.aspirator)), "uticnica", "Aspirator", im ? { izMerenja: true } : {}); }
     // iznad radne ploče: za male aparate, van ploče za kuvanje i sudopere, i van prozora
@@ -90,7 +95,7 @@ export function predlogModela(plan) {
             else if (t.tv === "lamele") { if (t.g - t.d > 60) dod("lam", Math.min(t.b - 6, t.a + 47.7), t.d + 47.5, "uticnica", "U lamelama"); }
             else if (!t.tv) { const n = t.ime, uz = () => { const s = z.tela.filter(q => q !== t && !q.tv && q.d < 25 && !/mašin|rern|frižider|mikro/i.test(q.ime) && Math.min(Math.abs(q.a - t.b), Math.abs(t.a - q.b)) < 12)[0]; return s ? (s.a >= t.b - 1 ? s.a + OD_STRANICE : s.b - OD_STRANICE) : sr; };
                 if (/sudoper/i.test(n)) { dod("voda", sr, 55, "voda", "Voda (topla i hladna)"); dod("odvod", sr, 45, "odvod", "Odvod"); }
-                if (/mašin\S* za sud|mašina/i.test(n)) dod("masina", uz(), Z_STRUJE.dole, "uticnica", "Mašina za sudove");
+                if (/mašin\S* za sud|mašina/i.test(n)) { const s = z.tela.filter(q => /sudoper/i.test(q.ime)).sort((a, b) => Math.abs(a.a - t.a) - Math.abs(b.a - t.a))[0]; if (s) dod("masina", s.a < t.a ? s.b - OD_STRANICE : s.a + OD_STRANICE, Z_STRUJE.dole, "dupla", "Mašina za sudove i slobodna (bojler, filter)"); else dod("masina", uz(), Z_STRUJE.dole, "uticnica", "Mašina za sudove"); }
                 if (/rern/i.test(n)) dod("rerna", uz(), Z_STRUJE.dole, "uticnica", "Rerna");
                 if (/mikrotalas/i.test(n)) dod("mikro", uz(), Z_STRUJE.dole, "uticnica", "Mikrotalasna");
                 if (/frižider/i.test(n) && !/iznad|mask/i.test(n)) dod("friz", uz(), Z_STRUJE.frizider, "uticnica", "Frižider");
@@ -109,7 +114,7 @@ export function stavkeStruje(plan, izbor = {}, m = {}) {
 }
 export function obrisi(plan, zid) {                                        // korpusi zida kao pravougaonici: [x0, x1, z0, z1, naziv]
     const z = plan.zidovi.find(q => q.kljuc === zid), out = []; if (!z) return out;
-    const dod = (z.tela || []).map(t => [t.a, t.b, t.d, t.g, t.ime]); if (plan.tip === "model") return dod;
+    const dod = (z.tela || []).map(t => [t.a, t.b, t.d, t.g, t.ime, t.sta || ""]); if (plan.tip === "model") return dod;
     if (plan.tip === "garderober") return z.korpusi.map(k => [k.x, k.x + k.sirina, plan.cokla || 10, k.T != null ? k.visK : plan.H, k.slepi ? "Ugao" : k.vrsta === "tv" ? "TV niša" : `Korpus ${k.i + 1}`]).concat(dod);
     const sl = plan.zidovi.length > 1 ? z.kljuc : "", N = STANDARD.nogice, vR = N + STANDARD.donjiVisina, dno = vR + STANDARD.radnaDebljina + STANDARD.razmak; let n = 0;
     for (const e of z.donjiRed || []) { if (e.deko || e.maska || e.stub && !pun(e)) { if (!e.deko) n++; continue; } n++; out.push([e.x, e.x + e.sirina, e.prazno ? 0 : N, e.prazno ? (e.frizRam || e.frizider ? Number(e.frizVisina) || 186 : 85) : e.tip === "PLAKAR" ? N + e.visina : vR, `${sl}D${n}`, e.hasSink ? "sudopera" : e.frizRam || e.frizider || e.vrataPoVisini ? "frižider" : e.masina ? "mašina" : e.sporet ? "šporet" : e.rerna ? "rerna" : e.mikrotalasna ? "mikro" : e.ploca ? "ploča" : ""]); }
@@ -143,7 +148,7 @@ export function proveraInstalacija(plan, stavke, prostor = () => ({})) {
 /** Već izmerene utičnice i priključci na zidu kao tačke (za proveru i prikaz) */
 export const tackePostojecih = (zid, l, stavke) => (l || []).map((q, i) => ({ id: `postoji:${zid}:${i}`, zid, x: r1((q.x1 + q.x2) / 2), z: r1((q.y1 + q.y2) / 2), sir: r1(q.x2 - q.x1), vrsta: VRSTE_STRUJE[q.tip] ? q.tip : q.tip === "duo" ? "dupla" : "uticnica", naziv: `${q.ime || "Utičnica"}${q.o ? ` (${q.o})` : ""}`, postoji: true })).filter(q => !stavke.some(s => s.izMerenja && s.zid === zid && Math.abs(s.x - q.x) < 5 && Math.abs(s.z - q.z) < 8));
 export const BOJA_STANJA = { dobro: "#15803d", lose: "#dc2626" };
-const gdeJe = (plan, q) => { const e = obrisi(plan, q.zid).find(b => q.x > b[0] && q.x < b[1] && q.z > b[2] - 0.1 && q.z < b[3]); return e ? e[4] + (e[5] ? ` (${e[5]})` : "") : "na zidu"; };
+export const gdeJe = (plan, q) => { const e = obrisi(plan, q.zid).find(b => q.x > b[0] && q.x < b[1] && q.z > b[2] - 0.1 && q.z < b[3]); return e ? e[4] + (e[5] ? ` (${e[5]})` : "") : "na zidu"; };
 
 const NS = "http://www.w3.org/2000/svg", mm = v => String(Math.round(v * 10));
 const el = (s, t, a, x) => { const e = document.createElementNS(NS, t); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); if (x != null) e.textContent = x; s.append(e); return e; };
