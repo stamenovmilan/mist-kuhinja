@@ -31,7 +31,7 @@ export function deloviL(e, { fuga = 0.3, les = 0.3, manji = 0.2, policaUza = 0.1
     dod("leđa pune (18 mm)", "korpus", [D, Wk, y0, y0 + D, D, H - D], { strane: [] });
     dod("leđa", "hdf", [Wk, W, y0 + manji, B - manji, manji, H - manji]);
     const n = Number(e.shelfCount) || 0;
-    for (let i = 0; i < n; i++) elka("polica", D + policaUza / 2, Wk - policaUza / 2, B - D - policaUza / 2, D + (H - 2 * D) * (i + 1) / (n + 1), policaKraca, y0 + D);
+    for (let i = 0; i < n; i++) elka("polica", D + policaUza / 2, Wk - policaUza / 2, B - D - policaUza / 2, D + (H - 2 * D - n * D) / (n + 1) * (i + 1) + D * i, policaKraca, y0 + D);
     const [vA, vB] = vrataL(e, fuga, les);
     dod("vrata", "front", [fuga / 2, fuga / 2 + vA[0], yF, yF + D, fuga / 2, fuga / 2 + vA[1]], { front: "+y" });
     dod("vrata", "front", [xF - D, xF, B - fuga / 2 - vB[0], B - fuga / 2, fuga / 2, fuga / 2 + vB[1]], { front: "-x" });
