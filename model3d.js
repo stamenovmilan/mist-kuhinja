@@ -4,7 +4,7 @@ import { PROZOR_LAJSNA, FRIZ_KRACE, zazorZida, zubZida, zubPre, zubPosle, STANDA
 import { napraviOblogu } from "./obloga.js";
 import { napraviNiske } from "./nizizid.js";
 import { napraviSlobodne } from "./slobodan.js";
-import { opisiIzrez, useciElement, useciPlocu, pomeriOblogu, mestaRasponki } from "./usek.js";
+import { opisiIzrez, useciElement, useciPlocu, pomeriOblogu, mestaRasponki, trakeLesonita } from "./usek.js";
 import { primeniKant } from "./kant.js";
 import { deloviUgaoL, iznadNise, delovi, frontovi, visineFrontovaFioka, klizacFioke, nisaRerneE, COKLA, RASPONKA_UGLA, KONSTR } from "./obracun.js";
 import { komadModela } from "./komad.js";
@@ -165,7 +165,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 const kn = vidne("+y");                                         // kant samo na vidnim ivicama: napred
                 if (/^stranica/.test(naziv)) for (let i = 0; i < n; i++) { const x = i ? W - D : 0, zs = vrh - a; dodaj(naziv, "korpus", x, x + D, y0, y0 + b, zs, zs + a, kaoGornji ? vidne("+y", "-z", "+z") : kn); if (useci.length) L[L.length - 1].useci = useci.map(u => ({ z0: Math.round((vrh - u.do) * 100) / 100, z1: Math.round((vrh - u.od) * 100) / 100, dub: usD, ...(u.fioka ? { fioka: u.fioka } : {}) })); L[L.length - 1].strana = i ? "desna" : "leva"; }
                 else if (/^podnica$/.test(naziv)) dodaj(naziv, "korpus", (W - a) / 2, (W + a) / 2, y0, y0 + b, z0, z0 + D, a < W - 0.01 ? kn : vidne("+y", "-x", "+x"));   // cela širina ili između bočnih
-                else if (/^vrh$/.test(naziv)) dodaj(naziv, "korpus", D, W - D, y0, y0 + b, vrh - D, vrh, kn);
+                else if (/^vrh$/.test(naziv)) dodaj(naziv, "korpus", D, W - D, y0 + krF, y0 + krF + b, vrh - D, vrh, kn);
                 else if (/^dno i vrh/.test(naziv)) { dodaj("dno", "korpus", D, W - D, y0, y0 + b, z0, z0 + D, kn); dodaj("vrh", "korpus", D, W - D, y0, y0 + b, vrh - D, vrh, kn); }
                 else if (/^rasponka \(vertikalna/.test(naziv)) { dodaj(naziv, "korpus", D, W - D, yF - izaL - D, yF - izaL, vrh - RASP, vrh, vidne("-z")); dodaj(naziv, "korpus", D, W - D, y0, y0 + D, vrh - RASP, vrh, vidne("-z")); }
                 else if (/^rasponka dole pozadi/.test(naziv)) dodaj(naziv, "korpus", D, W - D, y0, y0 + D, z0 + D, z0 + D + RASP, vidne("+z"));
@@ -188,7 +188,8 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 } else dodaj(naziv, "korpus", D, D + a, y0, y0 + D, z0 + D, z0 + D + b, {});
             }
             for (const [naziv, a, b, n] of ledja) {
-                if (krF && /^leđa/.test(naziv)) { const gore = /iznad/.test(naziv), m = KONSTR.lesonitManji; dodaj(naziv, "hdf", (W - a) / 2, (W + a) / 2, gore ? y0 + krF - LES : odmak, gore ? y0 + krF : odmak + LES, gore ? vrh - m - b : z0 + m, gore ? vrh - m : z0 + m + b, {}); }
+                if (/^leđa – traka/.test(naziv)) { for (const v of trakeLesonita(iznadNise(e) ? e.nisaFrizV + 2 * D : H).dna) dodaj(naziv, "hdf", (W - a) / 2, (W + a) / 2, odmak, odmak + LES, z0 + v, z0 + v + b, {}); }
+                else if (krF && /^leđa/.test(naziv)) { const gore = /iznad/.test(naziv), m = KONSTR.lesonitManji; dodaj(naziv, "hdf", (W - a) / 2, (W + a) / 2, gore ? y0 + krF - LES : odmak, gore ? y0 + krF : odmak + LES, gore ? vrh - m - b : z0 + m, gore ? vrh - m : z0 + m + b, {}); }
                 else if (/^leđa/.test(naziv)) dodaj(naziv, "hdf", (W - a) / 2, (W + a) / 2, odmak, odmak + LES, z0 + (H - b) / 2, z0 + (H + b) / 2, {});
                 else {                                                          // dno fioke (lesonit): ispod kutije svoje fioke, 2 mm manje u krug
                     const i = Math.max(0, (Number((naziv.match(/fioka (\d+)/) || [])[1]) || 1) - 1);

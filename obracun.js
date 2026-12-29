@@ -6,7 +6,7 @@ import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 // Pravila korisnika: korpus W908 18 mm + PVC kant samo na vidnim ivicama (100 din/m); frontovi izabrani dezen + ABS (200 din/m);
 // ABS 2/42 (400 din/m) samo kad dizajn traži; izrada i montaža = % od svih materijala (25–100 %, korak 5);
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
-import { mestaRasponki, RASPONKA_LEDJA } from "./usek.js";
+import { mestaRasponki, RASPONKA_LEDJA, trakeLesonita } from "./usek.js";
 import { merilaObloge, NAZIV_OZ } from "./obloga.js";
 import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, primeniLed, postaviNajRadnu, BEZ_CENE, golaUOkov, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
 import { FRIZ_KRACE, STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, RAZMAK_BOKSA, SLEPI_IZLAZ as SLEPI_ZAZOR, UGAO_PLOCA_SIR, ugaoPloca, slepiDeo, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, SLEPI_GORNJI_DODATAK, razlozi, odvojenFriz, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, radnaDoZida, vfMere, plociceIzaZida } from "./plan.js";
@@ -99,7 +99,7 @@ export const iznadNise = e => !!e && e.tip === "PLAKAR" && !!e.vrataPoVisini && 
 function kraceIznadFrizidera(r, e) {
     const m = KONSTR.lesonitManji, doN = 1.8 + e.nisaFrizV;
     r.korpus = r.korpus.map(q => /^polica/.test(q[0]) ? [q[0], q[1], q[2] - FRIZ_KRACE, q[3]] : q);
-    if (r.ledja.some(q => /^leđa/.test(q[0]))) r.ledja = [["leđa", e.sirina - 2 * m, doN + 0.9 - m, 1], ["leđa iznad frižidera", e.sirina - 2 * 1.8 - 0.2, e.visina - doN - m, 1], ...r.ledja.filter(q => !/^leđa/.test(q[0]))];
+    if (r.ledja.some(q => /^leđa/.test(q[0]))) r.ledja = [r.ledja.find(q => /traka/.test(q[0])) || ["leđa", e.sirina - 2 * m, doN + 0.9 - m, 1], ["leđa iznad frižidera", e.sirina - 2 * 1.8 - 0.2, e.visina - doN - m, 1], ...r.ledja.filter(q => !/^leđa/.test(q[0]))];
     return r;
 }
 // korpus kome se leđa biraju (kružni meni „Leđa“, 25.12.)
@@ -109,6 +109,7 @@ function saLedjima(r, e) {
     r.korpus = r.korpus.filter(q => !/^rasponka dole pozadi/.test(q[0])).map(q => /^(puna|rasponke)$/.test(L) && /^(polica|pregrada niše|gornja podnica)/.test(q[0]) ? [q[0], q[1], q[2] - D, q[3]] : q);
     r.ledja = r.ledja.filter(q => !/^leđa/.test(q[0]));
     if (L === "lesonit") r.ledja.unshift(["leđa", e.sirina - 2 * KONSTR.lesonitManji, e.visina - 2 * KONSTR.lesonitManji, 1]);
+    else if (L === "trake") { const t = trakeLesonita(iznadNise(e) ? e.nisaFrizV + 2 * D : e.visina); r.ledja.unshift(["leđa – traka lesonita", e.sirina - 2 * KONSTR.lesonitManji, t.b, t.dna.length]); }
     else if (L === "puna") r.korpus.push(["leđa pune (18 mm)", unutra, h, 1]);
     else if (L === "rasponke") r.korpus.push(["rasponka na leđima", unutra, RASPONKA_LEDJA, mestaRasponki(h, { gore: !uspravna }).length]);
     return r;
@@ -135,7 +136,7 @@ function osnovniDelovi(e) {
         k.push(["stranica", H, Dub, 2], ["dno i vrh", unutra, Dub, 2]);
         if (e.shelfCount) k.push(["polica", unutra - POLICA_SIRE, Dub - POLICA_DUB, e.shelfCount]);
     } else if (e.tip === "PLAKAR") {                                   // visoki ormar: kao donji – podnica cele širine, stranice na njoj, gore dve rasponke
-        k.push(...podnicaIStranice(W, H, Dub), ["rasponka", unutra, RASPONKA, 2]);   // gore dve rasponke 100 mm, kao kod donjih
+        k.push(...podnicaIStranice(W, H, Dub), e.frizVrh && e.frizDeo === "donji" ? ["vrh", unutra, Dub - FRIZ_KRACE, 1] : ["rasponka", unutra, RASPONKA, 2]);   // gore dve rasponke 100 mm, kao kod donjih; ugradni frižider: cela ploča, od pozadi kraća 50 mm za vazduh (korisnik 29.12.)
         if (e.shelfCount) k.push(["polica", unutra - POLICA_SIRE, Dub - POLICA_DUB, e.shelfCount]);
         if (e.rerna) k.push(["pregrada niše", unutra, Dub, 2]);
     } else {
