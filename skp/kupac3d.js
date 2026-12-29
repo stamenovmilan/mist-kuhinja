@@ -900,9 +900,11 @@ export function prikazKupca(podaci, opcije = {}) {
     return omot;
 }
 
-// ⚠ sudari za Raspored (28.12.): vrata i fioke koje ne mogu cele da se otvore jer udaraju u ručicu ili front na susednom zidu; [{ sta, uSta, tekst }]
+// ⚠ sudari za Raspored (28.12.): vrata i fioke koje ne mogu cele da se otvore jer udaraju u ručicu ili front na susednom zidu; [{ t: tekst, a: ploče koje udaraju, b: ploče u koje udaraju }]
 export function sudariModela(podaci, opcije = {}) {
     const sc = napraviScenu(podaci, { ...opcije, detalji: false }), ime = p => { const q = p.lica[0], g = q.g, f = (podaci.grupe || []).find(x => x.id === q.x.g), fi = p.vrsta === "fioka"; return { el: (g.naziv || "element").trim(), deo: fi ? (f && f.naziv && f.id !== g.id ? f.naziv.trim() : "fioka") : p.klapna ? "klapna" : "vrata", fi }; }, m = new Map();
-    for (const { p, r, dokle, rucka } of sc.smetaju()) { const a = ime(p), b = ime(r), k = a.el + "|" + a.fi + "|" + b.el + "|" + rucka, x = m.get(k) || m.set(k, { a, b, rucka, delovi: new Set(), dokle: 1, duz: p.duz, ugao: Math.abs(p.ugao || 0) }).get(k); x.delovi.add(a.deo); x.dokle = Math.min(x.dokle, dokle); }
-    return [...m.values()].map(x => { const d = [...x.delovi], fi = x.a.fi, sve = d.every(t => /^fioka \d+$/i.test(t)) && d.length > 1 ? "Fioke " + d.map(t => t.replace(/\D+/, "")).join(", ") : d.join(", ").replace(/^./, c => c.toUpperCase()), vise = d.length > 1 || d[0] === "vrata"; return `${x.a.el}: ${sve} ${vise ? "udaraju" : "udara"} u ${x.rucka ? "ručicu" : "front"} (${x.b.el}), ${vise ? "otvaraju" : "otvara"} se samo ${fi ? Math.round(x.dokle * x.duz) * 10 + " mm" : "do " + Math.round(x.dokle * x.ugao * 180 / Math.PI) + "°"}.`; });
+    for (const { p, r, dokle, rucka } of sc.smetaju()) { const a = ime(p), b = ime(r), k = a.el + "|" + a.fi + "|" + b.el + "|" + rucka, x = m.get(k) || m.set(k, { a, b, rucka, pA: new Set(), pB: new Set(), delovi: new Set(), dokle: 1, duz: p.duz, ugao: Math.abs(p.ugao || 0) }).get(k); for (const q of p.lica) x.pA.add(q.x); for (const q of r.lica) x.pB.add(q.x); x.delovi.add(a.deo); x.dokle = Math.min(x.dokle, dokle); }
+    const elG = new Map((podaci.grupe || []).map(g => [g.id, g.el])), opis = l => [...l].map(q => ({ p: q.p, src: q.src, el: elG.get(q.g) || null })), po = new Map();
+    for (const x of m.values()) { const d = [...x.delovi], fi = x.a.fi, sve = d.every(t => /^fioka \d+$/i.test(t)) && d.length > 1 ? "Fioke " + d.map(t => t.replace(/\D+/, "")).join(", ") : d.join(", ").replace(/^./, c => c.toUpperCase()), vise = d.length > 1 || d[0] === "vrata"; const t = `${x.a.el}: ${sve} ${vise ? "udaraju" : "udara"} u ${x.rucka ? "ručicu" : "front"} (${x.b.el}), ${vise ? "otvaraju" : "otvara"} se samo ${fi ? Math.round(x.dokle * x.duz) * 10 + " mm" : "do " + Math.round(x.dokle * x.ugao * 180 / Math.PI) + "°"}.`, w = po.get(t) || po.set(t, { t, a: [], b: [] }).get(t); w.a.push(...opis(x.pA)); w.b.push(...opis(x.pB)); }
+    return [...po.values()];
 }

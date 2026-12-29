@@ -2034,3 +2034,9 @@ body.tamno .mreza.nesacuvano { background: #FFC72C; color: #0B1C45; cursor: poin
 @container (min-width: 641px) { .k3-nizak .kd-panel { width: 46%; } .k3-nizak.kd-otvoren .k3-platno { width: 54%; } }
 .k3-polozen .k3-traka { gap: 5px; bottom: calc(6px + env(safe-area-inset-bottom)); } .k3-polozen .k3-traka .p3-dugme { min-height: 32px; padding: 3px 9px; font-size: 12.5px; }
 @container (max-width: 640px) { .k3-nizak .kd-panel { height: 58%; } .k3-nizak.kd-otvoren .k3-platno { height: 42%; } }
+
+/* 29.12.: „Složi odozgo“ – okretanje i zum u samom prozoru sa nacrtom; klik na obaveštenje o udaru */
+.sl-okvir.ima-zum .okret-dugme { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; min-width: 0; min-height: 0; height: 58px; padding: 2px; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: 12px; font-size: 1.45rem; line-height: 1; font-weight: 700; background: #17202Ed9; color: #fff; border: 1px solid #AFC6FF88; z-index: 1; } .okret-dugme small { font-size: .72rem; font-weight: 600; } .okret-dugme.levo { left: 8px; } .okret-dugme.desno { right: 8px; } .okret-dugme:hover { background: #FFC629; color: #17202E; }
+.sl-okvir:has(> .zum-dugmad.uvecano) .sl-tlocrt { touch-action: none; cursor: grab; }
+.greska-crtez { cursor: pointer; border-radius: 10px; padding: 4px 6px; margin-left: -6px; flex: 1; min-width: 0; } .greska-crtez:hover { background: #ffffff14; } .greska-crtez.aktivan { background: #b3140e; box-shadow: 0 0 0 2px #ff8a7c; } .greska-crtez.aktivan p { color: #fff; }
+@media (max-width: 899px) { .sl-okvir.ima-zum .okret-dugme { top: 8px; transform: none; width: 40px; height: 40px; font-size: 1.3rem; } .okret-dugme small { display: none; } .sl-okvir.ima-zum { padding: 50px 6px 6px; } }
