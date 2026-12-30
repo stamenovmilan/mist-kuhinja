@@ -1,5 +1,5 @@
 import { mestaSarki, brojSarki } from "./pregled3d.js";
-import { OP, golaUOkov, snaleCokle, okovMontaze, primeniLed, BEZ_CENE, samoBarski, spisakNabavke, postojeciKlizac } from "./okov.js";
+import { OP, golaUOkov, snaleCokle, okovMontaze, primeniLed, primeniSpoj, BEZ_CENE, samoBarski, spisakNabavke, postojeciKlizac } from "./okov.js";
 // Garderober po meri: raspored korpusa, ploče (model za SketchUp / OpenCutList i krojnu listu), crtež spreda i obračun.
 // Jedinice: cm. Koordinate ploče su u okviru zida: x duž zida (od levog kraja), y od zida ka prostoriji, z od poda.
 // Pravila korisnika (specifikacija-garderober-boksevi.md): sve mere su predlozi i menjaju se u projektu.
@@ -551,7 +551,7 @@ export function obracunGarderobera(plan, model, mat, cene = {}, o = {}) {
    
     plus("Kućica za push", (okov.get("Push sistem za vrata") || {}).kol || 0);   // garderober: push ide u kućicu koja se šrafi, ne utapa se (korisnik 29.12.)
     for (const x of okovMontaze(deloviZaMontazu(model))) plus(x.artikal, x.kol, x.jed);   // vinkle, maske i lajsne, montaž kit za oblogu
-    const ledM = Math.max(0, Number((o.ledO || {}).metara) || 0); plus("LED traka (po m)", ledM, "m"); plus("LED profil (po m)", ledM, "m"); const ledOpis = primeniLed(okov, o);   // LED u garderoberu: dužina se upisuje u koraku Okov
+    const ledM = Math.max(0, Number((o.ledO || {}).metara) || 0); plus("LED traka (po m)", ledM, "m"); plus("LED profil (po m)", ledM, "m"); primeniSpoj(okov); const ledOpis = primeniLed(okov, o);   // LED u garderoberu: dužina se upisuje u koraku Okov
     for (const [art, kol] of Object.entries(o.okovIzmene || {})) { const r = okov.get(art); if (r) { r.kol = Math.max(0, Number(kol) || 0); r.rucno = true; } }
     for (const x of (o.dodatniOkov || []).map(q => q && q.artikal ? { ...q, artikal: postojeciKlizac(q.artikal) } : q)) { if (!x || !x.artikal || !(Number(x.kol) > 0)) continue; const r = okov.get(x.artikal) || { kol: 0, jed: x.jed || "kom" }; r.kol += Number(x.kol); r.rucno = true; okov.set(x.artikal, r); }
     if (okov.has("Dekorativne nogice") && visNog.size) okov.get("Dekorativne nogice").dodatak = opisNogica(visNog);

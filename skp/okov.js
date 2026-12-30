@@ -6,7 +6,7 @@ import { mehanizamZice } from "./plan.js";
 export const GRUPE_OPSTIH = [
     ["Šarke", [["sarke2", 1000, "2 šarke: vrata do (mm)"], ["sarke3", 1600, "3 šarke: vrata do (mm)"], ["sarke4", 2200, "4 šarke: vrata do (mm), više = 5"], ["s164sarka", 4, "Šrafova 3,5×16 po šarki"]]],
     ["Cokla i nogice", [["snaleOsnova", 2, "Šnala po cokli (do 1 m)"], ["snalePoMetru", 1, "Šnala za svaki sledeći metar"], ["nogice", 4, "Nogica po korpusu"], ["nogiceSrednje", 2, "Dodatnih nogica: garderober i slepi ugao širi od 600 mm"], ["s418nogica", 4, "Šrafova 4×18 po nogici"]]],
-    ["Korpus i fioke", [["s450", 14, "Šrafova 4×50 po korpusu"], ["s430", 4, "Šrafova 4×30 po korpusu"], ["s450vertikala", 4, "Šrafova 4×50 po srednjoj vertikali"], ["s430fioka", 11, "Šrafova 4×30 po fioci"], ["s450fioka", 0, "Šrafova 4×50 po fioci"], ["s164klizac", 6, "Šrafova 3,5×16 po paru klizača"], ["pinovi", 4, "Pinova po polici"], ["srucica", 2, "Šrafova po ručici"]]],
+    ["Korpus i fioke", [["s450", 14, "Vijaka za spajanje po korpusu"], ["s430", 4, "Šrafova 4×30 po korpusu"], ["s450vertikala", 4, "Šrafova 4×50 po srednjoj vertikali"], ["s430fioka", 11, "Šrafova 4×30 po fioci"], ["s450fioka", 0, "Šrafova 4×50 po fioci"], ["s164klizac", 6, "Šrafova 3,5×16 po paru klizača"], ["pinovi", 4, "Pinova po polici"], ["srucica", 2, "Šrafova po ručici"]]],
     ["Viseći, klapne i šipka", [["nosaci", 2, "Nosača, tipli i šrafova 6×80 po visećem"], ["amortizer", 2, "Gasnih amortizera po klapni"], ["granicaAmort", 600, "Amortizer 60N do širine (mm), šire 80N"], ["barski", 2, "Barskih amortizera po klapni na dole"], ["sipkaNosac", 2, "Nosača po garderobnoj šipki"], ["s418sipka", 2, "Šrafova 4×18 po nosaču šipke"]]],
     ["Učvršćivanje na zid", [["vinkle", 2, "Vinkli po visokom korpusu (preko 1,5 m i stub)"], ["vinklaZid", 1, "Šrafova 6×80 i tipli po vinkli"], ["vinkla418", 2, "Šrafova 4×18 po vinkli"], ["tvRazmak", 600, "TV set: šraf 6×80 i tipla na svakih (mm)"]]],
     ["Obloga, deko maske, radna ploča i LED", [["kitM2", 2, "Montaž kit: jedan na (m²) obloge zida"], ["letvicaRazmak", 500, "Letvice i lamele: šraf 4×30 na svakih (mm)"], ["maska", 4, "Šrafova 4×30 po deko maski i deko lajsni (do 1 m)"], ["maskaMetar", 2, "Šrafova 4×30 za svaki sledeći metar deko maske"], ["radnaMetar", 6, "Šrafova 4×30 po metru radne ploče"], ["tLajsna", 1, "T lajsni po spoju radne ploče (ugao ili nastavak)"]]],
@@ -239,6 +239,9 @@ const NABAVKA = {
     "Šraf 3,5x16": [SRF, "za ivericu 3,5 × 16 mm, pocinkovan", "šarke i klizači"],
     "Šraf 4x18": [SRF, "za ivericu 4 × 18 mm, pocinkovan", "nogice, vinkle i nosači šipke"],
     "Šraf 4x30": [SRF, "za ivericu 4 × 30 mm, pocinkovan", "spajanje korpusa, deko maske, frontovi fioka, radna ploča"],
+    "Konfirmat 7x50": [SRF, "konfirmat 7 × 50 mm, za ivericu", "sklapanje korpusa", "boja kapica"],
+    "Ekscentar 15 mm sa vijkom": [SRF, "ekscentar prečnika 15 mm za ploču 18 mm, sa vijkom (bušenje 34 mm od ivice)", "sklapanje korpusa bez vidljivih vijaka", "dubina bušenja prema proizvođaču"],
+    "Drvena tipla 8x30": [SRF, "drvena tipla 8 × 30 mm, rebrasta", "uz ekscentar, sklapanje korpusa"],
     "Šraf 4x50": [SRF, "za ivericu 4 × 50 mm, pocinkovan", "sklapanje korpusa"],
     "Dvonavojna matica": [SRF, "dvonavojna matica", "spajanje", "navoj i dužina"],
     "LED traka (po m)": [LEDG, () => `12 V DC, ${OP.ledWm} W po metru, jednobojna`, "u LED profil", "IP zaštita"],
@@ -290,6 +293,14 @@ export const postojeciKlizac = a => String(a || "").replace(/^(Push k|K)lizač 5
 // spisak svega što se poručuje (i artikli koji još nemaju cenu u cenovniku); aspirator je uređaj, a gerovanje usluga
 export const spisakNabavke = okov => [...okov].filter(([a, r]) => r.kol > 0 && a !== ARTIKLI.aspirator[0] && a !== GEROVANJE).map(([a, r]) => ({ artikal: a, kol: Math.round(r.kol * 100) / 100, jed: r.jed || "kom", dodatak: r.dodatak || (a === ARTIKLI.zica[0] && /(\d+ cm)$/.test(r.naziv || "") ? ` · mera žice ${RegExp.$1}` : "") }));
 // klapne na dole (TV set, bar) idu samo na barske amortizere: običan „Amortizer“ (ručno dodat ili iz pravila po šifri) se ne poručuje uz njih (izbor korisnika 24.12.)
+// sistem sklapanja korpusa (korisnik 30.12.): "vijak" (4×50, kao do sada) | "konfirmat" | "ekscentar"; broj vijaka je po pravilu okova, a na 14 vijaka dolazi 8 ekscentara i 8 tipli
+export let SPOJ = "vijak";
+export function postaviSpoj(v) { SPOJ = /^(konfirmat|ekscentar)$/.test(v) ? v : "vijak"; }
+export function primeniSpoj(okov) {
+    const r = okov.get("Šraf 4x50"); if (SPOJ === "vijak" || !r || !(r.kol > 0)) return; okov.delete("Šraf 4x50");
+    const stavi = (artikal, kol) => okov.set(artikal, { artikal, naziv: artikal, kol, jed: "kom" });
+    if (SPOJ === "konfirmat") stavi("Konfirmat 7x50", r.kol); else { const n = Math.ceil(r.kol * 8 / 14 - 1e-9); stavi("Ekscentar 15 mm sa vijkom", n); stavi("Drvena tipla 8x30", n); }
+}
 export function samoBarski(okov) { const ima = a => ((okov.get(a) || {}).kol || 0) > 0; if (ima("Amortizer barski") && !ima("Amortizer 60N") && !ima("Amortizer 80N")) okov.delete("Amortizer"); }
 
 export function postaviRucice(v) { rucice = !!v; }
