@@ -4,7 +4,7 @@
 import { OTPAD, zavrsiObracun, saDodatim, dodajDodatePloce, cenaTrake, pushKlizaci, BARSKI, sloziRadnu, opisSlozeneRadne } from "./obracun.js";
 import { deloviSlobodnih } from "./slobodan.js";
 import { HVAT, OPIS_KOSINE, GEROVANJE, sirinaKomada } from "./hvat.js";
-import { OP, golaUOkov, artikalRuciceMasine, brojSarki, snaleCokle, okovMontaze, primeniLed, BEZ_CENE, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
+import { OP, golaUOkov, artikalRuciceMasine, brojSarki, snaleCokle, okovMontaze, primeniLed, primeniSpoj, BEZ_CENE, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
 
 // ---------- Pravila prepoznavanja okova po nazivu dela (⚙ Podešavanja → Pravila okova) ----------
 export const PRAVILA_OSNOVNA = {
@@ -304,7 +304,7 @@ export function obracunSpoljni(delovi, baza, cene, o = {}) {
     if (sistemS(opc) === "golaAlu") golaUOkov(okov, komadiProfila(delovi, o.izostavljeni), opc.golaBoja, cene);
     if (opc.led === "ne") { postavi("LED traka (po m)", 0); postavi("LED profil (po m)", 0); }
     else if (Number(opc.led) > 0) { postavi("LED traka (po m)", Number(opc.led), "m"); postavi("LED profil (po m)", Number(opc.led), "m"); }
-    const ledOpis = primeniLed(okov, { ...o, ledDaljinski: o.ledDaljinski || opc.ledDaljinski });   // kabal, napajanje (W), boja i upravljanje
+    primeniSpoj(okov); const ledOpis = primeniLed(okov, { ...o, ledDaljinski: o.ledDaljinski || opc.ledDaljinski });   // kabal, napajanje (W), boja i upravljanje
     if (opc.aspirator === "ne") { postavi("Crevo za aspirator", 0); postavi("Reducir za crevo aspiratora", 0); }
     else if (opc.aspirator === "da" && !okov.has("Crevo za aspirator")) { postavi("Crevo za aspirator", 1); postavi("Reducir za crevo aspiratora", 1); }
     const sud = opc.sudopera === "ne" ? 0 : opc.sudopera === "da" ? 1 : ((okov.get("Silikon sanitarni") || {}).kol > 0 ? 1 : 0);   // automatski: kad je sudopera prepoznata u modelu

@@ -401,6 +401,8 @@ SLIKE.stubDonji = v => { let o = l(2, 42, 62, 42, ZID, 1.2) + r(20, 3, 24, 12, B
 // 🔧 Podešavanja majstora: način izrade i zazori
 Object.assign(SLIKE, {
     izradaKorpus: v => v === "saStrane" ? r(14, 4, 5, 36, "#e8b9a5", ISTAK) + r(45, 4, 5, 36, "#e8b9a5", ISTAK) + r(19, 35, 26, 5) : r(14, 4, 5, 31, "#e8b9a5", ISTAK) + r(45, 4, 5, 31, "#e8b9a5", ISTAK) + r(14, 35, 36, 5),
+    izradaSpoj: v => { const pl = r(20, 24, 40, 12, BELO, IVICA) + r(8, 4, 12, 36, "#e8b9a5", IVICA);   // stranica (levo) i podnica: kako vijak ulazi u ivicu
+        return pl + (v === "ekscentar" ? r(14, 28.6, 20, 2.8, "#444441", "#444441") + `<circle cx="36" cy="30" r="5" fill="${BELO}" stroke="${ISTAK}" stroke-width="2"/>` + l(33, 30, 39, 30, ISTAK, 1.6) : v === "konfirmat" ? r(8, 26, 4, 8, ISTAK, ISTAK) + r(12, 28, 28, 4, ISTAK, ISTAK) : r(8, 27.6, 2, 4.8, "#444441", "#444441") + l(10, 30, 40, 30, "#444441", 1.8)); },
     izradaFioka: v => v === "bocneCele" ? r(12, 4, 5, 36, "#e8b9a5", ISTAK) + r(47, 4, 5, 36, "#e8b9a5", ISTAK) + r(17, 4, 30, 5) + r(17, 35, 30, 5) : r(12, 9, 5, 26) + r(47, 9, 5, 26) + r(12, 4, 40, 5, "#e8b9a5", ISTAK) + r(12, 35, 40, 5, "#e8b9a5", ISTAK),
     izradaDno: v => r(10, 8, 6, 28) + r(48, 8, 6, 28) + (v === "utor" ? r(13, 28, 38, 2.6, "#e8b9a5", ISTAK) : r(10, 36, 44, 2.6, "#e8b9a5", ISTAK)),
     fuga: () => r(6, 5, 23, 34) + r(35, 5, 23, 34) + kota(29, 22, 35, 22),

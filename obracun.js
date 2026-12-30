@@ -8,7 +8,7 @@ import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 // prevoz Kragujevac → mesto, km × 2 × 60 din + dodatne naplate.
 import { mestaRasponki, RASPONKA_LEDJA, trakeLesonita } from "./usek.js";
 import { merilaObloge, NAZIV_OZ } from "./obloga.js";
-import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, primeniLed, postaviNajRadnu, BEZ_CENE, golaUOkov, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
+import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, primeniLed, primeniSpoj, postaviNajRadnu, BEZ_CENE, golaUOkov, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
 import { ispodRadne, komadiRadne, FRIZ_KRACE, STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, RAZMAK_BOKSA, SLEPI_IZLAZ as SLEPI_ZAZOR, UGAO_PLOCA_SIR, ugaoPloca, slepiDeo, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, SLEPI_GORNJI_DODATAK, razlozi, odvojenFriz, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, radnaDoZida, vfMere, plociceIzaZida } from "./plan.js";
 
 import { HVAT, mereGole, kutijaGole, aluBoja, spustFronta, visinaVrata, razmaciFioka, gornjeLajsne, sirinaKomada, ispodDna, geroZid, GEROVANJE } from "./hvat.js";
@@ -393,7 +393,7 @@ export function obracunaj(plan, mat, cene, o = {}) {
     let dihtN = 0; if (o.deloviKuhinje) try { dihtN = dihtKom(o.deloviKuhinje(plan, mat)); } catch (e) { console.error(e); }
     if (!dihtN && donjaDuz > 0) dihtN = Math.ceil((donjaDuz + 120) / 400);   // bez nacrta: dužina + dve strane od 60 cm
     if (dihtN > 0) okov.set("Ugaona lajsna za radnu ploču 4m", { naziv: "Al diht lajsna za radnu ploču 4 m", kol: dihtN, jed: "kom" });
-    const ledOpis = primeniLed(okov, o);                              // kabal, napajanje (W), boja i upravljanje
+    primeniSpoj(okov); const ledOpis = primeniLed(okov, o);                              // kabal, napajanje (W), boja i upravljanje
     for (const e of plan.elementi) { const k = e.okovK; if (!k) continue;   // ručne izmene okova pojedinih korpusa: razlika u odnosu na pravila
         const auto = okovKorpusa(e, { gola, rucice: o.rucice }), n = Math.max(1, Math.round(Number(e.kol) || 1)), promeni = (art, d, r0) => { if (!d) return; const r = okov.get(art) || { naziv: (r0 || {}).naziv || art, kol: 0, jed: (r0 || {}).jed || "kom" }; r.kol = Math.max(0, r.kol + d); r.rucno = true; okov.set(art, r); };
         for (const [art, kol] of Object.entries(k.izmene || {})) if (auto.has(art)) promeni(art, (Number(kol) || 0) - auto.get(art).kol, auto.get(art));
