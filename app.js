@@ -64,7 +64,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.94.1";
+const VERZIJA = "2.94.2";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -6037,7 +6037,7 @@ function karticaNisa(p, po, posle) {
         else if (k === "mikro") po.mikrotalasna = on ? "ugradna" : "ne";
         else if (k === "frizider") po.frizider = on ? "ugradni" : "ne";
         else if (k === "frizSam") { po.frizider = on ? "samostojeci" : "ne"; if (on) { po.frizSirina = NS.frizSam.s / 10; po.frizVisina = NS.frizSam.v / 10; po.frizDubina = NS.frizSam.d / 10; } }
-        else if (k === "masina") { po.masina = on ? Math.round(NS.masina.s / 10) : 0; if (on) po.masinaTip = "ugradna"; }
+        else if (k === "masina") { po.masina = on ? sirMasine(NS.masina.s) : 0; if (on) po.masinaTip = "ugradna"; }
         else if (k === "ploca") po.rerna = on ? (o.rerna === "sporet" ? "ne" : o.rerna) : "sporet";
         else if (k === "sporet") po.rerna = on ? "sporet" : "ne";
         else if (k === "aspirator") po.aspirator = on ? true : "ne";
@@ -6045,7 +6045,7 @@ function karticaNisa(p, po, posle) {
         presloziKuhinju(p, pre); await projekti.sacuvaj(p); posle(); };
     const mera = async (k, osa, v, grupa) => { const pre = structuredClone(po);
         NS[k][osa] = v > 0 ? Math.round(v) : NS[k][osa];
-        if (k === "masina" && osa === "s" && ukljucen("masina")) po.masina = Math.round(NS.masina.s / 10);
+        if (k === "masina" && osa === "s" && ukljucen("masina")) po.masina = sirMasine(NS.masina.s);
         if (k === "frizSam" && ukljucen("frizSam")) { po.frizSirina = NS.frizSam.s / 10; po.frizVisina = NS.frizSam.v / 10; po.frizDubina = NS.frizSam.d / 10; }
         if (["pult", "samo"].includes(grupa) || osa === "s") presloziKuhinju(p, pre);    // širina menja raspored; visine niša u stubu se preračunaju same
         await projekti.sacuvaj(p); posle(); };
@@ -6071,6 +6071,8 @@ function karticaNisa(p, po, posle) {
 }
 const NISA_UREDJAJA = { frizider: "frizider", rerna: "rerna", ploca: "ploca", masina: "masina", mikrotalasna: "mikro", aspirator: "aspirator", sudopera: "sudopera" };
 // posle(pre): pre = opcije pre izmene kad raspored mora ponovo da se složi; bez toga samo osveži prikaz (raspored ostaje)
+// mašina za sudove je 450 ili 600 mm; niša iz uputstva (npr. 440–450) ne sme da suzi korpus (korisnik 30.12.)
+function sirMasine(mm) { return Number(mm) < 525 ? 45 : 60; }
 function karticaUredjaja(p, po, posle) {
     p.uredjaji = p.uredjaji || {};
     const status = h("p", { class: "opis" }), polja = h("div"), dno = h("div"), kuh = po === p.planOpcije, model = kuh ? null : izModela(p.delovi), osn = uredjajiKuhinje(po), lista = model ? [...model.lista, ...osn.filter(([k]) => !model.lista.some(q => q[0] === k))] : osn; let KAT = [];
@@ -6083,7 +6085,7 @@ function karticaUredjaja(p, po, posle) {
     const upisi = async (k, nove) => { const pre = structuredClone(po); if (sam(k)) { const s = { ...sada(k), ...nove }, N = po.nise = po.nise || {}; Object.assign(po, { frizSirina: s.s / 10, frizVisina: s.v / 10, frizDubina: s.d / 10 }); N.frizSam = { ...(N.frizSam || {}), s: s.s, v: s.v, d: s.d }; await projekti.sacuvaj(p); poruka("Mere frižidera su upisane u kuhinju."); posle(pre); crtaj(); return; }
         const nk = NISA_UREDJAJA[k], N = po.nise = po.nise || {}; N[nk] = std(nk); for (const o of ["s", "v", "d"]) if (nove[o]) N[nk][o] = Math.round(nove[o]);
         if (k === "frizider") { if (nove.vrata) { po.frizVrata = nove.vrata; frizevi().forEach(e => { e.frontCount = nove.vrata; e.rucnoVrata = true; }); } if (nove.d) frizevi().forEach(e => { e.dubina = nove.d / 10; e.dubinaRucna = nove.d / 10; }); }
-        if (k === "masina" && nove.s) po.masina = Math.round(nove.s / 10);
+        if (k === "masina" && nove.s) po.masina = sirMasine(nove.s);
         await projekti.sacuvaj(p); poruka("Mere niše su upisane u korpus."); posle(nove.s || (["masina", "ploca", "sudopera"].includes(k) && nove.d) ? pre : null); crtaj(); };
     const rucno = k => { const X = {}, polje = (t, o) => h("label", { class: "polje" }, t, h("input", { type: "number", inputmode: "numeric", onchange: e => { X[o] = Number(e.target.value); } })), v0 = (NISE_STD.find(x => x[0] === NISA_UREDJAJA[k]) || [])[3] != null;
         return h("details", { class: "ur-rucno" }, h("summary", {}, sam(k) ? "✎ Upišite mere frižidera (mm)" : "✎ Upišite nišu iz uputstva (mm)"), sam(k) ? h("div", { class: "ur-mreza" }, polje("Širina", "s0"), polje("Visina", "v0"), polje("Dubina", "d0")) : h("div", { class: "ur-mreza" }, polje("Širina od", "s0"), polje("Širina do", "s1"), v0 ? polje("Visina od", "v0") : null, v0 ? polje("Visina do", "v1") : null, polje("Dubina najmanje", "d0"), k === "frizider" ? polje("Broj vrata (1 ili 2)", "vr") : null),
@@ -6125,7 +6127,7 @@ async function otvoriRender(p) {
     const status = h("p", { class: "opis" }), galerija = h("div", { class: "renderi" });
     const crtaj = async () => { const l = (await slike.zaProjekat(kljuc)).reverse(); galerija.replaceChildren(...l.map(s => { const url = URL.createObjectURL(s.blob);
         return h("div", { class: "render" }, h("img", { src: url, alt: "Render, dodirnite za celu sliku", onclick: () => celaSlika(url, "Render") }),
-            h("div", { class: "red" }, h("span", { class: "sitno rasiri" }, new Date(s.datum).toLocaleString("sr-RS")), h("a", { class: "dugme", href: url, download: ime }, "⬇ Sačuvaj"),
+            h("div", { class: "red" }, h("span", { class: "sitno rasiri" }, new Date(s.datum).toLocaleString("sr-RS"), p.izmenjen && new Date(s.datum) < new Date(p.izmenjen) ? h("b", { class: "render-star" }, " ⚠ stara slika: projekat je posle toga menjan") : null), h("a", { class: "dugme", href: url, download: ime }, "⬇ Sačuvaj"),
                 h("button", { class: "opasno", "aria-label": "Obriši render", onclick: async () => { if (!confirm("Obrisati ovaj render?")) return; await slike.obrisi(s.id); crtaj(); } }, "✕"))); })); };
     const dugme = h("button", { class: "glavno", onclick: async () => { dugme.disabled = true; status.textContent = "Pravim render…";
         try { const b = await el.k3.render({ napredak: d => { status.textContent = `Pravim render… ${Math.round(d * 100)} %`; } }); if (!b) throw new Error("slika nije završena, pokušajte ponovo"); await slike.dodaj(kljuc, b); status.textContent = "✓ Render je sačuvan u projektu."; await crtaj(); }
