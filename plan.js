@@ -100,12 +100,12 @@ export function oznaciPlocu(plan) {
         const x = q.od === "D" ? kom[1] - r - w : q.od === "L" ? kom[0] + r : e.x + e.sirina / 2 - w / 2; e.plocaX = { x: Math.round(Math.max(kom[0], Math.min(kom[1] - w, x)) * 10) / 10, w }; }
     return plan;
 }
-// vitrina za flaše (korisnik 29.12.): visoka, plitka kao viseći i uz zid; korpus i police u dezenu donjih frontova, dva staklena vrata u crnom alu ramu (podela na donjoj liniji visećih), LED uspravno desno
+// vitrina za flaše (korisnik 29.12.): visoka, plitka kao viseći i uz zid; korpus i police u dezenu donjih frontova, dva staklena vrata u crnom alu ramu (jednaka: korpus sa dvoja vrata jedna iznad drugih deli se na pola, korisnik 30.12.), LED uspravno desno
 export const RAZMAK_VITRINE = 35, policeVitrine = h => Math.max(1, Math.round(h / RAZMAK_VITRINE) - 1);
 export function oznaciVitrine(plan) {
     for (const z of plan.zidovi) for (const e of z.donjiRed) { if (!e.vitrina) continue;
         if (!e.visinaRucna) e.visina = visinaVisokara(plan.opcije || {}); if (!e.dubinaRucna) e.dubina = STANDARD.gornjiDubina;
-        const p = gornjiDno() - STANDARD.nogice, n = policeVitrine(e.visina); e.podela = Math.round((p > 40 && p < e.visina - 30 ? p : e.visina * 0.62) * 10) / 10;
+        const n = policeVitrine(e.visina); e.podela = Math.round(e.visina * 50) / 100;
         if (e.policeA == null || e.shelfCount === e.policeA) e.shelfCount = n; e.policeA = n; if (e.led) e.ledM = Math.round(e.visina - 3.6) / 100; }
     return plan;
 }
@@ -1375,7 +1375,7 @@ export const vrataPodrazumevano = o => o.iznadVrata ?? (o.sirenje == null || o.s
 export const imaIznadVrata = (o, z, e) => mozeIznadVrata(o, z, e) && ((o.iznadVrataM || {})[kljucVrata(z, e)] ?? vrataPodrazumevano(o));
 function visecIznadVrata(z, o, e) {
     const g = gornjiEl(o, e.sirina, e.x, false), rz = Number((o.razmakVrata || {})[kljucVrata(z, e)]) || RAZMAK_VRATA, dno0 = r1((e.visinaP || 205) + rz + DEKO), vrh = vrhIznad(o, vrhVisecihZida(o, z), dno0, tipOtvora(o, "V" + kljucVrata(z, e))), zOd = Math.min(dno0, r1(vrh - 15)), br = (o.vrataGornjih || {})[z.kljuc + ":" + Math.round(e.x)] || (e.sirina > 45 ? 2 : 1);
-    return Object.assign(g, { zid: z.kljuc, stub: true, iznadVrata: true, maskaDole: true, boksDonji: true, zOd, ...(vrh > vrhVisecihZida(o, z) + 0.05 ? { doPlafona: true } : {}), visina: r1(vrh - zOd), frontCount: br, shelfCount: 0, led: false, ledM: 0, x0: Math.round(e.x), naziv: `Viseći iznad vrata ${e.sirina}`, vrsta: "Viseći iznad vrata" }, tipOtvora(o, "V" + kljucVrata(z, e)) === "viseci" ? {} : { ...KLAPNA, naziv: `Boks iznad vrata ${e.sirina}` });   // korpus iznad vrata je boks: jedan front po korpusu; dvoja vrata samo kad je izričito izabran „Viseći“ (korisnik 30.12.)
+    return Object.assign(g, { zid: z.kljuc, stub: true, iznadVrata: true, maskaDole: true, boksDonji: true, zOd, ...(vrh > vrhVisecihZida(o, z) + 0.05 ? { doPlafona: true } : {}), visina: r1(vrh - zOd), frontCount: br, shelfCount: 0, led: false, ledM: 0, x0: Math.round(e.x), naziv: `Viseći iznad vrata ${e.sirina}`, vrsta: "Viseći iznad vrata" }, tipOtvora(o, "V" + kljucVrata(z, e)) === "boks" ? { ...KLAPNA, naziv: `Boks iznad vrata ${e.sirina}` } : {});
 }
 // Mesta iznad vrata i prozora za pogled odozgo i meni: { kljuc, zid, vrsta, x, sirina, ima }. Prozor niži od visećih nema svoje mesto: iznad njega idu obični viseći
 export function otvoriGore(plan) {
@@ -2103,7 +2103,7 @@ export function jedanKorpus(vrsta, o = {}) {
     else if (vrsta === "otvorenaG") e = element({ ...base, naziv: `Otvorena polica gornja ${W}`, vrsta: "Otvorena polica – gornja", tip: "GORNJI", otvoren: true, frontCount: 0, shelfCount: pol ?? policeGornjih() });
     else if (vrsta === "otvorenaD") e = element({ ...base, naziv: `Otvorena polica donja ${W}`, vrsta: "Otvorena polica – donja", otvoren: true, frontCount: 0, shelfCount: pol ?? 1 });
     else if (vrsta === "otvorenaV") e = element({ ...base, naziv: `Otvorena polica visoka ${W}`, vrsta: "Otvorena polica – visoka", tip: "PLAKAR", otvoren: true, frontCount: 0, shelfCount: pol ?? 4 });
-    else if (vrsta === "vitrina") e = element({ ...base, naziv: `Vitrina za flaše ${W}`, vrsta: "Vitrina za flaše", tip: "PLAKAR", vitrina: true, otvoren: true, rucnoVrata: true, frontCount: 2, shelfCount: pol ?? policeVitrine(m.visina), policeA: policeVitrine(m.visina), podela: Math.round((gDno - S.nogice > 40 && gDno - S.nogice < m.visina - 30 ? gDno - S.nogice : m.visina * 0.62) * 10) / 10, led: o.led !== false, ledM: o.led !== false ? Math.round(m.visina - 3.6) / 100 : 0 });
+    else if (vrsta === "vitrina") e = element({ ...base, naziv: `Vitrina za flaše ${W}`, vrsta: "Vitrina za flaše", tip: "PLAKAR", vitrina: true, otvoren: true, rucnoVrata: true, frontCount: 2, shelfCount: pol ?? policeVitrine(m.visina), policeA: policeVitrine(m.visina), podela: Math.round(m.visina * 50) / 100, led: o.led !== false, ledM: o.led !== false ? Math.round(m.visina - 3.6) / 100 : 0 });
     else throw new Error("Nepoznata vrsta korpusa: " + vrsta);
     return e;
 }

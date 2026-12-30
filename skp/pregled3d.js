@@ -181,7 +181,7 @@ export function stablo({ ploce, grupe }) {
     // frižider i korpus iznad njega (28.12.): šarke do zida, ručica do kuhinje; kuhinja je tamo gde ima više elemenata sa frontovima na istom zidu, a ako je sam na zidu, tamo gde je ostatak
     const osn = lista.filter(g => !g.nivo), F = osn.filter(g => /fri[zž]/i.test(g.naziv || "") && !/mask|lajsn|zamrziva/i.test(g.naziv || "")), ost = F.length ? osn.filter(g => !/fri[zž]/i.test(g.naziv || "") && g.ploce.some(x => x.vrsta === "front")) : [];
     for (const g of F) { const sr = q => [0, 1].map(i => q.u[i] * (q.ok[0] + q.ok[1]) / 2 + q.f[i] * (q.ok[2] + q.ok[3]) / 2), c = sr(g), od = q => { const p = sr(q); return [0, 1].reduce((s, i) => s + (p[i] - c[i]) * g.u[i], 0); }, w = q => Math.min(150, q.ok[1] - q.ok[0]) * Math.sign(od(q)), isti = ost.filter(q => pl(q.f, g.f) > 0.9 && Math.abs(q.ok[2] - g.ok[2]) < 40), z = l => l.reduce((s, q) => s + w(q), 0), a = z(isti), k = Math.abs(a) > 1 ? a : z(ost); if (Math.abs(k) > 1) g.sarkeF = k < 0 ? "desno" : "levo"; }
-    for (const g of osn) if (g.el && g.el.sarke) g.sarkeF = g.el.sarke;   // smer koji je izabrao korisnik
+    for (const g of osn) { const s = (g.el || g.elM || {}).sarke; if (s) g.sarkeF = s; }   // smer koji je izabrao korisnik
     return lista;
 }
 
@@ -215,7 +215,7 @@ export function otvaranjeFronta(q, F, g) {
     const kv = kosV(q), W = q.a1 - q.a0, H = kv ? Math.min(kv[1] - kv[0], kv[3] - kv[2]) : q.z1 - q.z0, n = `${q.x.naziv} ${g.naziv}`, gore = g.ok[4] > 110, sr = (q.a0 + q.a1) / 2;
     if (/\bVF\b|vertikalna fioka|fiok/i.test(q.x.naziv) || !gore && H < 45 && W > H * 1.15 && !/mašin/i.test(n)) return "fioka";
     if (/mašin|žic/i.test(n) && !/zamrziva|vinsk|ma[sš]in\S* za ve[sš]/i.test(g.naziv || "") && !gore) return /žic/i.test(n) ? "fioka" : "masina";
-    if (gore && !kv && (/boks/i.test(n) || W > H * 1.2)) return "klapna";
+    if (gore && !kv && (/boks/i.test(n) || !((g.el || g.elM) && (g.sarkeF || /^(gornji|viseći)/i.test(g.naziv || ""))) && W > H * 1.2)) return "klapna";   // viseći iz programa se otvara u stranu, na izabrane šarke, i kad je širi nego viši (30.12.)
     const par = F.filter(o => o !== q && Math.abs(o.z0 - q.z0) < 1 && (Math.abs(o.z1 - q.z1) < 1 || kosV(o) && kv));   // par krila: levo levo, desno desno; jedna kosa vrata: šarke na višoj strani
     if (!par.length && g.sarkeF) return g.sarkeF;                      // frižider: šarke do zida
     return par.some(o => o.a1 <= q.a0 + 1.5) && !par.some(o => Math.abs(o.a0 - q.a1) < 1.5) || par.length > 1 && (par.filter(o => o.a0 < q.a0).length % 2 === 1) || !par.length && /ugaon|slepi/i.test(g.naziv) && sr < (g.ok[0] + g.ok[1]) / 2 - 2 || !par.length && kv && kv[1] < kv[3] ? "desno" : "levo";

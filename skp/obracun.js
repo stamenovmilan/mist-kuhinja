@@ -195,7 +195,7 @@ function frontovi(e) {
     const r = [];
     const fi = Math.round(e.drawerCount || 0), fr = Math.round(e.frontCount || 0);
     if (e.rerna && e.tip === "DONJI") { r.push([W, Math.round((e.visina - nisaRerneE(e) - FUGA) * 100) / 100, 1]); return r; }   // front fioke ispod rerne
-    if (e.vitrina) { const p = e.podela || e.visina * 0.62; return [e.visina - p, p].map(h => [W, Math.round((h - FUGA) * 100) / 100, 1]); }   // vitrina: gornja i donja staklena vrata
+    if (e.vitrina) { const p = e.podela || e.visina / 2; return [e.visina - p, p].map(h => [W, Math.round((h - FUGA) * 100) / 100, 1]); }   // vitrina: gornja i donja staklena vrata
     if (fi && !fr) { visineFrontovaFioka(e).forEach(h => r.push([W, h, 1])); return r; }
     if (e.rerna && e.tip === "PLAKAR") { const h = H - 60 - 45; r.push([W / Math.max(1, fr), h, Math.max(1, fr)]); return r; } // vrata ispod i iznad niša
     if (fr && e.vrataPoVisini) { const v = vrataFrizidera(e); if (v) { [...v].reverse().forEach(h => r.push([W, h, 1])); return r; } r.push([W, H / fr, fr]); return r; }     // ugradni frižider: vrata jedna iznad drugih, cela širina (po niši: odozgo nadole)
