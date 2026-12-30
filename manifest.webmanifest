@@ -10,9 +10,9 @@
   "background_color": "#0B1C45",
   "theme_color": "#0B1C45",
   "icons": [
-    { "src": "ikone/ikona-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "ikone/ikona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "ikone/ikona-maska-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "ikone/ikona-maska-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "ikone/konfirmator-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "ikone/konfirmator-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "ikone/konfirmator-maska-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "ikone/konfirmator-maska-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

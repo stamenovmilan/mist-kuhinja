@@ -6,9 +6,11 @@ import { G } from "./garderober.js";
 import { postaviPravilaPlana } from "./plan.js";
 import { postaviHvat } from "./hvat.js";
 import { postaviKant } from "./kant.js";
+import { postaviSpoj } from "./okov.js";
 
 export const NACINI_IZRADE = [
     { kljuc: "korpus", naziv: "Korpus (donji, visoki, garderober)", izbor: [["naPodnici", "Bočne stoje na podnici (podnica cele širine)"], ["saStrane", "Bočne sa strane podnice (bočne cele visine)"]] },
+    { kljuc: "spoj", naziv: "Sistem sklapanja korpusa", izbor: [["vijak", "Vijak za drvo 4×50"], ["konfirmat", "Konfirmat 7×50"], ["ekscentar", "Ekscentar 15 mm sa tiplama"]] },
     { kljuc: "fioka", naziv: "Kutija fioke", izbor: [["prednjaCela", "Prednja i zadnja celom širinom, bočne između"], ["bocneCele", "Bočne celom dubinom, prednja i zadnja između"]] },
     { kljuc: "dnoFioke", naziv: "Dno fioke (lesonit)", izbor: [["odozdo", "Kuca se odozdo"], ["utor", "U utor urezan u stranice"]] }
 ];
@@ -54,7 +56,7 @@ export const ZAZORI_IZRADE = [
     ["bocnaLajsna", "Bočna deko maska uz zid: širina spreda", 150, "Garderober"],
     ["zazorZid", "Od zida do bočne deko maske", 7, "Garderober"]
 ];
-export const IZRADA_PODRAZUMEVANO = { korpus: "naPodnici", fioka: "prednjaCela", dnoFioke: "odozdo", ...Object.fromEntries(ZAZORI_IZRADE.map(([k, , v]) => [k, v])) };
+export const IZRADA_PODRAZUMEVANO = { korpus: "naPodnici", spoj: "vijak", fioka: "prednjaCela", dnoFioke: "odozdo", ...Object.fromEntries(ZAZORI_IZRADE.map(([k, , v]) => [k, v])) };
 const G0 = { ...G };
 const GARD = ["zazorVrata", "sarka", "preklop", "mehanizam", "kliznoPlice", "policaUvucena", "coklaUvucena", "fiokaZazor", "zazorZid", "bocnaLajsna"];
 
@@ -66,7 +68,7 @@ export function primeniIzradu(izrada = {}) {
     postaviPravilaModela(z);
     postaviPravilaPlana(z);
     postaviHvat(z);
-    postaviKant(p.kant);
+    postaviKant(p.kant); postaviSpoj(p.spoj);
     for (const k of GARD) G[k] = Number.isFinite(z[k]) ? z[k] : G0[k];
     return p;
 }
