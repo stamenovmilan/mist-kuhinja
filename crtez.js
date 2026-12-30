@@ -354,8 +354,8 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             if (fw > 20) natpis(fx + fw / 2, fy + fh * .45, gornji || front);
             const n = e.aspirator ? 1 : Math.max(1, e.frontCount || 1);
             for (let i = 1; i < n; i++) s.el("line", { ...(bezV ? { class: "otvaranje" } : {}), x1: fx + fw * i / n, x2: fx + fw * i / n, y1: fy, y2: fy + fh, stroke: B.linija, "stroke-width": 1.2 });
-            if (!e.otvoren) { if (e.boks) otvara(fx, fy, fw, fh, "dole", ""); else for (let i = 0; i < n; i++) otvara(fx + fw * i / n, fy, fw / n, fh, n === 1 ? (ruckaL ? "levo" : "desno") : i % 2 === 0 ? "desno" : "levo", e.naziv || e.tip); }
-            if (e.otvoren) { } else if (e.boks) rucica(fx + fw / 2, fy + fh - 8, Math.min(60, fw * .45), 0, true);           // boks: klapna nagore, ručica vodoravno dole
+            if (!e.otvoren) { if (e.boks || e.klapna) otvara(fx, fy, fw, fh, "dole", ""); else for (let i = 0; i < n; i++) otvara(fx + fw * i / n, fy, fw / n, fh, n === 1 ? (ruckaL ? "levo" : "desno") : i % 2 === 0 ? "desno" : "levo", e.naziv || e.tip); }
+            if (e.otvoren) { } else if (e.boks || e.klapna) rucica(fx + fw / 2, fy + fh - 8, Math.min(60, fw * .45), 0, true);           // boks: klapna nagore, ručica vodoravno dole
             else for (let i = 0; i < n; i++) { const xr = n === 1 ? (ruckaL ? fx + 8 : fx + fw - 8) : (i === 0 ? fx + fw / n - 8 : fx + fw * i / n + 8); rucica(xr, fy + fh - Math.min(22, fh / 2), 0, Math.min(26, fh * .5), false); }
             if (e.led) s.el("rect", { x: x + 4, y: y(GORNJI_DNO), width: Math.max(0, w - 8), height: 3, fill: B.led });
             visinePolica(e).forEach(cm => { const yy = fy + fh0 - cm * S; s.el("line", { x1: fx + 3, x2: fx + fw - 3, y1: yy, y2: yy, stroke: B.linija, "stroke-width": bezV || e.otvoren ? 2 : 1, "stroke-dasharray": bezV || e.otvoren || e.staklo ? "none" : "5 4", opacity: bezV || e.otvoren ? 1 : .75, "pointer-events": "none" }); });   // police (isprekidano; bez vrata, u otvorenoj polici i iza stakla pune)
@@ -844,7 +844,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
             } else ruc(b, u, b.z0 + dz * .4, u, b.z0 + dz * .6);
             return;
         }
-        if (e.boks && b.gore) { lomi(b, [[0, b.z1], [.5, b.z0], [1, b.z1]]); ruc(b, .4, b.z0 + 6, .6, b.z0 + 6); return; }        // boks: klapna nagore, ručica vodoravno dole
+        if ((e.boks || e.klapna) && b.gore) { lomi(b, [[0, b.z1], [.5, b.z0], [1, b.z1]]); ruc(b, .4, b.z0 + 6, .6, b.z0 + 6); return; }        // boks: klapna nagore, ručica vodoravno dole
         const n = e.aspirator && b.gore ? 1 : Math.max(1, e.frontCount || 1);
         for (let i = 1; i < n; i++) linija(naFrontu(b, i / n, b.z0), naFrontu(b, i / n, b.z1));
         const slepoD = !!e.slepoCm && (e.slepoDesno ?? e.zid === "A"), ks = e.slepoCm ? Math.min(.8, rel(e.ugaoL ? e.ugaoL.krak : e.slepoCm)) : 0, ruckaL = ruckaLevo(e, slepoD);   // jedna vrata: šarke levo; pored slepog ugla do njega (kao spreda i u 3D)
