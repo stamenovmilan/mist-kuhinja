@@ -1067,7 +1067,7 @@ function zavrsi(zidovi, o, rucno) {
         // vrata gornjih elemenata (izbor korisnika po elementu)
         z.gornjiRed.forEach(g => { const m = (o.gornjiMere || {})[z.kljuc + ":" + (g.x0 ?? Math.round(g.x))];   // ručna visina / dubina jednog gornjeg: dno ostaje u ravni sa ostalima (osnovno pravilo), menja se gornja ivica
             if (m && !g.deko) { if (m.visina > 20) { g.visina = Math.round(Math.min(m.visina, najvisiGornji(z, g, o, imaBoks(z))) * 10) / 10; g.visinaRucna = g.visina; } if (m.dubina > 15) { g.dubina = m.dubina; g.dubinaRucna = m.dubina; } } });
-        z.gornjiRed.forEach(g => { const v = (o.vrataGornjih || {})[z.kljuc + ":" + (g.x0 ?? Math.round(g.x))]; if (v && !g.ugao && !g.deko && !g.otvoren) { g.frontCount = v; if (g.aspirator || g.staklo) return; g.naziv = `Gornji ${v > 1 ? "dvokrilni" : "jednokrilni"} ${g.sirina}`; g.vrsta = v > 1 ? "Gornji dvokrilni" : "Gornji jednokrilni"; } });
+        z.gornjiRed.forEach(g => { const v = (o.vrataGornjih || {})[z.kljuc + ":" + (g.x0 ?? Math.round(g.x))]; if (v && !g.ugao && !g.deko && !g.otvoren && !g.klapna) { g.frontCount = v; if (g.aspirator || g.staklo) return; g.naziv = `Gornji ${v > 1 ? "dvokrilni" : "jednokrilni"} ${g.sirina}`; g.vrsta = v > 1 ? "Gornji dvokrilni" : "Gornji jednokrilni"; } });
         ormaricBojlera(z, o);
         if (imaBoks(z)) boksDoKosine(z, o);
         if (imaBoks(z)) dodajBokseve(z, o); else if (STANDARD.boksevi) { z.bezBokseva = true; if (!z.viseciNizi) gornjiDoVrha(z); }
@@ -1375,7 +1375,7 @@ export const vrataPodrazumevano = o => o.iznadVrata ?? (o.sirenje == null || o.s
 export const imaIznadVrata = (o, z, e) => mozeIznadVrata(o, z, e) && ((o.iznadVrataM || {})[kljucVrata(z, e)] ?? vrataPodrazumevano(o));
 function visecIznadVrata(z, o, e) {
     const g = gornjiEl(o, e.sirina, e.x, false), rz = Number((o.razmakVrata || {})[kljucVrata(z, e)]) || RAZMAK_VRATA, dno0 = r1((e.visinaP || 205) + rz + DEKO), vrh = vrhIznad(o, vrhVisecihZida(o, z), dno0, tipOtvora(o, "V" + kljucVrata(z, e))), zOd = Math.min(dno0, r1(vrh - 15)), br = (o.vrataGornjih || {})[z.kljuc + ":" + Math.round(e.x)] || (e.sirina > 45 ? 2 : 1);
-    return Object.assign(g, { zid: z.kljuc, stub: true, iznadVrata: true, maskaDole: true, boksDonji: true, zOd, ...(vrh > vrhVisecihZida(o, z) + 0.05 ? { doPlafona: true } : {}), visina: r1(vrh - zOd), frontCount: br, shelfCount: 0, led: false, ledM: 0, x0: Math.round(e.x), naziv: `Viseći iznad vrata ${e.sirina}`, vrsta: "Viseći iznad vrata" }, tipOtvora(o, "V" + kljucVrata(z, e)) === "boks" ? { ...KLAPNA, naziv: `Boks iznad vrata ${e.sirina}` } : {});
+    return Object.assign(g, { zid: z.kljuc, stub: true, iznadVrata: true, maskaDole: true, boksDonji: true, zOd, ...(vrh > vrhVisecihZida(o, z) + 0.05 ? { doPlafona: true } : {}), visina: r1(vrh - zOd), frontCount: br, shelfCount: 0, led: false, ledM: 0, x0: Math.round(e.x), naziv: `Viseći iznad vrata ${e.sirina}`, vrsta: "Viseći iznad vrata" }, tipOtvora(o, "V" + kljucVrata(z, e)) === "viseci" ? {} : { ...KLAPNA, naziv: `Boks iznad vrata ${e.sirina}` });   // korpus iznad vrata je boks: jedan front po korpusu; dvoja vrata samo kad je izričito izabran „Viseći“ (korisnik 30.12.)
 }
 // Mesta iznad vrata i prozora za pogled odozgo i meni: { kljuc, zid, vrsta, x, sirina, ima }. Prozor niži od visećih nema svoje mesto: iznad njega idu obični viseći
 export function otvoriGore(plan) {
@@ -1623,7 +1623,7 @@ function okoProzora(z, o) {
         const novi = [], sredina = p.x + p.sirina / 2, a0 = a, b0 = b; let bezAsp = false;
         for (const g of z.gornjiRed) {
             if (g.x + g.sirina <= a0 + 0.05 || g.x >= b0 - 0.05) { novi.push(g); continue; }
-            if (g.iznadVrata) { const lv = r1(a0 - g.x), ds = r1(g.x + g.sirina - b0); if ((g.zOd ?? 0) >= top + PROZOR_RAZMAK - 0.05) { novi.push(g); if (g.x + g.sirina / 2 < sredina) a = Math.max(a, g.x + g.sirina); else b = Math.min(b, g.x); } else if (Math.max(lv, ds) >= 15) { if (lv < ds) g.x = r1(b0); g.sirina = Math.max(lv, ds); g.naziv = `Viseći iznad vrata ${g.sirina}`; novi.push(g); } continue; }   // viseći iznad vrata uz prozor ostaje iznad vrata
+            if (g.iznadVrata) { const lv = r1(a0 - g.x), ds = r1(g.x + g.sirina - b0); if ((g.zOd ?? 0) >= top + PROZOR_RAZMAK - 0.05) { novi.push(g); if (g.x + g.sirina / 2 < sredina) a = Math.max(a, g.x + g.sirina); else b = Math.min(b, g.x); } else if (Math.max(lv, ds) >= 15) { if (lv < ds) g.x = r1(b0); g.sirina = Math.max(lv, ds); g.naziv = `${g.klapna ? "Boks" : "Viseći"} iznad vrata ${g.sirina}`; novi.push(g); } continue; }   // viseći iznad vrata uz prozor ostaje iznad vrata
             // ugao i korpus iznad frižidera ostaju; korpus iznad prozora ide samo do njih
             if (g.deko || g.ugao || g.iznadFrizidera) { if (!g.deko) { novi.push(g); if (g.x + g.sirina / 2 < sredina) a = Math.max(a, g.x + g.sirina); else b = Math.min(b, g.x); } continue; }
             const la = NOVA ? a0 : a, db = NOVA ? b0 : b, levo = Math.round((la - g.x) * 10) / 10, desno = Math.round((g.x + g.sirina - db) * 10) / 10;
