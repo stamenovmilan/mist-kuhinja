@@ -1689,7 +1689,7 @@ async function primeniNovaPravila() {
     if (!bilo) return;                                                         // prvo pokretanje: nema starih projekata za poruku
     const svi = await projekti.sve(), zavrseni = new Set(svi.filter(x => x.vrsta === "kupac" && x.zavrsen).map(x => x.id));
     let n = 0;
-    for (const p of svi) { if (p.vrsta === "kupac" || p.zakljucano || zavrseni.has(p.kupacId)) continue; p.pravilaVerzija = VERZIJA; await projekti.sacuvaj(p); n++; }
+    for (const x of svi) { const p = await projekti.uzmi(x.id); if (!p || p.vrsta === "kupac" || p.zakljucano || zavrseni.has(p.kupacId)) continue; p.pravilaVerzija = VERZIJA; await projekti.sacuvajTiho(p); n++; }   // tiho: update nije izmena projekta, pa ne sme da pregazi noviju kopiju sa drugog uređaja (30.12.)
     if (n) poruka(`🔄 Nova pravila (v${VERZIJA}) su primenjena na ${n} ${n === 1 ? "nezavršen projekat" : "nezavršenih projekata"} – završeni ostaju zaključani.`);
 }
 // kartica „Avans i isporuka“: avans 70% uplaćen (datum), datum isporuke, projekat završen
@@ -5094,7 +5094,7 @@ async function korakPredlog(p, sl, deo = "raspored") {
         const r = obracunaj(plan, m, cene, { ...co, ...obracunIzPodesavanja(), ...ceneRada(co, p), rucice: po.rucice, ploca: po.ploca, plocaTip: po.plocaTip, uredjajiSifre: uredjajiSaSifrom(p), kantDelta: kantDeltaKuhinje(plan, m, p.kantIzmene), plocaDelta: plocaDeltaKuhinje(plan, m, p.kantIzmene), ...(p.kantIzmene && Object.keys(p.kantIzmene).length ? { krojnaKuhinje: (pl, mt) => krojnaListaT(primeniKantIzmene(modelKuhinjeT(pl, mt, {}), p.kantIzmene)) } : {}) });
         p.poslednjiObracun = { ukupno: Math.round(r.ukupno), raspon: r.raspon, datum: new Date().toISOString() };
         preracunaj.zadnji = { plan, r };                                   // za PDF izveštaj i krojnu listu
-        sacuvaj();
+        projekti.sacuvajObracun(p);
         if (!ponuda) osveziUSketchupu(p, () => kljucIzbora());              // kuhinja je u SketchUp modelu: posle izmene se odmah ponovo crta
         rezultatKratko.replaceChildren(h("div", { class: "ukupno" },
             h("span", { class: "sitno" }, natpisCene(r)), h("b", { "data-cena": p.id }, din(r.ukupno)), h("span", { class: "sitno za-kupca", "data-cena-kupac": p.id }, tekstZaKupca(r)),
@@ -9070,7 +9070,7 @@ async function ekranSpoljni(p, korak) {
         const prer = () => { sacuvaj(); prikazi(); };
         const broj = (naslov, kljuc) => h("label", { class: "polje" }, naslov, h("input", { type: "number", inputmode: "numeric", value: co[kljuc] ?? "", onchange: e => { co[kljuc] = e.target.value === "" ? null : Number(e.target.value); if (kljuc === "km") co.kmRucno = e.target.value !== ""; if (kljuc === "procenat") co.procenatRucno = true; prer(); } }));
         const alat = (ik, t, fn) => h("button", { onclick: fn }, h("span", {}, ik), h("span", {}, t));
-        p.poslednjiObracun = { ukupno: Math.round(r.ukupno), raspon: r.raspon, datum: new Date().toISOString() }; sacuvaj();
+        p.poslednjiObracun = { ukupno: Math.round(r.ukupno), raspon: r.raspon, datum: new Date().toISOString() }; projekti.sacuvajObracun(p);
         telo = h("div", {},
             h("div", { class: "ukupno" }, h("span", { class: "sitno" }, natpisCene(r)), h("b", { "data-cena": p.id }, din(r.ukupno)), h("span", { class: "sitno", "data-cena-eur": p.id }, r.kurs ? `≈ ${eur(r.ukupno / r.kurs)} · ${nazivKursa()} ${String(r.kurs).replace(".", ",")}` : ""), h("span", { class: "sitno za-kupca", "data-cena-kupac": p.id }, tekstZaKupca(r))),
             r.nemaCene.length ? h("p", { class: "opis upozorenje" }, "Bez cene: " + r.nemaCene.join(", ") + " (dezen nije prepoznat po šifri ili artikla nema u cenovniku).") : null,
@@ -9199,7 +9199,7 @@ const pravac = (naslov, pol, d) => imaPravacD(d) ? izborRed(naslov, [["v", "↕ 
             const nacrtPonudeG = () => { const c = crtez(!PREGLED.bezVrata); return h("section", { class: "karta", "data-traka": "1", "data-pogledi": "spreda,ploce" }, h("div", { class: "traka-mesto" }, ALATKE.slika({ pogled: "spreda", pogledi: ["spreda", "ploce"], idi: k => { postaviPogled(p, k, true); prikazi(); }, frontovi: !PREGLED.bezVrata, naFrontove: da => { PREGLED.bezVrata = !da; prikazi(); }, uvecaj: f => uvecajCrtez(c, f), kupac: () => kupacModela(d.model, { projekat: p, plan: d.plan, m: d.m, naziv: p.naziv || "Garderober", visina: p.visina }) })), c); };
             const co = p.ceneOpcije = opcijeCene(p), r = d.r;
             const alat = (ik, t, fn) => h("button", { onclick: fn }, h("span", {}, ik), h("span", {}, t));
-            p.poslednjiObracun = { ukupno: Math.round(r.ukupno), raspon: r.raspon, datum: new Date().toISOString() }; sacuvaj();
+            p.poslednjiObracun = { ukupno: Math.round(r.ukupno), raspon: r.raspon, datum: new Date().toISOString() }; projekti.sacuvajObracun(p);
             telo = h("div", {},
                 h("div", { class: "ukupno" }, h("span", { class: "sitno" }, natpisCene(r)), h("b", { "data-cena": p.id }, din(r.ukupno)), h("span", { class: "sitno", "data-cena-eur": p.id }, r.kurs ? `≈ ${eur(r.ukupno / r.kurs)} · ${nazivKursa()} ${String(r.kurs).replace(".", ",")}` : ""), h("span", { class: "sitno za-kupca", "data-cena-kupac": p.id }, tekstZaKupca(r))),
                 d.m.privremeno ? h("p", { class: "opis upozorenje" }, "Dezen frontova nije izabran – cena je sa W908 (korak 4).") : null,

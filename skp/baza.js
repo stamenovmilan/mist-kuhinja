@@ -37,6 +37,8 @@ export const projekti = {
         .then(l => l.sort((a, b) => (b.izmenjen || "").localeCompare(a.izmenjen || ""))),
     uzmi: id => radnja(["projekti"], "readonly", t => zahtev(t.objectStore("projekti").get(id))),
     sacuvaj: p => { if (p.__probno) return Promise.resolve(p.id); p.izmenjen = new Date().toISOString(); return radnja(["projekti"], "readwrite", async t => { const q = t.objectStore("projekti"), pre = nadzor.projekat && await zahtev(q.get(p.id)); if (nadzor.projekat) nadzor.projekat(p, pre); return zahtev(q.put(p)); }).then(r => { dispatchEvent(new Event("mist-sacuvano")); return r; }); },
+    // posle preračuna: vreme izmene se menja samo ako je korisnik nešto promenio, inače stara kopija sa ovog uređaja izgleda novija i pregazi onu sa drugog (30.12.)
+    sacuvajObracun: p => { if (p.__probno) return Promise.resolve(p.id); return radnja(["projekti"], "readwrite", async t => { const q = t.objectStore("projekti"), pre = await zahtev(q.get(p.id)), isto = !!(pre && pre.izmenjen && nadzor.isto && nadzor.isto(pre, p)); p.izmenjen = isto ? pre.izmenjen : new Date().toISOString(); if (nadzor.projekat) nadzor.projekat(p, pre); return zahtev(q.put(p)); }).then(r => { dispatchEvent(new Event("mist-sacuvano")); return r; }); },
     // bez promene vremena izmene (sinhronizacija: projekat sa drugog uređaja zadržava svoje vreme)
     sacuvajTiho: p => p.__probno ? Promise.resolve(p.id) : radnja(["projekti"], "readwrite", t => zahtev(t.objectStore("projekti").put(p))),
     obrisi: id => radnja(["projekti", "slike"], "readwrite", async t => {

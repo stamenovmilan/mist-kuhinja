@@ -22,6 +22,7 @@ export async function spremiIzmene(o) {
 let dodir = 0; if (typeof window !== "undefined") { for (const t of ["pointerdown", "keydown", "input", "change"]) addEventListener(t, () => { dodir = Date.now(); }, true); addEventListener("hashchange", () => { dodir = 0; }); }
 nadzor.projekat = (p, pre) => { if (!p.krojBolji && p.vrsta !== "kupac" && (pre ? dodir && potpis(pre) !== potpis(p) : !p.poslednjiObracun && !p.zakljucano)) p.krojBolji = 1;
     if (!S || !pre || S.staro.has(p.id) || !(p.id === S.glavni || S.kupac && (p.id === S.kupac || p.kupacId === S.kupac))) return; S.staro.set(p.id, structuredClone(pre)); upisi(); };
+nadzor.isto = (a, b) => potpis(a) === potpis(b);
 nadzor.obrisan = id => { if (S && S.staro.delete(id)) upisi(); };
 const nasa = id => S && !String(id).includes("#") && S.staro.has(id);     // renderi nisu izmena projekta
 nadzor.dodata = s => { if (nasa(s.projekatId)) { S.dodate.push(s.id); upisi(); } };
