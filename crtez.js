@@ -317,9 +317,15 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             }
         }
         for (const e of z.donjiRed) if (e.plocaX) {                    // ugradna ploča iznad mašine za sudove: na radnoj ploči, sa merom do vertikale
-            const q = e.plocaX, kom = komadiRadne(z).find(([a, b]) => a < q.x + 0.5 && b > q.x + q.w - 0.5) || [q.x, q.x + q.w], [a, b] = (e.plocaTanka || {}).od === "L" ? [kom[0], q.x] : [q.x + q.w, kom[1]];
+            const q = e.plocaX, kom = komadiRadne(z).find(([a, b]) => a < q.x + 0.5 && b > q.x + q.w - 0.5) || [q.x, q.x + q.w], [a, b] = (e.plocaTanka || {}).od === "L" && !q.slob ? [kom[0], q.x] : [q.x + q.w, kom[1]];
             s.el("rect", { x: X(q.x), y: y(RADNA_VRH + 1), width: q.w * S, height: Math.max(3, 1.6 * S), fill: B.crno, stroke: B.linija, "stroke-width": .8, class: "ploca-iznad" }); s.el("rect", { x: X(q.x + 1.5), y: y(RADNA_VRH - 0.4), width: (q.w - 3) * S, height: Math.max(2, 3 * S), fill: "none", stroke: B.tanka, "stroke-width": .8, "stroke-dasharray": "3 2" });
-            natpisi.push([X(q.x + q.w / 2), y(RADNA_VRH + 1) - 6, "ploča " + Math.round(q.w * 10)]); if (b - a > 1) natpisi.push([X((a + b) / 2), y(RADNA_VRH + 1) - 20, String(Math.round((b - a) * 10))]);
+            natpisi.push([X(q.x + q.w / 2), y(RADNA_VRH + 1) - 6, "ploča " + Math.round(q.w * 10)]); if (b - a > 1) natpisi.push([X((a + b) / 2), y(RADNA_VRH + 1) - 20, String(Math.round((b - a) * 10))]); if (q.slob && q.x - kom[0] > 1) natpisi.push([X((q.x + kom[0]) / 2), y(RADNA_VRH + 1) - 20, String(Math.round((q.x - kom[0]) * 10))]);
+        }
+        for (const e of z.donjiRed) if (e.sudX) {                     // izabrana ili pomerena sudopera (30.12.)
+            const q = e.sudX, k = q.k || [[0, q.w]], c = X(q.x + (k[0][0] + k[0][1]) / 2); s.el("rect", { x: X(q.x), y: y(RADNA_VRH + 0.6), width: q.w * S, height: Math.max(2.5, 1.1 * S), fill: q.boja || "#c9cdd0", stroke: B.linija, "stroke-width": .8, class: "sudopera-na-ploci" });
+            for (const [a, b] of k) s.el("rect", { x: X(q.x + a), y: y(RADNA_VRH - 0.4), width: (b - a) * S, height: Math.max(2, 3 * S), fill: "none", stroke: B.tanka, "stroke-width": .8, "stroke-dasharray": "3 2" });
+            s.el("polyline", { points: `${c},${y(RADNA_VRH + 0.6)} ${c},${y(RADNA_VRH + 22)} ${c + 3 * S},${y(RADNA_VRH + 26)} ${c + 8 * S},${y(RADNA_VRH + 25)} ${c + 9 * S},${y(RADNA_VRH + 20)}`, fill: "none", stroke: "#6f7377", "stroke-width": 2.4, "stroke-linecap": "round", "stroke-linejoin": "round" });
+            natpisi.push([X(q.x + q.w * 0.68), y(RADNA_VRH + 1) - 6, "sudopera " + Math.round(q.w * 10)]);
         }
         for (const e of z.gornjiRed) {
             if (e.vertFioka) { crtajVF(X, e); continue; }
@@ -402,7 +408,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
                 r.addEventListener("click", ev => opts.naKlik(z.kljuc, i, ev));
             }
         });
-        if (opts.naKlik) for (const e of z.donjiRed.filter(q => q.tip === "DONJI" && !q.prazno || q.maska)) s.el("rect", { x: X(e.x), y: y(RADNA_VRH) - 3, width: e.sirina * S, height: STANDARD.radnaDebljina * S + 6, fill: "transparent", "data-krug": `${z.kljuc}:r` });   // radna ploča: svoj kružni meni
+        if (opts.naKlik) for (const e of z.donjiRed.filter(q => q.tip === "DONJI" && !q.prazno || q.maska)) s.el("rect", { x: X(e.x), y: y(RADNA_VRH) - 3, width: e.sirina * S, height: STANDARD.radnaDebljina * S + 6, fill: "transparent", "data-krug": `${z.kljuc}:r`, "data-x0": e.x, "data-w": e.sirina });   // radna ploča: svoj kružni meni
         // dodir na gornji element: izbor (vrata 1 ili 2)
         z.gornjiRed.forEach((e, i) => {
             if (e.deko) return;                                              // i boks: dodir otvara širinu boksa
@@ -876,7 +882,13 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         for (const z of plan.zidovi.filter(z => !samoZid || z === samoZid)) for (const e of z.donjiRed) {
             if (e.prazno) continue;
             const f = naRadnoj(e, z), ru = 1 / e.sirina;
-            if (e.hasSink) {
+            if (e.hasSink && e.sudX) {
+                const q = e.sudX, u = x => (x - e.x) * ru, k = q.k || (q.w > 62 ? [[1.5, q.w / 2 - 1], [q.w / 2 + 1, q.w - 1.5]] : [[1.5, q.w - 1.5]]), v0 = 5, v1 = v0 + (q.d || 44), tam = q.mat ? "#00000045" : "#9ea2a6", c = u(q.x + (k[0][0] + k[0][1]) / 2);
+                if (q.fi) { elipsa(f, u(q.x + q.w / 2), (v0 + v1) / 2, q.w / 2 * ru, q.w / 2, q.boja, "#7d8185"); elipsa(f, c, (v0 + v1) / 2, (k[0][1] - k[0][0]) / 2 * ru, (k[0][1] - k[0][0]) / 2, tam, "#7d8185"); }
+                else { if (!q.pod) s.el("polygon", { points: tp([f(u(q.x), v0), f(u(q.x + q.w), v0), f(u(q.x + q.w), v1), f(u(q.x), v1)]), fill: q.boja || "#c8cbce", stroke: "#8f9397", "stroke-width": .8 });
+                    k.forEach(([a, b]) => { const pp = tp([f(u(q.x + a), v0 + 7), f(u(q.x + b), v0 + 7), f(u(q.x + b), v1 - 4), f(u(q.x + a), v1 - 4)]); if (q.pod) s.el("polygon", { points: pp, fill: q.boja }); s.el("polygon", { points: pp, fill: tam, stroke: "#7d8185", "stroke-width": .8 }); }); }
+                s.el("polyline", { points: tp([[c, 5, 0], [c, 5, 26], [c, 14, 30], [c, 20, 24]].map(([a, v, h]) => { const t = f(a, v); return [t[0], t[1], t[2] + h]; })), fill: "none", stroke: "#6f7377", "stroke-width": 3.2, "stroke-linecap": "round", "stroke-linejoin": "round" });
+            } else if (e.hasSink) {
                 const vid = e.sirina - (e.slepoCm || 60), wk = e.ugao ? Math.min(e.sirina - 12, vid >= 80 ? 80 : 60) : 0, k0 = !e.ugao ? 0 : e.slepoDesno === false ? 1 - (4 + wk) / e.sirina : 4 / e.sirina, kr = e.ugao ? wk / e.sirina : 1, f = (u, v) => naRadnoj(e, z)(k0 + u * kr, v), ru = 1 / (e.ugao ? wk : e.sirina);   // u slepom uglu korito je na strani vrata (28.12.)
                 const p = [f(ru * 8, 8), f(1 - ru * 8, 8), f(1 - ru * 8, 50), f(ru * 8, 50)];
                 s.el("polygon", { points: tp(p), fill: "#c8cbce", stroke: "#8f9397", "stroke-width": .8 });

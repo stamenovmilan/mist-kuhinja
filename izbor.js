@@ -1,3 +1,4 @@
+import { meniDiht } from "./diht.js";
 // Unos je svuda isti (28.12.2026.): levo pitanje, desno klizač (da / ne) ili padajući meni (više mogućnosti).
 // Dugmad ostaju samo za radnje (dodaj, ukloni, vrati) i za promenu prikaza (3D, zidovi).
 const DA = /^(da|ima|sa)(?=$|[\s(])/i, NE = /^(ne|nema|bez)(?=$|[\s(])/i;
@@ -14,6 +15,7 @@ export function napraviIzbor(h) {
         h("span", {}, naslov, x.opis ? h("small", {}, x.opis) : null), h("i", {}));
     // padajući meni: op = [[vrednost, tekst]]; slika(v) → sličica izabranog; upisi(v) vraća false kad se izbor ne prima
     const meni = (naslov, op, sada, upisi, x = {}) => {
+        if (x.k === "diht") return oznaci(meniDiht(h, vise, naslov, sada, upisi), x, op, sada, upisi);   // spisak sa slikama (30.12.)
         const i = op.findIndex(q => isto(q[0], sada)), sl = x.slika ? h("span", { class: "iz-slika" }) : null, crtaj = j => { const s = sl && j >= 0 ? x.slika(op[j][0]) : null; if (sl) { sl.replaceChildren(...(s ? [s] : [])); sl.hidden = !s; } };
         const sel = h("select", { "aria-label": String(naslov || x.ime || "Izbor"), ...(x.atr || (x.k != null ? { "data-k": x.k } : {})), onchange: e => { const j = Number(sel.selectedOptions[0].dataset.i); if (!(j >= 0)) return; if (upisi(op[j][0], e) === false) sel.selectedIndex = i < 0 ? 0 : i; else crtaj(j); } },
             i < 0 ? h("option", { value: "", selected: true, disabled: true }, x.prazno || "izaberite") : null, ...op.map((q, j) => h("option", { value: String(q[0] ?? ""), "data-i": j, selected: j === i }, tekstOp(q))));

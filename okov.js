@@ -283,6 +283,7 @@ export function opisNabavke(x, nazivi = {}) {
         : e ? [KUH, `uložak za escajg za fioku korpusa ${e[1]} mm`, "fioka", "boja"] : ["Ostalo", "", "", "mere i model"]);
     if (typeof opis === "function") opis = opis(); const bez = /\(po m\)$/.test(a);
     if (/^LED traka \(/.test(a) && !dod) proveri = "boja svetla nije izabrana (3000 / 4000 / 6000 K), " + proveri;
+    if (a === "Ugaona lajsna za radnu ploču 4m" && dod) { opis = "diht lajsna, dužina 4 m"; proveri = "ugaoni i završni čepovi"; } if (a === "Sudopera" && dod) proveri = "sifon i slavina";
     if (a === "Žičana korpa za korpus" && !dod) proveri = "širina korpusa";
     if (a === "LED napajanje 12V" && !dod) proveri = "snaga u W";
     const naziv = String(nazivi[a] || a).replace(/ \((po m|po paru)\)$/, "").replace(/(\d)x(?=\d)/g, "$1×");
