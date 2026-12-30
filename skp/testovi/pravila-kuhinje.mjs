@@ -6,7 +6,7 @@ let s = 7; const R = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7ffff
 const tip = new Map(); let n = 0, tesno = 0, malo = 0, izost = 0, napola = 0; const primer = [];
 for (let i = 0; i < N; i++) {
     const oblik = pick(["ravna", "L", "U", "U", "L"]), krajnji = [oblik === "ravna" ? "A" : "B", oblik === "U" ? "C" : "A"], zidovi = ["A", ...krajnji], w = r1(200 + R() * 250);
-    const o = { ...P.OPCIJE_PLANA, oblik, duzina: w, duzina2: r1(190 + R() * 200), duzina3: r1(190 + R() * 200), poMerenju: true, sirenje: pick([false, 2, 4, 8, 8]), frizider: pick(["ne", "ugradni", "samostojeci"]), frizZid: pick(zidovi), frizKraj: pick(["levo", "desno"]),
+    const o = { ...P.OPCIJE_PLANA, oblik, duzina: w, duzina2: r1(190 + R() * 200), duzina3: r1(190 + R() * 200), poMerenju: true, sirenje: pick([false, 2, 8, 9, 9]), frizider: pick(["ne", "ugradni", "samostojeci"]), frizZid: pick(zidovi), frizKraj: pick(["levo", "desno"]),
         rerna: pick(["donji", "stub", "ne"]), visokar: R() < 0.2, masina: pick([0, 45, 60]), zica: R() < 0.4, zicaSirina: 20, sudoperaZid: "A", plocaZid: pick(zidovi), slepiAB: pick(["A", "B"]), slepiBC: pick(["B", "C"]), boksevi: R() < 0.3, gornji: true, aspirator: true,
         razmak: 60, radnaVisina: 85, zavrsnaMaska: pick(["obe", "donja"]), ugaoMaska: pick([1.8, 3.6, 5]), prozori: R() < 0.3 ? [{ zid: pick(zidovi), x: r1(20 + R() * 90), sirina: pick([60, 90, 120]), parapet: 90, visina: 130 }] : [] };
     const osnova = planKojiStaje(o);
