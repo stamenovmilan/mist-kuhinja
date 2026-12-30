@@ -210,3 +210,36 @@ export function zip(fajlovi) {
         spisak.push(zag(46, [[0, 4, 0x02014b50], [4, 2, 20], [6, 2, 20], [14, 2, DAT], [16, 4, c], [20, 4, b.length], [24, 4, b.length], [28, 2, ime.length], [42, 4, mesto]]), ime); mesto += 30 + ime.length + b.length; }
     const sv = spisak.reduce((a, q) => a + q.length, 0); return new Blob([...delovi, ...spisak, zag(22, [[0, 4, 0x06054b50], [8, 2, fajlovi.length], [10, 2, fajlovi.length], [12, 4, sv], [16, 4, mesto]])], { type: "application/zip" });
 }
+
+// ---------- program za Biesse (BiesseWorks i bSolid): .cix, jedna ploča = jedan fajl ----------
+// Strane po Biesse uputstvu: 0 gore, 1 leva, 2 prednja, 3 desna, 4 zadnja. Ugao 1 je zadnji levi: X ide udesno, Y ka radniku. Rupe u ivici su na sredini debljine (MD=YES).
+// od = od koje ivice mašina meri X na bočnoj strani; razlikuje se po verziji i zato se proverava probnim programom (korisnikova mašina: Rover A 3.30)
+export const CIX_OD = { 1: "zadnja", 2: "leva", 3: "prednja", 4: "desna" }, CIX_IVICE = { 1: ["Leva ivica", "zadnja", "prednja"], 2: ["Prednja ivica", "leva", "desna"], 3: ["Desna ivica", "zadnja", "prednja"], 4: ["Zadnja ivica", "leva", "desna"] };
+export const BIESSE_POLJE = [3060, 1260];
+const br3 = v => String(Math.round(v * 1000) / 1000 + 0);
+function cixRupa(n, i, { side, x, y = 0, dp, dia, kroz = false }) {
+    const v = [["SIDE", side], ["CRN", '"1"'], ["X", br3(x)], ["Y", br3(y)], ["Z", 0], ["DP", br3(dp)], ["DIA", br3(dia)], ["THR", kroz ? "YES" : "NO"], ["RTY", "rpNO"], ["DX", 32], ["DY", 32], ["R", 50], ["A", 0], ["DA", 45], ["NRP", 0], ["ISO", '""'], ["OPT", "YES"], ["AZ", 0], ["AR", 0], ["AP", "NO"], ["CKA", "azrNO"], ["XRC", 0], ["YRC", 0], ["ARP", 0], ["LRP", 0], ["ER", "YES"], ["MD", side ? "YES" : "NO"], ["COW", "NO"], ["A21", 0], ["TOS", "NO"], ["VTR", 0], ["S21", -1], ["ID", `"P${1001 + i}"`], ["AZS", 0], ["MAC", '""'], ["TNM", '""'], ["TTP", kroz ? 1 : 0], ["TCL", 0], ["RSP", 0], ["IOS", 0], ["WSP", 0], ["SPI", '""'], ["DDS", 3], ["DSP", 1500], ["BFC", "NO"], ["SHP", 0], ["EA21", "NO"], ["CEN", '""'], ["AGG", '""'], ["LAY", `"${n}"`], ["PRS", "NO"], ["ETB", "NO"], ["KDT", "NO"], ["DTAS", "NO"], ["RMD", "rmdAuto"], ["DQT", 0], ["ERDW", "NO"], ["DFW", 0]];
+    return ["BEGIN MACRO", `\tNAME=${n}`, ...v.map(([a, b]) => `\tPARAM,NAME=${a},VALUE=${b}`), "END MACRO", ""];
+}
+function cixProgram(L, S, D, rupe) {
+    return ["BEGIN ID CID3", "\tREL= 5.0", "END ID", "", "BEGIN MAINDATA", `\tLPX=${br3(L)}`, `\tLPY=${br3(S)}`, `\tLPZ=${br3(D)}`, '\tORLST="1"', "\tSIMMETRY=1", "\tTLCHK=0", '\tTOOLING=""', '\tCUSTSTR=""', "\tFCN=1.000000", "\tXCUT=0", "\tYCUT=0", "\tJIGTH=0", "\tCKOP=0", "\tUNIQUE=0", '\tMATERIAL="wood"', '\tPUTLST=""', "\tOPPWKRS=0", "\tUNICLAMP=0", "\tCHKCOLL=0", "\tWTPIANI=0", "\tCOLLTOOL=0", "\tCALCEDTH=0", "\tENABLELABEL=0", "\tLOCKWASTE=0", "\tLOADEDGEOPT=0", "\tITLTYPE=0", "\tRUNPAV=0", "\tFLIPEND=0", "END MAINDATA", "",
+        ...rupe.flatMap((r, i) => cixRupa(r.side ? "BH" : "BV", i, r))].join("\r\n") + "\r\n";
+}
+// pogled ploče (X od leve, Y od donje ivice crteža) → rupe na mašini; duža strana ide po X
+export function cixPogled(g, deb, od = CIX_OD, saIvicama = true) {
+    const okr = g.H > g.W + 0.01, L = okr ? g.H : g.W, S = okr ? g.W : g.H, T = (x, y) => okr ? [g.H - y, x] : [x, y], OKR = { desno: "gore", gore: "levo", levo: "dole", dole: "desno" }, STR = { levo: 1, dole: 2, desno: 3, gore: 4 };
+    const rupe = g.rupe.filter(o => saIvicama || o.dub != null).map(o => { const [x, y] = T(o.x, o.y); return { side: 0, x, y: S - y, dp: o.dub == null ? 3 : o.dub, dia: o.d, kroz: o.dub == null }; });   // kod prolazne DP = koliko burgija izađe ispod ploče
+    if (saIvicama) for (const o of g.kant) { const [px, py] = o.strana === "levo" ? [0, o.duz] : o.strana === "desno" ? [g.W, o.duz] : o.strana === "dole" ? [o.duz, 0] : [o.duz, g.H], [x, y] = T(px, py), side = STR[okr ? OKR[o.strana] : o.strana];
+        rupe.push({ side, x: { leva: x, desna: L - x, prednja: y, zadnja: S - y }[od[side] || CIX_OD[side]], dp: o.dub, dia: o.d }); }
+    return { L, S, okr, rupe };
+}
+export function cixPloce(lista, od = CIX_OD) {
+    const f = [], velike = [];
+    for (const q of lista) q.pogledi.forEach((g, i) => { const c = cixPogled(g, q.deb, od, !i); if (!c.rupe.length) return; if (c.L > BIESSE_POLJE[0] || c.S > BIESSE_POLJE[1]) velike.push(`${q.oznaka} ${q.naziv} ${tx(c.L)} × ${tx(c.S)} mm`);
+        const gore = c.okr ? { nazad: g.iv.desno, levo: g.iv.gore } : { nazad: g.iv.gore, levo: g.iv.levo };
+        const strana = q.pogledi.length > 1 ? (i ? "B" : "A") : "", ime = `${q.oznaka}_${imeF(q.naziv + " " + q.strana)}_${Math.round(c.L)}x${Math.round(c.S)}_${q.kom}kom${strana && "_strana-" + strana}.cix`; f.push({ ime, tekst: cixProgram(c.L, c.S, q.deb, c.rupe), rupa: c.rupe.length, red: [ime, String(q.kom), g.lice, `${gore.nazad.toLowerCase()} / ${gore.levo.toLowerCase()}`] }); });
+    return { fajlovi: f, velike };
+}
+export const cixSpisak = (f, velike) => "\ufeff" + ["PLOCE I PROGRAMI (Biesse, .cix)", "Strana koja pise ide gore, a uz zadnji i levi granicnik idu ivice koje pisu.", "Upustanje za glavu vijka nije u programu.", "", ...f.map(q => `${q.red[0]} | ${q.red[1]} kom | gore: ${q.red[2]} | zadnja / leva ivica: ${q.red[3]}`), "", ...velike.map(t => `Prevelika za masinu 3060 x 1260: ${t}`)].join("\r\n");
+// proba 600 × 400 × 18: Ø15 obeležava zadnji levi ugao, u svaku ivicu po jedna Ø8 na X = 100
+export const cixProba = () => cixProgram(600, 400, 18, [{ side: 0, x: 50, y: 50, dp: 10, dia: 15 }, ...[1, 2, 3, 4].map(side => ({ side, x: 100, dp: 20, dia: 8 }))]);

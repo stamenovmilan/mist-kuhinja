@@ -2104,3 +2104,4 @@ body.tamno .mreza.nesacuvano { background: #FFC72C; color: #0B1C45; cursor: poin
 .bu-crtezi { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
 .bu-crtezi svg { flex: 1 1 340px; min-width: 0; max-height: 62vh; background: #fff; border-radius: 8px; }
 .bu-tabela { overflow-x: auto; } .bu-tabela table { width: 100%; border-collapse: collapse; font-size: .85rem; } .bu-tabela td, .bu-tabela th { text-align: left; padding: 4px 8px; border-bottom: 1px solid #35508f66; vertical-align: top; }
+.bu-stavka { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #35508f66; } .bu-stavka > div { min-width: 0; } .bu-stavka .sitno { display: block; } .bu-stavka button { flex: none; } .bu-vrh input[type=search] { flex: 1 1 150px; min-width: 0; min-height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #35508f; background: #12245a; color: #fff; font: inherit; }
