@@ -1,7 +1,7 @@
 // 🔌 Instalacije (28.12.): gde treba utičnica, dovod ili prekidač – predlog po rasporedu, crtež po zidovima i podaci za PDF električara. Mere u cm: x od levog kraja zida, z od poda.
 // Odluke korisnika: ugradni uređaj ima utičnicu u susednom korpusu (za svaki može „iza uređaja“); od poda: uređaji dole i ploča 300, iznad radne 1100, aspirator 2000, samostojeći frižider 300 mm.
 // izbor = p.struja: { [id]: { gde, x, z, skini } , dodate: [{ id, zid, x, z, vrsta, naziv }] }
-import { STANDARD } from "./plan.js";
+import { STANDARD, mestoPopup } from "./plan.js";
 export const VRSTE_STRUJE = { uticnica: ["Utičnica", "#c2410c", "U"], dupla: ["Dupla utičnica", "#c2410c", "2U"], trofazna: ["Priključak za ploču", "#b91c1c", "3~"], led: ["LED dovod", "#a16207", "LED"], prekidac: ["Prekidač", "#6d28d9", "P"], tv: ["TV i internet", "#0f766e", "TV"], voda: ["Voda", "#1d4ed8", "V"], odvod: ["Odvod", "#475569", "O"] };
 export const Z_STRUJE = { dole: 30, iznad: 110, aspirator: 200, frizider: 30 };
 const r1 = v => Math.round(v * 10) / 10, OD_STRANICE = 10;                // u susednom korpusu: 100 mm od stranice ka uređaju
@@ -43,12 +43,11 @@ export function predlogKuhinje(plan, m = {}) {
         const slob = kom.flatMap(k => prozori.filter(q => (q.zid || "A") === z.kljuc).reduce((a, q) => a.flatMap(([x, y]) => q.x >= y || q.x + q.sirina <= x ? [[x, y]] : [[x, q.x - 5], [q.x + q.sirina + 5, y]]), [k])).filter(([a, b]) => b - a >= 30);
         for (const [a, b] of slob) for (let n = b - a > 160 ? 2 : 1, i = 0; i < n; i++) dod("gore", z.kljuc, a + (b - a) * (i + 0.5) / n, Z_STRUJE.iznad, "dupla", "Iznad radne ploče (mali aparati)");
     }
-    if (o.popupSuko && kom0(plan)) { const [k, e] = kom0(plan); dod("popup", k, e.x + e.sirina / 2, Z_STRUJE.dole, "uticnica", "Dovod za pop-up šuko"); }
+    const pop = o.popupSuko && mestoPopup(plan), zauzeto = pop && out.some(q => q.zid === pop.z.kljuc && Math.abs(q.z - Z_STRUJE.dole) < 10 && q.x > pop.e.x && q.x < pop.e.x + pop.e.sirina); if (pop) dod("popup", pop.z.kljuc, pop.x, Z_STRUJE.dole + (zauzeto ? 20 : 0), "uticnica", "Dovod za pop-up šuko");   // na zidu iza korpusa koji je korisnik izabrao (30.12.)
     const sLed = plan.zidovi.map(z => [z, (z.gornjiRed || []).filter(e => e.led)]).filter(([, l]) => l.length);
     sLed.forEach(([z, l], i) => { const im = i === 0 && m.led && m.led !== "nema" && typeof m.ledOd === "number", zz = im ? m.ledZid || "A" : z.kljuc, x = im ? m.ledOd : l[0].x + OD_STRANICE; dod("led", zz, x, vrhRadne + STANDARD.razmak + 5, "led", "LED ispod visećih", im ? { izMerenja: true } : {}); if (!i) dod("prekidac", zz, x, Z_STRUJE.iznad, "prekidac", "Prekidač za LED"); });
     return out;
 }
-const kom0 = plan => { for (const z of plan.zidovi) { const e = (z.donjiRed || []).filter(e => e.tip === "DONJI" && pun(e) && !uredjaj(e) && !e.hasSink && !e.ugao && !e.ploca).sort((a, b) => b.sirina - a.sirina)[0]; if (e) return [z.kljuc, e]; } return null; };
 export function predlogGarderobera(plan) {
     const out = []; let tv = 0;
     for (const z of plan.zidovi) { const l = z.korpusi.filter(k => !k.slepi && k.vrsta !== "tv"); if (l.length) out.push({ id: "led" + z.kljuc, zid: z.kljuc, x: r1(l[0].x + OD_STRANICE), z: r1((l[0].T != null ? l[0].visK : plan.H) - 12), vrsta: "led", naziv: "LED u korpusima" });

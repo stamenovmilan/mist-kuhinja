@@ -2,6 +2,7 @@
 // Samo za gledanje – ništa ne menja u projektu, krojnoj listi ni ceni.
 // Bez spoljnih biblioteka (radi i bez interneta). Ploče su iste kao u 3D pregledu (cm: x desno, y unazad, z gore).
 import { svetloLed, birajLed } from "./ledboja.js";
+const POPUP_OD_ZIDA = 14;                                                   // cm od zida do sredine pop-up šukoa, isto kao u plan.js
 import { sarkeFriza } from "./grupe.js";
 import { sektoriModela, izborDezena, slikaSaUredjaja, POLOZEN_GOD } from "./dezenkupca.js";
 import { godS } from "./spoljni.js";
@@ -170,11 +171,13 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
             for (const a of osa(0)) for (const b of osa(1)) if (uObl([a, b], F) && !vod.some(q => q.x !== x && q.o[2][0] < o[2][0] - 1 && a > q.o[0][0] - 1 && a < q.o[0][1] + 1 && b > q.o[1][0] - 1 && b < q.o[1][1] + 1)) { cev(telo(MAT.tamno), [[a, b, najnize], [a, b, najnize + 0.6]], 2.4, 16); cev(telo(MAT.tamno), [[a, b, najnize + 0.6], [a, b, o[2][0]]], 1.7, 16); } } }
     const naRadnu = (g, b) => { const P = okvirG(g), s = (g.ok[0] + g.ok[1]) / 2; return gornja(P(s, g.ok[2] + b, 0), g.ok[4] + 20); };
     const led = [];                                                        // LED trake: [početak, kraj]
+    const popupi = [];                                                     // pop-up šuko iznad izabranog korpusa (30.12.)
     const korita = [];                                                     // elementi sudopere: kanta i pop-up šuko idu uz njih
     for (const g of lista) {
         const P = okvirG(g), [a0, a1, b0, b1, z0, z1] = g.ok, n = g.naziv || "", e = g.el && planEl.get(g.el.kljuc), W = a1 - a0, s = (a0 + a1) / 2, bf = g.ploce.some(x => x.vrsta === "front") ? b1 : b1 + 2;
         if (g.ploce.length < 2 && !e) continue;
         const uu = uUgluSud(g, e && e.hasSink ? e : g === sudoperaG ? sudE : null);
+        if (e && e.popupX) { const r = naRadnu(g, POPUP_OD_ZIDA); if (r) popupi.push({ P, a: a0 + e.popupX.x - e.x, b: b0 + POPUP_OD_ZIDA, z: r.z }); }
         if ((/sudoper/i.test(n) || g === sudoperaG || uu) && W > 35 && b1 - b0 > 45) { const qS = (e && e.hasSink ? e : sudE || {}).sudX, eS = e && e.hasSink ? e : sudE, qk = qS && qS.k ? qS : null, xS = qS ? a0 + qS.x - eS.x : 0, sk0 = qS ? xS + qS.w / 2 : uu ? uu.s : s, ws = qS ? qS.w : uu ? uu.w : Math.min(W - 10, 76), r = uu ? gornja(P(sk0, b0 + 30, 0), z0 + 20) || naRadnu(g, 30) : naRadnu(g, 30);
             if (r) { if (qk) sudoperaM(P, g.u, g.f, xS, b0 + (qk.pod || qk.fi ? 8 : 5), r.z, r, qk, z0 + 1.8); else sudopera(P, g.u, g.f, sk0, ws, b0 + 9.5, r.z, r, z0 + 1.8); korita.push({ g, P, z: r.z, x: r.x, s: sk0, w: ws, b0, e: e || sudE, a0: uu ? uu.v0 : a0, a1: uu ? uu.v1 : a1 });
                 if (uu || qS) for (const a of [sk0 - ws / 2, sk0 + ws / 2]) { const d = gornja(P(a, b0 + 30, 0), z0 + 20), rp = rupe.get(r.x); if (d && d.x !== r.x && Math.abs(d.z - r.z) < 1) { if (!rupe.has(d.x)) rupe.set(d.x, []); rupe.get(d.x).push(...(qk ? rp : rp.slice(-1))); } } } }
@@ -272,7 +275,9 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
     if (planU) for (const k of korita) {                                    // kanta za đubre: samo ako je izabrana u projektu
         let e = k.e; if (!e) { const c = P0 => k.P(k.s, 30, 0).reduce((s, v, i) => s + (i < 2 ? (v - P0[i]) ** 2 : 0), 0); for (const z of planU.zidovi || []) { const P = zidPo(z.kljuc); if (P) for (const q of z.donjiRed || []) if (q.hasSink && c(P(q.x + q.sirina / 2, 30, 0)) < 3600) e = q; } }
         const l = saFrontom.filter(o => o.g.id === k.g.id && o.p.vrsta === "obrt" && o.p.osa[2] > 0.5); if (e && e.kanta && l.length) U.kanta(k.P, k.a0 + 1.9, k.a1 - 1.9, k.g.ok[2] + 3, l[0].q.b0 - 0.2, k.g.ok[4] + 1.8, k.z - 18, { p: l[l.length - 1].p, a0: l[l.length - 1].q.a0, a1: l[l.length - 1].q.a1 }); }
-    if (planU && (planU.opcije || {}).popupSuko && korita[0]) { const k = korita[0], t = k.x.p.flat(), g = [0, 1].flatMap(i => [Math.min(...t.map(q => q[i])) + 9, Math.max(...t.map(q => q[i])) - 9]);   // pop-up šuko: pored sudopere, gde ima mesta
+    for (const q of popupi) { U.popup(q.P, q.a, q.b, q.z, true); zauzeto.push({ c: q.P(q.a, q.b, q.z), r: 8 }); }
+    if (planU && (planU.opcije || {}).popupSuko && !planU.popupCeka && !popupi.length && korita[0]) {   // stari linkovi, bez izabranog korpusa
+        const k = korita[0], t = k.x.p.flat(), g = [0, 1].flatMap(i => [Math.min(...t.map(q => q[i])) + 9, Math.max(...t.map(q => q[i])) - 9]);   // pop-up šuko: pored sudopere, gde ima mesta
         for (const d of [22, -22, 32, -32, 45, -45, 60, -60]) { const a = k.s + Math.sign(d) * (k.w / 2 + Math.abs(d)), c = k.P(a, k.b0 + 14, k.z); if (c[0] < g[0] || c[0] > g[1] || c[1] < g[2] || c[1] > g[3] || zauzeto.some(o => Math.hypot(o.c[0] - c[0], o.c[1] - c[1]) < o.r + 7)) continue; U.popup(k.P, a, k.b0 + 14, k.z); zauzeto.push({ c, r: 8 }); break; } }
     // u fiokama: escajg i posuđe (kuhinja), odnosno složena garderoba – vidi se uz 🍾 Detalje
     if (detalji && detalji !== "cipelar") { const kuh = zauzeto.length > 0 || podaci.ploce.some(x => x.vrsta === "radna"), poRodu = new Map(); for (const g of pokretFioke.keys()) poRodu.set(g.rod, Math.max(poRodu.get(g.rod) ?? -1e9, g.ok[5]));
@@ -841,7 +846,7 @@ export function prikazKupca(podaci, opcije = {}) {
 
     // ---------- dugmad (malo, dole) ----------
     const dug = (t, n, f) => { const b = document.createElement("button"); b.type = "button"; b.className = "p3-dugme"; b.textContent = t; b.title = n; b.setAttribute("aria-label", n); b.addEventListener("click", f); return b; };
-    const otvoriSve = da => { const mesto = p => p.lica && p.lica[0] ? p.lica[0].a0 + (p.lica[0].z0 > 100 ? 40 : 0) : 0, l = sc.pokreti.filter(p => (!p.iza || p.unutra) && p.vrsta !== "voda").sort((a, b) => mesto(a) - mesto(b)); l.forEach((p, i) => { const q = da && (!p.krila || p.svi); if (p.cilj !== (q ? 1 : 0)) postavi(p, q, Math.min(900, l.length * 55) * i / l.length); }); javi(); kreniP(); }, otvoreno = () => sc.pokreti.some(p => p.cilj && p.vrsta !== "voda");
+    const otvoriSve = da => { const mesto = p => p.lica && p.lica[0] ? p.lica[0].a0 + (p.lica[0].z0 > 100 ? 40 : 0) : 0, l = sc.pokreti.filter(p => (!p.iza || p.unutra) && p.vrsta !== "voda" && !p.popup).sort((a, b) => mesto(a) - mesto(b)); l.forEach((p, i) => { const q = da && (!p.krila || p.svi); if (p.cilj !== (q ? 1 : 0)) postavi(p, q, Math.min(900, l.length * 55) * i / l.length); }); javi(); kreniP(); }, otvoreno = () => sc.pokreti.some(p => p.cilj && p.vrsta !== "voda" && !p.popup);
     const bO = dug("🚪 Otvori sve", "Otvori ili zatvori sva vrata i fioke", () => otvoriSve(!otvoreno())), bR = dug("Ručke", "Prikaži ili sakrij ručke", () => { S.rucke = !S.rucke; S.slozi = true; javi(); iznova(); }), bD = dug("🍾 Detalji", "Prikaži ili sakrij čaše, flaše, voće i ostale detalje", () => { S.detalji = !S.detalji; S.slozi = true; javi(); iznova(); }), bV = dug("🌙 Veče", "Dnevno svetlo ili veče sa upaljenim svetlima", () => { S.vece = !S.vece; if (S.vece) S.bezSvetla = false; svetla.length = 0; javi(); iznova(); }), bL = dug("💡 Svetla", "Uključi ili isključi LED trake i reflektore", () => { S.bezSvetla = !S.bezSvetla; javi(); iznova(); }), bZ = dug("Zidovi", "Prikaži ili sakrij zidove", () => { S.bezZidova = !S.bezZidova; javi(); iznova(); });
     const javi = () => { bO.textContent = otvoreno() ? "🚪 Zatvori sve" : "🚪 Otvori sve"; bO.classList.toggle("aktivan", otvoreno()); bR.classList.toggle("aktivan", S.rucke); bD.classList.toggle("aktivan", S.detalji); bZ.classList.toggle("aktivan", !S.bezZidova); bV.classList.toggle("aktivan", !!S.vece); bL.classList.toggle("aktivan", !S.bezSvetla); };
     const slika = () => new Promise(ok => platno.toBlob(ok, "image/jpeg", 0.93));

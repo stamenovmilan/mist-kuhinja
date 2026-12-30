@@ -1,7 +1,7 @@
 // 🧩 Slaganje odozgo (25.12.): korisnik postavi korpuse u tlocrt, aplikacija dopuni ostatak zida
 import { napraviIzbor } from "./izbor.js";
 import { undoTaster, parVrati } from "./alatke.js";
-import { otvoriGore, otvorNa, izmenaOtvora, promeniVrstu, jedanKorpus, rasporedIzPlana, uskladiZid, promeniSirinu, startZida, krajZida, saDekoMaskama, pomicanGornji, STUB_RAZMAK, RAZMAK_UGLA, popuniSirenjem, srediSirine, zoneDonjih, GRANICE, klasaSirenja, DEKO_UZ_VISOKI, STANDARD, V3, mehanizamZice, smeSire, praznoMesto } from "./plan.js";
+import { sirMasineCm, otvoriGore, otvorNa, izmenaOtvora, promeniVrstu, jedanKorpus, rasporedIzPlana, uskladiZid, promeniSirinu, startZida, krajZida, saDekoMaskama, pomicanGornji, STUB_RAZMAK, RAZMAK_UGLA, popuniSirenjem, srediSirine, zoneDonjih, GRANICE, klasaSirenja, DEKO_UZ_VISOKI, STANDARD, V3, mehanizamZice, smeSire, praznoMesto } from "./plan.js";
 import { proveriKuhinju } from "./pravila.js";
 import { korpusOdozgo, pokaziMesto, pogledOdozgo } from "./tlocrt.js";
 import { crtajSankOdozgo } from "./sank.js";
@@ -41,7 +41,7 @@ export function zadrziSve(plan, st) {
     return [...l, ...cekaju.map(s => ({ ...s, ceka: true }))];   // što još čeka mesto ne nestaje kad se ubaci nešto drugo; proba se poslednje
 }
 // popuna koju je korisnik posle sam promenio (vrsta, vrata, širina) više nije popuna: ostaje kao i svaki njegov korpus (29.12.)
-export const rucnoMenjan = e => !!e && !!(e.rucniFiokar || e.rucnoVrata || e.sirinaMoja || e.spojen || e.visinaRucna || e.dubinaRucna || e.rucnePolice);
+export const rucnoMenjan = e => !!e && !!(e.rucniFiokar || e.rucnoVrata || e.sirinaMoja || e.spojen || e.visinaRucna || e.dubinaRucna || e.rucnePolice || e.popup);
 export const nestalo = (plan, st) => { const ima = new Set(plan.zidovi.flatMap(z => z.donjiRed.flatMap(e => [e._moj, ...(e._uz || [])])).filter(Boolean)); return st.filter(s => s.v !== "ugao" && s.v !== "prazno" && !ima.has(s.id)); };
 // korpus koji je korisnik postavio nikad ne nestaje: ako ne staje, čeka mesto i piše kao greška (korisnik 28.12.)
 export const neStajeTekst = (s, zid, fali) => { const w = s.s || (s.el || {}).sirina || (DEF[s.v] || [])[2]; return `${(DEF[s.v] || [, "Korpus"])[1]}${w ? " " + Math.round(w * 10) : ""} ne staje${zid ? ` (${String(zid).toLowerCase()})` : ", jer tog zida više nema"}${fali > 0 ? `, nedostaje ${fali} mm` : ""}. Nije obrisano, čeka mesto.`; };
@@ -66,7 +66,7 @@ export function opcijeSlaganja(o, stavke) {
     if (fr) { po.frizider = fr.v === "friz" ? "samostojeci" : "ugradni"; po.frizZid = fr.zid; po.frizKraj = fr.x < 10 ? "levo" : "desno"; if (fr.v === "friz") { if (fr.s) po.frizSirina = fr.s; if (fr.vis) po.frizVisina = fr.vis; if (fr.dub) po.frizDubina = fr.dub; } }
     if (n("stub")) { po.stubZid = n("stub").zid; if (kuv && kuv.v !== "ploca") { po.rerna = kuv.v === "sporet" ? "sporet" : "donji"; po.mikrotalasna = "ugradna"; } else po.rerna = "stub"; }
     else if (kuv) { po.rerna = kuv.v === "sporet" ? "sporet" : kuv.v === "rerna" ? "donji" : po.rerna === "stub" ? "stub" : "ne"; }
-    if (n("masina")) po.masina = n("masina").s || 60;
+    if (n("masina")) po.masina = sirMasineCm(n("masina").s);
     if (n("masina") && n("sudopera") && n("masina").zid === n("sudopera").zid) po.masinaStrana = n("masina").x + (n("masina").s || 60) / 2 < n("sudopera").x + (n("sudopera").s || 80) / 2 ? "levo" : "desno";   // redosled kako je korisnik poređao
     if (n("zica")) { po.zica = true; po.zicaSirina = n("zica").s || 30; }
     if (n("visokar")) po.visokar = true;

@@ -119,7 +119,7 @@ export function uredjaji({ telo, kutija, cev, pokreti, oznaci, detalji, mesto = 
     // sifon ispod korita
     const sifon = (P, s, b, z, dno, b0) => { const t = telo(MU.plastika), k = Math.max(dno + 6, z - 26); cev(t, [P(s, b, z), P(s, b, k + 6)], 1.8, 12); cev(t, [P(s, b, k + 7), P(s, b, k)], 3.6, 16); cev(t, [P(s, b, k + 5.5), P(s, b0 + 0.5, k + 5.5)], 1.6, 12); };
     // pop-up šuko: klik ga podigne iz radne ploče
-    const popup = (P, a, b, z) => { oznaci("Pop-up šuko", P(a, b, z + 4)); const p = dodaj({ vrsta: "fioka", smer: [0, 0, 1], duz: 21, t: 0, cilj: 0, uredjaj: true }), t = telo(MU.celik, { pokret: p }); cev(telo(MU.celik), [P(a, b, z), P(a, b, z + 0.25)], 5.4, 32); cev(t, [P(a, b, z - 19), P(a, b, z + 0.5)], 4.4, 32);
+    const popup = (P, a, b, z, gore = false) => { oznaci("Pop-up šuko", P(a, b, z + 4)); const p = dodaj({ vrsta: "fioka", smer: [0, 0, 1], duz: 21, t: gore ? 1 : 0, cilj: gore ? 1 : 0, uredjaj: true, popup: true }), t = telo(MU.celik, { pokret: p }); cev(telo(MU.celik), [P(a, b, z), P(a, b, z + 0.25)], 5.4, 32); cev(t, [P(a, b, z - 19), P(a, b, z + 0.5)], 4.4, 32);
         for (const k of [0, 1, 2]) { const q = z - 4.6 - k * 5.4; cev(telo(MU.crna, { pokret: p }), [P(a, b + 3.6, q), P(a, b + 4.6, q)], 2.2, 22); for (const x of [-0.95, 0.95]) cev(telo(MU.celik, { pokret: p }), [P(a + x, b + 4.55, q), P(a + x, b + 4.66, q)], 0.26, 8); } };
     return { ljuska, grejna, kafa, rerna, mikrotalasna, masina, zaVes, frizider, hladnjak, zicana, kanta, sifon, popup, uStranu, naDole, drska };
 }

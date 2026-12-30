@@ -4,7 +4,7 @@
 //  • crtajPerspektiva(…, "skica")  – perspektiva kao tehnički crtež: svetla pozadina, crvene kote, bez uređaja
 //  • crtajPerspektiva(…, "render") – 3D render: senčenje, uređaji (sudopera, ploča, rerna, aspirator, frižider), pločice, bela pozadina
 import { imaPod, jeNizak, napraviNiske } from "./nizizid.js";
-import { komadiRadne, ispodRadne, napredPush, dubinaPush, slepiDeo, ugloviPlana, radnaDoZida, STANDARD, MONTAZA_GORE, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, maskaDubina, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba, vrstaPlocica, plociceIzaZida, plociceFrizZida, zoneZida, kosineZida, visinaPolica } from "./plan.js";
+import { POPUP_R, POPUP_OD_ZIDA, komadiRadne, ispodRadne, napredPush, dubinaPush, slepiDeo, ugloviPlana, radnaDoZida, STANDARD, MONTAZA_GORE, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, maskaDubina, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba, vrstaPlocica, plociceIzaZida, plociceFrizZida, zoneZida, kosineZida, visinaPolica } from "./plan.js";
 const imaOblogu = (plan, opts) => !!(opts && opts.obloga && plan.opcije && plan.opcije.obloga);   // nema pločica: obloga zida od iverice
 import { mestaSarki, brojSarki } from "./pregled3d.js";
 import { slikaSaGodom } from "./linije.js";
@@ -323,6 +323,12 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             const q = e.plocaX, kom = komadiRadne(z).find(([a, b]) => a < q.x + 0.5 && b > q.x + q.w - 0.5) || [q.x, q.x + q.w], [a, b] = (e.plocaTanka || {}).od === "L" && !q.slob ? [kom[0], q.x] : [q.x + q.w, kom[1]];
             s.el("rect", { x: X(q.x), y: y(RADNA_VRH + 1), width: q.w * S, height: Math.max(3, 1.6 * S), fill: B.crno, stroke: B.linija, "stroke-width": .8, class: "ploca-iznad" }); s.el("rect", { x: X(q.x + 1.5), y: y(RADNA_VRH - 0.4), width: (q.w - 3) * S, height: Math.max(2, 3 * S), fill: "none", stroke: B.tanka, "stroke-width": .8, "stroke-dasharray": "3 2" });
             natpisi.push([X(q.x + q.w / 2), y(RADNA_VRH + 1) - 6, "ploča " + Math.round(q.w * 10)]); if (b - a > 1) natpisi.push([X((a + b) / 2), y(RADNA_VRH + 1) - 20, String(Math.round((b - a) * 10))]); if (q.slob && q.x - kom[0] > 1) natpisi.push([X((q.x + kom[0]) / 2), y(RADNA_VRH + 1) - 20, String(Math.round((q.x - kom[0]) * 10))]);
+        }
+        for (const e of z.donjiRed) if (e.popupX) {                   // pop-up šuko (30.12.): prirubnica na radnoj ploči i telo ispod nje
+            const x = e.popupX.x, hor = plan.opcije.popupVrsta === "horizontalni", w = 2 * POPUP_R; s.el("rect", { x: X(x - w / 2), y: y(RADNA_VRH + 0.6), width: w * S, height: Math.max(2.5, 1.1 * S), fill: "#8b9096", stroke: B.linija, "stroke-width": .8, class: "popup-na-ploci" });
+            s.el("rect", { x: X(x - w / 2 + 1), y: y(RADNA_VRH - 0.4), width: (w - 2) * S, height: (hor ? 5 : 19) * S, fill: "none", stroke: B.tanka, "stroke-width": .8, "stroke-dasharray": "3 2" });
+            if (!hor) s.el("rect", { x: X(x - w / 2 + 1), y: y(RADNA_VRH + 18), width: (w - 2) * S, height: 17.4 * S, rx: 2, fill: "#e4e7ea", stroke: "#6f7377", "stroke-width": 1 }); for (const h of hor ? [] : [14, 8.5]) s.el("circle", { cx: X(x), cy: y(RADNA_VRH + h), r: 2 * S, fill: "#fff", stroke: "#6f7377", "stroke-width": .8 });
+            natpisi.push([X(x), y(RADNA_VRH + (hor ? 1 : 18)) - 6, "pop-up šuko"]);
         }
         for (const e of z.donjiRed) if (e.sudX) {                     // izabrana ili pomerena sudopera (30.12.)
             const q = e.sudX, k = q.k || [[0, q.w]], c = X(q.x + (k[0][0] + k[0][1]) / 2); s.el("rect", { x: X(q.x), y: y(RADNA_VRH + 0.6), width: q.w * S, height: Math.max(2.5, 1.1 * S), fill: q.boja || "#c9cdd0", stroke: B.linija, "stroke-width": .8, class: "sudopera-na-ploci" });
@@ -885,6 +891,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
         for (const z of plan.zidovi.filter(z => !samoZid || z === samoZid)) for (const e of z.donjiRed) {
             if (e.prazno) continue;
             const f = naRadnoj(e, z), ru = 1 / e.sirina;
+            if (e.popupX) { const u = (e.popupX.x - e.x) * ru; elipsa(f, u, POPUP_OD_ZIDA, POPUP_R * ru, POPUP_R, "#c8cbce", "#5d6268"); elipsa(f, u, POPUP_OD_ZIDA, 3.4 * ru, 3.4, "#eef0f1", "#8f9397"); }
             if (e.hasSink && e.sudX) {
                 const q = e.sudX, u = x => (x - e.x) * ru, k = q.k || (q.w > 62 ? [[1.5, q.w / 2 - 1], [q.w / 2 + 1, q.w - 1.5]] : [[1.5, q.w - 1.5]]), v0 = 5, v1 = v0 + (q.d || 44), tam = q.mat ? "#00000045" : "#9ea2a6", c = u(q.x + (k[0][0] + k[0][1]) / 2);
                 if (q.fi) { elipsa(f, u(q.x + q.w / 2), (v0 + v1) / 2, q.w / 2 * ru, q.w / 2, q.boja, "#7d8185"); elipsa(f, c, (v0 + v1) / 2, (k[0][1] - k[0][0]) / 2 * ru, (k[0][1] - k[0][0]) / 2, tam, "#7d8185"); }

@@ -112,6 +112,44 @@ export function slobodnoZaPlocu(plan, z, w) {
     let l = komadiRadne(z); for (const [a, b] of van) l = l.flatMap(([p, r]) => b <= p || a >= r ? [[p, r]] : [[p, a], [b, r]]);
     return l.filter(([p, r]) => r - p >= w - 0.05).map(([p, r]) => [Math.round(p * 10) / 10, Math.round(Math.max(p, r - w) * 10) / 10]);
 }
+// mašina za sudove je samo 450 ili 600 mm (korisnik 30.12.); w u cm
+export const sirMasineCm = w => (Number(w) || 60) < 52.5 ? 45 : 60;
+const masinaS = e => !!e && !!e.masina && !e.uredjajPod;
+// stari projekti (npr. mašina 440): mera ide na 450 ili 600, a razliku daje prazno mesto pored, pa najbliži korpus, da ostali korpusi i zid ostanu isti
+export function uskladiMasinu(p) {
+    const po = p.planOpcije || {}, r = v => Math.round(v * 10) / 10; let bilo = false;
+    if (Number(po.masina) > 0 && ![45, 60].includes(Number(po.masina))) { po.masina = sirMasineCm(po.masina); bilo = true; }
+    const losa = w => Number(w) > 0 && w !== 45 && w !== 60, st = (p.slaganje || {}).stavke || [];
+    for (const z of (p.rucniRaspored || {}).zidovi || []) for (const e of [...z.donjiRed]) { if (!masinaS(e) || !losa(e.sirina)) continue; bilo = true;
+        const red = z.donjiRed, i = red.indexOf(e), x0 = red.slice(0, i).reduce((a, q) => a + q.sirina, 0); let d = r(sirMasineCm(e.sirina) - e.sirina);
+        promeniSirinu(e, sirMasineCm(e.sirina), true, true); const pom = (od, doX, v) => { for (const s of st) if (s.zid === z.kljuc && s.v !== "masina" && s.x > od && s.x < doX) s.x = r(s.x + v); };
+        const prazan = q => q.prazno && (q.praznina || q.uklonjeno || q.maska) && !q.stub, obican = q => q.tip === "DONJI" && !q.prazno && !q.deko && !q.stub && !q.ugao && !q.masina && !q.rerna && !q.ploca && !q.zica, blizu = f => red.map((q, j) => [q, j]).filter(([q, j]) => f(q) && !red.slice(Math.min(i, j), Math.max(i, j)).some(w => w.stub)).sort((a, b) => Math.abs(a[1] - i) - Math.abs(b[1] - i));
+        for (const [q, j] of [...blizu(prazan), ...blizu(q => obican(q) && !q.sirinaMoja), ...blizu(q => obican(q) && q.sirinaMoja)]) { if (Math.abs(d) < 0.05) break; const v = d > 0 ? Math.min(d, Math.max(0, r(q.sirina - (prazan(q) ? 0 : q.hasSink ? 60 : 30)))) : d; if (Math.abs(v) < 0.05) continue;
+            const xq = red.slice(0, j).reduce((a, w) => a + w.sirina, 0); if (j > i) pom(x0 + 1, xq + 0.5, v); else pom(xq + 1, x0 + 1, -v); if (prazan(q) && q.sirina - v < 0.05) q.sirina = 0; else promeniSirinu(q, r(q.sirina - v), true, true); const s = st.find(s => s.id === q._moj); if (s && s.s) { s.s = q.sirina; if (s.el) { s.el.sirina = q.sirina; s.el.naziv = q.naziv; } } d = r(d - v); }
+        z.donjiRed = red.filter(q => !(prazan(q) && q.sirina < 0.05)); }
+    for (const l of [st, (p.slaganje || {}).cekaju || []]) for (const s of l) if (s.v === "masina") { if (losa(s.s)) { s.s = sirMasineCm(s.s); bilo = true; } if (s.el && losa(s.el.sirina)) promeniSirinu(s.el, sirMasineCm(s.el.sirina), true, true); }
+    return bilo;
+}
+// ===== Pop-up šuko (korisnik 30.12.): stoji iznad korpusa koji je korisnik izabrao; e.popup = { o } je pomeraj od sredine korpusa u cm, e.popupX = { x } je mesto na zidu =====
+export const POPUP_R = 5, POPUP_OD_ZIDA = 14;
+// gde sredina pop-up šukoa sme da stoji iznad korpusa e: van sudopere, ploče i slepog dela; prazna lista = ne može
+export function mestaPopup(plan, z, e) {
+    if (!e || e.tip !== "DONJI" || e.prazno || e.deko || e.stub || e.sporet || e.masina || e.rerna) return [];
+    const w = SIRINA_PLOCE(plan.opcije), van = []; for (const q of z.donjiRed) { if (q.hasSink) { const s = q.sudX || { x: q.x + q.sirina / 2 - Math.min(q.sirina - 10, 76) / 2, w: Math.min(q.sirina - 10, 76) }; van.push([s.x - 2, s.x + s.w + 2]); }
+        if (q.plocaX) van.push([q.plocaX.x - 4, q.plocaX.x + q.plocaX.w + 4]); else if (q.ploca) { const a = q.plocaStrana === "levo" ? q.x + (q.plocaOdIvice || 0) : q.plocaStrana ? q.x + q.sirina - (q.plocaOdIvice || 0) - w : q.x + (q.sirina - w) / 2; van.push([a - 4, a + w + 4]); }
+        if (q.ugaoL) van.push([q.x, q.x + q.sirina]); else if (q.ugao) { const s = Number(q.slepoCm) || 60; van.push(q.slepoDesno === false ? [q.x, q.x + s] : [q.x + q.sirina - s, q.x + q.sirina]); } }
+    let l = [[e.x + 1.8, e.x + e.sirina - 1.8]]; for (const [a, b] of van) l = l.flatMap(([p, r]) => b <= p || a >= r ? [[p, r]] : [[p, a], [b, r]]);
+    return l.filter(([p, r]) => r - p >= 2 * POPUP_R - 0.05).map(([p, r]) => [Math.round((p + POPUP_R) * 10) / 10, Math.round((r - POPUP_R) * 10) / 10]);
+}
+export const korpusiZaPopup = plan => plan.zidovi.flatMap((z, zi) => z.donjiRed.map((e, i) => ({ z, zi, e, i })).filter(q => mestaPopup(plan, z, q.e).length));
+// vertikalni pop-up se spušta u korpus, pa smeta fiokama i žici
+export const popupSmeta = (e, vrsta) => vrsta !== "horizontalni" && !!(e.drawerCount || e.zica) ? (e.zica ? "zalazi u korpus žice" : "zalazi u fioke") : null;
+export function oznaciPopup(plan) {
+    const da = !!(plan.opcije || {}).popupSuko; let ima = null; delete plan.popupCeka;
+    for (const z of plan.zidovi) for (const e of z.donjiRed) { delete e.popupX; if (!da || ima || !e.popup) continue; const m = mestaPopup(plan, z, e); if (!m.length) continue; const s = e.x + e.sirina / 2, x = Math.round(najblizeMesto(m, s + (Number(e.popup.o) || 0)) * 10) / 10; e.popupX = { x, o: Math.round((x - s) * 10) / 10 }; ima = { z, e }; }
+    if (da && !ima) plan.popupCeka = true; return plan;
+}
+export const mestoPopup = plan => { for (const z of plan.zidovi || []) for (const e of z.donjiRed || []) if (e.popupX) return { z, e, x: e.popupX.x }; return null; };
 export const najblizeMesto = (l, x) => l.map(([a, b]) => Math.max(a, Math.min(b, x))).sort((a, b) => Math.abs(a - x) - Math.abs(b - x))[0];
 // ploča bilo gde na radnoj ploči (korisnik 30.12.): po.plocaNa = { zid, x } je leva ivica; tada nije u svom korpusu, a kad se skine vraća se na staro mesto
 export function oznaciPlocu(plan) {
@@ -137,7 +175,7 @@ export function oznaciVitrine(plan) {
 export const odmakVisokog = (e, dub) => e.vitrina ? 0 : odmakDoMaske(dub);
 export function dubinaVisecih(plan) {
     for (const z of plan.zidovi) { const d = zubZida(z.kljuc); for (const e of z.gornjiRed) { const pre = e.zubDub || 0, nov = d && !e.iznadFrizidera && !e.bojler && !e.bojlerMaska ? d : 0; if (pre === nov) continue; e.dubina = Math.round(((e.dubina || STANDARD.gornjiDubina) - pre + nov) * 10) / 10; if (nov) e.zubDub = nov; else delete e.zubDub; } }
-    return oznaciFriz(oznaciPlocu(oznaciSudoperu(oznaciVitrine(plan))));
+    return oznaciPopup(oznaciFriz(oznaciPlocu(oznaciSudoperu(oznaciVitrine(plan)))));
 }
 export const vrstaPlocica = (k, o = {}) => { const q = (o.plociceZidovi || {})[k]; return q ? q.vrsta : o.obloga ? "obloga" : "plocice"; };
 export const plociceIzaZida = k => { const q = (STANDARD.plociceZ || {})[k]; return q ? (q.vrsta === "plocice" && q.odPoda ? q.debljina || 0 : 0) : STANDARD.plociceIza || 0; };      // donji red uz lice pločica od poda
@@ -1902,6 +1940,7 @@ export function rasporedIzPlana(plan) {
 // Promena širine jednog donjeg elementa (naziv prati širinu)
 export function promeniSirinu(e, sirina, bezGornje, bezDonje) {
     if (e.uklonjeno) { e.sirina = Math.max(0, Math.round(sirina * 10) / 10); e.naziv = `Prazno mesto ${Math.round(e.sirina * 10)} mm`; return; }
+    if (masinaS(e)) sirina = sirMasineCm(sirina);
     e.sirina = Math.max(bezDonje ? 0.1 : 15, Math.min(bezGornje || e.spojen ? Infinity : 150, Math.round(sirina * 10) / 10));   // spojeni korpus (izbor korisnika): bez gornje granice širine
     if (e.naziv) e.naziv = e.naziv.replace(/\b\d{2,3}(?:\.\d+)*\b(?!.*\b\d{2,3}\b)/, String(e.sirina));   // i stara širina sa decimalom (63.4 → 63.4, ne 63.4.4)
     if (!e.masina && !e.ugao && !e.hasSink && !e.drawerCount && !(NOVA && e.otvoren) && e.tip === "DONJI" && !e.rucnoVrata) { e.frontCount = e.sirina >= 60 ? 2 : 1; e.vrsta = e.sirina >= 60 ? "Donji dvokrilni" : "Donji jednokrilni"; }
@@ -2047,7 +2086,7 @@ export function promeniVrstu(zidovi, e, vrsta, n) {
     } else if (vrsta === "masina") {                                  // mašina za sudove na mestu izabranog korpusa (jedna u kuhinji)
         svi.filter(x => x !== e && x.masina).forEach(x => uVrata(x));
         Object.assign(e, { hasSink: false, rerna: false, ploca: false, zica: false, masina: true, drawerCount: 0, frontCount: 1, shelfCount: 0, rucnoVrata: true });
-        e.vrsta = "Front mašine za sudove"; e.naziv = `Mašina za sudove ${e.sirina}`;
+        e.vrsta = "Front mašine za sudove"; e.naziv = `Mašina za sudove ${e.sirina}`; delete e.popup;
     }
     return e;
 }
@@ -2102,6 +2141,7 @@ export function mereJednog(vrsta) {
 export function jedanKorpus(vrsta, o = {}) {
     const m = { ...mereJednog(vrsta) };
     for (const k of ["sirina", "visina", "dubina"]) if (Number(o[k]) > 0) m[k] = Math.round(Number(o[k]) * 10) / 10;
+    if (vrsta === "masina") m.sirina = sirMasineCm(m.sirina);
     const W = m.sirina, vr = Number(o.vrata) === 1 || Number(o.vrata) === 2 ? Number(o.vrata) : (W >= 60 ? 2 : 1);
     const pol = Number.isFinite(Number(o.police)) && o.police !== "" && o.police != null ? Math.max(0, Math.min(8, Number(o.police))) : null;
     const led = !!o.led, base = { sirina: W, visina: m.visina, dubina: m.dubina, x: 0, jedan: true };
