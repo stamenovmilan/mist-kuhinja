@@ -110,7 +110,7 @@ function izaberi(n, i) {
     const o = nivoi()[n][i]; if (o.siv) { sredina(o.t, "ne važi ovde"); return; } O.put = O.put.slice(0, n);
     if (o.deca) { O.put.push(i); nacrtaj(true); }
     else if (o.unos) { nacrtaj(); unos(o.unos, o.t); }
-    else izvrsi(o.uradi);
+    else izvrsi(o.uradi, !!o.ostani);   // „ostani“: pomeranje u koracima, krug ostaje otvoren (30.12.)
 }
 function unos(u, ime, upisano) {   // gotovi izbori (600, kao red…) su uz upis; „Razliku uzima“ ne zatvara upis
     O.koren.querySelectorAll(".krug-unos").forEach(x => x.remove());

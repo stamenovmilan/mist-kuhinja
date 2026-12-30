@@ -74,15 +74,16 @@ const SIROK_FRONT = n => { const t = String(n || "").replace(/\([^)]*\)/g, ""); 
 export function postaviGod(p) {
     if (!p || p.zakljucano || !Array.isArray(p.delovi) || !p.delovi.length) return p;
     const kl = d => [d.naziv + (d.raz ? "¦" + d.raz : ""), Math.round(d.duzina * 10), Math.round(d.sirina * 10), Math.round(d.debljina * 10)].join("|"), p3 = (p.skice && p.skice.p3) || [], po = new Map(p.delovi.map(d => [kl(d), d])), uspravno = new Map();
-    for (const x of p3) { const t = String(x.k).split("|"); if (!SIROK_FRONT(t.slice(0, -3).join("|"))) continue;
+    // gxS: ploča iz Konfirmatora – njena crvena osa JE god iz aplikacije, pa se ništa ne pretpostavlja (30.12.)
+    for (const x of p3) { if (x.gxS) { uspravno.set(x.k, ""); continue; } const t = String(x.k).split("|"); if (!SIROK_FRONT(t.slice(0, -3).join("|"))) continue;
         const z = [...(x.p || []), ...Object.values(x.iv || {})].flat().map(q => q[2]); if (!z.length) continue;
         const [a, b] = x.m ? x.m.map(Number) : t.slice(-3).map(v => v / 10), v = Math.max(...z) - Math.min(...z);
         if (Math.abs(v - b) < 0.3 && a - b > 0.3) uspravno.set(x.k, "s"); else if (!uspravno.has(x.k)) uspravno.set(x.k, ""); }
-    for (const d of p.delovi) { const u = uspravno.get(kl(d)), s = u === undefined ? !p3.length && SIROK_FRONT(d.naziv) && /klapn|fiok/i.test(d.naziv) && d.duzina - d.sirina > 0.3 : u === "s"; if (s) d.gxV = "s"; else delete d.gxV; }
+    for (const d of p.delovi) { const u = uspravno.get(kl(d)), s = u === undefined ? !p3.length && !d.gxS && SIROK_FRONT(d.naziv) && /klapn|fiok/i.test(d.naziv) && d.duzina - d.sirina > 0.3 : u === "s"; if (s) d.gxV = "s"; else delete d.gxV; }
     for (const x of p3) { const d = po.get(x.k); for (const q of ["gxV", "gxR"]) if (d && d[q]) x[q] = d[q]; else delete x[q]; }
     return p;
 }
-export const poGodu = d => { if (!godS(d)) return d; const k = d.kant || {}, n = {}; for (const [a, b] of [["d1", "s1"], ["d2", "s2"], ["s1", "d1"], ["s2", "d2"]]) if (k[b]) n[a] = k[b]; return { ...d, duzina: d.sirina, sirina: d.duzina, kant: n, godPoSirini: !d.gxV && !d.gxR }; };
+export const poGodu = d => { if (!godS(d)) return d; const k = d.kant || {}, n = {}; for (const [a, b] of [["d1", "s1"], ["d2", "s2"], ["s1", "d1"], ["s2", "d2"]]) if (k[b]) n[a] = k[b]; return { ...d, duzina: d.sirina, sirina: d.duzina, kant: n, godPoSirini: !d.gxV && !d.gxR && !d.gxS }; };
 // zaMasinu: kant se ne šalje mašini za komade od 18 mm (kantuje se spojeni deo)
 export function krojnaSpoljnog(delovi, { zaMasinu = false } = {}) {
     delovi = golaZaKroj((delovi || []).filter(jePloca)).map(poGodu);

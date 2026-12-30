@@ -347,7 +347,7 @@ Nova verzija je učitana (restart nije potreban).")
               end
             end
             d = { "naziv" => ime.sub(/#\d+\z/, ""), "element" => roditelj.to_s, "kol" => 1, "duzina" => cm.(ose[0][0]), "sirina" => cm.(ose[1][0]),
-                  "debljina" => cm.(ose[2][0]), "materijal" => mat ? mat.display_name : "", "mat2" => druga_strana(velike, mat_e, mat), "kant" => kant, "gx" => osa_x(ose) }
+                  "debljina" => cm.(ose[2][0]), "materijal" => mat ? mat.display_name : "", "mat2" => druga_strana(velike, mat_e, mat), "kant" => kant, "gx" => osa_x(ose), "gxS" => (defn.get_attribute("mist", "god_x") || defn.get_attribute("mist", "oblik_ploce") ? 1 : nil) }.compact
             kljuc = [d["naziv"], d["duzina"], d["sirina"], d["debljina"], d["materijal"], kant.sort].to_s
             if delovi[kljuc] then delovi[kljuc]["kol"] += 1 else delovi[kljuc] = d end
           else
@@ -493,7 +493,7 @@ Nova verzija je učitana (restart nije potreban).")
               str.first(2).each_with_index { |f, i| iv["#{sl}#{i + 1}"] = poli.(f); kant["#{sl}#{i + 1}"] = f.material.display_name if ima.(f) }
             end
             mat = ogl if ogl
-            out << { "k" => [ime, *ose.map { |v, _| (cm.(v) * 10).round }].join("|"), "g" => (rod || 0), "mat" => (mat ? mat.display_name : ""), "mat2" => druga_strana(velike, mat_e, mat), "kant" => kant, "m" => ose.map { |v, _| cm.(v) }, "p" => velike.map { |f| poli.(f) }, "iv" => iv, "gx" => osa_x(ose) }
+            out << { "k" => [ime, *ose.map { |v, _| (cm.(v) * 10).round }].join("|"), "g" => (rod || 0), "mat" => (mat ? mat.display_name : ""), "mat2" => druga_strana(velike, mat_e, mat), "kant" => kant, "m" => ose.map { |v, _| cm.(v) }, "p" => velike.map { |f| poli.(f) }, "iv" => iv, "gx" => osa_x(ose), "gxS" => (defn.get_attribute("mist", "god_x") || defn.get_attribute("mist", "oblik_ploce") ? 1 : nil) }.compact
             otv = velike[0].loops.reject(&:outer?).map { |lp| lp.vertices.map { |v| c3.(v.position.transform(t2)) } }   # otvori u ploči (nacrt za CNC)
             out.last["r"] = otv unless otv.empty?
           else
@@ -1231,6 +1231,7 @@ Nova verzija je učitana (restart nije potreban).")
       @bez_teksture = []
       mats = materijali(model, m)
       broj = 0
+      ispravi_godove(model)                          # ploče iz ranijeg dodatka: god kao u aplikaciji, na mestu (30.12.)
       definicije = postojece_definicije(model)       # isti delovi = ista komponenta (kopije), i sa delovima koji su već u modelu
       # jedinice modela: svaki korpus (ili ceo stub sa svoja tri korpusa) – potpis = sadržaj; izmena iz aplikacije menja samo jedinice čiji se potpis promenio
       jedinice = []
@@ -1504,6 +1505,123 @@ Nova verzija je učitana (restart nije potreban).")
       [-v[0].to_f, v[1].to_f, *(v[2..] || [])]   # x se obrće: front ostaje ka +Y (kao ranije), a „desno“ iz aplikacije je desno gledano spreda
     end
 
+    # ---------- god ploče (30.12.) ----------
+    # Slike dezena imaju god levo-desno, a SketchUp ih na komponentu lepi po njenoj crvenoj (X) osi; i OpenCutList kroji god po X osi.
+    # Zato je X osa SVAKE ploče smer goda, a Z osa debljina. Ranije je X bila „duž zida“, pa je uspravan god u modelu ležao vodoravno.
+    # Isto pravilo kao osaGoda u aplikaciji (model3d.js): 0 = duž zida, 1 = od zida ka prostoru, 2 = naviše. d = mere (cm) u osama zida.
+    def osa_goda(tip, naziv, pravac, d, mat)
+      deb = d.index(d.min)
+      vod = pravac.to_s == "h"
+      osa = if tip.to_s == "radna" || (deb == 2 && naziv =~ /lajsna/i && pravac.to_s != "v") then d[0] >= d[1] ? 0 : 1
+            elsif deb == 2 then vod ? 0 : 1
+            elsif deb.zero? then vod ? 1 : 2
+            else vod ? 0 : 2
+            end
+      osa = ([0, 1, 2] - [deb]).max_by { |i| d[i] } if osa == deb
+      return osa if tip.to_s == "radna"
+      druga = ([0, 1, 2] - [deb, osa]).first
+      t = mat ? mat.get_attribute(OCL, "std_sizes").to_s.scan(/\d+/).map(&:to_f).first(2).sort : []
+      t = [2070.0, 2800.0] unless t.size == 2 && t[0] > 0       # po godu ne staje na tablu, a okrenuto staje: krojna lista je okreće
+      a, b = d[osa] * 10.0, d[druga] * 10.0
+      (a > t[1] + 0.05 || b > t[0] + 0.05) && b <= t[1] + 0.05 && a <= t[0] + 0.05 ? druga : osa
+    end
+
+    def mere_po_osama(df)
+      t = df.entities.grep(Sketchup::Face).flat_map { |f| f.outer_loop.vertices.map(&:position) }
+      return nil if t.empty?
+      [X_AXIS, Y_AXIS, Z_AXIS].map { |o| r = t.map { |q| (q - ORIGIN) % o }; ((r.max - r.min).to_f * 2.54).round(2) }
+    end
+
+    # okretanje zapamćeno na komponenti: stare ose (zid) → nove (god), ili nil kad su iste
+    def okret_goda(df)
+      osa, deb = df.get_attribute("mist", "god_x").to_s.split(",").map(&:to_i)
+      return nil if deb.nil? || (osa.zero? && deb == 2)
+      ose = [X_AXIS, Y_AXIS, Z_AXIS]
+      Geom::Transformation.axes(ORIGIN, ose[osa], ose[deb] * ose[osa], ose[deb]).inverse
+    end
+
+    # Komponenta nacrtana u osama zida dobija X = god, Z = debljina. Vraća okretanje (stare → nove ose), ili nil ako se ništa ne menja.
+    def okreni_po_godu(df, mat, naziv)
+      return nil if df.get_attribute("mist", "god_x")
+      d = mere_po_osama(df)
+      return nil unless d
+      deb = d.index(d.min)
+      osa = osa_goda(df.get_attribute("mist", "mat"), naziv, df.get_attribute("mist", "pravac"), d, mat)
+      df.set_attribute("mist", "god_x", "#{osa},#{deb}")
+      r = okret_goda(df)
+      return nil unless r
+      df.entities.transform_entities(r, df.entities.to_a)
+      velike = df.entities.grep(Sketchup::Face).sort_by { |f| -f.area }.first(2)
+      df.entities.grep(Sketchup::Face).each do |f|               # slike na površinama: ploča po godu, traka po dužini ivice
+        m = f.material
+        next unless m && m.texture
+        t = f.outer_loop.vertices.map(&:position)
+        iv = f.outer_loop.edges.max_by(&:length)
+        u = velike.include?(f) ? X_AXIS : iv.line[1]
+        begin
+          f.position_material(m, [t[0], [0, 0], t[0].offset(u, m.texture.width), [1, 0]], true)
+        rescue StandardError
+          nil
+        end
+      end
+      r
+    end
+
+    # OpenCutList sam proglasi dužu stranu za dužinu (i god) – kad god ide po kraćoj, komponenti se zaključa osa
+    def zakljucaj_god(df, mat)
+      d = mere_po_osama(df)
+      return unless d
+      treba = d[0] < d[1] - 0.005 && (mat.nil? || mat.get_attribute(OCL, "grained") != false)
+      if treba
+        return if df.get_attribute(OCL, "orientation_locked_on_axis") == true
+        df.set_attribute(OCL, "orientation_locked_on_axis", true)
+        df.set_attribute("mist", "god_zakljucan", 1)
+      elsif df.get_attribute("mist", "god_zakljucan")
+        df.set_attribute(OCL, "orientation_locked_on_axis", false)
+        df.delete_attribute("mist", "god_zakljucan")
+      end
+    end
+
+    # Ploče uvezene ranijim dodatkom: ose se okrenu na mestu. Položaj, mere, trake i sve ručne izmene ostaju; menja se samo smer goda.
+    # Poziva se u okviru započete izmene. Vraća broj popravljenih vrsta ploča.
+    def ispravi_godove(model)
+      n = 0
+      model.definitions.to_a.each do |df|
+        next if df.image? || df.get_attribute("mist", "god_x") || df.get_attribute("mist", "mat").to_s.empty?
+        next if df.entities.grep(Sketchup::Face).size < 6
+        kopije = df.instances
+        mat = kopije.map(&:material).compact.first
+        stara = df.get_attribute("mist", "kljuc_def").to_s
+        r = okreni_po_godu(df, mat, df.name.to_s)
+        if r
+          nazad = r.inverse
+          kopije.each do |i|
+            zakljucana = i.locked?
+            i.locked = false if zakljucana
+            i.transformation = i.transformation * nazad
+            i.locked = true if zakljucana
+          end
+          n += 1
+        end
+        df.set_attribute("mist", "kljuc_def", "#{stara}|god#{df.get_attribute('mist', 'god_x').to_i}") unless stara.empty?
+        zakljucaj_god(df, mat)
+      end
+      n
+    end
+
+    def popravi_godove
+      model = Sketchup.active_model
+      return MiSt::Kuhinja.poruka_su("U modelu nema ploča iz aplikacije Konfirmator.") if model.definitions.none? { |d| d.get_attribute("mist", "mat") }
+      model.start_operation("Konfirmator: ispravi smer godova", true)
+      begin model.active_path = nil rescue nil end
+      n = ispravi_godove(model)
+      model.commit_operation
+      MiSt::Kuhinja.poruka_su(n.zero? ? "Godovi su već ispravni." : "Ispravljen smer goda: #{n} vrsta ploča.\nPoložaj, mere i trake nisu menjani. OpenCutList: pustite listu ponovo.")
+    rescue StandardError => e
+      model.abort_operation if model
+      MiSt::Kuhinja.poruka_su("Ispravka godova nije uspela: #{e.message}")
+    end
+
     # kosa ploča (viseći ispod kosine): d["kos"] = [z dole levo, z gore levo, z dole desno, z gore desno];
     # d["mera"] = stvarne mere kad ploča leži ukoso (vrh, lajsna) – komponenta je u osama ploče, pa OpenCutList čita pravu dužinu
     def kosa_ploca(ents, d, ex, z, mats, definicije)
@@ -1517,7 +1635,7 @@ Nova verzija je učitana (restart nije potreban).")
       tacke = tacke.map { |a, b| [(a - mx).round(3), (b - mz).round(3)] }
       dim = [tacke.map(&:first).max, y1 - y0, tacke.map(&:last).max].map { |v| v.round(2) }
       naziv = d["naziv"].to_s.strip
-      kljuc = [naziv, dim, tacke, d["mat"], (d["kant"] || {}).values_at("d1", "d2", "s1", "s2"), "k1", *(d["pravac"] == "h" ? ["h"] : [])].to_s
+      kljuc = [naziv, dim, tacke, d["mat"], (d["kant"] || {}).values_at("d1", "d2", "s1", "s2"), "k1", *(d["pravac"] == "h" ? ["h"] : [])].to_s + "|god#{osa_goda(d['mat'], naziv, d['pravac'], dim, mats[d['mat']])}"
       defn = definicije[kljuc] ||= begin
         df = Sketchup.active_model.definitions.add(naziv)
         lice = df.entities.add_face(tacke.map { |a, b| [a.cm, 0, b.cm] })
@@ -1525,16 +1643,19 @@ Nova verzija je učitana (restart nije potreban).")
         lice.pushpull(dim[1].cm)
         kant(df, d, dim, [1, 0], [0, -1], mats, true)
         df.set_attribute("mist", "mat", d["mat"].to_s)
-        df.set_attribute("mist", "pravac", "h") if d["pravac"] == "h"
+        df.set_attribute("mist", "pravac", d["pravac"].to_s) if %w[h v].include?(d["pravac"].to_s)
         df.set_attribute("mist", "kljuc_def", kljuc)
         df.set_attribute("mist", "ocl", 1)
+        okreni_po_godu(df, mats[d["mat"]], naziv)
         df
       end
       px, pz = x0 + mx * c - mz * s, ld + mx * s + mz * c       # početak ploče nazad u osama zida
       pocetak = Geom::Point3d.new((po[0] + pr[0] * (ex + px) + no[0] * y1).cm, (po[1] + pr[1] * (ex + px) + no[1] * y1).cm, pz.cm)
       tr = Geom::Transformation.axes(pocetak, Geom::Vector3d.new(pr[0] * c, pr[1] * c, s), Geom::Vector3d.new(-no[0], -no[1], 0), Geom::Vector3d.new(-pr[0] * s, -pr[1] * s, c))
-      inst = ents.add_instance(defn, tr)
       mat = mats[d["mat"]]
+      zakljucaj_god(defn, mat)
+      ok = okret_goda(defn)
+      inst = ents.add_instance(defn, ok ? tr * ok.inverse : tr)
       inst.material = mat if mat
       inst
     end
@@ -1591,7 +1712,7 @@ Nova verzija je učitana (restart nije potreban).")
         px, py = x0 - cx, y1 - cy
         rx, ry = cx + px * co - py * si, cy + px * si + py * co
       end
-      kljuc = kljuc.to_s
+      kljuc = "#{kljuc}|god#{osa_goda(d['mat'], naziv, d['pravac'], dim, mats[d['mat']])}"   # X osa = god (30.12.)
       defn = definicije[kljuc] ||= begin
         model = Sketchup.active_model
         df = model.definitions.add(naziv)
@@ -1611,17 +1732,20 @@ Nova verzija je učitana (restart nije potreban).")
         # dezen ploče ide na komponentu (instancu), ne na površine – tako ga OpenCutList i Paint Bucket menjaju; površine kanta nose kant
         kant(df, d, dim, [1, 0], [0, -1], mats)                # kant u osama komponente (lokalna y ide od prednje ivice ka zidu)
         df.set_attribute("mist", "mat", d["mat"].to_s)
-        df.set_attribute("mist", "pravac", "h") if d["pravac"] == "h"
+        df.set_attribute("mist", "pravac", d["pravac"].to_s) if %w[h v].include?(d["pravac"].to_s)
         df.set_attribute("mist", "kljuc_def", kljuc)
         df.set_attribute("mist", "ocl", 1)                    # dezen na komponenti (novi način)
+        okreni_po_godu(df, mats[d["mat"]], naziv)
         df
       end
       ax, ay = rx || x0, ry || y1
       pocetak = Geom::Point3d.new((po[0] + pr[0] * (ex + ax) + no[0] * ay).cm, (po[1] + pr[1] * (ex + ax) + no[1] * ay).cm, z0.cm)   # prednji levi donji ugao ploče
       pr, no = [pr[0] * co + no[0] * si, pr[1] * co + no[1] * si], [no[0] * co - pr[0] * si, no[1] * co - pr[1] * si] if co
       tr = Geom::Transformation.axes(pocetak, Geom::Vector3d.new(pr[0], pr[1], 0), Geom::Vector3d.new(-no[0], -no[1], 0), Z_AXIS)   # desna orijentacija (bez ogledanja komponente)
-      inst = ents.add_instance(defn, tr)
       mat = mats[d["mat"]]
+      zakljucaj_god(defn, mat)
+      ok = okret_goda(defn)
+      inst = ents.add_instance(defn, ok ? tr * ok.inverse : tr)
       inst.material = mat if mat
       inst
     end
@@ -1643,6 +1767,7 @@ Nova verzija je učitana (restart nije potreban).")
       m["ploce"].each do |d|
         defn = komponenta_oblika(d, mats, definicije)
         x, y = %w[X Y].map { |k| Geom::Vector3d.new(*d[k].map(&:to_f)) }
+        zakljucaj_god(defn, mats[d["mat"]])
         tr = Geom::Transformation.axes(Geom::Point3d.new(*d["o"].map { |v| v.to_f.cm }), x, y, x * y)
         inst = (gr[d["g"].to_s] ? gr[d["g"].to_s].entities : ents).add_instance(defn, tr)
         inst.material = mats[d["mat"]] if mats[d["mat"]]
@@ -2322,6 +2447,7 @@ Nova verzija je učitana (restart nije potreban).")
             nd = e.definition
             nd.entities.transform_entities(sc, nd.entities.to_a)
             nd.delete_attribute("mist", "kljuc_def")
+            zakljucaj_god(nd, e.material) if nd.get_attribute("mist", "god_x")
             kes[[stara, kljuc[1]]] = nd
           end
         else
@@ -2864,29 +2990,20 @@ Nova verzija je učitana (restart nije potreban).")
       return nil if mat && mat.get_attribute(OCL, "grained") == false
       sve = [X_AXIS, Y_AXIS, Z_AXIS]
       tip = defn.get_attribute("mist", "mat").to_s
-      if tip.empty?
+      po_osi = defn.get_attribute("mist", "god_x") || defn.get_attribute("mist", "oblik_ploce")   # X osa je god
+      if tip.empty? || po_osi
         i = { "d" => 0, "s" => 1 }[osa_x(ose)]
         return nil unless i
         t = naziv.gsub(/\([^)]*\)/, "")                        # široki front koji stoji uspravno: god naviše
-        if t =~ /front|klapn|vrata/i && t !~ /bočn|bocn|zadnj|dno|leđ|ledj|mask|lajsn|cokl|korpus/i && (ose[0][0] - ose[1][0]).to_f > 0.12
+        if !po_osi && t =~ /front|klapn|vrata/i && t !~ /bočn|bocn|zadnj|dno|leđ|ledj|mask|lajsn|cokl|korpus/i && (ose[0][0] - ose[1][0]).to_f > 0.12
           v = ose[1][1].transform(tr)
           i = 1 if v.length > 0 && (v.z.to_f / v.length.to_f).abs > 0.99
         end
       else
         d = sve.map { |o| m = ose.find { |_, q| q.parallel?(o) }; m ? m[0].to_f : 0.0 }
         return nil if d.include?(0.0)
-        deb = d.index(d.min)
-        vodoravno = defn.get_attribute("mist", "pravac").to_s == "h"
-        osa = if tip == "radna" || (deb == 2 && naziv =~ /lajsna/i) then d[0] >= d[1] ? 0 : 1
-              elsif deb == 2 then vodoravno ? 0 : 1
-              elsif deb.zero? then vodoravno ? 1 : 2
-              else vodoravno ? 0 : 2
-              end
+        osa = osa_goda(tip, naziv, defn.get_attribute("mist", "pravac"), d.map { |v| v * 2.54 }, mat)
         i = ose[0][1].parallel?(sve[osa]) ? 0 : 1
-        t = mat ? mat.get_attribute(OCL, "std_sizes").to_s.scan(/\d+/).map(&:to_f).first(2).sort : []
-        t = [2070.0, 2800.0] unless t.size == 2 && t[0] > 0     # po godu ne staje na tablu, a okrenuto staje: krojna lista je okreće
-        a, b = ose[i][0].to_f * 25.4, ose[1 - i][0].to_f * 25.4
-        i = 1 - i if tip != "radna" && (a > t[1] + 0.05 || b > t[0] + 0.05) && b <= t[1] + 0.05 && a <= t[0] + 0.05
       end
       { "osa" => ose[i][1].transform(tr), "duz" => i.zero? }
     end
@@ -3226,6 +3343,7 @@ Nova verzija je učitana (restart nije potreban).")
       meni.add_item("Prepoznaj ručno nacrtanu kuhinju (ponuda)…") { MiSt::Kuhinja.prepoznaj_rucni_model }
       meni.add_item("Izvezi model za aplikaciju (.json – telefon, Windows)…") { MiSt::Kuhinja.izvezi_delove_json }
       meni.add_item("Izvezi materijale (OpenCutList)…") { MiSt::Kuhinja.izvezi_opencutlist }
+      meni.add_item("Ispravi smer godova (kao u aplikaciji)") { MiSt::Kuhinja.popravi_godove }
       meni.add_item("Popravi dezene za OpenCutList (stari modeli)") { MiSt::Kuhinja.popravi_dezene_ocl }
       meni.add_item("Proveri ažuriranje dodatka") { MiSt::Kuhinja.proveri_azuriranje(true) }
       UI.start_timer(10, false) { MiSt::Kuhinja.proveri_azuriranje(false) }   # pri pokretanju SketchUp-a: nova verzija sa GitHub-a se instalira sama

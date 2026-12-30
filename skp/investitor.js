@@ -15,7 +15,7 @@ const kroz = async (b, tok) => new Uint8Array(await new Response(new Blob([b]).s
 
 // naziv ploče i elementa: prikaz po njemu prepoznaje rernu, sudoperu, fioke…; ime projekta (može biti ime kupca) se ne šalje
 const cistNaziv = t => /^mist |kuhinja .*–|–.*kuhinja/i.test(t || "") ? "kuhinja" : String(t || "").slice(0, /niše:/.test(t || "") ? 130 : 60);
-const PLAN_E = ["x", "sirina", "hasSink", "ploca", "plocaStrana", "plocaOdIvice", "plocaX", "vitrina", "sporet", "prazno", "masina", "samostojeca", "kanta", "ugao", "slepoCm", "slepoDesno"];
+const PLAN_E = ["x", "sirina", "hasSink", "ploca", "plocaStrana", "plocaOdIvice", "plocaX", "sudX", "vitrina", "sporet", "prazno", "masina", "samostojeca", "kanta", "ugao", "slepoCm", "slepoDesno", "sarke", "frizVisina"];
 const planZaLink = p => p && { opcije: { ploca: (p.opcije || {}).ploca, plocaTip: (p.opcije || {}).plocaTip, rucice: (p.opcije || {}).rucice, popupSuko: (p.opcije || {}).popupSuko || undefined, led: (p.opcije || {}).led === false ? false : undefined },
     zidovi: (p.zidovi || []).map(z => ({ kljuc: z.kljuc, donjiRed: (z.donjiRed || []).map(e => ({ ...Object.fromEntries(PLAN_E.filter(k => e[k] != null && (e[k] !== false || k === "slepoDesno" && e.ugao)).map(k => [k, e[k]])), ...(/frižider/i.test(e.naziv || "") ? { naziv: "frižider" } : {}) })) })) };
 
@@ -35,7 +35,9 @@ export async function spakuj(iz, o = {}, naslov = "Kuhinja") {
     const lista = stablo(iz.podaci), smer = new Map(lista.map(g => [g.id, g.f])), reci = [], rec = t => { let i = reci.indexOf(t); if (i < 0) i = reci.push(t) - 1; return i; };
     const dez = [], dezI = d => { if (!d) return -1; let i = dez.findIndex(q => q.d === d); if (i < 0) i = dez.push({ d }) - 1; return i; };
     const gI = new Map(iz.podaci.grupe.map((g, i) => [g.id, i]));
-    const grupe = iz.podaci.grupe.map(g => { const f = smer.get(g.id) || g.f || null, si = g.el && g.el.info && g.el.info.sipke; return [rec(cistNaziv(g.naziv)), g.rod == null || !gI.has(g.rod) ? -1 : gI.get(g.rod), f ? [r3(f[0]), r3(f[1])] : 0, g.el && g.el.kljuc ? rec(String(g.el.kljuc)) : -1, ...(si && si.length ? [si.map(q => [mm(q.duzina), mm(q.z), ...(q.x != null ? [mm(q.x)] : [])])] : g.bezRucki ? [0] : []), ...(g.bezRucki ? [1] : [])]; });
+    const grupe = iz.podaci.grupe.map(g => { const f = smer.get(g.id) || g.f || null, si = g.el && g.el.info && g.el.info.sipke; const eS = g.el || g.elM, sS = eS ? { levo: 2, desno: 3 }[eS.sarke] || 1 : 0;   // izabrane šarke idu i u link (30.12.): 1 = korpus iz programa, 2 levo, 3 desno
+        const red = [rec(cistNaziv(g.naziv)), g.rod == null || !gI.has(g.rod) ? -1 : gI.get(g.rod), f ? [r3(f[0]), r3(f[1])] : 0, g.el && g.el.kljuc ? rec(String(g.el.kljuc)) : -1, ...(si && si.length ? [si.map(q => [mm(q.duzina), mm(q.z), ...(q.x != null ? [mm(q.x)] : [])])] : g.bezRucki ? [0] : []), ...(g.bezRucki ? [1] : [])];
+        if (sS) { while (red.length < 6) red.push(0); red.push(sS); } return red; });
     const reda = iz.podaci.ploce.map(x => {
         const A = (x.p && x.p[0]) || [], B = (x.p && x.p[1]) || null, t = A.map(q => q.map(mm)); let oblik;
         const mn = [0, 1, 2].map(i => Math.min(...A.concat(B || []).map(q => q[i]))), mx = [0, 1, 2].map(i => Math.max(...A.concat(B || []).map(q => q[i]))), kutija = B && A.length === 4 && B.length === 4 && A.concat(B).every(q => q.every((v, i) => Math.abs(v - mn[i]) < 0.02 || Math.abs(v - mx[i]) < 0.02));
@@ -55,7 +57,7 @@ export async function raspakuj(kod) {
     const s = JSON.parse(new TextDecoder().decode(await kroz(izB64(kod), new DecompressionStream("deflate-raw"))));
     if (s.v !== VERZIJA_LINKA) throw new Error("nepoznata verzija linka");
     const id = i => i < 0 ? null : "g" + i, dez = s.d.map(d => ({ ...d, n: d.n || "" })), dz = new Map(), god = new Map();
-    const grupe = s.g.map(([n, rod, f, k, si, br], i) => ({ id: id(i), naziv: s.r[n], rod: id(rod), ...(f ? { front: f } : {}), ...(br ? { bezRucki: true } : {}), ...(k >= 0 || si ? { el: { kljuc: k >= 0 ? s.r[k] : "", info: { sipke: (si || []).map(([d, z, x]) => ({ duzina: cm(d), z: cm(z), ...(x != null ? { x: cm(x) } : {}) })) } } } : {}) }));
+    const grupe = s.g.map(([n, rod, f, k, si, br, sS], i) => { const sarke = [null, null, "levo", "desno"][sS] || null; return { id: id(i), naziv: s.r[n], rod: id(rod), ...(f ? { front: f } : {}), ...(br ? { bezRucki: true } : {}), ...(k >= 0 || si ? { el: { kljuc: k >= 0 ? s.r[k] : "", sarke, info: { sipke: (si || []).map(([d, z, x]) => ({ duzina: cm(d), z: cm(z), ...(x != null ? { x: cm(x) } : {}) })) } } } : sS ? { elM: { sarke } } : {}) }; });
     const [kol, celi] = s.p, KOL = [0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13], zbir = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], RAZ = new Set([0, 8, 9, 10]);
     const kut = (kol[0] || []).map((_, i) => { const q = []; KOL.forEach((k, j) => { q[k] = RAZ.has(k) ? (zbir[k] += kol[j][i]) : kol[j][i]; }); q[5] = [q[11], q[12], q[13]]; return q; });
     const ploce = [...kut, ...celi].map(([g, n, vr, d, gd, mere, osa, ...q]) => {

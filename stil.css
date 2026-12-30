@@ -1465,7 +1465,7 @@ body.tamno .mreza { background: #1B3A7D; color: #9FD6A8; }
 .sl-ekran h2 { margin: 0; }
 .sl-okvir { background: var(--karta2); border-radius: 14px; padding: 6px; }
 .sl-tlocrt { display: block; width: 100%; height: clamp(210px, 34vh, 560px); touch-action: pan-y; user-select: none; -webkit-user-select: none; font-family: var(--slova); }
-.sl-zid { fill: var(--mu); } .sl-prozor { fill: #6fc3ff; } .sl-mera { fill: var(--tx); font-weight: 600; } .sl-maska { fill: var(--mu); stroke: #fff; stroke-width: .6; pointer-events: none; } .sl-kota { stroke: #dce7ff; stroke-width: .8; pointer-events: none; } .sl-kota.tamna { stroke: #10224d; } .sl-dub { fill: #dce7ff; font-weight: 600; pointer-events: none; } .sl-dub.tamna { fill: #10224d; } .sl-zub { stroke: var(--akc, #ffc629); stroke-width: 1; pointer-events: none; } .sl-zub-t { fill: #fff; font-weight: 600; pointer-events: none; }
+.sl-zid { fill: var(--mu); } .sl-prozor { fill: #6fc3ff; } .sl-mera { fill: var(--tx); font-weight: 600; } .sl-deko { fill: #b9864a; stroke: #fff; stroke-width: .6; } .sl-maska { fill: var(--mu); stroke: #fff; stroke-width: .6; pointer-events: none; } .sl-kota { stroke: #dce7ff; stroke-width: .8; pointer-events: none; } .sl-kota.tamna { stroke: #10224d; } .sl-dub { fill: #dce7ff; font-weight: 600; pointer-events: none; } .sl-dub.tamna { fill: #10224d; } .sl-zub { stroke: var(--akc, #ffc629); stroke-width: 1; pointer-events: none; } .sl-zub-t { fill: #fff; font-weight: 600; pointer-events: none; }
 .sl-el.prepreka rect { fill: #6b7486; stroke: #dfe8ff; stroke-width: .8; } .sl-el polygon { fill: #2f5fc4; stroke: #dfe8ff; stroke-width: .8; } .sl-el text { fill: #fff; font-weight: 600; pointer-events: none; } .sl-el .sl-sir { font-weight: 400; }
 .sl-el.prepreka polygon { fill: #6b7486; } .sl-el.moj polygon { fill-opacity: .92; } .sl-el.moj { cursor: grab; touch-action: none; } .sl-el.moj polygon { fill: #FFC629; stroke: #17202E; } .sl-el.moj text { fill: #17202E; }
 .sl-el.izabran polygon { stroke-width: 3; } .sl-el.moj:focus-visible { outline: none; } .sl-el.moj:focus-visible polygon { stroke-width: 3; }
@@ -2108,3 +2108,14 @@ body.tamno .mreza.nesacuvano { background: #FFC72C; color: #0B1C45; cursor: poin
 .bu-stavka { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #35508f66; } .bu-stavka > div { min-width: 0; } .bu-stavka .sitno { display: block; } .bu-stavka button { flex: none; } .bu-vrh input[type=search] { flex: 1 1 150px; min-width: 0; min-height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #35508f; background: #12245a; color: #fff; font: inherit; }
 .sl-trougao { font-size: .85rem; opacity: .9; } .sl-trougao.dobro { color: #7fd99a; } .omiljene { margin: 8px 0; } .omiljene p { margin: 2px 0 6px; }
 .pametno-lista { display: grid; gap: 10px; } @media (min-width: 900px) { .pametno-lista { grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); align-items: start; } } .sta-gde { margin: 4px 0; padding-left: 18px; font-size: .85rem; }
+/* 30.12.: najveća kuhinja u „Složi odozgo“, dugmad za okret u gornjim uglovima kad je tamo prazno */
+.sl-okvir.ima-zum.okret-gore .okret-dugme { top: 8px; transform: none; }
+/* sudopere i diht lajsne */
+.zelje-diht { min-width: 0; }
+.sud-red { cursor: default; box-sizing: border-box; } .sud-tekst { min-width: 0; flex: 1; } .sud-ne { color: #ff9a92; } .sud-boje { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.sud-boja { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: 0; padding: 4px 10px; font-size: .9rem; } .sud-boja i { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #8a94a6; } .sud-boja.izabrana { border: 2px solid #FFC629; }
+[data-diht].ru-red { justify-content: flex-start; text-align: left; }
+/* telefon: korpusi u redu iznad crteža, pa kuhinja ima celu širinu ekrana (30.12.) */
+@media (max-width: 899px) { .sl-ekran .sl-deo { grid-template-columns: minmax(0, 1fr); } .sl-ekran .sl-paleta { order: -1; flex-direction: row; overflow: auto hidden; max-height: none; padding: 0 0 6px; } .sl-ekran .sl-paleta .sl-plocica { flex: 0 0 84px; width: auto; touch-action: pan-x; } }
+@media (max-width: 899px) { .sl-ekran .sl-tlocrt { height: clamp(210px, calc(100dvh - 575px), 560px); } .sl-ekran .sl-nazad { white-space: nowrap; font-size: 14px; padding-left: 10px; padding-right: 10px; } }
+@media (max-width: 899px) { .sl-okvir.ima-zum > .zum-dugmad { bottom: auto; right: auto; top: 6px; left: 50%; transform: translateX(-50%); } }

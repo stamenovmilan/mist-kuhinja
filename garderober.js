@@ -1,4 +1,5 @@
 import { mestaSarki, brojSarki } from "./pregled3d.js";
+import { slikaSaGodom } from "./linije.js";
 import { OP, golaUOkov, snaleCokle, okovMontaze, primeniLed, primeniSpoj, BEZ_CENE, samoBarski, spisakNabavke, postojeciKlizac } from "./okov.js";
 // Garderober po meri: raspored korpusa, ploče (model za SketchUp / OpenCutList i krojnu listu), crtež spreda i obračun.
 // Jedinice: cm. Koordinate ploče su u okviru zida: x duž zida (od levog kraja), y od zida ka prostoriji, z od poda.
@@ -576,7 +577,7 @@ export function crtajGarderober(plan, model, { saVratima = false, boje = {}, naK
     const podS = s => Math.max(0, ...plan.zidovi.map(z => { const n = (plan.opcije.niski || {})[z.kljuc]; return imaPod(n) ? Number(n.pod[s]) || 0 : 0; })), podL = podS("L"), podD = podS("D"), razmak = 30 + podL + podD, sir = podL + podD + plan.zidovi.reduce((a, z) => a + z.duzina, 0) + razmak * (plan.zidovi.length - 1), H = plan.H + G.visinaOduzmi;
     const dodH = mereElemenata ? 22 : 0;                                   // PDF montaže: ispod svakog korpusa oznaka i mere š × v (mm)
     s.setAttribute("viewBox", `-10 -14 ${sir + 20} ${H + 50 + dodH}`); s.setAttribute("class", "crtez-garderobera" + (dezen ? " ima-dezen" : ""));
-    if (dezen && dezen.img) { const df = document.createElementNS(NS, "defs"), p = document.createElementNS(NS, "pattern"), im = document.createElementNS(NS, "image"); for (const [k, v] of Object.entries({ id: "gf" + (++brojUzorka), patternUnits: "userSpaceOnUse", width: 80, height: 80 })) p.setAttribute(k, v); for (const [k, v] of Object.entries({ href: dezen.img, width: 80, height: 80, preserveAspectRatio: "xMidYMid slice" })) im.setAttribute(k, v); p.append(im); df.append(p); s.append(df); boje = { ...boje, front: `url(#${p.id})` }; }   // samo na ekranu, kad je dezen izabran
+    if (dezen && dezen.img) { const df = document.createElementNS(NS, "defs"), p = document.createElementNS(NS, "pattern"), im = document.createElementNS(NS, "image"); for (const [k, v] of Object.entries({ id: "gf" + (++brojUzorka), patternUnits: "userSpaceOnUse", width: 80, height: 80 })) p.setAttribute(k, v); for (const [k, v] of Object.entries({ ...(slikaSaGodom(dezen) ? { href: slikaSaGodom(dezen), "data-izvor": dezen.img, transform: "rotate(90 40 40)" } : { href: dezen.img }), width: 80, height: 80, preserveAspectRatio: "xMidYMid slice" })) im.setAttribute(k, v); p.append(im); df.append(p); s.append(df); boje = { ...boje, front: `url(#${p.id})` }; }   // samo na ekranu, kad je dezen izabran
     const fr = boje.front || "#d9c4a0", ko = boje.korpus || "#f4f1ec";
     el("rect", { x: -10, y: -14, width: sir + 20, height: H + 50 + dodH, fill: "#fbfaf7" });   // papir (čitljivo i na tamnoj temi)
     let ox = podL;

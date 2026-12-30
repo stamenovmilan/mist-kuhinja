@@ -201,14 +201,14 @@ module MiSt
     end
 
     # Natpis stoji u sredini ivice i čita se uspravno, gledano spolja; tekstura ide po dužini ivice.
-    def namesti_natpis(f)
+    def namesti_natpis(f, gore = Z_AXIS, desno = X_AXIS)      # gore, desno: ose zida u komponenti (X osa komponente je god)
       m = f.material
       return unless m && m.texture
       n = f.normal
       e = f.outer_loop.edges.max_by(&:length)
       u = e.line[1].normalize
       v = n * u
-      u = u.reverse if v.z.abs > 0.3 ? v.z < 0 : (u.z.abs > 0.3 ? u.z < 0 : u.x < 0)
+      u = u.reverse if (v % gore).abs > 0.3 ? (v % gore) < 0 : ((u % gore).abs > 0.3 ? (u % gore) < 0 : (u % desno) < 0)
       v = n * u
       tacke = f.outer_loop.vertices.map(&:position)
       p0 = tacke[0]
@@ -227,7 +227,9 @@ module MiSt
         next if df.image?
         lica = df.entities.grep(Sketchup::Face)
         next if lica.empty?
-        lica.each { |f| namesti_natpis(f) if f.material && f.material.get_attribute("mist", "traka_slika") }
+        ok = okret_goda(df)
+        gore, desno = ok ? [Z_AXIS.transform(ok), X_AXIS.transform(ok)] : [Z_AXIS, X_AXIS]
+        lica.each { |f| namesti_natpis(f, gore, desno) if f.material && f.material.get_attribute("mist", "traka_slika") }
         next unless lica.size >= 6 && (df.get_attribute("mist", "mat") || df.get_attribute("mist", "oblik_ploce"))
         primer = df.instances.find(&:material)
         next unless primer && iverica?(df, primer.material)

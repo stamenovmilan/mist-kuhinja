@@ -59,6 +59,12 @@ export function pogledOdozgo(okvir, id, crtaj) {
     const P = POGLED_ODOZGO.get(id) || POGLED_ODOZGO.set(id, { a: 0, zum: {} }).get(id), zum = zumSlike(okvir, { vuci: true, pamti: P.zum, nemoj: "[data-sl], [data-el], [data-sank]" });
     const dugme = (znak, ime, za, klasa) => { const b = document.createElement("button"); b.type = "button"; b.className = "okret-dugme " + klasa; b.title = ime; b.setAttribute("aria-label", ime); b.innerHTML = `${znak}<small>90°</small>`; for (const v of ["pointerdown", "pointerup", "contextmenu"]) b.addEventListener(v, e => e.stopPropagation()); b.addEventListener("click", e => { e.stopPropagation(); P.a = (P.a + za + 360) % 360; zum.vrati(); P.naOkret(); }); return b; };
     const levo = dugme("⟲", "Okreni nacrt ulevo za 90°", -90, "levo"), desno = dugme("⟳", "Okreni nacrt udesno za 90°", 90, "desno");
-    const nacrtaj = () => { const svg = crtaj(); okreniNacrt(svg, P.a); okvir.replaceChildren(svg, levo, desno); zum.osvezi(); return svg; };
+    // kuhinja je uvek najveća moguća (korisnik 30.12.): crtež se seče na ono što je nacrtano, a dugmad za okret stoje tamo gde ima mesta (gore, ili sa strane)
+    const uklopi = () => { const svg = okvir.querySelector("svg"), r = svg && svg.getBoundingClientRect(); if (!r || r.width < 20 || r.height < 20) return; const b = svg.getBBox(); if (!(b.width > 1 && b.height > 1)) return;
+        const m = Math.max(b.width, b.height) * 0.008 + 1, UZ = 58; let w = b.width + 2 * m, v = b.height + 2 * m; const k = Math.min(r.width / w, r.height / v), gore = okvir.clientHeight - v * k >= 2 * UZ + 12 || matchMedia("(max-width: 899px)").matches;
+        if (!gore) w = Math.max(w, (b.width + 2 * m) * r.width / Math.max(40, r.width - 2 * UZ));   // sa strane: mesto za dugmad
+        okvir.classList.toggle("okret-gore", gore); svg.dataset.vb = [b.x + b.width / 2 - w / 2, b.y + b.height / 2 - v / 2, w, v].map(q => q.toFixed(2)).join(" "); zum.osvezi(); };
+    if (typeof ResizeObserver !== "undefined") { let sir = 0, vis = 0; new ResizeObserver(() => { const w = okvir.clientWidth, v = okvir.clientHeight; if (Math.abs(w - sir) < 2 && Math.abs(v - vis) < 2) return; sir = w; vis = v; uklopi(); }).observe(okvir); }
+    const nacrtaj = () => { const svg = crtaj(); okreniNacrt(svg, P.a); okvir.replaceChildren(svg, levo, desno); zum.osvezi(); uklopi(); return svg; };
     return { nacrtaj, naOkret: f => { P.naOkret = f; } };
 }

@@ -7,6 +7,9 @@ const uRgb = t => { let m = /^#([0-9a-f]{6})$/i.exec(t || ""); if (m) return [0,
 export const tamnaBoja = t => { const c = uRgb(t); return !!c && osvetljenost(c) < PRAG; };
 
 // mala slika dezena iz aplikacije (slike koje su već u aplikaciji ostaju kakve su)
+// slika sa sajta proizvođača → naša sa GitHub-a, uvek sa godom levo-desno (puni app.js iz dezeni.json). Proizvođačima je god negde uspravan, negde položen, pa se za crtanje goda koristi samo naša (30.12.)
+export const SLIKE_GODA = new Map();
+export const slikaSaGodom = d => { if (!d || Array.isArray(d.isecak)) return null; const u = SLIKE_GODA.get(String(d.img)) || (/^podaci\//.test(d.slika || "") ? d.slika : null); return u ? new URL(u, import.meta.url).href : null; };
 export const malaSlika = u => /dezeni-uzorci/.test(u) ? u : "podaci/dezeni-mini/" + String(u).split("?")[0].split("/").pop();
 const proseci = new Map();
 // prosečna boja dela slike koji se vidi u uzorku; null kad slika nije dostupna
@@ -36,7 +39,7 @@ export async function oznaciLinije(svg, { stampa = false } = {}) { (await izmeri
 // samo čita; vraća funkciju koja upisuje klase – tako se za mnogo crteža prvo sve pročita, pa sve upiše (pregledač ne računa stilove iznova za svaki)
 async function izmeriLinije(svg, stampa) {
     const el = [...svg.querySelectorAll("rect, polygon, polyline, line, circle, g.sarka")].filter(e => !e.closest("defs") && !(e.tagName !== "g" && e.closest("g.sarka")));
-    const uzorci = new Map(); await Promise.all([...svg.querySelectorAll("pattern")].map(async p => { const im = p.querySelector("image"); if (!im) return; const u = im.getAttribute("href"), w = br(p, "width"), h = br(p, "height"), iw = br(im, "width") || w, ih = br(im, "height") || h;
+    const uzorci = new Map(); await Promise.all([...svg.querySelectorAll("pattern")].map(async p => { const im = p.querySelector("image"); if (!im) return; const u = im.getAttribute("data-izvor") || im.getAttribute("href"), w = br(p, "width"), h = br(p, "height"), iw = br(im, "width") || w, ih = br(im, "height") || h;
         uzorci.set(p.id, u && await prosek(u, [-br(im, "x") / iw, -br(im, "y") / ih, Math.min(1, w / iw), Math.min(1, h / ih)])); }));
     const ploce = [], posao = [];                                       // ploče do sada nacrtane; [linija, tamno ispod?]
     const ispod = s => { for (let i = ploce.length - 1; i >= 0; i--) { const { o, t, tamna } = ploce[i]; if (s[0] >= o[0] && s[0] <= o[2] && s[1] >= o[1] && s[1] <= o[3] && (!t || unutra(t, ...s))) return tamna; } return null; };

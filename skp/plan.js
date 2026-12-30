@@ -1,6 +1,7 @@
 // Plan ravne kuhinje po dužini zida: raspored elemenata (isti format kao elementi iz SketchUp dodatka).
 // Kasnije ga AI pravi iz slika (položaj vode, struje, prozora); ovo su pravila za raspored.
 
+import { sudoperaPo, koritaSudopere, bojaSudopere, materijalSudopere } from "./sudopere.js";
 import { oznaciFriz } from "./grupe.js";
 import { parUgla } from "./ugaol.js";
 import { spoji, najblize } from "./merenje.js";
@@ -94,7 +95,30 @@ export const zubPre = z => susedZ(z, -1), zubPosle = z => susedZ(z, 1);
 // ugradna ploča iznad mašine za sudove (korisnik 29.12.): mašina ostaje, a ploča se useca u radnu iznad nje; meri se od prve vertikale (visoki, vrata sobe ili kraj reda)
 // e.plocaTanka = { od: "D" | "L" | "S", r: cm }; e.plocaX = { x, w } je mesto ploče na zidu
 export const SIRINA_PLOCE = o => (o || {}).ploca === "mala" ? 30 : 58;
+// sudopera (korisnik 30.12.): po.sudModel = { id, boja, okr } je izabran model, e.sudOdmak je pomeraj od sredine korpusa u cm; e.sudX = mesto i korita, korito uvek ostaje u svom korpusu
+export function oznaciSudoperu(plan) {
+    const q = (plan.opcije || {}).sudModel, m = sudoperaPo(q);
+    for (const z of plan.zidovi) for (const e of z.donjiRed) { delete e.sudX; const od = Number(e.sudOdmak) || 0; if (!e.hasSink || e.prazno || !m && (!od || e.ugao)) continue;
+        const slepo = e.ugao ? Number(e.slepoCm) || 60 : 0, lo = e.x + 1.8 + (e.ugao && e.slepoDesno === false ? slepo : 0), hi = e.x + e.sirina - 1.8 - (e.ugao && e.slepoDesno !== false ? slepo : 0), w = m ? m.w / 10 : Math.min(e.sirina - 10, 76), k = m ? koritaSudopere(q) : [[0, w]], a = k[0][0], b = k[k.length - 1][1];
+        const kom = komadiRadne(z).find(([p, r]) => p < e.x + 0.5 && r > e.x + e.sirina - 0.5) || [e.x, e.x + e.sirina], sred = (lo + hi) / 2, staje = b - a <= hi - lo + 0.05; let x = sred - (a + b) / 2 + (e.ugao ? 0 : od);
+        if (staje) x = Math.max(lo - a, Math.min(hi - b, x)); else x = sred - (a + b) / 2; const x1 = Math.max(kom[0], Math.min(Math.max(kom[0], kom[1] - w), x)), r = v => Math.round(v * 10) / 10;
+        e.sudX = { x: r(x1), w, o: r(x1 + (a + b) / 2 - sred), ...(m ? { d: m.d / 10, k, boja: bojaSudopere(q)[2], ...(m.fi ? { fi: true } : {}), ...(m.pod ? { pod: true } : {}), ...(materijalSudopere(m) === "granit" ? { mat: true } : {}), ...(!staje || x1 + a < lo - 0.15 || x1 + b > hi + 0.15 ? { usko: true } : {}) } : {}) }; }
+    return plan;
+}
+// gde ploča za kuvanje širine w sme da stoji: [od, do] za njenu levu ivicu; van sudopere (30 mm) i van slepog dela ugla
+export function slobodnoZaPlocu(plan, z, w) {
+    const van = []; for (const e of z.donjiRed) { if (e.hasSink) { const s = e.sudX || { x: e.x + e.sirina / 2 - Math.min(e.sirina - 10, 76) / 2, w: Math.min(e.sirina - 10, 76) }; van.push([s.x - 3, s.x + s.w + 3]); }
+        if (e.ugaoL) van.push([e.x, e.x + e.sirina]); else if (e.ugao) { const s = Number(e.slepoCm) || 60; van.push(e.slepoDesno === false ? [e.x, e.x + s] : [e.x + e.sirina - s, e.x + e.sirina]); } }
+    let l = komadiRadne(z); for (const [a, b] of van) l = l.flatMap(([p, r]) => b <= p || a >= r ? [[p, r]] : [[p, a], [b, r]]);
+    return l.filter(([p, r]) => r - p >= w - 0.05).map(([p, r]) => [Math.round(p * 10) / 10, Math.round(Math.max(p, r - w) * 10) / 10]);
+}
+export const najblizeMesto = (l, x) => l.map(([a, b]) => Math.max(a, Math.min(b, x))).sort((a, b) => Math.abs(a - x) - Math.abs(b - x))[0];
+// ploča bilo gde na radnoj ploči (korisnik 30.12.): po.plocaNa = { zid, x } je leva ivica; tada nije u svom korpusu, a kad se skine vraća se na staro mesto
 export function oznaciPlocu(plan) {
+    const N = (plan.opcije || {}).plocaNa, zN = N && !plan.zidovi.some(z => z.donjiRed.some(e => e.sporet)) && plan.zidovi.find(z => z.kljuc === N.zid), wN = SIRINA_PLOCE(plan.opcije), mesto = zN ? najblizeMesto(slobodnoZaPlocu(plan, zN, wN), Number(N.x) || 0) : undefined, slob = mesto !== undefined;
+    for (const z of plan.zidovi) for (const e of z.donjiRed) if (slob && e.ploca) { delete e.ploca; e.plocaBila = e.naziv || true; if (e.naziv) e.naziv = e.naziv.replace(/\s*ispod ploče/i, ""); } else if (!slob && e.plocaBila) { e.ploca = true; if (e.plocaBila !== true) e.naziv = e.plocaBila; delete e.plocaBila; }
+    if (slob) { const c = mesto + wN / 2, d = e => Math.max(0, e.x - c, c - e.x - e.sirina); for (const z of plan.zidovi) for (const e of z.donjiRed) delete e.plocaX;
+        const e = zN.donjiRed.filter(e => e.tip === "DONJI" && !e.prazno && !e.deko).sort((a, b) => d(a) - d(b))[0]; if (e) { e.plocaX = { x: mesto, w: wN, slob: true }; return plan; } }
     for (const z of plan.zidovi) for (const e of z.donjiRed) { delete e.plocaX; const q = e.masina && e.plocaTanka; if (!q) continue;
         const w = SIRINA_PLOCE(plan.opcije), kom = komadiRadne(z).find(([a, b]) => a < e.x + 0.5 && b > e.x + e.sirina - 0.5) || [e.x, e.x + e.sirina], r = Number(q.r) >= 0 ? Number(q.r) : 5;
         const x = q.od === "D" ? kom[1] - r - w : q.od === "L" ? kom[0] + r : e.x + e.sirina / 2 - w / 2; e.plocaX = { x: Math.round(Math.max(kom[0], Math.min(kom[1] - w, x)) * 10) / 10, w }; }
@@ -113,7 +137,7 @@ export function oznaciVitrine(plan) {
 export const odmakVisokog = (e, dub) => e.vitrina ? 0 : odmakDoMaske(dub);
 export function dubinaVisecih(plan) {
     for (const z of plan.zidovi) { const d = zubZida(z.kljuc); for (const e of z.gornjiRed) { const pre = e.zubDub || 0, nov = d && !e.iznadFrizidera && !e.bojler && !e.bojlerMaska ? d : 0; if (pre === nov) continue; e.dubina = Math.round(((e.dubina || STANDARD.gornjiDubina) - pre + nov) * 10) / 10; if (nov) e.zubDub = nov; else delete e.zubDub; } }
-    return oznaciFriz(oznaciPlocu(oznaciVitrine(plan)));
+    return oznaciFriz(oznaciPlocu(oznaciSudoperu(oznaciVitrine(plan))));
 }
 export const vrstaPlocica = (k, o = {}) => { const q = (o.plociceZidovi || {})[k]; return q ? q.vrsta : o.obloga ? "obloga" : "plocice"; };
 export const plociceIzaZida = k => { const q = (STANDARD.plociceZ || {})[k]; return q ? (q.vrsta === "plocice" && q.odPoda ? q.debljina || 0 : 0) : STANDARD.plociceIza || 0; };      // donji red uz lice pločica od poda
@@ -638,8 +662,8 @@ export function komadiRadne(z) {
     const kom = [], pod = e => (e.tip === "DONJI" && !e.prazno) || e.maska || (e.stub && !e.prekidRadne) || (e.deko && !e.visoki);
     for (const e of z.donjiRed) { const p = kom[kom.length - 1]; if (e.uklonjeno) continue; if (!pod(e) || e.kolona) { if (p) p.kraj = true; continue; }
         const sused = p && !p.kraj && (Math.abs(p[1] - e.x) < 0.5 || z.donjiRed.some(q => q.uklonjeno && q.x > p[1] - 0.5 && q.x + q.sirina < e.x + 0.5) && Math.abs(z.donjiRed.filter(q => q.uklonjeno && q.x > p[1] - 0.5 && q.x < e.x).reduce((s, q) => s + q.sirina, 0) - e.x + p[1]) < 0.5);
-        if (sused) p[1] = e.x + e.sirina; else { if (p) p.kraj = true; kom.push([e.x, e.x + e.sirina]); } }
-    return kom.map(([a, b]) => [a, b]);
+        if (sused) p[1] = e.x + e.sirina; else { if (p) p.kraj = true; kom.push([e.x, e.x + e.sirina]); } if (!e.praznina) kom[kom.length - 1].ima = true; }
+    return kom.filter(k => k.ima).map(([a, b]) => [a, b]);
 }
 export const ispodRadne = (z, e) => komadiRadne(z).some(([a, b]) => a < e.x + 0.5 && b > e.x + e.sirina - 0.5);
 // mesto sa kog je korisnik uklonio korpus (29.12.): program ga ne popunjava; prvo ono daje ili prima razliku u širini

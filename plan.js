@@ -662,8 +662,8 @@ export function komadiRadne(z) {
     const kom = [], pod = e => (e.tip === "DONJI" && !e.prazno) || e.maska || (e.stub && !e.prekidRadne) || (e.deko && !e.visoki);
     for (const e of z.donjiRed) { const p = kom[kom.length - 1]; if (e.uklonjeno) continue; if (!pod(e) || e.kolona) { if (p) p.kraj = true; continue; }
         const sused = p && !p.kraj && (Math.abs(p[1] - e.x) < 0.5 || z.donjiRed.some(q => q.uklonjeno && q.x > p[1] - 0.5 && q.x + q.sirina < e.x + 0.5) && Math.abs(z.donjiRed.filter(q => q.uklonjeno && q.x > p[1] - 0.5 && q.x < e.x).reduce((s, q) => s + q.sirina, 0) - e.x + p[1]) < 0.5);
-        if (sused) p[1] = e.x + e.sirina; else { if (p) p.kraj = true; kom.push([e.x, e.x + e.sirina]); } }
-    return kom.map(([a, b]) => [a, b]);
+        if (sused) p[1] = e.x + e.sirina; else { if (p) p.kraj = true; kom.push([e.x, e.x + e.sirina]); } if (!e.praznina) kom[kom.length - 1].ima = true; }
+    return kom.filter(k => k.ima).map(([a, b]) => [a, b]);
 }
 export const ispodRadne = (z, e) => komadiRadne(z).some(([a, b]) => a < e.x + 0.5 && b > e.x + e.sirina - 0.5);
 // mesto sa kog je korisnik uklonio korpus (29.12.): program ga ne popunjava; prvo ono daje ili prima razliku u širini

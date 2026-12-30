@@ -248,7 +248,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
             for (const [xa, xb] of delRadne) dod("radna ploča", "radna", [xa, xb, T, radnaZida(z.kljuc) + T, zr, zr + STANDARD.radnaDebljina], { d1: KANTOVI.absRadna });   // uz lice pločica (pločice od poda)
             const delCokle = []; let tek = null;
             for (const e of z.donjiRed) {
-                if ((e.tip === "DONJI" && !e.prazno && !e.samostojeca) || e.maska) { if (tek && Math.abs(tek[1] - e.x) < 0.5) tek[1] = e.x + e.sirina; else delCokle.push(tek = [e.x, e.x + e.sirina]); }
+                if ((e.tip === "DONJI" && !e.prazno && !e.samostojeca) || e.maska) { if (tek && Math.abs(tek[1] - e.x) < 0.5) tek[1] = e.x + e.sirina; else if (e.praznina && !(sl => sl && ((sl.tip === "DONJI" && !sl.prazno && !sl.samostojeca) || sl.maska || sl.deko && !sl.visoki))(z.donjiRed[z.donjiRed.indexOf(e) + 1])) tek = null; else delCokle.push(tek = [e.x, e.x + e.sirina]); }   // usko prazno mesto samo za sebe nema coklu (30.12.)
                 else { tek = null; if (e.tip === "PLAKAR" || (e.vertFioka && e.odPoda)) delCokle.push([e.x, e.x + e.sirina, e.vitrina ? e.dubina - DZ - T : odmakDoMaske(e.dubina || STANDARD.visokarDubina) - T - (DZ - korpusDubinaZida(z.kljuc)) + (e.vrataPoVisini ? TF : 0)]); }     // visoki (stub, frižider, ostava): svoja cokla, pomerena sa korpusom
             }
             const yC = DZ - 4 + T, zi = plan.zidovi.indexOf(z), sledeci = plan.zidovi[zi + 1], prethodni = plan.zidovi[zi - 1];
@@ -473,9 +473,13 @@ export const deloviZaMontazu = model => model.elementi.filter(e => !e.slobodan).
 // ide li god po kraćoj meri iz osePloce (isto pravilo i okretanje zbog table kao u krojnaLista) – za listu ploča i skice
 export function godPoKracoj(d, mt = {}, duz) {
     if (!(mt.grain ?? imaPravac(mt)) || d.mat === "radna") return false;
-    const dim = merePloce(d), deb = dim.indexOf(Math.min(...dim)); let osa = osaGoda(d, dim); if (osa === deb) return false;
+    const osa = osaGodaTabla(d, mt); return osa !== null && osa !== duz;
+}
+// JEDINO pravilo za smer goda (30.12.): raspored, Ploče 3D, render, krojna lista i SketchUp (kuhinja.rb: osa_goda) crtaju po njemu
+export function osaGodaTabla(d, mt = {}) {
+    const dim = merePloce(d), deb = dim.indexOf(Math.min(...dim)); let osa = osaGoda(d, dim); if (osa === deb) return null; if (d.mat === "radna") return osa;
     const druga = [0, 1, 2].find(i => i !== osa && i !== deb), tb = tablaMaterijala(mt); if ((dim[osa] > tb[0] || dim[druga] > tb[1]) && dim[druga] <= tb[0] && dim[osa] <= tb[1]) osa = druga;
-    return osa !== duz;
+    return osa;
 }
 export function krojnaLista(model, { poElementu = false } = {}) {
     const mapa = new Map(), r20 = v => { const t = Math.round(v * 100) / 100; return Math.round(t * 100) % 10 === 5 ? t : Math.round(t * 10) / 10; };   // mere u mm; tačno pola mm ostaje (npr. 348,5)

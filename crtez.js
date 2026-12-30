@@ -7,6 +7,7 @@ import { imaPod, jeNizak, napraviNiske } from "./nizizid.js";
 import { komadiRadne, ispodRadne, napredPush, dubinaPush, slepiDeo, ugloviPlana, radnaDoZida, STANDARD, MONTAZA_GORE, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, maskaDubina, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba, vrstaPlocica, plociceIzaZida, plociceFrizZida, zoneZida, kosineZida, visinaPolica } from "./plan.js";
 const imaOblogu = (plan, opts) => !!(opts && opts.obloga && plan.opcije && plan.opcije.obloga);   // nema pločica: obloga zida od iverice
 import { mestaSarki, brojSarki } from "./pregled3d.js";
+import { slikaSaGodom } from "./linije.js";
 import { visineFrontovaFioka, vrataFrizidera } from "./obracun.js";
 import { visineIzMera } from "./ilustracije.js";
 import { kanali, ispodDna, razmaciFioka, spustFronta } from "./hvat.js";
@@ -61,8 +62,9 @@ function svg(sir, vis, pozadina = B.papir) {
     return s;
 }
 // Slika dezena u uzorku: kad je slika proizvođača fotografija prostorije, d.isecak = [x, y, š, v] (delovi slike) bira čist deo ploče
+// Uzorak je uvek sa godom NAVIŠE (naša slika je levo-desno, pa se okrene); „okreni“ / h ga položi. Isto pravilo kao Ploče 3D, render, krojna lista i SketchUp (30.12.)
 function slikaDezena(im, d, vel) {
-    im.setAttribute("href", d.img);
+    const nasa = slikaSaGodom(d); im.setAttribute("href", nasa || d.img); if (nasa) { im.setAttribute("data-izvor", d.img); im.setAttribute("transform", `rotate(90 ${vel / 2} ${vel / 2})`); }
     if (Array.isArray(d.isecak)) { const [x, y, w, h] = d.isecak; im.setAttribute("x", -x * vel / w); im.setAttribute("y", -y * vel / h); im.setAttribute("width", vel / w); im.setAttribute("height", vel / h); im.setAttribute("preserveAspectRatio", "none"); }
     else { im.setAttribute("width", vel); im.setAttribute("height", vel); im.setAttribute("preserveAspectRatio", "xMidYMid slice"); }
     return im;
@@ -118,6 +120,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
     const ukupno = plan.zidovi.reduce((a, z) => a + z.duzina, 0) + razmak * (plan.zidovi.length - 1);
     const s = svg((ukupno + podL + podD) * S + 60, H * S + dole + 30); if (imaDezen(front)) s.classList.add("ima-dezen");
     const fD = s.uzorak(front, undefined, DEZEN_CM * S), fG = gornji ? s.uzorak(gornji, undefined, DEZEN_CM * S) : fD, fK = s.uzorak(opts.deko || front, undefined, DEZEN_CM * S), fKG = opts.dekoGornji ? s.uzorak(opts.dekoGornji, undefined, DEZEN_CM * S) : fK;   // deko donji / gornji
+    const fKh = s.uzorak(opts.deko || front, undefined, DEZEN_CM * S, true), fKGh = opts.dekoGornji ? s.uzorak(opts.dekoGornji, undefined, DEZEN_CM * S, true) : fKh;   // deko lajsne: god po dužini
     const fE = (e, d0, f0) => e.dezenLica || e.pravacLica === "h" ? s.uzorak(e.dezenLica || d0, undefined, DEZEN_CM * S, e.pravacLica === "h") : f0;   // dezen / pravac izabran klikom na element
     const y = cm => H * S + 20 - cm * S;
     const kotaH = (x1, x2, yy, tekst, vel = 11) => {
@@ -140,7 +143,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             if (usp) { const a = zn > 0 ? L[0] + 1.8 * S : L[2] - 1.8 * S; s.el("rect", { x: Math.min(a, cx - zn * r), y: cy - S, width: Math.abs(cx - zn * r - a), height: 2 * S }, null, g); s.el("line", { x1: a, x2: a, y1: cy - 3 * S, y2: cy + 3 * S, "stroke-width": 2 }, null, g); }
             else { const a = L[1] + 1.8 * S; s.el("rect", { x: cx - S, y: a, width: 2 * S, height: cy - r - a }, null, g); s.el("line", { x1: cx - 3 * S, x2: cx + 3 * S, y1: a, y2: a, "stroke-width": 2 }, null, g); } } };
     // natpisi dezena (crtaju se na kraju, preko svega)
-    const radna = opts.radna || null, fR = s.uzorak(radna, "#9a948c", DEZEN_CM * S);
+    const radna = opts.radna || null, fR = s.uzorak(radna, "#9a948c", DEZEN_CM * S, true);
     const natpisi = [];
     const natpis = (x, yy, d) => { if (NATPISI_NA_FRONTOVIMA && d && d.s) natpisi.push([x, yy, d.s]); };
     // vertikalna fioka: deko maske (dezen fronta) + front preko cele visine; isprekidano police iza fronta; ručica uz otvorenu stranu
@@ -199,8 +202,8 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
         for (const e of z.donjiRed) {
             const x = X(e.x), w = e.sirina * S;
             if (e.vertFioka) { crtajVF(X, e); continue; }
-            if (e.kolona) s.el("rect", { x: X(e.x), y: y(STANDARD.nogice + e.visina + 1.8), width: e.sirina * S, height: 1.8 * S, fill: fK, stroke: B.linija, "stroke-width": .8 });   // deko lajsna na vrhu stuba
-            if (e.tip === "PLAKAR" && (e.vrataPoVisini || e.vitrina)) s.el("rect", { x: X(e.x), y: y(STANDARD.nogice + e.visina + 1.8), width: e.sirina * S, height: 1.8 * S, fill: fK, stroke: B.linija, "stroke-width": .8 });   // lajsna iznad frižidera
+            if (e.kolona) s.el("rect", { x: X(e.x), y: y(STANDARD.nogice + e.visina + 1.8), width: e.sirina * S, height: 1.8 * S, fill: fKh, stroke: B.linija, "stroke-width": .8 });   // deko lajsna na vrhu stuba
+            if (e.tip === "PLAKAR" && (e.vrataPoVisini || e.vitrina)) s.el("rect", { x: X(e.x), y: y(STANDARD.nogice + e.visina + 1.8), width: e.sirina * S, height: 1.8 * S, fill: fKh, stroke: B.linija, "stroke-width": .8 });   // lajsna iznad frižidera
             if (e.deko) {                                              // bočna deko maska: od poda do ispod radne ploče, dezen fronta
                 const vD = e.visoki || e.celaMaska ? e.visina + STANDARD.nogice : RADNA_VIS;          // visoka maska: do vrha visokog korpusa
                 s.el("rect", { x, y: y(vD), width: Math.max(2, w), height: vD * S, fill: fE(e, opts.deko || front, fK), stroke: B.linija, "stroke-width": 1 });
@@ -210,7 +213,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
                 const vrhK = vrhKuhinje(), d = DEKO_CM * S;
                 [[0, fK, vrhK + 1.8], [e.sirina - DEKO_CM, fK, vrhK + 1.8]].forEach(([a, boja, h]) =>
                     s.el("rect", { x: x + a * S, y: y(h), width: d, height: h * S, fill: boja, stroke: B.linija, "stroke-width": .8 }));
-                s.el("rect", { x: x + d, y: y(vrhK + 1.8), width: w - 2 * d, height: 1.8 * S, fill: fK, stroke: B.linija, "stroke-width": .8 });   // deko lajsna preko vrha
+                s.el("rect", { x: x + d, y: y(vrhK + 1.8), width: w - 2 * d, height: 1.8 * S, fill: fKh, stroke: B.linija, "stroke-width": .8 });   // deko lajsna preko vrha
             }
             if (e.sporet) {                                            // samostojeći šporet: niša 600 mm, bez radne ploče
                 const sv = 85, sw = (e.sirina - 0.4) * S;
@@ -325,7 +328,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             const q = e.sudX, k = q.k || [[0, q.w]], c = X(q.x + (k[0][0] + k[0][1]) / 2); s.el("rect", { x: X(q.x), y: y(RADNA_VRH + 0.6), width: q.w * S, height: Math.max(2.5, 1.1 * S), fill: q.boja || "#c9cdd0", stroke: B.linija, "stroke-width": .8, class: "sudopera-na-ploci" });
             for (const [a, b] of k) s.el("rect", { x: X(q.x + a), y: y(RADNA_VRH - 0.4), width: (b - a) * S, height: Math.max(2, 3 * S), fill: "none", stroke: B.tanka, "stroke-width": .8, "stroke-dasharray": "3 2" });
             s.el("polyline", { points: `${c},${y(RADNA_VRH + 0.6)} ${c},${y(RADNA_VRH + 22)} ${c + 3 * S},${y(RADNA_VRH + 26)} ${c + 8 * S},${y(RADNA_VRH + 25)} ${c + 9 * S},${y(RADNA_VRH + 20)}`, fill: "none", stroke: "#6f7377", "stroke-width": 2.4, "stroke-linecap": "round", "stroke-linejoin": "round" });
-            natpisi.push([X(q.x + q.w * 0.68), y(RADNA_VRH + 1) - 6, "sudopera " + Math.round(q.w * 10)]);
+            natpisi.push([X(q.x + q.w * (z.donjiRed.some(o => o.plocaX) ? 0.5 : 0.68)), y(RADNA_VRH + 1) - (z.donjiRed.some(o => o.plocaX) ? 34 : 6), "sudopera " + Math.round(q.w * 10)]);
         }
         for (const e of z.gornjiRed) {
             if (e.vertFioka) { crtajVF(X, e); continue; }
@@ -344,8 +347,8 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             }
             if (e.deko) { s.el("rect", { x: X(e.x), y: y(e.zOd + e.visina), width: Math.max(2, e.sirina * S), height: e.visina * S, fill: fE(e, opts.dekoGornji || opts.deko || front, fKG), stroke: B.linija, "stroke-width": 1 }); continue; }
             const top = (e.zOd ?? GORNJI_DNO) + e.visina;
-            s.el("rect", { x: X(e.x), y: y(top + 1.8), width: e.sirina * S, height: 1.8 * S, fill: e.iznadVrata ? fK : fKG, stroke: B.linija, "stroke-width": .8 });   // deko lajsna (položena, u ravni fronta)
-            if (e.maskaDole) s.el("rect", { x: X(e.x), y: y(e.zOd), width: e.sirina * S, height: 1.8 * S, fill: fK, stroke: B.linija, "stroke-width": .8 });   // maska odozdo
+            s.el("rect", { x: X(e.x), y: y(top + 1.8), width: e.sirina * S, height: 1.8 * S, fill: e.iznadVrata ? fKh : fKGh, stroke: B.linija, "stroke-width": .8 });   // deko lajsna (položena, u ravni fronta)
+            if (e.maskaDole) s.el("rect", { x: X(e.x), y: y(e.zOd), width: e.sirina * S, height: 1.8 * S, fill: fKh, stroke: B.linija, "stroke-width": .8 });   // maska odozdo
             const x = X(e.x), w = e.sirina * S, slepo = (e.ugaoL ? e.ugaoL.krak : e.slepoCm || 0) * S, ugaoDesno = !!slepo && (e.slepoDesno ?? e.zid === "A");
             const ruckaL = ruckaLevo(e, ugaoDesno), fy = y((e.zOd ?? GORNJI_DNO) + e.visina), fh0 = e.visina * S, fh = fh0 + ispodDna(e) * S;   // gola: vrata 10 mm ispod korpusa
             const sf = slepo ? slepo + 2 * S : 0;                       // gornji slepi: fiksni front 20 mm širi od slepog dela (u dezenu gornjih)
@@ -474,7 +477,7 @@ export function crtajBocno(plan, front, gornji, radna, opts = {}) {
     const s = svg(D * S + 290, H * S + 30); if (imaDezen(front)) s.classList.add("ima-dezen");
     s.setAttribute("style", "max-height:460px;width:auto;max-width:100%;margin:0 auto");
     const x = cm => 30 + cm * S, y = cm => H * S + 15 - cm * S;
-    const fD = s.uzorak(front, "#c9b48f", DEZEN_CM * S), fG = gornji ? s.uzorak(gornji, "#c9b48f", DEZEN_CM * S) : fD, fR = s.uzorak(radna, "#9a948c", DEZEN_CM * S);
+    const fD = s.uzorak(front, "#c9b48f", DEZEN_CM * S), fG = gornji ? s.uzorak(gornji, "#c9b48f", DEZEN_CM * S) : fD, fR = s.uzorak(radna, "#9a948c", DEZEN_CM * S, true);
     s.el("rect", { x: x(0) - 10, y: y(H), width: 10, height: H * S, fill: "#d8d3cc" });
     s.el("line", { x1: x(0) - 10, x2: x(D), y1: y(0), y2: y(0), stroke: B.linija, "stroke-width": 2 });
     s.el("line", { x1: x(0) - 10, x2: x(D), y1: y(H), y2: y(H), stroke: B.tanka, "stroke-width": 1.5, "stroke-dasharray": "8 6" });
@@ -928,17 +931,18 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
     const senkaLica = { gore: -.05, dole: .2, y1: 0, x1: .16, x0: .16 };
     // svaki deo korpusa na skici zna čiji je: klik i desni klik rade kao u ostalim pogledima (korisnik 28.12.)
     const crtajKutiju = b => { const n0 = s.childNodes.length; crtajKutiju0(b); const kl = b.radna ? b.zid.kljuc + ":r" : b.kl && !/-1$/.test(b.kl) ? b.kl : null; if (kl && opts.naKlik) for (let i = n0; i < s.childNodes.length; i++) s.childNodes[i].setAttribute("data-krug", kl); };
+    const poDuzini = (f, b, k) => f && f.dezen ? { ...f, h: k === "gore" || k === "dole" ? b.x1 - b.x0 >= b.y1 - b.y0 : true } : f;   // radna ploča i lajsne: god duž komada, i na bočnim zidovima
     const crtajKutiju0 = b => {
         const { x0, x1, y0, y1, z0, z1 } = b, e = b.e;
         if (b.radna) {
-            for (const [pts, k] of lica(b)) { poli(pts, fR); senka(pts, k === "gore" ? -.1 : k === "y1" ? .12 : .2); }
+            for (const [pts, k] of lica(b)) { poli(pts, poDuzini(fR, b, k)); senka(pts, k === "gore" ? -.1 : k === "y1" ? .12 : .2); }
             uredjajiNaRadnoj(b.zid);                                                   // sudopera i ploča odmah na svojoj radnoj ploči
             if (NATPISI_NA_FRONTOVIMA && !render && radna && radna.s) natpisi3d.push([...T((x0 + x1) / 2, (y0 + y1) / 2, z1), "radna: " + radna.s]);
             return;
         }
         const dzE = (d0, f0) => { const d = e.dezenLica || d0; return (e.dezenLica || e.pravacLica === "h") && d && d.img ? { dezen: d, rezerva: "#c9b48f", h: e.pravacLica === "h" } : f0; };   // dezen / pravac izabran klikom na element
         const f = b.gore && !e.boksDonji ? dzE(gornji || front, fG) : dzE(front, fD);
-        if (e.lajsna) { for (const [pts] of lica(b)) poli(pts, (b.gore || e.gornjiDeko) && !e.donji ? fKG : fK); return; }      // deko lajsna (dezen deko obloga): i gornja strana se vidi
+        if (e.lajsna) { for (const [pts, k] of lica(b)) poli(pts, poDuzini((b.gore || e.gornjiDeko) && !e.donji ? fKG : fK, b, k)); return; }      // deko lajsna (dezen deko obloga): i gornja strana se vidi
         if (e.ramFrizidera) { for (const [pts] of lica(b)) poli(pts, B.korpus); return; }   // ram samostojećeg frižidera (W908)
         if (e.maskaPloca || e.deko) {                                             // maske: sve vidljive strane u dezenu fronta
             for (const [pts, k] of lica(b)) if ((k !== "gore" && k !== "dole") || e.prozorDno) poli(pts, e.gornjiDeko || (e.deko && b.gore) ? dzE(opts.dekoGornji || opts.deko || front, fKG) : e.deko ? dzE(opts.deko || front, fK) : dzE(front, fD));

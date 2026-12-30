@@ -1,3 +1,4 @@
+import { dihtPo, meniDiht } from "./diht.js";
 import { napraviIzbor } from "./izbor.js";
 import { RUCICE, rucicaPo, imeRucice, opisRucice, slikaRucice } from "./rucice.js";
 // 💬 Želje i napomene kupca (28.12.): k.zelje = { cek: { grupa: ["izbor", …] }, tekst }. Sve u jednom prozoru: komentar + čekiranje.
@@ -31,6 +32,7 @@ const DA = ["da", true], U = {
     "Kanta za otpatke": { kanta: DA }, "Žičane korpe": { zica: DA }, "Izvlačna ostava": { ostava: DA }, "Dve šipke": { sipke: ["2", 2] }, "LED ispod visećih": { led: DA }, "Utičnica u radnoj ploči": { popupSuko: DA }, "Pop-up šuko vertikalni": { popupSuko: DA, popupVrsta: ["vertikalni"] }, "Pop-up šuko horizontalni": { popupSuko: DA, popupVrsta: ["horizontalni"] } };
 const imaGrupu = new Set(GRUPE_ZELJA.map(([g]) => g));   // grupe koje više ne postoje ne nude se
 export function zeljenaVrednost(z, k, op) {
+    if (k === "diht") return dihtPo((z || {}).diht) ? z.diht : undefined;
     for (const g in (z || {}).cek || {}) if (imaGrupu.has(g)) for (const t of z.cek[g]) for (const v of (U[t] || {})[k] || []) { const o = op.find(q => String(q[0]) === String(v)); if (o) return o[0]; }
     return undefined;
 }
@@ -40,11 +42,12 @@ const KORAK_GRUPE = { otvaranje: "raspored", cokla: "okov", gore: "raspored", fr
 export const zeljenaVisina = z => Number((z || {}).radnaVisina) || 0, VISINA_RADNE = [800, 1000];   // mm od poda do vrha radne ploče; 0 = nije upisano
 // ručica koju je kupac izabrao sa spiska (28.12.); važi samo dok je otvaranje na ručice
 const saRucicom = z => uzmi(z, "otvaranje").filter(t => t === "Ručice" || t === "Ukopane ručice"), zeljenaRucica = z => saRucicom(z).length ? rucicaPo((z || {}).rucica) : null, tekstRucice = r => `${imeRucice(r)}, ${opisRucice(r)}`;
-export const mestaZelja = z => [...(zeljenaRucica(z) ? [[`Ručica ${tekstRucice(zeljenaRucica(z))}`, "okov"]] : []), ...(zeljenaVisina(z) ? [[`Visina radne ploče ${zeljenaVisina(z)} mm`, "raspored"]] : []), ...zeljeniDezeni(z).map(([, t, d]) => [`${t}: ${d.s}`, "dezeni"]), ...GRUPE_ZELJA.filter(([g]) => g !== "sta").flatMap(([g]) => uzmi(z, g).map(t => [t, KORAK_ZELJE[t] || KORAK_GRUPE[g] || ""]))];
+const zeljenaDiht = z => dihtPo((z || {}).diht);   // diht lajsna (30.12.)
+export const mestaZelja = z => [...(zeljenaDiht(z) ? [[`Diht lajsna: ${zeljenaDiht(z).t}`, "raspored"]] : []), ...(zeljenaRucica(z) ? [[`Ručica ${tekstRucice(zeljenaRucica(z))}`, "okov"]] : []), ...(zeljenaVisina(z) ? [[`Visina radne ploče ${zeljenaVisina(z)} mm`, "raspored"]] : []), ...zeljeniDezeni(z).map(([, t, d]) => [`${t}: ${d.s}`, "dezeni"]), ...GRUPE_ZELJA.filter(([g]) => g !== "sta").flatMap(([g]) => uzmi(z, g).map(t => [t, KORAK_ZELJE[t] || KORAK_GRUPE[g] || ""]))];
 const uzmi = (z, g) => ((z || {}).cek || {})[g] || [];
-export const brojZelja = z => GRUPE_ZELJA.reduce((s, [g]) => s + uzmi(z, g).length, 0) + zeljeniDezeni(z).length + (zeljenaVisina(z) ? 1 : 0) + (zeljenaRucica(z) ? 1 : 0);
+export const brojZelja = z => GRUPE_ZELJA.reduce((s, [g]) => s + uzmi(z, g).length, 0) + zeljeniDezeni(z).length + (zeljenaVisina(z) ? 1 : 0) + (zeljenaRucica(z) ? 1 : 0) + (zeljenaDiht(z) ? 1 : 0);
 export const imaZelja = z => brojZelja(z) > 0 || !!((z || {}).tekst || "").trim();
-export const redoviZelja = z => [...(zeljenaRucica(z) ? [["Ručica", tekstRucice(zeljenaRucica(z))]] : []), ...zeljeniDezeni(z).map(([, t, d]) => [t, `${d.s}${d.n ? " " + d.n : ""}`]), ...(zeljenaVisina(z) ? [["Visina radne ploče", zeljenaVisina(z) + " mm"]] : []), ...GRUPE_ZELJA.filter(([g]) => uzmi(z, g).length).map(([g, t]) => [t, uzmi(z, g).join(", ")])];
+export const redoviZelja = z => [...(zeljenaDiht(z) ? [["Diht lajsna", zeljenaDiht(z).t]] : []), ...(zeljenaRucica(z) ? [["Ručica", tekstRucice(zeljenaRucica(z))]] : []), ...zeljeniDezeni(z).map(([, t, d]) => [t, `${d.s}${d.n ? " " + d.n : ""}`]), ...(zeljenaVisina(z) ? [["Visina radne ploče", zeljenaVisina(z) + " mm"]] : []), ...GRUPE_ZELJA.filter(([g]) => uzmi(z, g).length).map(([g, t]) => [t, uzmi(z, g).join(", ")])];
 export function blokZelja(z) {                                            // za internu štampu
     if (!imaZelja(z)) return []; const t = [...redoviZelja(z).map(([a, b]) => `${a}: ${b}`), ...((z.tekst || "").trim() ? ["Komentar: " + z.tekst.trim()] : [])];
     return [{ naslov: "Želje i napomene kupca" }, { tekst: t.join("\n"), okvir: true }];
@@ -67,10 +70,11 @@ export function prozorZelja({ h, zelje, sacuvaj, birajDezen = null }) {
         mestoRucica.replaceChildren(vise("Koja ručica", sada ? h("span", { class: "ru-izabrana" }, slika(sada), h("span", {}, imeRucice(sada), h("small", {}, opisRucice(sada)))) : "ništa nije izabrano",
             h("p", { class: "sitno ru-napomena" }, "Crtež pokazuje tip i boju, nije fotografija modela."), h("button", { type: "button", class: "ru-red", "data-rucica": "", onclick: () => uzmiR(null) }, "ništa nije izabrano"),
             ...l.map(r => h("button", { type: "button", class: "ru-red" + (sada === r ? " izabrana" : ""), "data-rucica": r.id, "aria-pressed": String(sada === r), onclick: () => uzmiR(r.id) }, slika(r), h("span", {}, h("b", {}, imeRucice(r)), h("small", {}, opisRucice(r)), h("small", {}, `prodaje: ${r.radnja}`)))))); };
-    crtajR(); pisi();
+    const mestoDiht = h("div", { class: "zelje-diht" }), crtajL = () => mestoDiht.replaceChildren(meniDiht(h, vise, "Diht lajsna uz zid", z.diht, id => { if (id) z.diht = id; else delete z.diht; crtajL(); javi(); mestoDiht.querySelector("summary").focus(); }, "ništa nije izabrano"));
+    crtajR(); crtajL(); pisi();
     const dezeni = h("div", { class: "zelje-dezeni" }), crtajD = () => dezeni.replaceChildren(...ULOGE_ZELJA.map(([u, t]) => { const d = z.dezeni[u]; return h("div", { class: "iz-red", "data-zelja-dezen": u }, h("span", { class: "iz-pitanje" }, t, d ? h("small", {}, `${d.s} ${d.n || ""}`) : null), h("span", { class: "iz-desno" }, d && d.img ? h("img", { src: d.img, alt: "" }) : null,
         h("button", { type: "button", class: "cip", onclick: () => birajDezen(u, t, n => { z.dezeni[u] = n; crtajD(); javi(); }) }, d ? "Promeni" : "Izaberi"), d ? h("button", { type: "button", class: "cip", "aria-label": "Skini: " + t, onclick: () => { delete z.dezeni[u]; crtajD(); javi(); } }, "✕") : null)); })); if (birajDezen) crtajD();
     return h("div", { class: "zelje" },
         h("div", { class: "zelje-levo" }, h("label", { class: "polje" }, "💬 Komentar: želje i napomene kupca", h("textarea", { rows: 4, "data-zelje-tekst": "", placeholder: "npr. hoće svetlu kuhinju, mašina za sudove levo od sudopere, bez ručica na visećim", oninput: e => { z.tekst = e.target.value; javi(); } }, z.tekst || "")),
-        birajDezen ? dezeni : null, broj), h("div", { class: "zelje-grupe" }, ...GRUPE_ZELJA.filter(([g]) => g !== "bojaSvetla").map(([g, t, l]) => g === "otvaranje" ? h("div", { class: "zelje-otvaranje" }, jedan(g, t, l, () => { const r = rucicaPo(z.rucica); if (r && uzmi(z, g)[0] === "Ukopane ručice" && !r.ukopna) delete z.rucica; crtajR(); }), mestoRucica) : g === "cokla" ? jedan(g, t, l) : vise(t, opis(g), ...(g === "radna" ? [visina()] : []), ...(g === "svetlo" ? [jedan(...GRUPE_ZELJA.find(q => q[0] === "bojaSvetla"), ev => { ev.target.closest("details").querySelector("summary .iz-kao-meni").textContent = opis(g); })] : []), ...l.map(x => izbor(g, x))))));
+        birajDezen ? dezeni : null, broj), h("div", { class: "zelje-grupe" }, ...GRUPE_ZELJA.filter(([g]) => g !== "bojaSvetla").map(([g, t, l]) => g === "otvaranje" ? h("div", { class: "zelje-otvaranje" }, jedan(g, t, l, () => { const r = rucicaPo(z.rucica); if (r && uzmi(z, g)[0] === "Ukopane ručice" && !r.ukopna) delete z.rucica; crtajR(); }), mestoRucica) : g === "cokla" ? jedan(g, t, l) : vise(t, opis(g), ...(g === "radna" ? [visina()] : []), ...(g === "svetlo" ? [jedan(...GRUPE_ZELJA.find(q => q[0] === "bojaSvetla"), ev => { ev.target.closest("details").querySelector("summary .iz-kao-meni").textContent = opis(g); })] : []), ...l.map(x => izbor(g, x)))).flatMap((q, i, a) => i === GRUPE_ZELJA.filter(([g]) => g !== "bojaSvetla").findIndex(([g]) => g === "radna") ? [q, mestoDiht] : [q])));
 }
