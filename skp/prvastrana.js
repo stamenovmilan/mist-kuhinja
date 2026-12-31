@@ -18,6 +18,7 @@ export const OPISI = {
     maskaDubina: "Dubina bočne deko maske, od zida do njene prednje ivice.",
     lajsnaSirina: "Deko lajsna leži na vrhu visećih. Širina se meri od njene prednje ivice ka zidu.",
     lajsnaKomad: "Najduži komad deko lajsne koji se seče iz jednog dela. Duži red se pravi iz više komada.",
+    crevoAsp: "Podnica korpusa za aspirator je uvek 140 mm iznad donje ivice, da ispod nje stane aspirator. Ovde birate šta pokriva crevo iznad nje: deko polica sa plitkim policama spreda, ili stub oko creva sa dubljim policama koje imaju usek.",
     maskaAspirator: "Mala maska ispod korpusa u kome je aspirator. Zatvara prazninu sa prednje strane.",
     umanjenjeDubine: "Donji korpus može da bude plići, a iza njega ostane prazno za cevi. Front i radna ploča ostaju na svom mestu.",
     lesonitLedja: "Leđa korpusa od lesonita. Kod sudopere, rerne i instalacija obično se izostavljaju, da može da se priđe zidu.",

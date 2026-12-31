@@ -2,7 +2,7 @@
 // Od 2.7.0 pravila se vode OVDE (izbor korisnika 24.12.): ista za kuhinju, garderober, TV set i projekte iz SketchUp-a.
 // Opšta pravila (⚙ Pravila okova → Opšta pravila); visine u mm. Šarke po visini vrata; šnale: osnova za prvi metar cokle + po jedna za svaki sledeći (započeti) metar.
 import { nacinOkova, GEROVANJE, sipkeProfila, opisSipki } from "./hvat.js";
-import { mehanizamZice, dekoPolica } from "./plan.js";
+import { mehanizamZice, dekoPolica, stubAspiratora, policeAspiratora } from "./plan.js";
 export const GRUPE_OPSTIH = [
     ["Šarke", [["sarke2", 1000, "2 šarke: vrata do (mm)"], ["sarke3", 1600, "3 šarke: vrata do (mm)"], ["sarke4", 2200, "4 šarke: vrata do (mm), više = 5"], ["s164sarka", 4, "Šrafova 3,5×16 po šarki"]]],
     ["Cokla i nogice", [["snaleOsnova", 2, "Šnala po cokli (do 1 m)"], ["snalePoMetru", 1, "Šnala za svaki sledeći metar"], ["nogice", 4, "Nogica po korpusu"], ["nogiceSrednje", 2, "Dodatnih nogica: garderober i slepi ugao širi od 600 mm"], ["s418nogica", 4, "Šrafova 4×18 po nogici"]]],
@@ -115,7 +115,7 @@ function okovOsnovni(e) {
         sarki = fr * n;
     }
     Object.keys(kliz).sort((a, b) => a - b).forEach(d => L.push({ artikal: "Klizač " + d + " mm (po paru)", naziv: "GTV klizač za fioku sa usporivačem " + d + " mm, par", kol: kliz[d], jedinica: "par" }));
-    const dp = dekoPolica(e); if (dp) dodaj("s450", (3 + 4 * dp.n) * k); else dodaj("pinovi", po * OP.pinovi * k);   // deko polica aspiratora: police i vertikala se šrafe otpozadi
+    const dp = dekoPolica(e), st = stubAspiratora(e); if (dp) dodaj("s450", (3 + 4 * dp.n) * k); else dodaj("pinovi", (st ? st.n : e.aspirator ? Math.round(Number(policeAspiratora(e)) || 0) : po) * OP.pinovi * k); if (st) dodaj("s450", 10 * k);   // stub: prednja ploča kroz bočne 6, stub za podnicu i vrh 4.   // deko polica aspiratora: police i vertikala se šrafe otpozadi
     if (nacin === "rucica") { dodaj("rucice", (fr + fioke) * k); dodaj("srucica", (fr + fioke) * OP.srucica * k); }
     else if (nacin === "push") dodaj("push", (fr + fioke) * k);
     if (e.ugaoLKrak) { dodaj("s164", sarki * OP.s164sarka * k); if (e.led) { const m = (Number(e.ledM) || 0) * k; dodaj("ledM", m, false); dodaj("ledProfil", m, false); } return L; }   // drugi krak L ugaonog: samo okov vrata, korpus je već uračunat

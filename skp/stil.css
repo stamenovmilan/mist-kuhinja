@@ -2119,3 +2119,5 @@ body.tamno .mreza.nesacuvano { background: #FFC72C; color: #0B1C45; cursor: poin
 @media (max-width: 899px) { .sl-ekran .sl-deo { grid-template-columns: minmax(0, 1fr); } .sl-ekran .sl-paleta { order: -1; flex-direction: row; overflow: auto hidden; max-height: none; padding: 0 0 6px; } .sl-ekran .sl-paleta .sl-plocica { flex: 0 0 84px; width: auto; touch-action: pan-x; } }
 @media (max-width: 899px) { .sl-ekran .sl-tlocrt { height: clamp(210px, calc(100dvh - 575px), 560px); } .sl-ekran .sl-nazad { white-space: nowrap; font-size: 14px; padding-left: 10px; padding-right: 10px; } }
 @media (max-width: 899px) { .sl-okvir.ima-zum > .zum-dugmad { bottom: auto; right: auto; top: 6px; left: 50%; transform: translateX(-50%); } }
+
+.pojam .pj-crta { stroke: #0b1c44; stroke-width: 1; }

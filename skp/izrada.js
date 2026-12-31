@@ -56,7 +56,7 @@ export const ZAZORI_IZRADE = [
     ["bocnaLajsna", "Bočna deko maska uz zid: širina spreda", 150, "Garderober"],
     ["zazorZid", "Od zida do bočne deko maske", 7, "Garderober"]
 ];
-export const IZRADA_PODRAZUMEVANO = { korpus: "naPodnici", spoj: "vijak", fioka: "prednjaCela", dnoFioke: "odozdo", ...Object.fromEntries(ZAZORI_IZRADE.map(([k, , v]) => [k, v])) };
+export const IZRADA_PODRAZUMEVANO = { crevoAsp: "deko", korpus: "naPodnici", spoj: "vijak", fioka: "prednjaCela", dnoFioke: "odozdo", ...Object.fromEntries(ZAZORI_IZRADE.map(([k, , v]) => [k, v])) };
 const G0 = { ...G };
 const GARD = ["zazorVrata", "sarka", "preklop", "mehanizam", "kliznoPlice", "policaUvucena", "coklaUvucena", "fiokaZazor", "zazorZid", "bocnaLajsna"];
 
@@ -66,7 +66,7 @@ export function primeniIzradu(izrada = {}) {
     const z = Object.fromEntries(ZAZORI_IZRADE.map(([k]) => [k, cm(k)]));
     postaviPravilaObracuna({ ...z, korpus: p.korpus, fioka: p.fioka, dnoFioke: p.dnoFioke });
     postaviPravilaModela(z);
-    postaviPravilaPlana(z);
+    postaviPravilaPlana({ ...z, crevoAsp: p.crevoAsp });
     postaviHvat(z);
     postaviKant(p.kant); postaviSpoj(p.spoj);
     for (const k of GARD) G[k] = Number.isFinite(z[k]) ? z[k] : G0[k];
