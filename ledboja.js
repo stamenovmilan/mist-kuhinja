@@ -15,8 +15,8 @@ export function svetloLed(l) {
     return r ? izHue(r[1]) : /hladn/.test(t) ? kelvin(6000) : /neutral/.test(t) ? kelvin(4000) : null;
 }
 export const opisLed = l => { const b = (l || {}).boja; return !b ? "topla bela (nije izabrana)" : b === "rgb" ? "RGB (menja boje)" : (BELE.find(q => q[0] === b) || [])[1] ? `${BELE.find(q => q[0] === b)[1].toLowerCase()} ${b}K` : String(l.bojaTekst || "").replace(/\s*#[0-9a-f]{6}/i, "") || "druga"; };
-// izbor: gotove boje i dva klizača; naProbu(l) dok se vuče, naIzbor(l) kad se izabere
-export function birajLed(sada, naIzbor, naProbu = null) {
+// izbor: gotove boje i dva klizača; naProbu(l) dok se vuče, naIzbor(l) kad se izabere, naOk(l) na dugme „OK“ (31.12.); bez ijednog izbora OK potvrđuje toplu belu koja je prikazana
+export function birajLed(sada, naIzbor, naProbu = null, naOk = null) {
     const el = (t, k, tekst) => { const e = document.createElement(t); if (k) e.className = k; if (tekst) e.textContent = tekst; return e; }, om = el("div", "led-izbor"), opis = el("b", "led-opis"), red = el("div", "led-tacke"); let l = { ...(sada || {}) };
     const k0 = kelvinIz(l), dug = [], ton = el("input"), boja = el("input"), h0 = () => { const c = svetloLed(l), mx = Math.max(...(c || [1, 1, 1])), mn = Math.min(...(c || [1, 1, 1])), d = mx - mn; if (!c || d < 0.05) return 222; const [r, g, b] = c.map(v => Math.sqrt(Math.max(0, (v - 0.06) / 0.94))), M = Math.max(r, g, b), D = M - Math.min(r, g, b) || 1; return ((M === r ? (g - b) / D : M === g ? 2 + (b - r) / D : 4 + (r - g) / D) * 60 + 360) % 360; };
     const pokazi = () => { opis.textContent = "LED: " + opisLed(l); for (const [b, u] of dug) b.classList.toggle("aktivan", !!l.boja && u.boja === l.boja && (u.bojaTekst || "") === (l.bojaTekst || "")); }, postavi = (n, gotovo) => { l = n; pokazi(); (gotovo ? naIzbor : naProbu || (() => { }))(l); };
@@ -25,5 +25,6 @@ export function birajLed(sada, naIzbor, naProbu = null) {
     const klizac = (i, natpis, min, max, korak, v, podloga, u) => { i.type = "range"; i.min = min; i.max = max; i.step = korak; i.value = v; i.className = "led-klizac"; i.style.background = podloga; i.setAttribute("aria-label", natpis); i.oninput = () => postavi(u(Number(i.value)), false); i.onchange = () => postavi(u(Number(i.value)), true); const o = el("label", "led-red"); o.append(el("span", "", natpis), i); return o; };
     om.append(opis, red, klizac(ton, "Ton bele: topla – hladna", 2200, 6500, 100, k0 || 3000, `linear-gradient(90deg,${[2200, 3000, 4000, 5000, 6500].map(k => hex(kelvin(k))).join(",")})`, k => BELE.some(q => q[2] === k) ? { boja: String(k), bojaTekst: "" } : { boja: "druga", bojaTekst: `${k}K` }),
         klizac(boja, "Boja", 0, 359, 1, Math.round(h0()), `linear-gradient(90deg,${Array.from({ length: 13 }, (_, i) => hex(izHue(i * 30 % 360))).join(",")})`, h => ({ boja: "druga", bojaTekst: `${imeBoje(h)} ${hex(izHue(h))}` })));
+    if (naOk) { const b = el("button", "glavno led-ok", "OK"); b.type = "button"; b.onclick = () => { if (!l.boja) l = { boja: "3000", bojaTekst: "" }; pokazi(); naOk(l); }; om.append(b); }
     pokazi(); return om;
 }
