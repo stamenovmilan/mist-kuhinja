@@ -404,7 +404,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             [[STANDARD.nogice, "#2f7d32"], [RADNA_VRH, "#2f7d32"], ...(imaG ? [[gd, "#1f5fa8"], [gv, "#1f5fa8"]] : []), ...(imaB ? [[gv + 1.8, "#b25a00"], [gv + 1.8 + STANDARD.boksVisina, "#b25a00"]] : [])].forEach(([cm, boja], i) => {
                 s.el("line", { x1: X(0) - 8, x2: X(z.duzina) + 8, y1: y(cm), y2: y(cm), stroke: boja, "stroke-width": 1.6, "stroke-dasharray": "9 4", "pointer-events": "none" });
                 if (i !== 4) s.el("text", { x: X(z.duzina) + 10, y: y(cm) + 4, "font-size": 11, "font-weight": 600, fill: boja }, String(Math.round(cm * 10))); }); }
-        if (opts.naKlik) s.el("rect", { x: X(0), y: y(H), width: z.duzina * S, height: H * S, fill: "transparent", "data-krug": `${z.kljuc}:z` });
+        if (opts.naKlik) s.el("rect", { x: X(0), y: y(H), width: z.duzina * S, height: H * S, fill: "transparent", "data-krug": `${z.kljuc}:z`, "data-mera": S });
         if (opts.naKlik) s.el("rect", { x: X(-podL) - 26, y: y(10), width: (z.duzina + podL + podD) * S + 52, height: 10 * S + 12, fill: "transparent", "data-krug": `${z.kljuc}:z` });   // pod uz zid i pored njega
         if (opts.naKlik) for (const [q, a, b] of [["L", -podL, 0], ["D", z.duzina, z.duzina + podD]]) if (b - a > 0) s.el("rect", { x: X(a), y: y(H), width: (b - a) * S, height: H * S, fill: "transparent", "data-krug": `${z.kljuc}:z` });   // slobodan deo zida: meni zida (desni klik ili dug dodir)
         // klik na korpus: izbor za izmenu širine; izabrani je obeležen

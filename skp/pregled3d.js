@@ -397,6 +397,8 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         if (providni.length) { gl.depthMask(false); strane(po(providni), bj(ist ? 0.13 : 0.16)); ivice(providni, rgb("#C9DBFF", ist ? 0.42 : 0.6), 1); gl.depthMask(true); }
         for (const [l, boja, al] of [[S.svetloCrveno, "#ff8a7c", 0.3], [S.crveno, "#e5140e", 0.6]]) if (l && l.length) {   // 🔴 udar pri otvaranju: front se vidi i kad je iza drugih ploča
             gl.disable(gl.DEPTH_TEST); strane(po(l), () => rgb(boja, al)); ivice(l, rgb(boja, 0.9), 2); gl.enable(gl.DEPTH_TEST); strane(po(l), () => rgb(boja), -0.001); ivice(l, rgb("#5c0400"), 1.6); }
+        if ((S.pod || []).length) {   // ploča ispod miša (u listi ili na crtežu): tamno zeleno, nazire se i kad je iza drugih ploča
+            gl.disable(gl.DEPTH_TEST); strane(po(S.pod), () => rgb("#0b7a36", 0.45)); ivice(S.pod, rgb("#0b7a36", 0.9), 2); gl.enable(gl.DEPTH_TEST); strane(po(S.pod), () => rgb("#0b7a36"), -0.001); ivice(S.pod, rgb("#FFFFFF"), 1.8); }
         const x = platno.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.drawImage(c, 0, 0, W, H, 0, 0, W, H); x.setTransform(dpr, 0, 0, dpr, 0, 0);
         return x;
     }
@@ -411,7 +413,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
         red([...S.g.ploce.filter(p => p !== ist), ...NOG.filter(o => ug.has(o.x))], p => ist || !S.frontovi && p.vrsta === "front" ? 0.15 : 1, ist ? 0.45 : 1);
         if (ist && (S.isti || []).length) red(S.isti.filter(p => S.okolina !== "sakrij" || ug.has(p)), () => 0.45, 0.7);
         if (ist) red([ist], () => 1, 1);
-        for (const [l, boja] of [[S.svetloCrveno, "#ff8a7c"], [S.crveno, "#e5140e"]]) for (const p of l || []) for (const f of p._s) { x.beginPath(); f.forEach((q, i) => { const [a, b] = k.P(q); if (i) x.lineTo(a, b); else x.moveTo(a, b); }); x.closePath(); x.globalAlpha = 0.8; x.fillStyle = boja; x.fill(); x.globalAlpha = 1; x.strokeStyle = "#5c0400"; x.stroke(); }
+        for (const [l, boja] of [[S.svetloCrveno, "#ff8a7c"], [S.crveno, "#e5140e"], [S.pod, "#0b7a36"]]) for (const p of l || []) for (const f of p._s) { x.beginPath(); f.forEach((q, i) => { const [a, b] = k.P(q); if (i) x.lineTo(a, b); else x.moveTo(a, b); }); x.closePath(); x.globalAlpha = 0.8; x.fillStyle = boja; x.fill(); x.globalAlpha = 1; x.strokeStyle = "#5c0400"; x.stroke(); }
         return x;
     }
     // kote izabranog elementa: širina i dubina dole (strana bliža oku), visina na krajnjoj levoj ivici
@@ -558,6 +560,7 @@ export function pregled3d(podaci, { naIzbor = () => { }, naPlocu = null, bojaKan
     omot.v3 = { frontovi: da => { S.frontovi = !!da; stanje(); osvezi(); }, uvecaj: f => { if (!f) { pocetak(); return; } Object.assign(S, naZum(S.zum * f, platno.clientWidth / 2, platno.clientHeight / 2, S)); osvezi(); },   // traka slike u Rasporedu
         podTackom, vrhPloce, lista, sve, linijeGoda, stanje: S, izaberi, osvezi, crtaj, okvir, platno,
         oboji(crveno, svetlo) { if (!crveno.length && !svetlo.length && !(S.crveno || []).length) return; S.crveno = crveno; S.svetloCrveno = svetlo.filter(x => !crveno.includes(x)); osvezi(); },
+        podMisem(uslov) { const l = !uslov ? [] : (q => q.length ? q : ploce.filter(uslov))(S.g.ploce.filter(uslov)), b = S.pod || []; if (l.length === b.length && l.every((x, i) => x === b[i])) return; S.pod = l; osvezi(); },
         // istakni ploču (skok: prikaži element kome pripada); vraća njenu sredinu u px platna – za strelicu prozorčića
         istakni(x, { skok = true, isti = null } = {}) {
             if (x && skok && (S.g === sve ? vrhovi.length > 1 : !S.g.ploce.includes(x))) { const g = vrhPloce(x); if (g) izaberi(g.id, { tiho: true }); }

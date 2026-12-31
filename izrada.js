@@ -28,6 +28,7 @@ export const ZAZORI_IZRADE = [
     ["maskaDubina", "Bočna deko maska: dubina (donje, visoke, frižider)", 600, "Deko maske i deko lajsne (kuhinja)"],
     ["lajsnaSirina", "Deko lajsna na visećim: širina", 100, "Deko maske i deko lajsne (kuhinja)"],
     ["lajsnaKomad", "Deko lajsna: najduži komad", 2700, "Deko maske i deko lajsne (kuhinja)"],
+    ["glodalo", "Prečnik glodala na CNC-u (usek za stub aspiratora)", 12, "Deko maske i deko lajsne (kuhinja)"],
     ["maskaAspirator", "Deko maska ispod aspiratora: visina", 40, "Deko maske i deko lajsne (kuhinja)"],
     ["zidRazmak", "Od zida do prvog korpusa / deko maske", 7, "Razmaci od zida, plafona i prozora (kuhinja)"],
     ["plafonRazmak", "Od plafona do gornje deko lajsne (montaža)", 10, "Razmaci od zida, plafona i prozora (kuhinja)"],

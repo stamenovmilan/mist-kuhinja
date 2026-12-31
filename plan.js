@@ -183,7 +183,9 @@ export function oznaciVitrine(plan) {
 // „deko“ = umetak: vertikalna ploča uvučena 100 mm, ispred nje srednja vertikala i police levo i desno, šrafljeno otpozadi, 0,5 mm zazora ukrug;
 // „stub“ = stub oko creva, unutra 150 × 150 mm: prednja ploča između dve bočne (šrafi se kroz bočne), a pune police imaju usek za stub (CNC).
 export const ASP_NISA = 14, ASP_POLICA = 10, ASP_ZAZOR = 0.05, STUB_UNUTRA = 15, POKRIVANJE_CREVA = [["deko", "Deko polica"], ["stub", "Stub oko creva"]];
-let POKRIVA_CREVO = "deko";
+let POKRIVA_CREVO = "deko", GLODALO = 1.2;
+// zazor oko stuba u polici (korisnik 31.12.): glodalo u unutrašnjem uglu useka ostavlja radijus R, a stub ima oštar ugao, pa svaka strana dobija R × (1 − 1/√2) i još 0,5 mm
+export const glodaloR = () => GLODALO / 2, zazorStuba = () => Math.ceil((ASP_ZAZOR + GLODALO / 2 * (1 - Math.SQRT1_2)) * 100 - 1e-6) / 100;
 export const imaNisuA = e => !!e && !!e.aspirator && e.tip === "GORNJI" && !e.boks && !e.uStubu && visinaPolica(e) >= ASP_NISA + 2 * DEKO + 5;
 export const policeAspiratora = e => imaNisuA(e) && visinaPolica(e) - ASP_NISA < 28 ? 0 : e.shelfCount;      // pune police (stub ili običan korpus): u niskom ih nema
 function umetakA(e) {                                                      // prostor iznad podnice; null: preuzak, preplitak ili kos korpus, crevo ostaje otkriveno
@@ -199,7 +201,7 @@ export function dekoPolica(e) {
 export function stubAspiratora(e) {
     const u = POKRIVA_CREVO === "stub" && umetakA(e); if (!u) return null;
     const { r, od, h, n } = u, sir = STUB_UNUTRA + 2 * DEKO, dub = STUB_UNUTRA + DEKO, x = r((e.sirina - sir) / 2);
-    return { od, h, n, sir, dub, x, usek: [r(x - ASP_ZAZOR), r(x + sir + ASP_ZAZOR), r(dub + ASP_ZAZOR)], police: Array.from({ length: n }, (_, i) => r(donjaIvicaPolice(e.visina, n, i, DEKO, ASP_NISA))) };
+    return { od, h, n, sir, dub, x, usek: [r(x - zazorStuba()), r(x + sir + zazorStuba()), r(dub + zazorStuba())], police: Array.from({ length: n }, (_, i) => r(donjaIvicaPolice(e.visina, n, i, DEKO, ASP_NISA))) };
 }
 // Vitrina ide iz dva korpusa (donji i gornji, zbog postavljanja), podeljena tamo gde se dodiruju vrata (korisnik 31.12.)
 export function deloviVitrine(e) {
@@ -2237,5 +2239,5 @@ export function jedanKorpus(vrsta, o = {}) {
 export function postaviPravilaPlana(p = {}) {
     const v = (k, pod, naj = 0) => Number.isFinite(p[k]) && p[k] >= naj ? p[k] : pod;
     ZAZOR_ZID = v("zidRazmak", 0.7); MONTAZA_GORE = v("plafonRazmak", 1); PROZOR_RAZMAK = v("prozorRazmak", 2); STUB_RAZMAK = v("stubRazmak", 1); UGAO_STD = [v("ugaoRazmak", 5, 0.5), v("slepiZazor", 5)]; [RAZMAK_UGLA, SLEPI_IZLAZ] = UGAO_STD; RAZMAK_BOKSA = UGAO_STD[0]; BOKS_OD_ZIDA = v("boksOdZida", 5);
-    DEKO_MASKA_DUB = v("maskaDubina", 60, 10); DEKO_LAJSNA_SIR = v("lajsnaSirina", 10, 2); DEKO_LAJSNA_KOMAD = v("lajsnaKomad", 270, 50); MASKA_ASPIRATORA = v("maskaAspirator", 4); POKRIVA_CREVO = p.crevoAsp === "stub" ? "stub" : "deko";
+    DEKO_MASKA_DUB = v("maskaDubina", 60, 10); DEKO_LAJSNA_SIR = v("lajsnaSirina", 10, 2); DEKO_LAJSNA_KOMAD = v("lajsnaKomad", 270, 50); MASKA_ASPIRATORA = v("maskaAspirator", 4); GLODALO = v("glodalo", 1.2, 0.1); POKRIVA_CREVO = p.crevoAsp === "stub" ? "stub" : "deko";
 }

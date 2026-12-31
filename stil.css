@@ -2121,3 +2121,5 @@ body.tamno .mreza.nesacuvano { background: #FFC72C; color: #0B1C45; cursor: poin
 @media (max-width: 899px) { .sl-okvir.ima-zum > .zum-dugmad { bottom: auto; right: auto; top: 6px; left: 50%; transform: translateX(-50%); } }
 
 .pojam .pj-crta { stroke: #0b1c44; stroke-width: 1; }
+/* ploča ispod miša, u listi i na crtežu (31.12.) */
+.deo-trake.pod-misem, .deo-trake.pod-misem:hover { background: #0b5c2b; box-shadow: inset 4px 0 0 #3cb45a; border-radius: 6px; color: #fff; } .deo-trake.pod-misem .deo-trake-tekst, .deo-trake.pod-misem .deo-trake-tekst * { color: #fff; } .pod-misem-glava { outline: 3px solid #0b7a36; outline-offset: -3px; }
