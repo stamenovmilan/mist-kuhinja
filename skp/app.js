@@ -66,7 +66,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.96.0";
+const VERZIJA = "2.97.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -3082,7 +3082,7 @@ const pitanoZaPromenu = new Set();
 // širina zida upisana u merenju i mesto uglova po ostalim zidovima se ne slažu (30.12.: 3554 prema 3575): pre krojenja se meri od ugla do ugla
 function trakaUgla(p, zp) {
     const q = p.merenje, z = zapisZa(p, { merenjeStana: { zapis: zp } }); if (p.zakljucano || q.delovi) return null;
-    const o = q.zidovi.map(w => Mer.odUglaDoUgla(z, w)).find(x => x && Math.abs(x.razlika) >= 10 && (q.ugaoOk || {})[x.zid] !== x.poPlanu + "|" + x.izmereno); if (!o) return null;
+    const o = q.zidovi.map(w => Mer.odUglaDoUgla(z, w)).find(x => x && Math.abs(x.razlika) > 10 && (q.ugaoOk || {})[x.zid] !== x.poPlanu + "|" + x.izmereno); if (!o) return null;
     const el = h("div", { class: "napomena upozorenje traka-promene" }, h("span", {}, `📐 Zid ${o.zid} je upisan kao ${Math.round(o.izmereno)} mm, a po ostalim zidovima od ugla do ugla ima ${Math.round(o.poPlanu)} mm (razlika ${Math.round(Math.abs(o.razlika))} mm). Kuhinja je složena na ${Math.round(o.izmereno)} mm. Izmerite taj zid još jednom pre krojenja.`),
         h("button", { class: "glavno", onclick: () => otvoriMerac(p).catch(e => { console.error(e); poruka("Merenje nije otvoreno: " + e.message); }) }, "Ispravi u merenju ›"), h("button", { onclick: async () => { q.ugaoOk = { ...(q.ugaoOk || {}), [o.zid]: o.poPlanu + "|" + o.izmereno }; await projekti.sacuvaj(p); el.remove(); } }, `${Math.round(o.izmereno)} je tačno`));
     return el;
@@ -10491,7 +10491,7 @@ async function urednikStruje(p, dugmeGotovo = null) {
             h("div", { class: "dve" }, polje("Od levog kraja zida", "x", q.x, z().duzina, x => promeni(q, { x })), polje("Od desnog kraja zida", "xd", z().duzina - q.x, z().duzina, x => promeni(q, { x: r1mm(z().duzina - x) })), polje("Od poda", "z", q.z, pr.visina, v => promeni(q, { z: v }))),
             q.dodata ? h("label", { class: "polje" }, "Naziv", h("input", { type: "text", value: q.naziv, onchange: e => promeni(q, { naziv: e.target.value.trim() }) })) : null,
             h("div", { class: "red" }, q.rucno && !q.dodata ? h("button", { onclick: () => upisi(s => { delete s[q.id]; }) }, "↺ Vrati predlog") : null, h("button", { class: "opasno", "data-k": "skini", onclick: () => { izabran = null; upisi(s => { if (q.dodata) s.dodate = s.dodate.filter(x => x.id !== q.id); else s[q.id] = { ...(s[q.id] || {}), skini: true }; }); } }, "🗑 Skini")));
-        const dodaj = v => upisi(s => { const id = "d" + Date.now().toString(36); s.dodate = [...(s.dodate || []), { id, zid, vrsta: v, x: Math.round(z().duzina / 2), z: v === "prekidac" ? 110 : v === "tv" ? 120 : v === "led" ? 200 : 30, naziv: E.VRSTE_STRUJE[v][0] }]; izabran = id; });
+        const dodaj = v => upisi(s => { const id = "d" + Date.now().toString(36); s.dodate = [...(s.dodate || []), { id, zid, vrsta: v, x: Math.round(z().duzina / 2), z: v === "prekidac" ? E.Z_STRUJE.iznad : v === "tv" ? 120 : v === "led" ? 200 : E.Z_STRUJE.dole, naziv: E.VRSTE_STRUJE[v][0] }]; izabran = id; });
         const spisak = l.filter(x => x.zid === zid);
         telo.replaceChildren(h("div", { class: "struja-levo" }, ...bez(plan.zidovi.length > 1 ? h("div", { class: "cipovi" }, ...plan.zidovi.map(q => h("button", { class: "cip" + (q.kljuc === zid ? " aktivan" : ""), "data-zid": q.kljuc, onclick: () => { zid = q.kljuc; izabran = null; crtaj(); } }, q.naziv))) : null, h("div", { class: "struja-crtez" }, svg))),
             h("div", { class: "struja-desno" }, ...bez(dugmeGotovo, editor, zbirInstalacija(spisak),

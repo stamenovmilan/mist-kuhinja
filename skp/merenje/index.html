@@ -311,6 +311,8 @@ function postT(w,s){var b=bocna(w,s);return b.on&&b.stanje==='postojece'?b.t:0}
 /* ---------- računanje zida ---------- */
 /* ispravke zatvaranja i spajanja (isp, uisp) važe samo za plan; u zapisu za kuhinju (MERE) ostaju izmerene vrednosti (30.12.) */
 var MERE=false;
+/* dozvoljeno neslaganje mera zidova, mm (korisnik 31.12.) */
+var DOZ=10;
 /* dodati zid preuzima visinu od susednog dok se ne izmeri */
 function visZ(w){var z=S.zidovi[w],d=dz(w),n=0;var ja=w;if(d&&d.niz)return val(z.visina,'min');while(d&&(d.niz||!z.visina.m.length)&&n++<40){var u=d.kor?izvor(sobaZida(w)||{}):d.uz;if(!u)break;w=u;z=S.zidovi[w];d=dz(w)}if(!d&&!z.visina.m.length&&w!==glavni())z=S.zidovi[glavni()];return val(z.visina,'min')}
 function rz(w){var z=S.zidovi[w],m=val(z.sirina,'min'),tl=postT(w,'L'),tr=postT(w,'R');
@@ -474,9 +476,10 @@ function redni(x){var g=RED.filter(function(y){return!y.d.opc&&!y.d.blago&&(x.e?
 /* zid nastavljen pravo preko ugla (30.12.): na spoju stoji početak drugog zida, pa prostorija nije „zatvorena“, a razlika se ipak proverava */
 function preko(pl){var o=[];prostorije(pl).forEach(function(q){q.zid.forEach(function(w){var n=sused(w,'R'),a=pl[w],b=n&&pl[n];if(!a||!b||a.u[0]*b.u[0]+a.u[1]*b.u[1]<.9998)return;
  q.zid.forEach(function(k){var c=pl[k];if(k===w||k===n||!c)return;var s=c.u[0]*a.n[0]+c.u[1]*a.n[1];if(Math.abs(s)<.7)return;var T=s>0?c.O:[c.O[0]+c.u[0]*c.r.W0,c.O[1]+c.u[1]*c.r.W0],d=[T[0]-a.O[0],T[1]-a.O[1]],x=d[0]*a.u[0]+d[1]*a.u[1],y=d[0]*a.n[0]+d[1]*a.n[1];if(Math.abs(y)>100||Math.abs(x-a.r.W0)>100)return;var raz=s>0?x-a.r.W0:a.r.W0-x;o.push(s>0?{w:w,n:n,k:k,x:a.r.W0+raz,raz:raz}:{w:n,n:w,k:k,x:b.r.W0+raz,raz:raz})})})});return o}
-function provere(){var o=[],l=lz();preko(plan()).forEach(function(q){if(Math.abs(q.raz)>15)o.push({w:q.w,t:'Zid '+q.w+' je izmeren '+fmt(Math.round(plan()[q.w].r.W0))+' mm, a ugao sa zidom '+q.k+' po ostalim merama je na '+fmt(Math.round(q.x))+' mm. Izmeri zid '+q.w+' još jednom, od ugla do ugla. Zid '+q.n+' je nastavljen iza tog ugla.'})});prostorije(plan()).forEach(function(q){if(q.zatvoren&&Math.abs(q.razmak)>15)o.push({w:q.zid[q.zid.length-1],t:q.ime+': plan se ne zatvara, razlika je '+fmt(Math.abs(q.razmak))+' mm. U pogledu odozgo klikni „Uskladi“.'})});
+function provere(){var o=[],l=lz();preko(plan()).forEach(function(q){if(Math.abs(q.raz)>DOZ)o.push({w:q.w,t:'Zid '+q.w+' je izmeren '+fmt(Math.round(plan()[q.w].r.W0))+' mm, a ugao sa zidom '+q.k+' po ostalim merama je na '+fmt(Math.round(q.x))+' mm. Izmeri zid '+q.w+' još jednom, od ugla do ugla. Zid '+q.n+' je nastavljen iza tog ugla.'})});prostorije(plan()).forEach(function(q){if(q.zatvoren&&Math.abs(q.razmak)>DOZ)o.push({w:q.zid[q.zid.length-1],t:q.ime+': plan se ne zatvara, razlika je '+fmt(Math.abs(q.razmak))+' mm. U pogledu odozgo klikni „Uskladi“.'})});
+ var neslaze={};prostorije(plan()).forEach(function(q){var k=q.zatvoren&&Math.abs(q.razmak)<=DOZ?krug(q.zid[0]):null;if(!k||k.gap<=DOZ+.5)return;k.l.forEach(function(w){neslaze[w]=1});var su=(k.sumnja||[]).map(function(x){return x.w}),na=su.length?su.join(' ili '):k.l[k.l.length-1];o.push({w:su[0]||k.l[k.l.length-1],t:q.ime+': mere zidova se ne slažu '+fmt(Math.round(k.gap))+' mm, a dozvoljeno je '+DOZ+' mm. Prvo izmeri još jednom zid '+na+', od ugla do ugla. Za kuhinju važi izmereno.'})});
  l.forEach(function(w){var r=rz(w),z=S.zidovi[w];
-  if(dz(w)&&Math.abs(z.isp||0)>15)o.push({w:w,t:'Zid '+w+' je izmeren '+fmt(Math.round(r.W0-z.isp))+' mm, a da bi se prostorija sklopila trebalo bi '+fmt(Math.round(r.W0))+' mm. Za kuhinju važi izmereno. Izmeri zid '+w+' još jednom, od ugla do ugla.'});
+  if(dz(w)&&!neslaze[w]&&Math.abs(z.isp||0)>DOZ)o.push({w:w,t:'Zid '+w+' je izmeren '+fmt(Math.round(r.W0-z.isp))+' mm, a da bi se prostorija sklopila trebalo bi '+fmt(Math.round(r.W0))+' mm. Za kuhinju važi izmereno. Izmeri zid '+w+' još jednom, od ugla do ugla.'});
   if(Math.abs(r.razlika)>3)o.push({w:w,t:'Zid '+w+': iznad pločica je izmereno '+fmt(r.iznad)+', a računski izlazi '+fmt(r.W0)+' mm. Razlika '+fmt(Math.abs(r.razlika))+' mm. Za viseće važi izmerena.'});
   if(r.s600!=null&&S.oblik==='ravna'&&Math.abs(r.s600-r.povrs)>3)o.push({w:w,t:'Zid '+w+': 600 mm od zida ka prostoru je '+(r.s600<r.povrs?'uže':'šire')+' za '+fmt(Math.abs(r.s600-r.povrs))+' mm. Važi '+fmt(r.slobodna)+' mm.'});
   if(z.razmak.m.length&&w==='B'&&S.oblik==='P'){var q=val(z.razmak,'min')-val(z.sirina,'min');if(Math.abs(q)>3)o.push({w:w,t:'Krakovi A i C se '+(q<0?'skupljaju':'šire')+' za '+fmt(Math.abs(q))+' mm.'})}
@@ -1058,11 +1061,13 @@ function vuciZid(w,T,tol){var d=dz(w),z=S.zidovi[w],R=d.kraj==='R',u=R?d.uz+w:w+
  return{L:Math.round(L),st:Math.round(st*10)/10,spoj:!!na}}
 /* „Zatvori prostoriju“: odmah, sa merama koje postoje; plan sme da odstupi od mere najviše 3 % po zidu (28.12.). silom = dodaj zid koliko god da je kratak */
 var POPUST=.03;
-function zatvoriOdmah(w,silom){var q=krug(w);if(!q)return{greska:'Za zatvaranje prostorije potrebna su bar tri zida.'};if(q.zatvoren&&!q.gap)return{vec:true};
+/* razlika do DOZ se zatvara odmah; veća tek kad korisnik izabere „Ipak zatvori“ (samo crtež) */
+function zatvoriOdmah(w,silom,ipak){var q=krug(w);if(!q)return{greska:'Za zatvaranje prostorije potrebna su bar tri zida.'};if(q.zatvoren&&!q.gap)return{vec:true};
  var sme=function(p){return p.isp.every(function(d,i){return Math.abs(d)<=q.L[i]*POPUST+.01})&&p.ug.every(function(u){return Math.abs(u[1])<=3})},p=null;
  if(!silom)['D','P','U'].some(function(k){var x=q.pred.filter(function(y){return y.k===k})[0];if(x&&k==='P'&&S.uglovi[x.ug[0][0]]&&S.uglovi[x.ug[0][0]].m.length)return false;if(x&&sme(x)){p=x;return true}return false});
+ var moze=!!p;if(p&&!ipak&&q.gap>DOZ+.5)p=null;
  if(p){var iz=[];prom(function(){ocisti(w);q.l.forEach(function(z,i){if(dz(z))S.zidovi[z].isp=Math.round(p.isp[i]*100)/100;if(Math.abs(p.isp[i])>=1)iz.push({zid:z,bilo:Math.round(q.L[i]),sada:Math.round(q.L[i]+p.isp[i])})});p.ug.forEach(function(u){S.uisp[u[0]]=Math.round(u[1]*1000)/1000});if(!q.zatvoren)S.spojevi.push({a:q.l[q.l.length-1],b:q.l[0]});izb=null;miran=true;izEl=null;mapa()});return{ok:true,izmene:iz,uglovi:p.ug.length}}
- if(!silom&&(q.zatvoren||q.blizu))return{fali:Math.round(q.gap),zatvoren:q.zatvoren,sumnja:(q.sumnja||[]).map(function(x){return x.w})};
+ if(!silom&&(moze||q.zatvoren||q.blizu))return{fali:Math.round(q.gap),moze:moze,doz:DOZ,zatvoren:q.zatvoren,sumnja:(q.sumnja||[]).map(function(x){return x.w})};
  if(q.gap<100)return{greska:'Između zidova je samo '+Math.round(q.gap)+' mm, premalo za novi zid.'};
  var br=S.dod.length;dodajZid(w,'R','zat',{niz:false});if(S.dod.length===br)return{greska:'Najviše 35 zidova u jednom poslu.'};var id=S.dod[br].id,z=S.zidovi[id],v=Math.round(q.gap*10)/10,prvi=q.l[q.l.length-1];z.sirina.m=[{v:v,raw:v,src:'spojeno'}];z.sirina.est=v;z.sirina.ok=true;z.visina=JSON.parse(mereVisine(prvi));mapa();cuvaj();return{ok:true,zid:id,sada:Math.round(v),izmene:[]}}
 /* zidovi do nađenog ćoška: z = 'oba', '1' ili '2'; dužina je izmerena, pa odmah važi */

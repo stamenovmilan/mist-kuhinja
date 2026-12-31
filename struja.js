@@ -1,9 +1,20 @@
 // 🔌 Instalacije (28.12.): gde treba utičnica, dovod ili prekidač – predlog po rasporedu, crtež po zidovima i podaci za PDF električara. Mere u cm: x od levog kraja zida, z od poda.
-// Odluke korisnika: ugradni uređaj ima utičnicu u susednom korpusu (za svaki može „iza uređaja“); od poda: uređaji dole i ploča 300, iznad radne 1100, aspirator 2000, samostojeći frižider 300 mm.
+// Odluke korisnika: ugradni uređaj ima utičnicu u susednom korpusu (za svaki može „iza uređaja“); od poda (31.12.): uređaji dole, ploča, frižider i pop-up 400, iznad radne 1100, aspirator 2000 mm; iznad radne bar 300 mm u stranu od sudopere i ploče za kuvanje.
 // izbor = p.struja: { [id]: { gde, x, z, skini } , dodate: [{ id, zid, x, z, vrsta, naziv }] }
-import { STANDARD, mestoPopup } from "./plan.js";
+import { STANDARD, SIRINA_PLOCE, mestoPopup } from "./plan.js";
 export const VRSTE_STRUJE = { uticnica: ["Utičnica", "#c2410c", "U"], dupla: ["Dupla utičnica", "#c2410c", "2U"], trofazna: ["Priključak za ploču", "#b91c1c", "3~"], led: ["LED dovod", "#a16207", "LED"], prekidac: ["Prekidač", "#6d28d9", "P"], tv: ["TV i internet", "#0f766e", "TV"], voda: ["Voda", "#1d4ed8", "V"], odvod: ["Odvod", "#475569", "O"] };
-export const Z_STRUJE = { dole: 30, iznad: 110, aspirator: 200, frizider: 30 };
+export const Z_STRUJE = { dole: 40, iznad: 110, aspirator: 200, frizider: 40 }, OD_VODE_I_PLOCE = 30;
+// sudopera i ploča (šporet) na zidu: [od, do, naziv] u cm; utičnica iznad radne ploče stoji bar OD_VODE_I_PLOCE dalje
+export function vodaIVatra(plan, z) {
+    const w = SIRINA_PLOCE(plan.opcije), l = [];
+    for (const q of z.donjiRed || []) {
+        if (q.hasSink) { const s = q.sudX || { x: q.x + q.sirina / 2 - Math.min(q.sirina - 10, 76) / 2, w: Math.min(q.sirina - 10, 76) }; l.push([s.x, s.x + s.w, "sudopere"]); }
+        if (q.sporet) l.push([q.x, q.x + q.sirina, "šporeta"]);
+        if (q.plocaX) l.push([q.plocaX.x, q.plocaX.x + q.plocaX.w, "ploče za kuvanje"]);
+        else if (q.ploca) { const a = q.plocaStrana === "levo" ? q.x + (q.plocaOdIvice || 0) : q.plocaStrana ? q.x + q.sirina - (q.plocaOdIvice || 0) - w : q.x + (q.sirina - w) / 2; l.push([a, a + w, "ploče za kuvanje"]); }
+    } return l;
+}
+const doOpasnog = (l, x) => l.reduce((m, q) => { const d = Math.max(q[0] - x, x - q[1], 0); return !m || d < m.d ? { d, ime: q[2] } : m; }, null);
 const r1 = v => Math.round(v * 10) / 10, OD_STRANICE = 10;                // u susednom korpusu: 100 mm od stranice ka uređaju
 const pun = e => !e.deko && !e.prazno && !e.maska && !e.stub, uredjaj = e => !!(e.masina || e.rerna || e.mikrotalasna || e.sporet || e.vrataPoVisini);
 const pocetnaNaziv = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -37,12 +48,16 @@ export function predlogKuhinje(plan, m = {}) {
     for (const z of plan.zidovi) for (const e of z.gornjiRed || []) if (e.aspirator) { const im = typeof m.aspirator === "number" && (m.aspiratorZid || "A") === z.kljuc, d = e.zOd ?? vrhRadne + STANDARD.razmak; dod("aspirator", z.kljuc, im ? m.aspirator : e.x + e.sirina / 2, im && m.aspiratorVisina > 0 ? m.aspiratorVisina : Math.max(d + 5, Math.min(d + e.visina - 5, Z_STRUJE.aspirator)), "uticnica", "Aspirator", im ? { izMerenja: true } : {}); }
     // iznad radne ploče: za male aparate, van ploče za kuvanje i sudopere, i van prozora
     const prozori = (o.prozori || []).filter(q => q && q.sirina > 0 && (q.parapet ?? 90) < Z_STRUJE.iznad + 8);
+    let rezerva = null, imaGore = false;
     for (const z of plan.zidovi) {
         const l = (z.donjiRed || []).filter(e => e.tip === "DONJI" && pun(e) && !e.ploca && !e.sporet && !e.hasSink && !(z.donjiRed || []).some(q => q.plocaX && q.plocaX.x < e.x + e.sirina - 3 && q.plocaX.x + q.plocaX.w > e.x + 3)).map(e => [e.x, e.x + e.sirina]).sort((a, b) => a[0] - b[0]), kom = [];
         for (const [a, b] of l) { const p = kom[kom.length - 1]; if (p && a - p[1] < 4) p[1] = b; else kom.push([a, b]); }
-        const slob = kom.flatMap(k => prozori.filter(q => (q.zid || "A") === z.kljuc).reduce((a, q) => a.flatMap(([x, y]) => q.x >= y || q.x + q.sirina <= x ? [[x, y]] : [[x, q.x - 5], [q.x + q.sirina + 5, y]]), [k])).filter(([a, b]) => b - a >= 30);
-        for (const [a, b] of slob) for (let n = b - a > 160 ? 2 : 1, i = 0; i < n; i++) dod("gore", z.kljuc, a + (b - a) * (i + 0.5) / n, Z_STRUJE.iznad, "dupla", "Iznad radne ploče (mali aparati)");
+        const slob = kom.flatMap(k => prozori.filter(q => (q.zid || "A") === z.kljuc).reduce((a, q) => a.flatMap(([x, y]) => q.x >= y || q.x + q.sirina <= x ? [[x, y]] : [[x, q.x - 5], [q.x + q.sirina + 5, y]]), [k])).filter(([a, b]) => b - a >= 30), opasno = vodaIVatra(plan, z), dalje = slob.flatMap(k => opasno.reduce((a, q) => a.flatMap(([x, y]) => q[0] - OD_VODE_I_PLOCE >= y || q[1] + OD_VODE_I_PLOCE <= x ? [[x, y]] : [[x, q[0] - OD_VODE_I_PLOCE], [q[1] + OD_VODE_I_PLOCE, y]]), [k])).filter(([a, b]) => b - a >= 10);
+        for (const [a, b] of slob) for (let x = a + 5; x <= b - 5; x += 1) { const d = (doOpasnog(opasno, x) || { d: 999 }).d; if (!rezerva || d > rezerva.d) rezerva = { d, x, z: z.kljuc }; }
+        if (dalje.length) imaGore = true;
+        for (const [a, b] of dalje) for (let n = b - a > 160 ? 2 : 1, i = 0; i < n; i++) dod("gore", z.kljuc, a + (b - a) * (i + 0.5) / n, Z_STRUJE.iznad, "dupla", "Iznad radne ploče (mali aparati)");
     }
+    if (!imaGore && rezerva) dod("gore", rezerva.z, rezerva.x, Z_STRUJE.iznad, "dupla", "Iznad radne ploče (mali aparati)");   // tesna kuhinja: najdalje moguće mesto, a provera kaže da je preblizu
     const pop = o.popupSuko && mestoPopup(plan), zauzeto = pop && out.some(q => q.zid === pop.z.kljuc && Math.abs(q.z - Z_STRUJE.dole) < 10 && q.x > pop.e.x && q.x < pop.e.x + pop.e.sirina); if (pop) dod("popup", pop.z.kljuc, pop.x, Z_STRUJE.dole + (zauzeto ? 20 : 0), "uticnica", "Dovod za pop-up šuko");   // na zidu iza korpusa koji je korisnik izabrao (30.12.)
     const sLed = plan.zidovi.map(z => [z, (z.gornjiRed || []).filter(e => e.led)]).filter(([, l]) => l.length);
     sLed.forEach(([z, l], i) => { const im = i === 0 && m.led && m.led !== "nema" && typeof m.ledOd === "number", zz = im ? m.ledZid || "A" : z.kljuc, x = im ? m.ledOd : l[0].x + OD_STRANICE; dod("led", zz, x, vrhRadne + STANDARD.razmak + 5, "led", "LED ispod visećih", im ? { izMerenja: true } : {}); if (!i) dod("prekidac", zz, x, Z_STRUJE.iznad, "prekidac", "Prekidač za LED"); });
@@ -137,6 +152,7 @@ export function proveraInstalacija(plan, stavke, prostor = () => ({})) {
             for (const k of u) { const l = q.x - k.a, d = k.b - q.x; if (l > -w && l < 1.8 + 2 + w || d > -w && d < 1.8 + 2 + w) { const naj = Math.min(Math.abs(l), Math.abs(d)); lose(q, `Seče stranicu ${k.ime} ili je preblizu (${Math.round(naj * 10)} mm od ivice). Od stranice treba bar 20 mm do utičnice.`, k); } }
             if (q.vrsta !== "led") for (const k of K) if (q.x > k.a && q.x < k.b) { if (k.dole && q.z > vR - w && q.z < vRD + w) lose(q, "Seče radnu ploču.", k); for (const [v, t] of [[k.d, "dno"], [k.g, "vrh"], ...(k.deli || []).map(v => [v, "pregradu"])]) if (!(k.dole && t === "vrh") && Math.abs(q.z - v) < w) lose(q, `Seče ${t} ${k.ime}.`, k); }
             if (/^gore/.test(q.id) || q.vrsta === "prekidac") { const k = u.find(k => k.front && q.x > k.a && q.x < k.b); if (k) lose(q, `Zaklonjena je frontom ${k.ime}, pa ne može da se koristi. Pomerite je na slobodan zid.`, k); }
+            if (!cev && (q.vrsta === "uticnica" || q.vrsta === "dupla") && q.z > vRD && q.z < vRD + STANDARD.razmak && !K.some(k => k.g > vRD + 1 && k.d < vRD && q.x > k.a && q.x < k.b)) { const o = doOpasnog(vodaIVatra(plan, z), q.x); if (o && o.d < OD_VODE_I_PLOCE - 0.05) lose(q, `Preblizu je ${o.ime}: ${Math.round(o.d * 10)} mm, a treba bar ${OD_VODE_I_PLOCE * 10} mm u stranu.`); }
             for (const t of z.tela || []) { const od = `elementa „${t.ime}“`; if (udaraStranicu(t, q.x, q.z, w + 2)) lose(q, `Seče stranicu ${od} ili je preblizu. Od stranice treba bar 20 mm do utičnice.`, t); if (q.vrsta !== "led" && udaraPolicu(t, q.x, q.z, w)) lose(q, `Seče policu, dno ili vrh ${od}.`, t);
                 if (q.vrsta === "prekidac" && t.frontovi.some(b => q.x > b[0] && q.x < b[1] && q.z > b[4] && q.z < b[5])) lose(q, `Zaklonjena je frontom ${od}, pa ne može da se koristi. Pomerite je na slobodan zid.`, t); }
             const s = moje.find(p => p !== q && p.br < q.br && Math.abs(p.x - q.x) < 7 && Math.abs(p.z - q.z) < 7 && !(cev && (p.vrsta === "voda" || p.vrsta === "odvod"))); if (s) lose(q, `Preklapa se sa tačkom ${s.br}. Treba bar 80 mm između sredina.`);
