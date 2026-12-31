@@ -184,8 +184,8 @@ export function oznaciVitrine(plan) {
 // „stub“ = stub oko creva, unutra 150 × 150 mm: prednja ploča između dve bočne (šrafi se kroz bočne), a pune police imaju usek za stub (CNC).
 export const ASP_NISA = 14, ASP_POLICA = 10, ASP_ZAZOR = 0.05, STUB_UNUTRA = 15, POKRIVANJE_CREVA = [["deko", "Deko polica"], ["stub", "Stub oko creva"]];
 let POKRIVA_CREVO = "deko", GLODALO = 1.2;
-// zazor oko stuba u polici (korisnik 31.12.): glodalo u unutrašnjem uglu useka ostavlja radijus R, a stub ima oštar ugao, pa svaka strana dobija R × (1 − 1/√2) i još 0,5 mm
-export const glodaloR = () => GLODALO / 2, zazorStuba = () => Math.ceil((ASP_ZAZOR + GLODALO / 2 * (1 - Math.SQRT1_2)) * 100 - 1e-6) / 100;
+// zazor oko stuba u polici (korisnik 31.12.): glodalo u unutrašnjem uglu useka ostavlja radijus R, a stub ima oštar ugao, pa svaka strana dobija R × (1 − 1/√2) i još 0,5 mm; najmanje 3 mm (korisnik 31.12.)
+export const glodaloR = () => GLODALO / 2, ZAZOR_STUBA = 0.3, zazorStuba = () => Math.max(ZAZOR_STUBA, Math.ceil((ASP_ZAZOR + GLODALO / 2 * (1 - Math.SQRT1_2)) * 100 - 1e-6) / 100);
 export const imaNisuA = e => !!e && !!e.aspirator && e.tip === "GORNJI" && !e.boks && !e.uStubu && visinaPolica(e) >= ASP_NISA + 2 * DEKO + 5;
 export const policeAspiratora = e => imaNisuA(e) && visinaPolica(e) - ASP_NISA < 28 ? 0 : e.shelfCount;      // pune police (stub ili običan korpus): u niskom ih nema
 function umetakA(e) {                                                      // prostor iznad podnice; null: preuzak, preplitak ili kos korpus, crevo ostaje otkriveno

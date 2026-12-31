@@ -66,7 +66,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "3.1.0";
+const VERZIJA = "3.1.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -1315,7 +1315,7 @@ function podesavanjaMajstora(levo = null, p = null) {
             h("h3", {}, "Gola i gerovana vrata: mere"), zazori(...grupaZ("Gola sistem sa U i L lajsnama"), ...grupaZ("Gola sistem sa deko lajsnama"))));
         // korpus za aspirator (korisnik 31.12.): šta pokriva crevo; preporuka je na glavnoj strani, izmena u projektu važi samo za njega
         const crevoS = iz.crevoAsp === "stub" ? "stub" : "deko", skiceCreva = () => h("div", { class: "ugao-izbor", "data-crevo-skice": "" }, ...POKRIVANJE_CREVA.map(([v, t]) => h("button", { type: "button", class: "ugao-skica" + (crevoS === v ? " izabran" : ""), "aria-pressed": String(crevoS === v), "data-crevo": v, onclick: () => { if (crevoS !== v) uIzradu("crevoAsp", v); } }, pojam(crtezCreva(v, true)), h("b", {}, (crevoS === v ? "✓ " : "") + t))));
-        if (glavna || kuh) grupa("aspirator", "💨 Korpus za aspirator", ime(POKRIVANJE_CREVA, crevoS).toLowerCase(), oba, p ? null : mreza(par(crtezCreva(crevoS)), h("div", { class: "pj-par" }, h("b", {}, "Šta pokriva crevo"), skiceCreva(), h("p", { class: "sitno" }, "Podnica je uvek 140 mm iznad donje ivice korpusa, da ispod nje stane aspirator."), crevoS === "stub" ? zazori("glodalo") : null, crevoS === "stub" ? h("p", { class: "sitno" }, `Zazor oko stuba je ${mm1(zazorStuba())} mm sa svake strane: 0,5 mm i dodatak zbog radijusa glodala u uglu useka.`) : null)), p ? red("Šta pokriva crevo", "crevoAsp", POKRIVANJE_CREVA, crevoS, v => uIzradu("crevoAsp", v), null) : null, p && crevoS === "stub" ? zazori("glodalo") : null); prikazani.add("glodalo");
+        if (glavna || kuh) grupa("aspirator", "💨 Korpus za aspirator", ime(POKRIVANJE_CREVA, crevoS).toLowerCase(), oba, p ? null : mreza(par(crtezCreva(crevoS)), h("div", { class: "pj-par" }, h("b", {}, "Šta pokriva crevo"), skiceCreva(), h("p", { class: "sitno" }, "Podnica je uvek 140 mm iznad donje ivice korpusa, da ispod nje stane aspirator."), crevoS === "stub" ? zazori("glodalo") : null, crevoS === "stub" ? h("p", { class: "sitno" }, `Zazor oko stuba je ${mm1(zazorStuba())} mm sa svake strane. Najmanje je 3 mm, a za deblje glodalo se sam povećava zbog radijusa u uglu useka.`) : null)), p ? red("Šta pokriva crevo", "crevoAsp", POKRIVANJE_CREVA, crevoS, v => uIzradu("crevoAsp", v), null) : null, p && crevoS === "stub" ? zazori("glodalo") : null); prikazani.add("glodalo");
         const MASKE_K = [["obe", "donja i viseća"], ["cela", "jedna, od poda do vrha"], ["donji", "samo donja"]];
         const celijeMaske = () => [
             par(crtezMaskeLajsne(), p ? null : h("p", {}, h("b", {}, "Deko maska"), " je uspravna ploča od 18 mm u dezenu fronta. Zatvara bok: na kraju kuhinje, pored frižidera i pored stuba. ", h("b", {}, "Deko lajsna"), " je položena ploča od 18 mm na vrhu visećih."),
