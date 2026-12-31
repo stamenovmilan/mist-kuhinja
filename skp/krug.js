@@ -134,8 +134,12 @@ addEventListener("pointermove", e => {
     if (d.classList.contains("ima-sl") && O.koren.classList.contains("ikonice")) sredina(...O.stalno); else sredina(o.t, o.siv ? "ne važi ovde" : o.z);     // bez ikonice (ili prstom): u sredini piše koji je to meni
     if (O.drzi && o.deca && O.put[n] !== i) { const m = O; O.t = setTimeout(() => O === m && m.drzi && izaberi(n, i), 220); }
 });
+// Posle dodira na krug telefon na istom mestu pošalje i „click“. Krug je tada već zatvoren, pa bi taj klik izabrao ono što se ispod prsta otvorilo (diht lajsna, sudopera… 31.12.): proguta se samo klik istog dodira.
+let klikKruga = 0;
+addEventListener("pointerdown", () => { klikKruga = 0; }, true);
+addEventListener("click", e => { if (!klikKruga || !e.isTrusted) return; const svez = Date.now() - klikKruga < 1500; klikKruga = 0; if (svez) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 addEventListener("pointerup", e => {
-    if (!O || e.button === 2) return;
+    if (!O || e.button === 2) return; if (!(e.target.closest && e.target.closest(".krug-unos"))) klikKruga = Date.now();
     const drz = O.drzi, vuce = O.vuce; O.drzi = null; O.vuce = false; clearTimeout(O.t);
     if (O.radi || e.target.closest && e.target.closest(".krug-unos") || drz && !vuce) return;
     const d = nadjiDeo(e); if (drz) proslo = Date.now();
