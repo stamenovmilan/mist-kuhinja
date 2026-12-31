@@ -66,7 +66,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "2.98.0";
+const VERZIJA = "2.99.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -9090,7 +9090,7 @@ izborRed("Vrsta trake", VRSTE_TRAKA.map(v => [v, v]), st.v, v => { st.v = v; crt
         const ok = new Set(p.greskeOk || []), l = [], dodaj = (d, tip, tekst) => { const k = kljucSkice(d) + "#" + tip; if (!ok.has(k)) l.push({ d, k, tekst }); };
         for (const d of delovi) { if (jeOgledalo(d) || d.bezKroja) continue; const dz0 = dezenPoImenu(d.materijal || "", svi), dm = Math.round(d.debljina * 10);
             if (/^staklena vrata/i.test(d.naziv || "")) continue;   // alu ram + staklo se naručuje, nije ploča
-            if (d.debljina >= 1 && !/^le(đ|dj)a/i.test(d.naziv || "") && !/ploča oko |spojiti|leđima|rasponka ugla.*zadnja/i.test(d.naziv || "") && !Object.values(d.kant || {}).some(Boolean)) dodaj(d, "kant", "nema kant ni na jednoj ivici");   // leđa otvorene police su između ploča: bez trake
+            if (d.debljina >= 1 && !/^le(đ|dj)a/i.test(d.naziv || "") && !/ploča oko |deko polica – vertikalna|spojiti|leđima|rasponka ugla.*zadnja/i.test(d.naziv || "") && !Object.values(d.kant || {}).some(Boolean)) dodaj(d, "kant", "nema kant ni na jednoj ivici");   // leđa otvorene police su između ploča: bez trake
             if (dz0 && dz0.d && !jeSpojen(d) && Math.abs(dm - dz0.d) > 0.5) dodaj(d, "deb", `debljina ${dm} mm, a ploča je ${dz0.d} mm`);
             if (d.mat2 && d.mat2 !== d.materijal && dezenPoImenu(d.mat2, svi) !== dz0) dodaj(d, "strana", `druga strana ploče je „${d.mat2}“`);
             if (!d.materijal) dodaj(d, "mat", "nema materijal (dezen)"); else if (!dz0) dodaj(d, "mat", `„${d.materijal}“ nije dezen iz cenovnika`); }

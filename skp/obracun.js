@@ -11,7 +11,7 @@ import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 import { mestaRasponki, RASPONKA_LEDJA, trakeLesonita } from "./usek.js";
 import { merilaObloge, NAZIV_OZ } from "./obloga.js";
 import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, primeniLed, primeniSpoj, postaviNajRadnu, BEZ_CENE, golaUOkov, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
-import { deloviMaskeBokseva, mestoPopup, popupSmeta, ispodRadne, komadiRadne, FRIZ_KRACE, STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, RAZMAK_BOKSA, SLEPI_IZLAZ as SLEPI_ZAZOR, UGAO_PLOCA_SIR, ugaoPloca, slepiDeo, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, SLEPI_GORNJI_DODATAK, razlozi, odvojenFriz, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, radnaDoZida, vfMere, plociceIzaZida } from "./plan.js";
+import { dekoPolica, ASP_POLICA, ASP_NISA, deloviMaskeBokseva, mestoPopup, popupSmeta, ispodRadne, komadiRadne, FRIZ_KRACE, STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, RAZMAK_BOKSA, SLEPI_IZLAZ as SLEPI_ZAZOR, UGAO_PLOCA_SIR, ugaoPloca, slepiDeo, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, SLEPI_GORNJI_DODATAK, razlozi, odvojenFriz, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, radnaDoZida, vfMere, plociceIzaZida } from "./plan.js";
 
 import { HVAT, mereGole, kutijaGole, aluBoja, spustFronta, visinaVrata, razmaciFioka, gornjeLajsne, sirinaKomada, ispodDna, geroZid, GEROVANJE } from "./hvat.js";
 
@@ -135,8 +135,9 @@ function osnovniDelovi(e) {
     if ((e.ugao || e.slepiUgao) && e.tip === "DONJI" && RAZMAK_UGLA > 2 && !ugaoPloca()) k.push(["rasponka ugla (zadnja, vertikalno, dezen korpusa)", RAZMAK_UGLA, e.hvat ? H - mereGole(e).L : H, 1]);
     if (e.tip === "GORNJI") {
         if (e.bojler) return { korpus: [["stranica", H, Dub, 2], ["vrh", unutra, Dub, 1]], ledja: [] };   // ormarić oko bojlera: bez leđa, dna i polica
-        k.push(["stranica", H, Dub, 2], ["dno i vrh", unutra, Dub, 2]);
-        if (e.shelfCount) k.push(["polica", unutra - POLICA_SIRE, Dub - POLICA_DUB, e.shelfCount]);
+        k.push(["stranica", H, Dub, 2], ["dno i vrh", unutra, Dub, 2]); const dp = dekoPolica(e);
+        if (dp) { k.push(["deko polica – vertikalna ploča", dp.h, dp.w, 1], ["deko polica – srednja vertikala", dp.h, ASP_POLICA, 1]); if (dp.n) k.push(["deko polica – polica", dp.pw, ASP_POLICA, 2 * dp.n]); }
+        else if (e.shelfCount) k.push(["polica", unutra - POLICA_SIRE, Dub - POLICA_DUB, e.shelfCount]);
     } else if (e.tip === "PLAKAR") {                                   // visoki ormar: kao donji – podnica cele širine, stranice na njoj, gore dve rasponke
         k.push(...podnicaIStranice(W, H, Dub), e.vitrinaDeo ? ["vrh", unutra, Dub, 1] : e.frizVrh && e.frizDeo === "donji" ? ["vrh", unutra, Dub - FRIZ_KRACE, 1] : ["rasponka", unutra, RASPONKA, 2]);   // gore dve rasponke 100 mm, kao kod donjih; ugradni frižider: cela ploča, od pozadi kraća 50 mm za vazduh (korisnik 29.12.)
         if (e.shelfCount) k.push(["polica", unutra - POLICA_SIRE, Dub - POLICA_DUB, e.shelfCount]);
@@ -218,7 +219,7 @@ const kantDelova = (l, e) => l.reduce((s, [naziv, a, b, n]) => {
     let m = a;
     if (/^podnica$/.test(naziv)) m = a + 2 * b;
     else if (/^stranica/.test(naziv)) m = e.tip === "GORNJI" ? a + 2 * b : a;
-    else if (/^rasponka ugla/.test(naziv)) m = 0;
+    else if (/^rasponka ugla|^deko polica – vertikalna/.test(naziv)) m = 0;
     return s + m * n;
 }, 0) / 100;
 const obimFrontova = l => l.reduce((a, [x, y, n]) => a + 2 * (x + y) * n, 0) / 100;
@@ -463,11 +464,12 @@ export function obracunaj(plan, mat, cene, o = {}) {
     if (ledDovod && ledDovod !== "nema") napomeneIzrade.push(ledDovod === "prekidac" ? "LED trake ispod gornjih: postoji dovod iznad pločica sa prekidačem – LED se vezuje na prekidač." : "LED trake ispod gornjih: dovod iznad pločica bez prekidača – LED sa senzorom ili daljinskim.");
     plan.elementi.filter(e => e.kolona).forEach(e => napomeneIzrade.push(`${e.naziv}: stub od poda do plafona (vrh ${Math.round((STANDARD.nogice + e.visina) * 10)}mm) – tri korpusa: ` + e.delovi.map(d => `${d.naziv.replace(/^Stub – /, "")} ${Math.round(d.visina * 10)}mm`).join(", ") + `. Niše: ${[e.rerna && `rerna ${NISA_STUB * 10}mm`, e.mikrotalasna && `mikrotalasna ${((e.delovi[1] || {}).nisaMikro || NISA_MIKRO) * 10}mm`].filter(Boolean).join(", ")}; korpus sa nišama bez leđa (vazduh).`));
     if ((plan.opcije || {}).popupSuko) { const m = mestoPopup(plan), k = m && komadiRadne(m.z).find(([a, b]) => a < m.x && b > m.x); napomeneIzrade.push(m ? `Pop-up šuko je iznad korpusa „${m.e.naziv}“ (${m.z.naziv}): otvor u radnoj ploči po šablonu proizvođača${k ? `, sredina ${Math.round((m.x - k[0]) * 10)} mm od leve i ${Math.round((k[1] - m.x) * 10)} mm od desne ivice radne ploče` : ""}. Dovod struje je na zidu iza tog korpusa.${popupSmeta(m.e, plan.opcije.popupVrsta) ? " ⚠ Vertikalni pop-up " + popupSmeta(m.e, plan.opcije.popupVrsta) + "." : ""}` : "⚠ Pop-up šuko: korpus iznad koga stoji još nije izabran."); }
-    for (const [k, t] of [["ploca", "Otvor za ploču za kuvanje u radnoj ploči"], ["sudopera", "Otvor za sudoperu u radnoj ploči"], ["aspirator", "Otvor za aspirator u dnu gornjeg korpusa"]]) if (!(k === "sudopera" && sI) && NS[k] && NS[k].u !== false && NS[k].s && NS[k].d) napomeneIzrade.push(`${t}: ${NS[k].s} × ${NS[k].d} mm (š × d, proveriti po šablonu uređaja).`);
+    for (const [k, t] of [["ploca", "Otvor za ploču za kuvanje u radnoj ploči"], ["sudopera", "Otvor za sudoperu u radnoj ploči"], ["aspirator", "Mera aspiratora u niši gornjeg korpusa"]]) if (!(k === "sudopera" && sI) && NS[k] && NS[k].u !== false && NS[k].s && NS[k].d) napomeneIzrade.push(`${t}: ${NS[k].s} × ${NS[k].d} mm (š × d, proveriti po šablonu uređaja).`);
     (plan.zidovi || []).forEach(z => { const g = z.gornjiRed.filter(x => x.iznadProzora); if (!g.length) return;
         napomeneIzrade.push(`Prozor (${z.naziv}): gornji korpusi pored prozora staju 20mm od bočne strane prozora; iznad prozora ${g.length > 1 ? g.length + " korpusa" : "korpus"} ${g.map(x => `${Math.round(x.sirina * 10)}×${Math.round(x.visina * 10)}mm`).join(" + ")}, 20mm iznad prozora.`
             + (g.some(x => x.bezAspiratora) ? " Ploča za kuvanje je ispod prozora – nema mesta za gornji aspirator (predlog: aspirator u ploči ili zidni pored prozora)." : "")); });
-    plan.elementi.filter(e => e.aspirator && e.tip === "GORNJI").forEach(e => napomeneIzrade.push(`Gornji za aspirator ${Math.round(e.sirina * 10)}mm: otvor Ø130mm za crevo aspiratora F120 kroz policu i gornju horizontalu (iznad motora aspiratora).`));
+    plan.elementi.filter(e => e.aspirator && e.tip === "GORNJI").forEach(e => { const dp = dekoPolica(e), mm = v => String(Math.round(v * 100) / 10).replace(".", ","); if (dp) { napomeneIzrade.push(`Gornji za aspirator ${mm(e.sirina)}mm: podnica je podignuta ${ASP_NISA * 10}mm od donje ivice (niša za aspirator, proveriti visinu motora). Otvor Ø130mm za crevo F120 kroz podnicu i vrh, iza deko police (iza nje ima ${mm(dp.iza)}mm).`, `Deko polica za aspirator: ploča ${mm(dp.w)} × ${mm(dp.h)}mm uvučena ${ASP_POLICA * 10}mm od prednje ivice, srednja vertikala i ${2 * dp.n} police se šrafe otpozadi pre ugradnje. Umetak ima 0,5mm zazora ukrug i ugrađuje se ceo, posle montaže aspiratora i creva.`);
+        if (plan.elementi.some(x => x.led)) napomeneIzrade.push("Preporuka: LED napajanje i spojeve smestiti u korpus aspiratora, iza deko police, zbog pristupačnosti (umetak se vadi)."); } else napomeneIzrade.push(`Gornji za aspirator ${Math.round(e.sirina * 10)}mm: otvor Ø130mm za crevo aspiratora F120 kroz policu i gornju horizontalu (iznad motora aspiratora).`); });
     return { table: o.table || [],
         ledOpis, stavke: st, nabavkaOkova: spisakNabavke(okov), nemaCene, uredjaji, napomeneIzrade,
         cokla: coklaM, lajsna: { m: Math.round(lajsnaM) / 100, komada: lajsnaKom }, povrsine: { korpusM2, frontDonjiM2, frontGornjiM2, ledjaM2, korpusKant, frontKant, dekoKant, radnaM, ledM: plan.elementi.reduce((a, e) => a + (e.led ? e.ledM * e.kol : 0), 0) },

@@ -367,7 +367,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
     // cev aspiratora (28.12.): na gore do plafona, a kad je zadato mesto odvoda, kroz sve elemente do njega; iza plićih bokseva ide do kraja reda
     for (const g of lista) if (/za aspirator/i.test(g.naziv || "")) {
         const P = okvirG(g), [a0, a1, b0, b1, z0, z1] = g.ok, s = (a0 + a1) / 2, W3 = (a, b, v) => P(a, b, v), odv = odvod !== undefined ? odvod : odvodAspiratora((projekat || {}).mere), Pe = odv && zidPo(odv.zid);
-        let r = 6, b = b0 + Math.min(12, (b1 - b0) / 2), l = [];
+        let r = 6, b = b0 + Math.min(10.5, (b1 - b0) / 2), l = [];
         const crevo = vrhovi.filter(q => /crevo aspiratora/i.test(q.naziv || "") && sk(q.f, g.f) > 0.9 && Math.abs(q.ok[3] - g.ok[3]) < 45);
         if (Pe) {
             const E = Pe(odv.x, 0, 0), n = jed(zb(Pe(odv.x, 1, 0), E, -1)), zE = Math.max(z0 + 22, odv.z > 0 ? odv.z + (izModela ? podModela : 0) : z1 - 12), na = (a, bb) => W3(a, bb, zE), aE = sk(E, g.u);

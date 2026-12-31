@@ -172,6 +172,16 @@ export function oznaciVitrine(plan) {
     for (const z of plan.zidovi) maskeVitrine(z, plan.opcije || {});
     return plan;
 }
+// Deko polica za aspirator (korisnik 31.12.): podnica podignuta 140 mm (niša za montažu), iznad nje umetak koji pokriva crevo i instalacije: vertikalna ploča uvučena 100 mm,
+// ispred nje srednja vertikala i police levo i desno, šrafljeno otpozadi; umetak ima 0,5 mm zazora ukrug. Prenizak, preplitak, preuzak ili kos korpus ostaje običan (null)
+export const ASP_NISA = 14, ASP_POLICA = 10, ASP_ZAZOR = 0.05;
+export function dekoPolica(e) {
+    if (!e || !e.aspirator || e.tip !== "GORNJI" || e.boks || e.klapna || e.kos || e.uStubu) return null;
+    const r = v => Math.round(v * 100) / 100, dub = e.dubina || STANDARD.gornjiDubina, od = ASP_NISA + DEKO + ASP_ZAZOR, h = r(e.visina - DEKO - ASP_ZAZOR - od), w = r(e.sirina - 2 * DEKO - 2 * ASP_ZAZOR), iza = r(dub - ASP_POLICA - DEKO);
+    if (h < 20 || w < 30 || iza < 13) return null;
+    const n = Math.min(e.policeAsp ?? 9, h >= 48 ? 2 : 1, 4) , sv = (h - n * DEKO) / (n + 1);
+    return { od, h, w, iza, n, pw: r((w - DEKO) / 2), x: DEKO + ASP_ZAZOR, police: Array.from({ length: n }, (_, i) => r(od + sv * (i + 1) + DEKO * i)) };   // visine od dna korpusa: donja ivica police
+}
 // Vitrina ide iz dva korpusa (donji i gornji, zbog postavljanja), podeljena tamo gde se dodiruju vrata (korisnik 31.12.)
 export function deloviVitrine(e) {
     if (!(e && e.vitrina && e.tip === "PLAKAR" && !e.uStubu)) return null;
@@ -1058,7 +1068,7 @@ function primeniZone(zidovi, o) {
         }
         // police: dubina ostaje, pomera se samo visina (najbliže slobodno mesto, pri istom rastojanju na gore), najmanje 80 mm od dna, vrha i druge police
         const n = Math.round(e.shelfCount || 0);
-        if (n && !(e.drawerCount && !e.frontCount) && !e.vrataPoVisini && !e.rerna) {
+        if (n && !(e.drawerCount && !e.frontCount) && !e.vrataPoVisini && !e.rerna && !dekoPolica(e)) {
             const zp = l.filter(q => q.po && q.tip !== "bojler" && ima(q, a + ZD, b - ZD, t.z0, t.z1, t.y0, t.y1)), mesta = [], pom = [];
             if (zp.length) { for (let i = 0; i < n; i++) { const v = t.z0 + donjaIvicaPolice(visinaPolica(e), n, i, ZD), m = najblize([...zp.map(q => [q.y1, q.y2]), ...mesta.map(y => [y - 8, y + ZD + 8])], v, ZD, t.z0 + ZD + 8, t.z0 + visinaPolica(e) - ZD - 8);
                     if (m == null) losa("za policu nema slobodnog mesta, smeta", zp[0]); mesta.push(m ?? v); pom.push(Math.round(((m ?? v) - v) * 100) / 100); }
@@ -2188,7 +2198,7 @@ export function jedanKorpus(vrsta, o = {}) {
     else if (vrsta === "masina") e = element({ ...base, naziv: `Mašina za sudove ${W}`, vrsta: "Front mašine za sudove", frontCount: 1, shelfCount: 0, masina: true });
     else if (vrsta === "donjiUgao") e = element({ ...base, naziv: `Ugaoni element (slepi ugao) ${W}`, vrsta: "Donji ugaoni – slepi ugao", frontCount: 1, slepiUgao: 1, slepoCm: Math.min(UGAO.donjiSlepo, W - 20), shelfCount: pol ?? 1, ugao: true, slepoDesno: true });
     else if (vrsta === "gornji") e = element({ ...base, naziv: `Gornji ${vr > 1 ? "dvokrilni" : "jednokrilni"} ${W}`, vrsta: vr > 1 ? "Gornji dvokrilni" : "Gornji jednokrilni", tip: "GORNJI", frontCount: vr, shelfCount: pol ?? policeGornjih(), led, ledM: led ? W / 100 : 0, zOd: gDno });
-    else if (vrsta === "aspirator") e = element({ ...base, naziv: `Gornji za aspirator ${W}`, vrsta: "Gornji za aspirator", tip: "GORNJI", frontCount: vr, shelfCount: pol ?? 1, aspirator: true, zOd: gDno + MASKA_ASPIRATORA, maskaAsp: MASKA_ASPIRATORA });
+    else if (vrsta === "aspirator") e = element({ ...base, naziv: `Gornji za aspirator ${W}`, vrsta: "Gornji za aspirator", tip: "GORNJI", frontCount: vr, shelfCount: pol ?? 1, ...(pol != null ? { policeAsp: pol } : {}), aspirator: true, zOd: gDno + MASKA_ASPIRATORA, maskaAsp: MASKA_ASPIRATORA });
     else if (vrsta === "gornjiUgao") e = element({ ...base, naziv: `Gornji ugaoni (slepi ugao) ${W}`, vrsta: "Gornji ugaoni – slepi ugao", tip: "GORNJI", frontCount: 1, slepiUgao: 1, slepoCm: Math.min(UGAO.gornjiSlepo, W - 20), shelfCount: pol ?? policeGornjih(), ugao: true, slepoDesno: true, led, ledM: led ? (W - UGAO.gornjiSlepo) / 100 : 0, zOd: gDno });
     else if (vrsta === "boks") e = element({ ...base, naziv: `Boks ${W}`, vrsta: "Boks (klapna nagore)", tip: "GORNJI", boks: true, frontCount: 1, shelfCount: 0, amortizer: true, zOd: gDno + S.gornjiVisina + MASKA_BOKSA });
     else if (vrsta === "iznadFriz") e = element({ ...base, naziv: `Gornji iznad frižidera ${W}`, vrsta: "Gornji iznad frižidera", tip: "GORNJI", frontCount: vr, shelfCount: pol ?? 0, zOd: FRIZIDER.visina + FRIZIDER.razmakGore, iznadFrizidera: true });

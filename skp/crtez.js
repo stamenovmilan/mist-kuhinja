@@ -4,7 +4,7 @@
 //  • crtajPerspektiva(…, "skica")  – perspektiva kao tehnički crtež: svetla pozadina, crvene kote, bez uređaja
 //  • crtajPerspektiva(…, "render") – 3D render: senčenje, uređaji (sudopera, ploča, rerna, aspirator, frižider), pločice, bela pozadina
 import { imaPod, jeNizak, napraviNiske } from "./nizizid.js";
-import { deloviVitrine, POPUP_R, POPUP_OD_ZIDA, komadiRadne, ispodRadne, napredPush, dubinaPush, slepiDeo, ugloviPlana, radnaDoZida, STANDARD, MONTAZA_GORE, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, maskaDubina, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba, vrstaPlocica, plociceIzaZida, plociceFrizZida, zoneZida, kosineZida, visinaPolica } from "./plan.js";
+import { dekoPolica, ASP_NISA, deloviVitrine, POPUP_R, POPUP_OD_ZIDA, komadiRadne, ispodRadne, napredPush, dubinaPush, slepiDeo, ugloviPlana, radnaDoZida, STANDARD, MONTAZA_GORE, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, maskaDubina, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba, vrstaPlocica, plociceIzaZida, plociceFrizZida, zoneZida, kosineZida, visinaPolica } from "./plan.js";
 const imaOblogu = (plan, opts) => !!(opts && opts.obloga && plan.opcije && plan.opcije.obloga);   // nema pločica: obloga zida od iverice
 import { mestaSarki, brojSarki } from "./pregled3d.js";
 import { slikaSaGodom } from "./linije.js";
@@ -79,6 +79,7 @@ const DEKO_CM = 1.8;
 // Visine polica (cm od dna korpusa): jednak razmak između donje i gornje horizontale (debljina 1,8 cm); donji korpus: od podnice do rasponki
 function visinePolica(e) {
     if (e.vitrina && !e.vitrinaDeo) return (deloviVitrine(e) || []).flatMap(d => visinePolica(d).map(v => v + d.z0));   // dva korpusa, svaki sa svojim policama
+    const dp = dekoPolica(e); if (dp) return [ASP_NISA + 0.9, ...dp.police.map(v => v + 0.9)];   // podnica iznad niše i police umetka
     const n = Math.round(e.shelfCount || 0);
     if (!n || e.drawerCount && !e.frontCount || e.hasSink || e.masina || e.bojler) return [];
     const D = 1.8, dno = D, vrh = visinaPolica(e) - D, prazno = (vrh - dno - n * D) / (n + 1);
@@ -375,6 +376,7 @@ export function crtajSpreda(plan, front, gornji, opts = {}) {
             else for (let i = 0; i < n; i++) { const xr = n === 1 ? (ruckaL ? fx + 8 : fx + fw - 8) : (i === 0 ? fx + fw / n - 8 : fx + fw * i / n + 8); rucica(xr, fy + fh - Math.min(22, fh / 2), 0, Math.min(26, fh * .5), false); }
             if (e.led) s.el("rect", { x: x + 4, y: y(GORNJI_DNO), width: Math.max(0, w - 8), height: 3, fill: B.led });
             visinePolica(e).forEach(cm => { const yy = fy + fh0 - cm * S; s.el("line", { x1: fx + 3, x2: fx + fw - 3, y1: yy, y2: yy, stroke: B.linija, "stroke-width": bezV || e.otvoren ? 2 : 1, "stroke-dasharray": bezV || e.otvoren || e.staklo ? "none" : "5 4", opacity: bezV || e.otvoren ? 1 : .75, "pointer-events": "none" }); });   // police (isprekidano; bez vrata, u otvorenoj polici i iza stakla pune)
+            { const dp = dekoPolica(e); if (dp) s.el("line", { x1: fx + fw / 2, x2: fx + fw / 2, y1: fy + 1.8 * S, y2: fy + fh0 - dp.od * S, stroke: B.linija, "stroke-width": bezV ? 2 : 1, "stroke-dasharray": bezV ? "none" : "5 4", opacity: bezV ? 1 : .75, "pointer-events": "none" }); }   // srednja vertikala deko police
             if (e.aspirator && e.maskaAsp) s.el("rect", { x: fx + 1, y: y(e.zOd), width: fw - 2, height: e.maskaAsp * S, fill: B.celik, stroke: B.linija, "stroke-width": 1 });   // maska aspiratora
         }
         // prazno mesto umesto visećeg: isprekidan okvir, dodir otvara izbor (vrati viseći)

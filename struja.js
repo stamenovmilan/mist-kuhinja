@@ -1,7 +1,7 @@
 // 🔌 Instalacije (28.12.): gde treba utičnica, dovod ili prekidač – predlog po rasporedu, crtež po zidovima i podaci za PDF električara. Mere u cm: x od levog kraja zida, z od poda.
 // Odluke korisnika: ugradni uređaj ima utičnicu u susednom korpusu (za svaki može „iza uređaja“); od poda (31.12.): uređaji dole, ploča, frižider i pop-up 400, iznad radne 1100, aspirator 2000 mm; iznad radne bar 300 mm u stranu od sudopere i ploče za kuvanje.
 // izbor = p.struja: { [id]: { gde, x, z, skini } , dodate: [{ id, zid, x, z, vrsta, naziv }] }
-import { STANDARD, SIRINA_PLOCE, mestoPopup } from "./plan.js";
+import { STANDARD, SIRINA_PLOCE, mestoPopup, dekoPolica, ASP_NISA } from "./plan.js";
 export const VRSTE_STRUJE = { uticnica: ["Utičnica", "#c2410c", "U"], dupla: ["Dupla utičnica", "#c2410c", "2U"], trofazna: ["Priključak za ploču", "#b91c1c", "3~"], led: ["LED dovod", "#a16207", "LED"], prekidac: ["Prekidač", "#6d28d9", "P"], tv: ["TV i internet", "#0f766e", "TV"], voda: ["Voda", "#1d4ed8", "V"], odvod: ["Odvod", "#475569", "O"] };
 export const Z_STRUJE = { dole: 40, iznad: 110, aspirator: 200, frizider: 40 }, OD_VODE_I_PLOCE = 30;
 // sudopera i ploča (šporet) na zidu: [od, do, naziv] u cm; utičnica iznad radne ploče stoji bar OD_VODE_I_PLOCE dalje
@@ -45,7 +45,7 @@ export function predlogKuhinje(plan, m = {}) {
         if (e.ploca || e.plocaX) { const sr = e.plocaX ? r1(e.plocaX.x + e.plocaX.w / 2) : e.x + e.sirina / 2; kuva.push([z.kljuc, e]); const im = typeof m.struja === "number" && (m.strujaZid || "A") === z.kljuc; dod("ploca", z.kljuc, im ? m.struja : sr, im && m.strujaVisina > 0 ? m.strujaVisina : Z_STRUJE.dole, "trofazna", "Ploča za kuvanje" + (m.strujaFaza === "tro" ? " (trofazna)" : m.strujaFaza === "mono" ? " (monofazna, poseban vod)" : ""), im ? { izMerenja: true } : {}); }
         if (e.hasSink) { const im = typeof m.voda === "number" && (m.vodaZid || "A") === z.kljuc; dod("voda", z.kljuc, im ? m.voda : sr, m.vodaVisina > 0 ? m.vodaVisina : 55, "voda", imeVode, im ? { izMerenja: true } : {}); dod("odvod", z.kljuc, im ? m.voda : sr, m.odvodVisina > 0 ? m.odvodVisina : 45, "odvod", imeOdvoda, im ? { izMerenja: true } : {}); }
     }
-    for (const z of plan.zidovi) for (const e of z.gornjiRed || []) if (e.aspirator) { const im = typeof m.aspirator === "number" && (m.aspiratorZid || "A") === z.kljuc, d = e.zOd ?? vrhRadne + STANDARD.razmak; dod("aspirator", z.kljuc, im ? m.aspirator : e.x + e.sirina / 2, im && m.aspiratorVisina > 0 ? m.aspiratorVisina : Math.max(d + 5, Math.min(d + e.visina - 5, Z_STRUJE.aspirator)), "uticnica", "Aspirator", im ? { izMerenja: true } : {}); }
+    for (const z of plan.zidovi) for (const e of z.gornjiRed || []) if (e.aspirator) { const im = typeof m.aspirator === "number" && (m.aspiratorZid || "A") === z.kljuc, d = e.zOd ?? vrhRadne + STANDARD.razmak; dod("aspirator", z.kljuc, im ? m.aspirator : dekoPolica(e) ? r1(e.x + e.sirina - OD_STRANICE) : e.x + e.sirina / 2, im && m.aspiratorVisina > 0 ? m.aspiratorVisina : Math.max(d + (dekoPolica(e) ? ASP_NISA + 8 : 5), Math.min(d + e.visina - 5, Z_STRUJE.aspirator)), "uticnica", "Aspirator", im ? { izMerenja: true } : {}); }
     // iznad radne ploče: za male aparate, van ploče za kuvanje i sudopere, i van prozora
     const prozori = (o.prozori || []).filter(q => q && q.sirina > 0 && (q.parapet ?? 90) < Z_STRUJE.iznad + 8);
     let rezerva = null, imaGore = false;
@@ -60,7 +60,9 @@ export function predlogKuhinje(plan, m = {}) {
     if (!imaGore && rezerva) dod("gore", rezerva.z, rezerva.x, Z_STRUJE.iznad, "dupla", "Iznad radne ploče (mali aparati)");   // tesna kuhinja: najdalje moguće mesto, a provera kaže da je preblizu
     const pop = o.popupSuko && mestoPopup(plan), zauzeto = pop && out.some(q => q.zid === pop.z.kljuc && Math.abs(q.z - Z_STRUJE.dole) < 10 && q.x > pop.e.x && q.x < pop.e.x + pop.e.sirina); if (pop) dod("popup", pop.z.kljuc, pop.x, Z_STRUJE.dole + (zauzeto ? 20 : 0), "uticnica", "Dovod za pop-up šuko");   // na zidu iza korpusa koji je korisnik izabrao (30.12.)
     const sLed = plan.zidovi.map(z => [z, (z.gornjiRed || []).filter(e => e.led)]).filter(([, l]) => l.length);
-    sLed.forEach(([z, l], i) => { const im = i === 0 && m.led && m.led !== "nema" && typeof m.ledOd === "number", zz = im ? m.ledZid || "A" : z.kljuc, x = im ? m.ledOd : l[0].x + OD_STRANICE; dod("led", zz, x, vrhRadne + STANDARD.razmak + 5, "led", "LED ispod visećih", im ? { izMerenja: true } : {}); if (!i) dod("prekidac", zz, x, Z_STRUJE.iznad, "prekidac", "Prekidač za LED"); });
+    sLed.forEach(([z, l], i) => { const im = i === 0 && m.led && m.led !== "nema" && typeof m.ledOd === "number", zz = im ? m.ledZid || "A" : z.kljuc, x = im ? m.ledOd : l[0].x + OD_STRANICE, asp = !im && (z.gornjiRed || []).find(dekoPolica);   // LED napajanje u korpusu aspiratora, iza deko police koja se vadi (korisnik 31.12.)
+        if (asp) { const d = asp.zOd ?? vrhRadne + STANDARD.razmak; dod("led", zz, r1(asp.x + OD_STRANICE), Math.max(d + ASP_NISA + 8, Math.min(d + asp.visina - 5, Z_STRUJE.aspirator)), "led", "LED ispod visećih (u korpusu aspiratora)"); }
+        else dod("led", zz, x, vrhRadne + STANDARD.razmak + 5, "led", "LED ispod visećih", im ? { izMerenja: true } : {}); if (!i) dod("prekidac", zz, x, Z_STRUJE.iznad, "prekidac", "Prekidač za LED"); });
     return out;
 }
 export function predlogGarderobera(plan) {
