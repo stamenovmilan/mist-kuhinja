@@ -643,7 +643,7 @@ export const FRIZ_KRACE = 5;   // cm: sve iznad frižidera je od pozadi kraće 5
 export const DEKO_LAJSNA_DEB = 1.8; export let DEKO_LAJSNA_SIR = 10, DEKO_LAJSNA_KOMAD = 270;   // položena deko lajsna na gornjim korpusima: 18 × 100 mm, komadi do 2700 mm
 // ===== Stub: grupa korpusa od poda do plafona (pravilo korisnika, 03.12.) =====
 // Dole korpus do visine radne ploče (fiokar, dve duboke fioke), iznad korpus sa nišama za ugradnu rernu (595 mm) i/ili
-// ugradnu mikrotalasnu (380 mm), na vrhu korpus sa dvoja vrata i tri police do linije gornjih (plafon − 20 − 18 lajsna).
+// ugradnu mikrotalasnu (380 mm), na vrhu korpus sa dvoja vrata do linije gornjih (plafon − 20 − 18 lajsna); police po visini kao u visećim, najviše 3 (31.12.; ranije uvek 3, i u korpusu od 418 mm).
 // Za svaki korpus u stubu važe ista pravila kao za ostale (podnica, stranice, rasponke, fioke, kant, okov).
 export const NISA_MIKRO = 38, NISA_RERNE = 59.5;
 // izmene: { stubDonjiH, stubGornjiH, stubMikroNisa, stubFiokar ("A" | "B" | "C"), dubinaRucna } – izbor korpusa u stubu i njegove mere
@@ -660,7 +660,7 @@ export function stubElement(vVis, rerna, mikro, sirina = 60, izmene = null) {
     const h3 = r(Math.max(30, vVis - h1 - h2));
     const fk = iz.stubFiokar || "C";                                                                 // fiokar u stubu: A 150+150+150+duboka, B 150+150+duboka, C 150+150+2 duboke
     const sta = lista.map(x => x[1]).join(" + ") || "niše";
-    const sacuvane = Object.fromEntries(["stubDonjiH", "stubGornjiH", "stubMikroNisa", "stubFiokar", "dubinaRucna", "stubDonji", "vfSklop", "frontKomad"].filter(k => iz[k] != null && iz[k] !== "").map(k => [k, iz[k]]));
+    const sacuvane = Object.fromEntries(["stubDonjiH", "stubGornjiH", "stubMikroNisa", "stubFiokar", "dubinaRucna", "stubDonji", "stubPolice", "vfSklop", "frontKomad"].filter(k => iz[k] != null && iz[k] !== "").map(k => [k, iz[k]]));
     const vfW = iz.vfSklop ? Number(iz.vfSklop.W) || 0 : 0, vrataD = iz.stubDonji === "vrata";   // sklop sa vertikalnom fiokom: stub 600 + fioka; donji korpus: fiokar ili 2 vrata (1 polica)
     return element({ naziv: `Stub ${sirina} (${sta})` + (vfW ? ` + vertikalna fioka ${Math.round(vfW * 10)}` : ""), vrsta: "Stub", tip: "PLAKAR", kolona: true, sirina: r(sirina + vfW), visina: r(h1 + h2 + h3), frontCount: 2, shelfCount: 3, drawerCount: 0, ...sacuvane,
         ...(iz.dubinaRucna > 20 ? { dubina: iz.dubinaRucna } : {}),
@@ -669,7 +669,7 @@ export function stubElement(vVis, rerna, mikro, sirina = 60, izmene = null) {
             vrataD ? { deo: "donji", naziv: "Stub – donji korpus (2 vrata)", z0: 0, visina: h1, frontCount: 2, drawerCount: 0, shelfCount: 1 }
                 : { deo: "donji", naziv: "Stub – donji korpus (fiokar)", z0: 0, visina: h1, frontCount: 0, ...fiokarOpcije(fk), shelfCount: 0 },
             { deo: "nise", naziv: `Stub – korpus za ${lista.length === 2 && rerna && mikro ? "ugradnu rernu i mikrotalasnu" : lista.length === 1 && rerna ? "ugradnu rernu" : lista.length === 1 && mikro ? "ugradnu mikrotalasnu" : "niše: " + sta}`, z0: h1, visina: h2, frontCount: 0, drawerCount: 0, shelfCount: 0, rerna: !!rerna, mikrotalasna: !!mikro, nisaMikro: nisaM, lista: lista.map(([k, t, v]) => ({ k, naziv: t, visina: v })) },
-            { deo: "gornji", naziv: "Stub – gornji korpus (2 vrata, 3 police)", z0: r(h1 + h2), visina: h3, frontCount: 2, shelfCount: 3 }] });
+            { deo: "gornji", naziv: "Stub – gornji korpus (2 vrata)", z0: r(h1 + h2), visina: h3, frontCount: 2, shelfCount: iz.stubPolice != null && iz.stubPolice !== "" ? Number(iz.stubPolice) : policePoVisini(h3) }] });
 }
 // Stub se za obračun, okov, model po pločama i SketchUp deli na svoja tri korpusa (svaki korpus sa svojim frontovima)
 const TIP_DELA = { donji: "DONJI", nise: "NISE", gornji: "GORNJI" };
@@ -2109,9 +2109,9 @@ export function policeGornjih(o = {}) {
     const izbor = Number(o.policeGornji);
     if ([1, 2, 3].includes(izbor)) return izbor;
     // pravilo korisnika: (visina gornjeg − 36 mm gornja i donja horizontala) / 250 mm, naniže; 720 → 2, 900 → 3
-    const unutra = STANDARD.gornjiVisina - 2 * 1.8;
-    return Math.max(1, Math.min(3, Math.floor(unutra / 25)));
+    return policePoVisini(STANDARD.gornjiVisina);
 }
+export function policePoVisini(visina) { return Math.max(1, Math.min(3, Math.floor((visina - 2 * 1.8) / 25 + 1e-6))); }
 
 // Vrsta donjeg korpusa (izbor korisnika dodirom u nacrtu):
 // "vrata" (n = 1 ili 2), "fiokar" (n = 3 ili 4), "sudopera", "rerna".

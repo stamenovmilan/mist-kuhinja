@@ -2,7 +2,7 @@
 // Projekti, slike, visina prostora, lokacija i izbor dezena. Sve ostaje u telefonu.
 import { parUgla, vrataL } from "./ugaol.js";
 import { projekti, slike, noviId, smanji } from "./baza.js";
-import { zazorStuba, plitkaPloca, stubAspiratora, POKRIVANJE_CREVA, sirMasineCm, uskladiMasinu, mestaPopup, korpusiZaPopup, popupSmeta, mestoPopup, SIRINA_PLOCE, komadiRadne, slobodnoZaPlocu, najblizeMesto, otvorNa, otvoriGore, izmenaOtvora, slobodniKrajevi, boksIznadVrata, vrataPodrazumevano, imaIznadProzora, DEO_ZIDA_MIN, imaIznadVrata, mozeIznadVrata, kljucVrata, RAZMAK_VRATA, imaFioke, dubinaPush, GRANICE, klasaSirenja, DEKO_UZ_VISOKI, RAZMAK_UGLA, ugloviPlana, radnaDoZida, dubinaVisecih, porukePoMerenju, napraviPlan, MONTAZA_GORE, PROZOR_RAZMAK, NISE_STD, boksRedZida, izmeniBokseve, kljucBoksa, preklapanjaProzora, postaviMasinu, planIzRasporeda, rasporedIzPlana, pomicanGornji, promeniSirinu, uskladiZid, promeniVrstu, vrstaKorpusa, policeGornjih, uzSlepiUgao, STANDARD, korisnoZida, vrhKuhinje, IZNAD_FRIZIDERA, DEKO_MASKA_DUB, menjaSirinuGornjeg, GORNJI_MIN, GORNJI_MAX, BOKS_MIN, BOKS_MAX, jedanKorpus, mereJednog, VRSTE_JEDNOG, granicaSlepog, mozePodelaGornjeg, praznoMesto } from "./plan.js";
+import { policePoVisini, zazorStuba, plitkaPloca, stubAspiratora, POKRIVANJE_CREVA, sirMasineCm, uskladiMasinu, mestaPopup, korpusiZaPopup, popupSmeta, mestoPopup, SIRINA_PLOCE, komadiRadne, slobodnoZaPlocu, najblizeMesto, otvorNa, otvoriGore, izmenaOtvora, slobodniKrajevi, boksIznadVrata, vrataPodrazumevano, imaIznadProzora, DEO_ZIDA_MIN, imaIznadVrata, mozeIznadVrata, kljucVrata, RAZMAK_VRATA, imaFioke, dubinaPush, GRANICE, klasaSirenja, DEKO_UZ_VISOKI, RAZMAK_UGLA, ugloviPlana, radnaDoZida, dubinaVisecih, porukePoMerenju, napraviPlan, MONTAZA_GORE, PROZOR_RAZMAK, NISE_STD, boksRedZida, izmeniBokseve, kljucBoksa, preklapanjaProzora, postaviMasinu, planIzRasporeda, rasporedIzPlana, pomicanGornji, promeniSirinu, uskladiZid, promeniVrstu, vrstaKorpusa, policeGornjih, uzSlepiUgao, STANDARD, korisnoZida, vrhKuhinje, IZNAD_FRIZIDERA, DEKO_MASKA_DUB, menjaSirinuGornjeg, GORNJI_MIN, GORNJI_MAX, BOKS_MIN, BOKS_MAX, jedanKorpus, mereJednog, VRSTE_JEDNOG, granicaSlepog, mozePodelaGornjeg, praznoMesto } from "./plan.js";
 import { proveriKuhinju, planKojiStaje } from "./pravila.js";
 import { NA_ZID, zumSlike, crtez3D, crtezPlana, crtezProstora, motorZapisa, najboljiUgao, slikaZapisa } from "./merac-crtez.js";
 import { crtajSpreda, crtajOtvore, crtajKosi, crtajBocno, crtajPerspektiva, crtajProstor, crtajProstor3D, razmestiKote } from "./crtez.js";
@@ -66,7 +66,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "3.3.0";
+const VERZIJA = "3.3.1";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -5256,7 +5256,8 @@ vrataD ? null : izborRed("Fioke", [["A", "150+150+150+duboka"], ["B", "150+150+d
                 h("span", { class: "sitno", style: "flex:1" }, `od ${mmTxt(d2.z0)}: ${d2.rerna ? "rerna 595mm" : ""}${d2.rerna && d2.mikrotalasna ? " + " : ""}${d2.mikrotalasna ? "mikrotalasna" : ""}`),
 d2.mikrotalasna ? izborRed("Niša mikrotalasne", [[38, "380 mm"], [45, "450 mm"]], d2.nisaMikro || 38, v => meraKorpusa(plan, zi, ei, "stubMikroNisa", v), { k: "stubMikroNisa" }) : null)
             : h("div", { class: "red" }, poljeMm("Visina gornjeg (mm)", d3.visina, 300, 1400, cm => meraKorpusa(plan, zi, ei, "stubGornjiH", cm)),
-                h("span", { class: "sitno", style: "flex:1" }, "fiokar se prilagodi, niše se pomeraju")),
+                h("span", { class: "sitno", style: "flex:1" }, "fiokar se prilagodi, niše se pomeraju"),
+                izborRed("Police u gornjem korpusu", [["", `automatski (${policePoVisini(d3.visina)})`], [0, "0"], [1, "1"], [2, "2"], [3, "3"]], e.stubPolice ?? "", v => meraKorpusa(plan, zi, ei, "stubPolice", v), { k: "police" })),
             h("div", { class: "red" }, poljeMm("Dubina stuba (mm)", e.dubina, 300, 700, cm => meraKorpusa(plan, zi, ei, "dubinaStuba", cm))),
 izborRed("Vertikalna fioka u sklopu", [["ne", "nema"], ["levo", "levo"], ["desno", "desno"]], (sk && sk.strana) || "ne", v => stubVF(plan, zi, ei, v === "ne" ? null : { ...(sk || { W: 30 }), strana: v }), { k: "vfStrana", slika: v => v === "ne" ? null : ilu("vfStrana", v) }),   // na zajedničkom donjem korpusu, bez maske prema stubu
             sk ? h("div", { class: "red" },
@@ -5837,6 +5838,7 @@ izbor.length > 1 ? izborRed(e.deko ? "Dezen deko maske" : "Dezen fronta", izbor.
             // unutra
             const mozePol = red === "d" && (donji || visok) && e.frontCount && !e.hasSink && !e.rerna && !e.masina && !e.zica && !e.instalacija && !e.vrataPoVisini;
             const unutra = [mozePol ? { t: "Police", z: (e.shelfCount || 0) + " kom", deca: (visok ? [2, 3, 4, 5, 6] : [0, 1, 2, 3]).map(n => S(String(n), (e.shelfCount || 0) === n, () => { izR().shelfCount = n; })) } : null,
+                red === "d" && e.kolona && (e.delovi || [])[2] ? { t: "Police", z: "iznad niša: " + e.delovi[2].shelfCount, deca: [S("Standard", e.stubPolice == null || e.stubPolice === "", () => { delete izR().stubPolice; }, { z: `po visini: ${policePoVisini(e.delovi[2].visina)}` }), ...[0, 1, 2, 3].map(n => S(String(n), e.stubPolice === n, () => { izR().stubPolice = n; }))] } : null,
                 red === "g" && !e.boks && !e.aspirator ? { t: "Police", z: "svi viseći", svi: true, deca: [S("Standard", !Number(po.policeGornji), () => { po.policeGornji = "auto"; }), ...[1, 2, 3].map(n => S(String(n), Number(po.policeGornji) === n, () => { po.policeGornji = n; }))] } : null,
                 red === "g" && !e.boks ? S("LED", !!po.led, () => { po.led = !po.led; }, { z: "svi viseći", svi: true }) : null, e.hasSink ? S("Kanta", !!po.kanta, () => { po.kanta = !po.kanta; }, { z: "za đubre" }) : null].filter(Boolean);
             const ledjaSada = e.ledjaVrsta || (e.instalacija ? "" : "lesonit"), ledjaP = imaLedja(e) ? kPrsten("Leđa", "ledja", LEDJA.map(([v, t, z]) => S(t, ledjaSada === v, () => { if (red === "d") izR().ledjaVrsta = v; else po.ledjaGornjih = { ...(po.ledjaGornjih || {}), [gK]: v }; }, { z }))) : null;
