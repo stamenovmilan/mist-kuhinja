@@ -66,7 +66,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "3.3.2";
+const VERZIJA = "3.3.3";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -4144,6 +4144,8 @@ async function merenoZaPrikaz(p, zidovi) {
 }
 async function otvoriKupca(iz, opcije = {}) {
     if (opcije.projekat === undefined) { const id = (location.hash.match(/^#\/p\/([^/]+)/) || [])[1]; opcije = { ...opcije, projekat: id ? await projekti.uzmi(decodeURIComponent(id)).catch(() => null) : null }; }
+    if (opcije.diht === undefined) { const pl = opcije.plan || opcije.uredjajiPlan, pr = opcije.projekat || {}; opcije = { ...opcije, diht: (pr.planOpcije || {}).diht || (pr.mere || {}).diht || ((pl || {}).opcije || {}).diht || (pl ? DIHT_STANDARD : null) };
+        if (!opcije.diht) try { const { dihtKom } = await import("./okov.js"), ima = !pr.tvset && dihtKom(iz.podaci.ploce.filter(x => x.vrsta === "radna").map(x => ({ naziv: x.naziv, element: (iz.podaci.grupe.find(g => g.id === x.g) || {}).naziv, duzina: x.mere[0], sirina: x.mere[1] }))) > 0; if (ima) { const zz = await zeljeProjekta(pr); opcije.diht = dihtPo((zz || {}).diht) ? zz.diht : DIHT_STANDARD; } } catch (e) { console.warn(e); } }   // diht lajsna u 3D prikazu i u linku (31.12.)
     if (opcije.projekat && !opcije.bojeZidova) opcije = { ...opcije, bojeZidova: opcije.projekat.bojaZidova || null };
     if (opcije.projekat && opcije.ledBoja === undefined) opcije = { ...opcije, led0: (opcije.projekat.ceneOpcije || {}).ledO || {}, ledBoja: svetloLed((opcije.projekat.ceneOpcije || {}).ledO), naLed: sacuvajLed(opcije.projekat) };   // LED svetli u boji izabranoj u projektu
     if (opcije.projekat && opcije.prostor && !opcije.prostor.mereno) try { const zp = opcije.prostor.zidovi || (opcije.prostor.skica || []).filter(z => z.kljuc), m = zp.length && await merenoZaPrikaz(opcije.projekat, zp); if (m) opcije = { ...opcije, prostor: { ...opcije.prostor, mereno: m } }; } catch (e) { console.warn(e); }

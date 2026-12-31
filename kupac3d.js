@@ -2,6 +2,7 @@
 // Samo za gledanje – ništa ne menja u projektu, krojnoj listi ni ceni.
 // Bez spoljnih biblioteka (radi i bez interneta). Ploče su iste kao u 3D pregledu (cm: x desno, y unazad, z gore).
 import { svetloLed, birajLed } from "./ledboja.js";
+import { lajsna3d } from "./diht.js";
 const POPUP_OD_ZIDA = 14;                                                   // cm od zida do sredine pop-up šukoa, isto kao u plan.js
 import { sarkeFriza } from "./grupe.js";
 import { sektoriModela, izborDezena, slikaSaUredjaja, POLOZEN_GOD } from "./dezenkupca.js";
@@ -54,7 +55,7 @@ const MAT = {
 const izaZida = (z, oko) => sk(zb(oko, z.P(0, 0, 0), -1), z.n) < 0, zidSkriven = (z, oko) => izaZida(z, oko) || (z.uz || []).some(v => izaZida(v, oko));
 // ---------- scena ----------
 // telo = { mat, v: [x, y, z, nx, ny, nz, u, v …], pokret, senka, zid }
-function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor = null, plan = null, rucke = true, uredjaji = {}, uredjajiPlan = null, bojeZidova = null, ruckaMasine = null, detalji = false , odvod, projekat, push = false, ledBoja = null } = {}) {
+function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor = null, plan = null, rucke = true, uredjaji = {}, uredjajiPlan = null, bojeZidova = null, ruckaMasine = null, detalji = false , odvod, projekat, push = false, ledBoja = null, diht = null } = {}) {
     const izModela = prostor && prostor.skica && prostor.skica.length ? prostor.skica : null, podModela = izModela ? Math.min(...izModela.map(z => z.P0[2])) : 0;   // prostor nacrtan u SketchUp-u
     const lista = stablo(podaci), vrhovi = lista.filter(g => g.nivo === 0), tela = [], pokreti = [], poMat = new Map();
     const dezenMat = d => { if (!poMat.has(d)) poMat.set(d, { dezen: d, boja: "#e7e0d3", sjaj: /gloss|sjaj|\bPG\b|\bHG\b|high/i.test(`${d.s} ${d.n}`) ? 0.9 : 0.16 }); return poMat.get(d); };
@@ -368,6 +369,16 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
             for (const [p, q, r, s] of oduzmi([w.pl.x0, w.pl.x1, w.pl.od, w.pl.do], w.prozori.map(([i, j, l, v]) => [i - 3, j + 3, l - 2.5, v]))) kutija(T, w.P, p, q, 0, Math.max(0.6, w.pl.debljina), r, s, [0, 0, 1]); }
         if (prostor && prostor.plocice) for (const [a, b, z] of prostor.plocice.filter(q => q.zid === w.kljuc).map(q => [q.od, q.do, q])) { const T = telo(MAT.plocice, { zid: w, senka: false });
             for (const [p, q, r, s] of oduzmi([a, b, z.z0, z.z1], w.prozori.map(([i, j, l, v]) => [i - 3, j + 3, l - 2.5, v]))) kutija(T, w.P, p, q, 0, Math.max(0.6, z.deb), r, s, [0, 0, 1]); }
+    }
+    // diht lajsna: na svakoj ivici radne ploče koja ide uz zid, u izabranom obliku i boji (31.12.)
+    const DL = lajsna3d(diht), osnovaZida = (w, s, z) => Math.max(0, ...(w.izb || []).filter(q => s > q.x && s < q.x + q.sirina).map(q => q.dubina), w.pl && s > w.pl.x0 && s < w.pl.x1 && z > w.pl.od && z < w.pl.do ? Math.max(0.6, w.pl.debljina) : 0, ...((prostor && prostor.plocice) || []).filter(q => q.zid === w.kljuc && s > q.od && s < q.do && z > q.z0 && z < q.z1).map(q => Math.max(0.6, q.deb)));
+    if (DL) for (const x of podaci.ploce) if (x.vrsta === "radna" && x.p && x.p[0] && x.p[1] && Math.abs(normala(x.p[0])[2]) > 0.9) {
+        const F = x.p[0][0][2] > x.p[1][0][2] ? x.p[0] : x.p[1], vrh = F[0][2], dz = dezenZa(x), mat = DL.dezen ? (dz ? dezenMat(dz) : MAT.bez) : DL.mat;
+        for (const w of zidovi) { const O = w.P(0, 0, 0), u = jed(zb(w.P(1, 0, 0), O, -1)), h = vrh - O[2]; if (h > w.H) continue;
+            F.forEach((A, i) => { const a = zb(A, O, -1), b = zb(F[(i + 1) % F.length], O, -1), da = sk(a, w.n), db = sk(b, w.n), s0 = Math.max(w.a0, Math.min(sk(a, u), sk(b, u))), s1 = Math.min(w.a1, Math.max(sk(a, u), sk(b, u))); if (Math.abs(da - db) > 0.5 || s1 - s0 < 3) return;
+                const zidB = osnovaZida(w, (s0 + s1) / 2, h + 1), e = (da + db) / 2; if (e < zidB - 1.5 || e > zidB + 2.4) return;                       // ivica nije uz ovaj zid
+                const b0 = Math.max(zidB, e - 0.4), t = telo(mat, { zid: w, senka: false, ...(DL.dezen ? { ploca: x } : {}) }), T = (s, [p, q]) => w.P(s, b0 + p, h + q), K = DL.oblik;
+                for (const [p, q] of oduzmi([s0, s1, h, h + 3], w.prozori)) { K.forEach((k, j) => { if (j) lice(t, [T(p, K[j - 1]), T(q, K[j - 1]), T(q, k), T(p, k)], u); }); for (const s of [p, q]) lice(t, K.map(k => T(s, k)), u); } }); }
     }
     // priključci i prepreke tačno gde su izmereni (31.12.)
     for (const w of zidovi) for (const [tip, a, b, c, d, viri] of w.sta) {
