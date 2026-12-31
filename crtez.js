@@ -4,7 +4,7 @@
 //  • crtajPerspektiva(…, "skica")  – perspektiva kao tehnički crtež: svetla pozadina, crvene kote, bez uređaja
 //  • crtajPerspektiva(…, "render") – 3D render: senčenje, uređaji (sudopera, ploča, rerna, aspirator, frižider), pločice, bela pozadina
 import { imaPod, jeNizak, napraviNiske } from "./nizizid.js";
-import { POPUP_R, POPUP_OD_ZIDA, komadiRadne, ispodRadne, napredPush, dubinaPush, slepiDeo, ugloviPlana, radnaDoZida, STANDARD, MONTAZA_GORE, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, maskaDubina, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba, vrstaPlocica, plociceIzaZida, plociceFrizZida, zoneZida, kosineZida, visinaPolica } from "./plan.js";
+import { deloviVitrine, POPUP_R, POPUP_OD_ZIDA, komadiRadne, ispodRadne, napredPush, dubinaPush, slepiDeo, ugloviPlana, radnaDoZida, STANDARD, MONTAZA_GORE, postaviMere, preklapanjaProzora, DEKO_MASKA_DUB, maskaDubina, oblogaZida, OBLOGA_DEB, vrhKuhinje, vfMere, deloviStuba, vrstaPlocica, plociceIzaZida, plociceFrizZida, zoneZida, kosineZida, visinaPolica } from "./plan.js";
 const imaOblogu = (plan, opts) => !!(opts && opts.obloga && plan.opcije && plan.opcije.obloga);   // nema pločica: obloga zida od iverice
 import { mestaSarki, brojSarki } from "./pregled3d.js";
 import { slikaSaGodom } from "./linije.js";
@@ -78,6 +78,7 @@ const NATPISI_NA_FRONTOVIMA = false;
 const DEKO_CM = 1.8;
 // Visine polica (cm od dna korpusa): jednak razmak između donje i gornje horizontale (debljina 1,8 cm); donji korpus: od podnice do rasponki
 function visinePolica(e) {
+    if (e.vitrina && !e.vitrinaDeo) return (deloviVitrine(e) || []).flatMap(d => visinePolica(d).map(v => v + d.z0));   // dva korpusa, svaki sa svojim policama
     const n = Math.round(e.shelfCount || 0);
     if (!n || e.drawerCount && !e.frontCount || e.hasSink || e.masina || e.bojler) return [];
     const D = 1.8, dno = D, vrh = visinaPolica(e) - D, prazno = (vrh - dno - n * D) / (n + 1);
@@ -638,7 +639,7 @@ export function crtajPerspektiva(plan, front, gornji, radna, nacin = "skica", op
             if (uloga(z) === "levo") { const y1 = z.duzina - e.x; kutije.push({ ...la, x0: yf - sl, x1: yf, y0: y1 - e.sirina, y1, frontX: true }); }
             else if (uloga(z) === "desno") kutije.push({ ...la, x0: Bd - yf, x1: Bd - yf + sl, y0: e.x, y1: e.x + e.sirina, frontXm: true });
             else kutije.push({ ...la, x0: e.x, x1: e.x + e.sirina, y0: yf - sl, y1: yf });
-            if (e.maskaDole) { const md = { e: { maskaPloca: true, lajsna: true, donji: true }, z0: e.zOd - 1.8, z1: e.zOd, gore: true }, y1 = z.duzina - e.x;
+            if (e.maskaDole || e.boks && (e.iznadVrata || e.iznadProzora)) { const md = { e: { maskaPloca: true, lajsna: true, donji: true }, z0: e.zOd - 1.8, z1: e.zOd, gore: true }, y1 = z.duzina - e.x;
                 kutije.push(uloga(z) === "levo" ? { ...md, x0: 0, x1: yf, y0: y1 - e.sirina, y1, frontX: true } : uloga(z) === "desno" ? { ...md, x0: Bd - yf, x1: Bd, y0: e.x, y1: e.x + e.sirina, frontXm: true } : { ...md, x0: e.x, x1: e.x + e.sirina, y0: 0, y1: yf }); }
         }
     }

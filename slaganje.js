@@ -26,7 +26,7 @@ export const vrstaElementa = e => e.frizider || e.frizRam ? "friz" : e.sporet ? 
 // vrsta stavke za bilo koji donji korpus iz rasporeda
 export const stavkaZa = e => e.uklonjeno ? "prazno" : e.ugao ? "ugao" : vrstaElementa(e) || (e.vitrina ? "vitrina" : e.tip === "PLAKAR" ? "otvorenaV" : e.otvoren ? "otvorenaD" : e.drawerCount && !e.frontCount ? "fiokar" : "donji");
 const cist = e => { const { x, x0, zid, _moj, mojE, _dop, _dm, _uz, dopM, _zp, _zs, ...q } = JSON.parse(JSON.stringify(e)); return q; };
-const sirinaMaski = e => e.tip === "PLAKAR" && !e.vitrina || e.kolona ? 1.8 : 0;
+const sirinaMaski = e => e.tip === "PLAKAR" || e.kolona ? 1.8 : 0;
 let br = 0; const noviIdSl = () => "s" + Date.now().toString(36) + (br++).toString(36) + Math.random().toString(36).slice(2, 5);
 export const novaStavka = (e, zid, x) => { const v = stavkaZa(e), uz = ["friz", "frizVisokar", "stub", "sporet"].includes(v); return { id: noviIdSl(), v, zid, ...(e.sirinaMoja ? { sr: true } : {}), x: r1(x - sirinaMaski(e)), s: BEZ_SIRINE.includes(v) ? null : e.sirina, ...(e.visinaRucna ? { vis: e.visinaRucna } : {}), ...(e.dubinaRucna ? { dub: e.dubinaRucna } : {}), ...(e.bocneMaske ? { bm: e.bocneMaske } : {}), ...(e.sarke ? { sa: e.sarke } : {}), ...(v === "ugao" ? { desno: e.slepoDesno !== false } : {}), ...(uz ? {} : { el: cist(e) }) }; };
 // korpusi koje je korisnik postavio ili ručno menjao (oznaka mojE u ručnom rasporedu)
@@ -81,7 +81,7 @@ export const prednost = s => SA_NISOM.has(s.v) ? 0 : s.dop ? 3 : s.sr || s.vis |
 // samo: bez dopune – samo ono što je korisnik postavio, uz ugao i prepreke
 export function slozi(auto, stavke, samo = false) {
     const ras = rasporedIzPlana(auto), poruke = [], ima = new Set(stavke.map(s => (DEF[s.v] || [])[3]).filter(Boolean)), uzorak = {};
-    const siroko = e => e.sirina + (e.tip === "PLAKAR" && !e.vitrina || e.kolona ? 3.6 : 0), kopija = e => { const { x, x0, zid, ...q } = JSON.parse(JSON.stringify(e)); return q; };
+    const siroko = e => e.sirina + (e.tip === "PLAKAR" || e.kolona ? 3.6 : 0), kopija = e => { const { x, x0, zid, ...q } = JSON.parse(JSON.stringify(e)); return q; };
     for (const z of auto.zidovi) for (const e of z.donjiRed) { const v = !e.deko && !e.stub && !(e.prazno && e.maska) && vrstaElementa(e); if (v && !uzorak[v]) uzorak[v] = { e, zid: z.kljuc }; }
     // delovi zida: između ugla, stubova, vrata…
     const delovi = [];

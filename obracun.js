@@ -11,7 +11,7 @@ import { primeniTable, REZ, OKRAJAK } from "./tabla.js";
 import { mestaRasponki, RASPONKA_LEDJA, trakeLesonita } from "./usek.js";
 import { merilaObloge, NAZIV_OZ } from "./obloga.js";
 import { okovOsnovni, postaviRucice, brojSarki, snaleCokle, okovMontaze, primeniLed, primeniSpoj, postaviNajRadnu, BEZ_CENE, golaUOkov, samoBarski, spisakNabavke, dihtKom, postojeciKlizac } from "./okov.js";
-import { mestoPopup, popupSmeta, ispodRadne, komadiRadne, FRIZ_KRACE, STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, RAZMAK_BOKSA, SLEPI_IZLAZ as SLEPI_ZAZOR, UGAO_PLOCA_SIR, ugaoPloca, slepiDeo, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, SLEPI_GORNJI_DODATAK, razlozi, odvojenFriz, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, radnaDoZida, vfMere, plociceIzaZida } from "./plan.js";
+import { deloviMaskeBokseva, mestoPopup, popupSmeta, ispodRadne, komadiRadne, FRIZ_KRACE, STANDARD, BOKS_OD_ZIDA, RAZMAK_UGLA, RAZMAK_BOKSA, SLEPI_IZLAZ as SLEPI_ZAZOR, UGAO_PLOCA_SIR, ugaoPloca, slepiDeo, niseTek, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, SLEPI_GORNJI_DODATAK, razlozi, odvojenFriz, NISA_RERNE as NISA_STUB, NISA_MIKRO, oblogaZida, OBLOGA_KOMAD, vrhKuhinje, pocetakBokseva, krajBokseva, ugloviPlana, radnaZida, radnaDoZida, vfMere, plociceIzaZida } from "./plan.js";
 
 import { HVAT, mereGole, kutijaGole, aluBoja, spustFronta, visinaVrata, razmaciFioka, gornjeLajsne, sirinaKomada, ispodDna, geroZid, GEROVANJE } from "./hvat.js";
 
@@ -138,7 +138,7 @@ function osnovniDelovi(e) {
         k.push(["stranica", H, Dub, 2], ["dno i vrh", unutra, Dub, 2]);
         if (e.shelfCount) k.push(["polica", unutra - POLICA_SIRE, Dub - POLICA_DUB, e.shelfCount]);
     } else if (e.tip === "PLAKAR") {                                   // visoki ormar: kao donji – podnica cele širine, stranice na njoj, gore dve rasponke
-        k.push(...podnicaIStranice(W, H, Dub), e.frizVrh && e.frizDeo === "donji" ? ["vrh", unutra, Dub - FRIZ_KRACE, 1] : ["rasponka", unutra, RASPONKA, 2]);   // gore dve rasponke 100 mm, kao kod donjih; ugradni frižider: cela ploča, od pozadi kraća 50 mm za vazduh (korisnik 29.12.)
+        k.push(...podnicaIStranice(W, H, Dub), e.vitrinaDeo ? ["vrh", unutra, Dub, 1] : e.frizVrh && e.frizDeo === "donji" ? ["vrh", unutra, Dub - FRIZ_KRACE, 1] : ["rasponka", unutra, RASPONKA, 2]);   // gore dve rasponke 100 mm, kao kod donjih; ugradni frižider: cela ploča, od pozadi kraća 50 mm za vazduh (korisnik 29.12.)
         if (e.shelfCount) k.push(["polica", unutra - POLICA_SIRE, Dub - POLICA_DUB, e.shelfCount]);
         if (e.rerna) k.push(["pregrada niše", unutra, Dub, 2]);
     } else {
@@ -197,6 +197,7 @@ function frontovi(e) {
     const r = [];
     const fi = Math.round(e.drawerCount || 0), fr = Math.round(e.frontCount || 0);
     if (e.rerna && e.tip === "DONJI") { r.push([W, Math.round((e.visina - nisaRerneE(e) - FUGA) * 100) / 100, 1]); return r; }   // front fioke ispod rerne
+    if (e.vitrinaDeo) return [[W, Math.round((e.visina - FUGA) * 100) / 100, 1]];
     if (e.vitrina) { const p = e.podela || e.visina / 2; return [e.visina - p, p].map(h => [W, Math.round((h - FUGA) * 100) / 100, 1]); }   // vitrina: gornja i donja staklena vrata
     if (fi && !fr) { visineFrontovaFioka(e).forEach(h => r.push([W, h, 1])); return r; }
     if (e.rerna && e.tip === "PLAKAR") { const h = H - 60 - 45; r.push([W / Math.max(1, fr), h, Math.max(1, fr)]); return r; } // vrata ispod i iznad niša
@@ -285,9 +286,9 @@ export function obracunaj(plan, mat, cene, o = {}) {
         // boksevi: horizontalna deko maska ispod bokseva (od fronta bokseva do 50 mm od zida) + deko maska razmaka u uglu
         const bk = (z.gornjiRed || []).filter(e => e.boks).sort((a, b) => a.x - b.x), segB = [];
         for (const e of bk) { const p = segB[segB.length - 1]; if (p && e.x - p[1] < 0.5) p[1] = e.x + e.sirina; else segB.push([e.x, e.x + e.sirina]); }
-        const sirM = 0.3 + STANDARD.boksDubina + D - BOKS_OD_ZIDA;
+        const sirM0 = 0.3 + STANDARD.boksDubina + D - BOKS_OD_ZIDA;
         const bD = bk.some(e => e.boksDonji);                       // boksevi u dezenu donjih: i njihove deko maske
-        segB.forEach(([a, b]) => { const d = b - a, n = Math.max(1, Math.ceil(d / DEKO_LAJSNA_KOMAD - 1e-9)); if (bD) dekoM2 += d * sirM / 10000; else dekoGornjiM2 += d * sirM / 10000; dekoKant += (d + 2 * sirM) / 100; maskaBoksM += d; maskaBoksKom += n; });
+        deloviMaskeBokseva(segB, bk).forEach(([a, b, puna]) => { const d = b - a, sirM = sirM0 + (puna ? BOKS_OD_ZIDA : 0), n = Math.max(1, Math.ceil(d / DEKO_LAJSNA_KOMAD - 1e-9)); if (bD) dekoM2 += d * sirM / 10000; else dekoGornjiM2 += d * sirM / 10000; dekoKant += (d + 2 * sirM) / 100; maskaBoksM += d; maskaBoksKom += n; });
         if (bk.length && (z.pocetakGornji || 0) > 0 && !z.ugaoBezBokseva && !z.boksDoZida && Math.abs(bk[0].x - pocetakBokseva(z)) < 0.5) { const h = STANDARD.boksVisina + 1.8; if (bD) dekoM2 += RAZMAK_BOKSA * h / 10000; else dekoGornjiM2 += RAZMAK_BOKSA * h / 10000; dekoKant += 2 * (5 + h) / 100; }
         if (bk.length && (z.krajGornji || 0) > 0 && !z.ugaoBezBoksevaK && !z.boksDoZidaK && Math.abs(bk[bk.length - 1].x + bk[bk.length - 1].sirina - krajBokseva(z)) < 0.5) { const h = STANDARD.boksVisina + 1.8; if (bD) dekoM2 += RAZMAK_BOKSA * h / 10000; else dekoGornjiM2 += RAZMAK_BOKSA * h / 10000; dekoKant += 2 * (5 + h) / 100; }
     }

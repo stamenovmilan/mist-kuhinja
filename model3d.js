@@ -1,6 +1,6 @@
 // Model kuhinje po pločama (svaka ploča = kvadar sa materijalom i kantom po ivicama) – za SketchUp (OpenCutList) i krojnu listu.
 // Jedinice: cm. Koordinate ploče su u okviru zida: x duž zida (od levog kraja), y od zida ka prostoriji, z od poda.
-import { PROZOR_LAJSNA, FRIZ_KRACE, zazorZida, zubZida, zubPre, zubPosle, STANDARD, BOKS_OD_ZIDA, DEKO_LAJSNA_DEB, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, razlozi, NISA_MIKRO, RAZMAK_UGLA, RAZMAK_BOKSA, UGAO_PLOCA_SIR, ugaoPloca, odmakDoMaske, odmakVisokog, oblogaZida, OBLOGA_DEB, OBLOGA_KOMAD, vrhKuhinje, MASKA_BOKSA, pocetakBokseva, krajBokseva, vfMere, korpusDubinaZida, radnaZida, radnaDoZida, linijaFronta, odmakPush, ugloviPlana, komadiRadne, plociceIzaZida, plociceFrizZida, visinaPolica, donjaIvicaPolice } from "./plan.js";
+import { deloviMaskeBokseva, PROZOR_LAJSNA, FRIZ_KRACE, zazorZida, zubZida, zubPre, zubPosle, STANDARD, BOKS_OD_ZIDA, DEKO_LAJSNA_DEB, DEKO_LAJSNA_SIR, DEKO_LAJSNA_KOMAD, DEKO_MASKA_DUB, maskaDubina, razlozi, NISA_MIKRO, RAZMAK_UGLA, RAZMAK_BOKSA, UGAO_PLOCA_SIR, ugaoPloca, odmakDoMaske, odmakVisokog, oblogaZida, OBLOGA_DEB, OBLOGA_KOMAD, vrhKuhinje, MASKA_BOKSA, pocetakBokseva, krajBokseva, vfMere, korpusDubinaZida, radnaZida, radnaDoZida, linijaFronta, odmakPush, ugloviPlana, komadiRadne, plociceIzaZida, plociceFrizZida, visinaPolica, donjaIvicaPolice } from "./plan.js";
 import { napraviOblogu } from "./obloga.js";
 import { napraviNiske } from "./nizizid.js";
 import { napraviSlobodne } from "./slobodan.js";
@@ -217,7 +217,7 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
                 const [fx, vr] = f, xs = e.slepoDesno ? W - fx[0] : 0, xv = e.slepoDesno ? FUGA / 2 : fx[0] + FUGA / 2;
                 dodaj("slepi front (fiksni)", frontMat, xs, xs + fx[0], yf0, yf1, z0 - ispodDna(e), z0 - ispodDna(e) + fx[1], kf);
                 for (let i = 0; i < vr[2]; i++) dodaj("vrata", frontMat, xv + i * (vr[0] + FUGA), xv + i * (vr[0] + FUGA) + vr[0], yf0, yf1, zV, zV + vr[1], kf);
-            } else if (vrata) {                                                       // vrata jedna pored drugih
+            } else if (vrata && !e.vitrina) {                                                       // vrata jedna pored drugih
                 let x = FUGA / 2; for (const [a, b, n] of f) for (let i = 0; i < n; i++) { dodaj(e.boks || e.klapna ? "klapna" : e.staklo ? "staklena vrata (alu ram)" : "vrata", frontMat, x, x + a, yf0, yf1, zV, zV + b, kf); x += a + FUGA; }
             } else {                                                                  // fioke / vrata po visini: odozgo nadole
                 let zt = e.rerna && e.tip === "DONJI" && f[0] ? z0 + FUGA / 2 + f[0][1] : vrh - spustFronta(e, FUGA), br = 0;   /* fioka ispod rerne: front dole (rerna je gore) */ for (const [a, b, n] of f) for (let i = 0; i < n; i++) { br++; dodaj(e.vitrina ? "staklena vrata (crni alu ram)" : e.drawerCount ? "front fioke" : "vrata", e.vitrina ? "staklo" : frontMat, FUGA / 2, FUGA / 2 + a, yf0, yf1, zt - b, zt, kf, e.drawerCount && !e.frontCount ? (e.rerna ? "ispod rerne" : br) : null);
@@ -295,8 +295,8 @@ export function modelKuhinje(plan, mat, ceneKanta = {}) {
         { const rU = 0.3 + STANDARD.boksDubina + RAZMAK_BOKSA + 1.8;           // ugao sa boksevima na oba zida (izbor korisnika 21.12.): maska ispod bokseva pokriva rupu u uglu
             if (z.boksUgaoK && segB.length && Math.abs(segB[segB.length - 1][1] - (z.duzina - rU - zubN)) < 0.5) segB[segB.length - 1][1] = z.ugaoMaskaKratka ? z.duzina - LES - zubN - STANDARD.gornjiDubina - 2 * D - PROZOR_LAJSNA : z.duzina - BOKS_OD_ZIDA - (z.zubD || 0);   // do 50 mm od susednog zida
             if (z.boksUgaoP && segB.length && Math.abs(segB[0][0] - rU - zubP) < 0.5) segB[0][0] = rU + zubP - RAZMAK_BOKSA; }   // do lica fronta susednog zida
-        for (const [a, b] of segB) { const n = Math.max(1, Math.ceil((b - a) / DEKO_LAJSNA_KOMAD - 1e-9)), k = (b - a) / n, zB = bk[0].zOd;
-            for (let i = 0; i < n; i++) { const box = [a + i * k, i === n - 1 ? b : a + (i + 1) * k, 5, LES + STANDARD.boksDubina + zubO + D, zB - MASKA_BOKSA, zB].map(v => Math.round(v * 100) / 100);
+        for (const [a, b, puna] of deloviMaskeBokseva(segB, bk)) { const n = Math.max(1, Math.ceil((b - a) / DEKO_LAJSNA_KOMAD - 1e-9)), k = (b - a) / n, zB = bk[0].zOd;
+            for (let i = 0; i < n; i++) { const box = [a + i * k, i === n - 1 ? b : a + (i + 1) * k, puna ? 0 : 5, LES + STANDARD.boksDubina + zubO + D, zB - MASKA_BOKSA, zB].map(v => Math.round(v * 100) / 100);
                 dod("deko maska ispod bokseva", bk.some(e => e.boksDonji) ? "deko" : "dekoGornji", box, kantStrane(box, "deko maska", ["+y", ...(i === 0 ? ["-x"] : []), ...(i === n - 1 ? ["+x"] : [])], KANTOVI.abs)); } }
         // boksevi u uglu: razmak 50 mm do fronta bokseva susednog zida, napred deko maska (dezen gornjih)
         const bkP = bk[bk.length - 1], ugB = [];
