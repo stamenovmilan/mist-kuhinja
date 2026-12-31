@@ -1,5 +1,46 @@
 {
-    "verzija": "2.15.0",
-    "objavljeno": "2026-12-30",
-    "fajlovi": [ "mist_elementi.rb", "mist_elementi/merenje.rb", "mist_elementi/kuhinja.rb", "mist_elementi/most.rb", "mist_elementi/trake.rb", "mist_elementi/main.rb", "mist_elementi/ikone/kuhinja.svg", "mist_elementi/ikone/korpus.svg", "mist_elementi/ikone/dezen.svg", "mist_elementi/ikone/mere.svg", "mist_elementi/ikone/verzija.svg", "mist_elementi/ikone/podaci.svg", "mist_elementi/ikone/natpisi.svg", "mist_elementi/teksture/laminat.png", "mist_elementi/teksture/plocice.png", "mist_elementi/teksture/slova.png", "mist_elementi/teksture/slova.json" ]
+  "verzija": "2.16.0",
+  "objavljeno": "2026-12-31",
+  "fajlovi": [
+    "mist_elementi.rb",
+    "mist_elementi/ikone/dezen.svg",
+    "mist_elementi/ikone/korpus.svg",
+    "mist_elementi/ikone/kuhinja.svg",
+    "mist_elementi/ikone/mere.svg",
+    "mist_elementi/ikone/natpisi.svg",
+    "mist_elementi/ikone/podaci.svg",
+    "mist_elementi/ikone/verzija.svg",
+    "mist_elementi/kuhinja.rb",
+    "mist_elementi/main.rb",
+    "mist_elementi/merenje.rb",
+    "mist_elementi/most.rb",
+    "mist_elementi/teksture/laminat.png",
+    "mist_elementi/teksture/plocice.png",
+    "mist_elementi/teksture/slova.json",
+    "mist_elementi/teksture/slova.png",
+    "mist_elementi/trake.rb"
+  ],
+  "sha256": {
+    "mist_elementi.rb": "05ce0aaaf75a8b5353770a979316a5cda2d7ccb8f576054732058e5d1b87ee90",
+    "mist_elementi/ikone/dezen.svg": "a1fb491126523e553164c6e12465738fe1f7182a97dbc0c061fef6f0f14daed3",
+    "mist_elementi/ikone/korpus.svg": "a6ab1c43a6ef3011837c029b5ce3102c659ad0d66666098bf9a19cc5892fd703",
+    "mist_elementi/ikone/kuhinja.svg": "5ca6ecd2f8167c93d0916307fb197e429b1bcf9bc2f99f5c2a5fbea0db12f5f3",
+    "mist_elementi/ikone/mere.svg": "6301b90d2806bf9d996372438f27f7961d609326392fe5155db38e1c3defca76",
+    "mist_elementi/ikone/natpisi.svg": "fd2c86cfeb18d2dbd8fcb0f034f975297c365a51b72aa9b5c3b6a67652ad5717",
+    "mist_elementi/ikone/podaci.svg": "51cc3e14795451486d6f7e7f4faf81e9b3b281aa4b2467a8b3ae7c38a099909a",
+    "mist_elementi/ikone/verzija.svg": "ec1255bc3ff0774fd8cd043646d27b0a15c068b396d4cc8092c4e1da4a93426d",
+    "mist_elementi/kuhinja.rb": "fff99f247c6343a427a8e16796d339f5ceda48a45f4c985c79d817df3c16a7a5",
+    "mist_elementi/main.rb": "95a4f85a919215b81c54dab5b2320b0120a6b72a532bbf9329074c4a6c7217d8",
+    "mist_elementi/merenje.rb": "06ca713fa9b826cbf869d0f556cbc4511b623900344a3eaf653e91e24884859f",
+    "mist_elementi/most.rb": "2460b8d64e029437eb8337457c6a423a22d153b45ef69b8e8e87620c8f8ddd76",
+    "mist_elementi/teksture/laminat.png": "fb81ac5a2ded9c70ddccae7abb6969464078d4dbbcca1bc9f8a41eca278a47d8",
+    "mist_elementi/teksture/plocice.png": "d3ea72ca1af01513a74f9c5fb89ea5a1830d472727a739d2a4fca50ff8246b54",
+    "mist_elementi/teksture/slova.json": "404057552a5a4b7f3af12978e96404e4022583acab755e555199b59ca6de77ab",
+    "mist_elementi/teksture/slova.png": "dd63be72783c88623ffe3e8c8ce40f06a1073a6f9914d52fc8a78430904dcda6",
+    "mist_elementi/trake.rb": "e1d4148bf3239b225cacfef038defe3274928b9601742764247433b49941233b"
+  },
+  "merenje": {
+    "verzija": "1.12.4",
+    "sha256": "1029a54e00a08ec681eb92435a80152588553b3a86d9d553e3ead5b9f0f80741"
+  }
 }

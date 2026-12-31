@@ -12,6 +12,8 @@ require 'time'
 require 'fileutils'
 require 'securerandom'
 require 'digest/md5'
+require 'digest'
+require 'zlib'
 
 module MiSt
   module Kuhinja
@@ -145,38 +147,142 @@ Aplikacija Konfirmator u SketchUp-u dobija vezu sama.")
 
     def novija?(a, b) (a.to_s.split(".").map(&:to_i) <=> b.to_s.split(".").map(&:to_i)) == 1 end
 
+    # Dodatak Konfirmator i (ako je instaliran) MIST Merenje. Vraća true kad je provera uspela (i kad nema ničeg novog), false kad nije (nema interneta).
     def proveri_azuriranje(javi = false)
       sada = defined?(MiSt::Elementi::VERZIJA) ? MiSt::Elementi::VERZIJA : "0"
       odg = http_get(AZURIRANJE + "?t=#{Time.now.to_i}")
       raise "server je vratio #{odg.code}" unless odg.code == "200"
       m = JSON.parse(odg.body.force_encoding("UTF-8").sub(/\A\uFEFF/, ""))   # bez BOM-a na početku (inače JSON ne prolazi)
+      novo = []
+      novo << "MIST Merenje #{m["merenje"]["verzija"]}" if azuriraj_merenje(m["merenje"])   # pre glavnog dodatka: on posle upisa ponovo učitava ovaj kod
       nova = m["verzija"].to_s
-      unless novija?(nova, sada)
-        MiSt::Kuhinja.poruka_su("Konfirmator dodatak #{sada} je najnovija verzija.") if javi
-        return false
+      if novija?(nova, sada)
+        azuriraj_dodatak(m, nova)
+        novo << "Konfirmator dodatak #{sada} → #{nova}"
       end
+      if novo.empty? then MiSt::Kuhinja.poruka_su("Konfirmator dodatak #{sada} je najnovija verzija.") if javi
+      elsif javi then MiSt::Kuhinja.poruka_su("Ažurirano: #{novo.join(", ")}.\nNova verzija je učitana (restart nije potreban).")
+      else obavesti_tiho("Ažurirano: #{novo.join(", ")}. Restart nije potreban.")
+      end
+      true
+    rescue StandardError => e
+      puts "Konfirmator, ažuriranje: #{e.message}"
+      MiSt::Kuhinja.poruka_su("Ažuriranje dodatka nije uspelo:\n#{e.message}") if javi
+      false
+    end
+
+    # Sama provera (31.12.): 10 s posle pokretanja SketchUp-a; bez interneta ponovo na 10 minuta dok ne uspe, a zatim na 3 sata.
+    # Dok je otvoren prozor aplikacije ili program na računaru povezan, ne dira se ništa: čeka se sledeća provera.
+    def pokreni_azuriranje
+      UI.stop_timer(@az_sat) if @az_sat
+      @az_sat = UI.start_timer(600, true) do
+        proveri_u_pozadini if (@az_dalje.nil? || Time.now >= @az_dalje) && !zauzet_prozorom?
+      end
+    end
+
+    def proveri_u_pozadini
+      return if @az_radi
+      @az_radi = true
+      @az_dalje = Time.now + 3 * 3600 if proveri_azuriranje(false)
+    ensure
+      @az_radi = false
+    end
+
+    def zauzet_prozorom?
+      !!((@dlg && @dlg.visible?) || (defined?(MiSt::Most) && MiSt::Most.respond_to?(:prozor) && MiSt::Most.prozor))
+    rescue StandardError
+      true
+    end
+
+    def obavesti_tiho(tekst)
+      e = Sketchup.extensions["Konfirmator"]
+      if e && defined?(UI::Notification) then (@az_obavest = UI::Notification.new(e, tekst)).show   # u uglu, ne prekida rad
+      else Sketchup.status_text = tekst
+      end
+    rescue StandardError
+      nil
+    end
+
+    def isti_otisak?(telo, otisak) otisak.to_s.empty? || Digest::SHA256.hexdigest(telo) == otisak end
+
+    def azuriraj_dodatak(m, nova)
       baza = AZURIRANJE.sub(/verzija\.json\z/, "")
-      plugins = File.dirname(File.dirname(__FILE__))
+      otisci = m["sha256"] || {}
       fajlovi = (m["fajlovi"] || []).map do |p|
         raise "neispravan put #{p}" if p.include?("..") || p.start_with?("/") || !(p == "mist_elementi.rb" || p.start_with?("mist_elementi/"))
-        r = http_get(baza + p)
+        r = http_get("#{baza}#{p}?v=#{nova}")
         raise "#{p}: #{r.code}" unless r.code == "200"
+        raise "#{p}: nije stigao ceo fajl" unless isti_otisak?(r.body, otisci[p])   # polustara mešavina se ne upisuje
         [p, r.body]
       end
       raise "spisak fajlova je prazan" if fajlovi.empty?
-      fajlovi.each do |p, telo|                       # tek kad je sve preuzeto, upisuje se preko stare verzije
+      upisi_fajlove(File.dirname(File.dirname(__FILE__)), fajlovi)
+      MiSt::Elementi.ponovo_ucitaj(false) if MiSt::Elementi.respond_to?(:ponovo_ucitaj)
+    end
+
+    # Prvo se sve upiše pored, pa tek onda zameni staro: prekid usred upisa ne ostavlja pola nove verzije.
+    def upisi_fajlove(plugins, fajlovi)
+      parovi = fajlovi.map do |p, telo|
         cilj = File.join(plugins, p)
         FileUtils.mkdir_p(File.dirname(cilj))
-        File.binwrite(cilj, telo)
+        File.binwrite(cilj + ".novo", telo)
+        [cilj + ".novo", cilj]
       end
-      MiSt::Elementi.ponovo_ucitaj(false) if MiSt::Elementi.respond_to?(:ponovo_ucitaj)
-      MiSt::Kuhinja.poruka_su("Konfirmator dodatak je ažuriran: #{sada} → #{nova}.
-Nova verzija je učitana (restart nije potreban).")
+      parovi.each { |a, b| File.rename(a, b) }
+    ensure
+      (parovi || []).each { |a, _b| File.delete(a) if File.exist?(a) }
+    end
+
+    # MIST Merenje: samo ako je već instaliran, i ne dok se u njemu meri.
+    def azuriraj_merenje(o)
+      return false unless o.is_a?(Hash)
+      plugins = File.dirname(File.dirname(__FILE__))
+      glavni = File.join(plugins, "mist_merenje.rb")
+      return false unless File.file?(glavni)
+      sada = File.read(glavni, encoding: "UTF-8")[/ext\.version\s*=\s*'([\d.]+)'/, 1] || "0"
+      return false unless novija?(o["verzija"], sada)
+      ucitan = defined?(MIST::Merenje) && MIST::Merenje.respond_to?(:otvori)
+      d = ucitan && MIST::Merenje.instance_variable_get(:@dlg)
+      return false if d && d.visible?
+      r = http_get("#{AZURIRANJE.sub(%r{sketchup/verzija\.json\z}, "")}sketchup-merenje/MIST_Merenje.rbz?v=#{o["verzija"]}")
+      raise "MIST Merenje: #{r.code}" unless r.code == "200"
+      raise "MIST Merenje: nije stigao ceo fajl" unless isti_otisak?(r.body, o["sha256"])
+      fajlovi = raspakuj(r.body).select { |p, _t| !p.include?("..") && (p == "mist_merenje.rb" || p.start_with?("mist_merenje/")) }
+      raise "MIST Merenje: paket je prazan" unless fajlovi.any? { |p, _t| p == "mist_merenje.rb" }
+      upisi_fajlove(plugins, fajlovi)
+      if ucitan
+        stari = $VERBOSE
+        begin
+          $VERBOSE = nil
+          load File.join(plugins, "mist_merenje", "main.rb")
+        ensure
+          $VERBOSE = stari
+        end
+      end
       true
-    rescue StandardError => e
-      MiSt::Kuhinja.poruka_su("Ažuriranje dodatka nije uspelo:
-#{e.message}") if javi
+    rescue StandardError => e                        # greška kod merenja ne sprečava ažuriranje glavnog dodatka
+      puts "Konfirmator, ažuriranje merenja: #{e.message}"
       false
+    end
+
+    # .rbz je zip: [[put, sadržaj], …]
+    def raspakuj(b)
+      b = b.dup.force_encoding("BINARY")
+      k = b.rindex("PK\x05\x06".b) or raise "paket nije ispravan"
+      broj, _vel, poz = b[k + 10, 10].unpack("vVV")
+      Array.new(broj) do
+        nacin, = b[poz + 10, 2].unpack("v")
+        crc, sab, = b[poz + 16, 12].unpack("VVV")
+        ln, lx, lk = b[poz + 28, 6].unpack("vvv")
+        lok, = b[poz + 42, 4].unpack("V")
+        ime = b[poz + 46, ln].force_encoding("UTF-8")
+        poz += 46 + ln + lx + lk
+        a, c = b[lok + 26, 4].unpack("vv")
+        t = b[lok + 30 + a + c, sab]
+        t = Zlib::Inflate.new(-Zlib::MAX_WBITS).inflate(t) if nacin == 8
+        raise "#{ime}: oštećen" unless Zlib.crc32(t) == crc
+        [ime, t]
+      end.reject { |ime, _t| ime.end_with?("/") }
     end
 
     # ---------- izvoz podešavanja OpenCutList-a iz otvorenog modela (uzor za dezene i kantove MiSt uvoza) ----------
@@ -3346,11 +3452,12 @@ Nova verzija je učitana (restart nije potreban).")
       meni.add_item("Ispravi smer godova (kao u aplikaciji)") { MiSt::Kuhinja.popravi_godove }
       meni.add_item("Popravi dezene za OpenCutList (stari modeli)") { MiSt::Kuhinja.popravi_dezene_ocl }
       meni.add_item("Proveri ažuriranje dodatka") { MiSt::Kuhinja.proveri_azuriranje(true) }
-      UI.start_timer(10, false) { MiSt::Kuhinja.proveri_azuriranje(false) }   # pri pokretanju SketchUp-a: nova verzija sa GitHub-a se instalira sama
+      UI.start_timer(10, false) { MiSt::Kuhinja.proveri_u_pozadini }   # pri pokretanju SketchUp-a: nova verzija sa GitHub-a se instalira sama
       file_loaded(__FILE__)
     end
   end
 end
+MiSt::Kuhinja.pokreni_azuriranje
 load File.join(File.dirname(__FILE__), "trake.rb")
 load File.join(File.dirname(__FILE__), "most.rb")
 MiSt::Most.pokreni
