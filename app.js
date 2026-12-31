@@ -66,7 +66,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "3.2.0";
+const VERZIJA = "3.3.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -6961,8 +6961,31 @@ function levoMere() {
     if (LEVO && LEVO.id === f.p) { const pre = LEVO.oznaka.kljuc || LEVO.oznaka.g, isti = pre === (ozn.kljuc || ozn.g); if (LEVO.l.parentElement === karta && isti && LEVO.hash0 === karta) return; LEVO.oznaka = ozn; LEVO.hash0 = karta; karta.append(LEVO.l); karta.classList.add("sa-merama"); LEVO.osvezi(); return; }
     skini(); editorElementa(f.p, ozn, null, karta).catch(e => { console.error(e); skini(); });
 }
+// 🔎 pretraga ploča u listi (traženo 31.12.): mere sa nalepnice bilo kojim redom („460 300“, „460x300“), naziv, element, šifra dezena ili traka
+const pretragaPloca = { p: null, q: "" };
+function nadjiPloce(l, upit) {
+    const sve = nz(upit).replace(/(\d),(\d)/g, "$1.$2").replace(/(\d(?:\.\d+)?)\s*(?:mm\b)?\s*[x×*]\s*(?=\d)/g, "$1 ").replace(/(\d)mm\b/g, "$1").split(/[\s,;()·–-]+/).filter(t => t && t !== "mm" && t !== "x" && t !== "×"), broj = t => /^[1-9]\d*(\.\d+)?$/.test(t), br = sve.filter(broj).map(t => t.replace(/\.0+$/, "")), rec = sve.filter(t => !broj(t));
+    const opis = d => nz([d.naziv, elementiDela(d), d.element, d.materijal, donjaPloca(d), ...Object.values(d.kant || {})].filter(Boolean).join(" ")), tekst = (d, t) => { const o = opis(d), w = o.split(/[\s,;()·–-]+/); return t.every(x => /^\d/.test(x) ? o.includes(x) : w.some(r => r.startsWith(x))); }, c = v => String(Math.round(v * 100) / 10);
+    const poMeri = (d, tacno) => { const m = [c(d.duzina), c(d.sirina), c(d.debljina)], ide = i => i === br.length || m.some((v, j) => { if (v === null || !(v === br[i] || !tacno && j < 2 && v.startsWith(br[i]))) return false; m[j] = null; const ok = ide(i + 1); m[j] = v; return ok; }); return ide(0) && tekst(d, rec); };
+    for (const uslov of br.length ? [d => poMeri(d, true), d => poMeri(d, false), d => tekst(d, sve)] : [d => tekst(d, rec)]) { const n = l.filter(uslov); if (n.length) return n; }
+    return [];
+}
+function primeniPretragu() {
+    const q = pretragaPloca.q.trim(), redovi = [...redoviDelova.values()].filter(r => r.el.isConnected), n = new Set(q ? nadjiPloce(redovi.map(r => r.d), q) : []), sekcije = new Set();
+    for (const r of redovi) { r.el.style.display = !q || n.has(r.d) ? "" : "none"; const s = r.el.closest("section"); if (s) sekcije.add(s); }
+    for (const s of sekcije) { s.classList.toggle("filtrirano", !!q); s.classList.remove("zatvoren"); s.style.display = [...s.querySelectorAll(".deo-trake")].some(e => e.style.display !== "none") ? "" : "none"; }
+    const o = document.querySelector(".ploce-nadjeno"); if (o) o.textContent = !q ? "" : n.size ? `Nađeno: ${n.size} ${n.size === 1 ? "vrsta" : n.size % 10 > 1 && n.size % 10 < 5 && (n.size % 100 < 12 || n.size % 100 > 14) ? "vrste" : "vrsta"}, ${[...n].reduce((a, d) => a + (d.kol || 1), 0)} kom` : "Nema takve ploče u ovom projektu.";
+}
+function poljePretrage(p) {
+    if (pretragaPloca.p !== p.id) Object.assign(pretragaPloca, { p: p.id, q: "" });
+    if (pretragaPloca.q) setTimeout(primeniPretragu, 60);
+    return h("div", { class: "ploce-trazi" }, h("input", { type: "search", value: pretragaPloca.q, placeholder: "🔎 npr. 460 300, dno, K003", "aria-label": "Traži ploču u listi", autocomplete: "off", enterkeyhint: "search",
+        oninput: e => { pretragaPloca.q = e.target.value; if (filterKorpusa) { skiniFilter(); const s = skice3dNaEkranu.find(x => x.v3 && x.svg.isConnected); if (s) s.v3.izaberi(null, { tiho: true }); } primeniPretragu(); },
+        onkeydown: e => { if (e.key !== "Enter") return; e.preventDefault(); e.target.blur(); const r = [...redoviDelova.values()].find(x => x.el.isConnected && x.el.style.display !== "none"); if (pretragaPloca.q.trim() && r) { ploca3dPod = null; oznaciRed({ redovi: [r], d: r.d, x: null }); } } }),
+        h("span", { class: "sitno ploce-nadjeno", role: "status" }));
+}
 function primeniFilterKorpusa(saSkokom = true) {
-    levoMere();
+    levoMere(); if (filterKorpusa && pretragaPloca.q) { pretragaPloca.q = ""; const u = document.querySelector(".ploce-trazi input"), o = document.querySelector(".ploce-nadjeno"); if (u) u.value = ""; if (o) o.textContent = ""; }
     const f = filterKorpusa, sekcije = new Set();
     try { osveziUrednikKorpusa(); } catch (e) { console.error(e); }
     for (const [k, r] of redoviDelova) { if (!r.el.isConnected) continue; const u = !!f && f.kljucevi.has(k.replace(/^donja¦/, "")); r.el.style.display = !f || u ? "" : "none"; r.el.classList.toggle("u-korpusu", u); const s = r.el.closest("section"); if (s) sekcije.add(s); }
@@ -9230,6 +9253,7 @@ izborRed("Vrsta trake", VRSTE_TRAKA.map(v => [v, v]), st.v, v => { st.v = v; crt
         h("div", { class: "greske-omot" }, karticaGresaka()),
         vanPloce.length ? h("p", { class: "opis upozorenje" }, `⚠ ${komVan(vanPloce)} ploča iz nacrta nije u listi i nije u ceni. `, h("button", { class: "kroj-dugme", onclick: () => { const e = document.querySelector(".van-liste"); if (e) e.scrollIntoView({ block: "start", behavior: "smooth" }); } }, "Pokaži ih ↓")) : null,
         h("div", { class: "red delovi-vrh" }, h("h2", {}, "📋 Delovi po dezenu i trake"), trakeM.size ? h("button", { class: "kroj-dugme", onclick: () => zameniSveTrake(p, svi, filterKorpusa && filterKorpusa.p === p.id ? "s:" + imeElementa(filterKorpusa.ime) : "", prikazi) }, "🎗 Zameni sve trake") : null, mats.length ? sveSk : null, dugmeObjasnjenja("Dugmad i boje", () => OBJ_DELOVI(p))),
+        delovi.length || vanPloce.length ? poljePretrage(p) : null,
         !(p.skice && p.skice.polozaj && p.skice.pv >= 3) && !(window.sketchup && window.sketchup.osvezi_skicu) ? h("p", { class: "opis upozorenje" }, p.skice && p.skice.polozaj ? "Skica je pravljena starijim dodatkom: obeležja ploča mogu biti pomerena, a model nije uvećan. Otvorite projekat u aplikaciji u SketchUp-u (dodatak 1.35.0) – skica se sama osveži." : "Ploče se ne obeležavaju na skici jer skica nema položaje ploča. Otvorite projekat u aplikaciji u SketchUp-u (dodatak 1.35.0) i kliknite „⬇ Uvezi“ (iz SketchUp-a).") : null,
         p.skice && p.skice.p3 && p.skice.pv < 4 ? h("p", { class: "sitno" }, "ℹ Mere na 3D skici su zaokružene na 1 mm (skica starijeg dodatka). Dodatak 1.38.0 šalje tačne mere iz modela – „⬇ Uvezi“ (iz SketchUp-a).") : null,
         ...bez(...karticaVan()), ...deloviPoDezenu);

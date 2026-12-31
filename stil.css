@@ -859,6 +859,7 @@ svg.ilu-mala, .naslov-ilu .ilu-mesto svg.ilu { height: 1.9em; width: auto; paddi
     .ekran-telo[data-korak="spoljni"] .skica-red-ploca figure { height: 29cqh; }
 }
 /* lista delova: svaki dezen se skuplja i širi */
+.ploce-trazi { margin: 4px 0 8px; } .ploce-trazi input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 14px; border-radius: 14px; font-size: 16px; } .ploce-nadjeno { display: block; margin-top: 4px; } .ploce-nadjeno:empty { display: none; }
 .delovi-vrh { justify-content: space-between; align-items: center; gap: 8px; } .delovi-vrh h2 { margin: 6px 0; }
 .delovi-naslov .dezen-skupi { flex: 1 1 auto; justify-content: flex-start; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; background: transparent; border: 0; padding: 4px 2px; min-height: 36px; color: inherit; }
 .dezen-skupi > span:last-child { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; } .dezen-skupi b { display: block; font-size: .88rem; color: var(--istak); }
