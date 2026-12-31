@@ -48,11 +48,14 @@ export async function spakuj(iz, o = {}, naslov = "Kuhinja") {
     // kutije po kolonama (razlika od prethodne ploče): kraći link; ostali oblici ceo red
     const kut = reda.filter(q => q[6] !== 3).sort((a, b) => a[0] - b[0]), KOL = [0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13], RAZ = new Set([0, 8, 9, 10]);
     const ploce = [KOL.map(k => { let pre = 0; return kut.map(q => { const v = q[k]; if (!RAZ.has(k)) return v; const d = v - pre; pre = v; return d; }); }), reda.filter(q => q[6] === 3)];
-    const p = o.prostor || null, pr = p && { visina: p.visina, prozori: p.prozori, plocice: p.plocice, skica: p.skica, zidovi: p.zidovi && p.zidovi.map(z => ({ kljuc: z.kljuc, duzina: z.duzina, pocetak: z.pocetak, pravac: z.pravac, normala: z.normala })) };
+    const p = o.prostor || null, pr = p && { visina: p.visina, prozori: p.prozori, plocice: p.plocice, skica: p.skica, izbocine: (p.izbocine || []).length ? p.izbocine : undefined, niski: Object.keys(p.niski || {}).length ? p.niski : undefined, mereno: p.mereno || undefined, zidovi: p.zidovi && p.zidovi.map(z => ({ kljuc: z.kljuc, duzina: z.duzina, pocetak: z.pocetak, pravac: z.pravac, normala: z.normala })) };
     const u = o.uredjaji || null, sadrzaj = { v: VERZIJA_LINKA, n: naslov, t: Math.floor(Date.now() / DAN), bz: await bojeZaLink(o.bojeZidova), r: reci, g: grupe, p: ploce, pr, pl: planZaLink(o.plan), up: planZaLink(o.uredjajiPlan), ru: o.rucke !== false, rm: o.ruckaMasine || undefined, rv: o.ruckeVidljive !== false, ps: o.push ? 1 : undefined, lb: o.ledBoja || undefined, ll: o.led0 && o.led0.boja ? { boja: o.led0.boja, bojaTekst: o.led0.bojaTekst || "" } : undefined, ii: o.instalacije || undefined, ib: o.izborId || undefined, oa: (o.odvod !== undefined ? o.odvod : odvodAspiratora((o.projekat || {}).mere)) || undefined, u: u && { sudopera: u.sudopera, ploca: u.ploca, plocaTip: u.plocaTip, rucice: u.rucice },
         d: dez.map(({ d }) => ({ s: d.s, v: d.v, slika: d.slika, img: d.slika ? undefined : d.img, isecak: d.isecak, n: /gloss|sjaj|\bPG\b|\bHG\b|high/i.test(`${d.s} ${d.n}`) ? "sjaj" : undefined })) };
     return uB64(await kroz(new TextEncoder().encode(JSON.stringify(sadrzaj)), new CompressionStream("deflate-raw")));
 }
+const MERE_PR = { uticnica: [8, 8], dupla: [15, 8], prekidac: [8, 8], tv: [8, 8], trofazna: [10, 10], led: [4, 4], voda: [20, 12], odvod: [6, 6] };
+const izInstalacija = ii => { const k = {}, st = (z, q) => (k[z] = k[z] || []).push(q); for (const [z, , , , , , vr, ra] of ii.z) { for (const [x, w, h] of vr || []) st(z, ["vrata", x, x + w, 0, h, 0]); for (const [x, w, h, o] of ra || []) st(z, ["radijator", x, x + w, o, o + h, 10]); }
+    for (const [z, x, v, vrsta] of ii.t || []) { const m = MERE_PR[vrsta]; if (m) st(z, [vrsta === "dupla" ? "uticnica" : vrsta, x - m[0] / 2, x + m[0] / 2, v - m[1] / 2, v + m[1] / 2, 1]); } return { k }; };
 export async function raspakuj(kod) {
     const s = JSON.parse(new TextDecoder().decode(await kroz(izB64(kod), new DecompressionStream("deflate-raw"))));
     if (s.v !== VERZIJA_LINKA) throw new Error("nepoznata verzija linka");
@@ -64,6 +67,7 @@ export async function raspakuj(kod) {
         let A, B; if (osa === 3) { const [t, dod] = q; A = []; for (let i = 0; i < t.length; i += 3) A.push([cm(t[i]), cm(t[i + 1]), cm(t[i + 2])]); B = dod ? A.map(a => a.map((v, i) => v + cm(dod[i]))) : null; }
         else { const [plus, x, y, z, a, b, c] = q, mn = [x, y, z], mx = [x + a, y + b, z + c], [e, f] = [0, 1, 2].filter(i => i !== osa), strana = p => [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => { const r = [0, 0, 0]; r[osa] = cm((p ? mx : mn)[osa]); r[e] = cm((u ? mx : mn)[e]); r[f] = cm((v ? mx : mn)[f]); return r; }); A = strana(plus); B = strana(!plus); }
         const x = { g: id(g) || "0", p: B ? [A, B] : [A], iv: {}, naziv: s.r[n], vrsta: s.r[vr], kant: {}, mere: [...mere].sort((a, b) => b - a).map(cm), src: {}, gx: gd === 1 ? "s" : undefined }; if (d >= 0) dz.set(x, dez[d]); if (Array.isArray(gd)) god.set(x, gd); return x; });
+    if (s.pr && !s.pr.mereno && s.ii && Array.isArray(s.ii.z)) s.pr.mereno = izInstalacija(s.ii);   // link napravljen pre 31.12.: vrata i priključci su u njemu već zbog dugmeta „Instalacije“
     return { naslov: s.n, dan: Number.isFinite(s.t) ? s.t : null, podaci: { ploce, grupe }, opcije: { naziv: s.n, dezenZa: x => dz.get(x) || null, godPloce: x => god.get(x) || null, prostor: s.pr, plan: s.pl, uredjajiPlan: s.up, rucke: s.ru, ruckaMasine: s.rm || null, ruckeVidljive: s.rv, uredjaji: s.u || {}, odvod: s.oa || null, push: !!s.ps, ledBoja: s.lb || null, led0: s.ll || null, instalacije: s.ii && Array.isArray(s.ii.z) ? s.ii : null, izborId: s.ib || null, bojeZidova: bojeIzLinka(s.bz) } };
 }
 

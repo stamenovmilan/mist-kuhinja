@@ -45,11 +45,13 @@ const slikaPloce = (mala, indukcija) => platno2d(mala ? 300 : 580, 510, (x, W, H
 const MAT = {
     alu: { boja: "#b9bdc0", metal: 0.35, sjaj: 0.55 }, aluCrna: { boja: "#202224", metal: 0.3, sjaj: 0.5 },
     zid: { boja: "#d8d2c8" }, pod: { slika: slikaPoda, vel: [160, 160], ponovi: true, sjaj: 0.22, pod: true }, plocice: { slika: slikaPlocica, vel: [30, 20], ponovi: true, sjaj: 0.45 },
-    okvir: { boja: "#f7f7f5", sjaj: 0.3 }, dan: { boja: "#e8f2fb", svetli: 1.25, dan: true }, celik: { boja: "#e2e4e5", metal: 0.6, sjaj: 0.7 }, hrom: { boja: "#dfe2e5", metal: 1, sjaj: 1 },
+    sobna: { boja: "#ece7dd", sjaj: 0.3 }, siva: { boja: "#b9bcbf", sjaj: 0.2 }, crveno: { boja: "#c22a20", sjaj: 0.3 }, plavo: { boja: "#2166b8", sjaj: 0.3 }, okvir: { boja: "#f7f7f5", sjaj: 0.3 }, dan: { boja: "#e8f2fb", svetli: 1.25, dan: true }, celik: { boja: "#e2e4e5", metal: 0.6, sjaj: 0.7 }, hrom: { boja: "#dfe2e5", metal: 1, sjaj: 1 },
     korito: { boja: "#a9adb1", metal: 0.45, sjaj: 0.5 }, crnoStaklo: { boja: "#0c0e11", sjaj: 1 }, tamno: { boja: "#1b1d20", sjaj: 0.4 }, rucka: { boja: "#26282b", metal: 0.35, sjaj: 0.7 }, lampa: { boja: "#fff3d8", svetli: 1.6 }, plafon: { boja: "#efece6", plafon: true }, lajsna: { boja: "#f4f2ee", sjaj: 0.25 },
     staklo: { boja: "#d5e6ea", alfa: 0.2, sjaj: 1 }, stakloV: { boja: "#dfe9ec", alfa: 0.07, sjaj: 0.6 }, ogledalo: { boja: "#eef3f5", metal: 1, sjaj: 1 }, uredjaj: { boja: "#e9e9e7", sjaj: 0.45 }, hdf: { boja: "#f1efea" }, bez: { boja: "#e7e0d3" }, sifon: { boja: "#4a4d50", metal: 0.5, sjaj: 0.4 }
 };
 
+// zid ispred posmatrača se ne vidi; kratak izmeren deo (stub, niša) se sklanja zajedno sa zidom na kome stoji
+const izaZida = (z, oko) => sk(zb(oko, z.P(0, 0, 0), -1), z.n) < 0, zidSkriven = (z, oko) => izaZida(z, oko) || (z.uz || []).some(v => izaZida(v, oko));
 // ---------- scena ----------
 // telo = { mat, v: [x, y, z, nx, ny, nz, u, v …], pokret, senka, zid }
 function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor = null, plan = null, rucke = true, uredjaji = {}, uredjajiPlan = null, bojeZidova = null, ruckaMasine = null, detalji = false , odvod, projekat, push = false, ledBoja = null } = {}) {
@@ -318,14 +320,17 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
     const tacke = podaci.ploce.flatMap(x => (x.p || []).flat()), op = (v, l = tacke) => { let a = Infinity, b = -Infinity; for (const q of l) { const s = sk(q, v); if (s < a) a = s; if (s > b) b = s; } return [a, b]; };
     const [X0, X1] = op([1, 0, 0]), [Y0, Y1] = op([0, 1, 0]), [Z0, Z1] = op([0, 0, 1]), dno = Math.min(Z0, najnize), zidovi = [];
 
+    const MR0 = prostor && prostor.mereno, ostaliZ = (H, dole) => { for (const [x, y, ux, uy, nx, ny, d, h, l] of (MR0 && MR0.z) || []) zidovi.push({ P: (a, b, v) => [x + ux * a + nx * b, y + uy * a + ny * b, v + dole], n: [nx, ny, 0], a0: 0, a1: d, H: !h || Math.abs(h - H) < 4 ? H : h, prozori: [], mer: true, sta: l }); };   // ostali izmereni zidovi iste prostorije (31.12.)
     if (izModela) {
-        for (const z of izModela) zidovi.push({ P: (a, b, v) => [0, 1, 2].map(i => z.P0[i] + z.u[i] * a + z.n[i] * b + (i === 2 ? v : 0)), n: z.n, a0: 0, a1: z.duzina, H: z.visina, boja: z.boja, prozori: z.otvori.map(o => [o.x0, o.x1, o.z0, o.z1]),
+        for (const z of izModela) zidovi.push({ P: (a, b, v) => [0, 1, 2].map(i => z.P0[i] + z.u[i] * a + z.n[i] * b + (i === 2 ? v : 0)), n: z.n, a0: MR0 && MR0.r && MR0.r[z.kljuc] ? MR0.r[z.kljuc][0] : 0, a1: MR0 && MR0.r && MR0.r[z.kljuc] ? MR0.r[z.kljuc][1] : z.duzina, H: z.visina, boja: z.boja, prozori: z.otvori.map(o => [o.x0, o.x1, o.z0, o.z1, o.vrsta]),
             pl: z.plocice && z.plocice.do > z.plocice.od ? z.plocice : null });
+        ostaliZ(izModela[0].visina, podModela);
     } else if (prostor && prostor.zidovi && prostor.zidovi[0] && prostor.zidovi[0].pocetak) {
-        const H = Math.max(prostor.visina || 260, Z1 + 1);
+        const H = Math.max(prostor.visina || 260, Z1 + 1), MR = prostor.mereno || null;
         for (const z of prostor.zidovi) { const pz = (prostor.prozori || []).filter(p => p && p.zid === z.kljuc && p.sirina > 0).map(p => { const a = Number(p.parapet) || 90; return [p.x, p.x + p.sirina, a, Math.min(H - 5, a + (Number(p.visina) || 140))]; });
             const u = [z.pravac[0], -z.pravac[1], 0], t = q => prostor.zidovi.some(w => w !== z && Math.abs(sk([w.normala[0], -w.normala[1], 0], u) - q) < 0.1);   // slobodan kraj zida: zid se nastavlja (prostorija), u uglu staje
-            zidovi.push({ P: zidT(z), n: [z.normala[0], -z.normala[1], 0], a0: t(1) ? 0 : -SOBA, a1: t(-1) ? z.duzina : z.duzina + SOBA, H: (prostor.niski || {})[z.kljuc] || H, izb: (prostor.izbocine || []).filter(q => q.zid === z.kljuc), prozori: pz, kljuc: z.kljuc }); }
+            zidovi.push({ P: zidT(z), n: [z.normala[0], -z.normala[1], 0], a0: MR && MR.r && MR.r[z.kljuc] ? MR.r[z.kljuc][0] : t(1) ? 0 : -SOBA, a1: MR && MR.r && MR.r[z.kljuc] ? MR.r[z.kljuc][1] : t(-1) ? z.duzina : z.duzina + SOBA, H: (prostor.niski || {})[z.kljuc] || H, izb: (prostor.izbocine || []).filter(q => q.zid === z.kljuc), prozori: pz, kljuc: z.kljuc }); }
+        ostaliZ(H, 0);
     } else {                                                                // prostor nije poznat (SketchUp): zid iza elemenata svakog pravca, ako iza njega nema ničega
         const pr = [];
         for (const g of vrhovi) if (imaLice(g)) { const q = pr.find(w => sk(w.f, g.f) > 0.99); if (q) { q.b = Math.min(q.b, g.ok[2]); q.n++; } else pr.push({ f: g.f, u: g.u, b: g.ok[2], n: 1 }); }
@@ -335,14 +340,26 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
             for (const o of ok) if (Math.abs(sk(o.f, w.f)) < 0.05) { const p = o.b * sk(o.f, w.u); if (sk(o.f, w.u) > 0) a0 = Math.max(a0, p); else a1 = Math.min(a1, p); }
             zidovi.push({ P: (a, b, z) => [w.u[0] * a + w.f[0] * (w.b + b), w.u[1] * a + w.f[1] * (w.b + b), z + dno], n: w.f, a0, a1, H: Math.max(260, Z1 - dno + 12), prozori: [] }); }
     }
-    zidovi.forEach((w, i) => { w.kz = w.kljuc || String.fromCharCode(65 + i); });   // slovo zida za izbor boje (isto za sve vrste projekata)
+    if (izModela) izModela.forEach((z, i) => { zidovi[i].kljuc = z.kljuc; });
+    for (const w of zidovi) if (w.mer && w.a1 < 80) { const kr = v => [v.P(v.a0, 0, 0), v.P(v.a1, 0, 0)]; w.uz = zidovi.filter(v => v !== w && kr(v).some(a => kr(w).some(b => Math.hypot(a[0] - b[0], a[1] - b[1]) < 6))); }
+    for (const w of zidovi) {                                               // izmereno na zidu: otvori se seku iz zida, ostalo se crta na njemu
+        if (!w.sta) w.sta = w.kljuc && prostor && prostor.mereno && (prostor.mereno.k || {})[w.kljuc] || [];
+        for (const [tip, a, b, c, d] of w.sta) if (/^(vrata|prozor|otvorz)$/.test(tip) && b - a > 5) { const q = [Math.max(a, w.a0), Math.min(b, w.a1), Math.max(0, c < 15 && tip !== "prozor" ? 0 : c), Math.min(d, w.H - 1), tip], isti = w.prozori.find(p => Math.min(p[1], q[1]) - Math.max(p[0], q[0]) > 5 && Math.min(p[3], q[3]) - Math.max(p[2], q[2]) > 5); if (isti) isti[4] = isti[4] || tip; else if (q[1] - q[0] > 5) w.prozori.push(q); }
+    }
+    zidovi.forEach((w, i) => { w.kz = w.mer ? "mereno" : w.kljuc || String.fromCharCode(65 + i); });   // slovo zida za izbor boje (isto za sve vrste projekata)
     const matZida = w => { const b = bojeZidova && (bojeZidova[w.kz] || bojeZidova.svi); if (!b) return w.boja ? { ...MAT.zid, boja: w.boja } : MAT.zid;
         return { boja: /^#[0-9a-f]{6}$/i.test(b.boja || "") ? b.boja : MAT.zid.boja, ...(/^data:image\//.test(b.slika || "") ? { url: b.slika, vel: [b.cm || 200, (b.cm || 200) * (b.odnos || 1)] } : {}) }; };
     for (const w of zidovi) {
         const t = telo(matZida(w), { senka: false, zid: w }); for (const [a, b, c, d] of oduzmi([w.a0, w.a1, 0, w.H], w.prozori)) kutija(t, w.P, a, b, -12, -0.05, c, d);
         for (const q of w.izb || []) kutija(t, w.P, q.x, q.x + q.sirina, -0.05, q.dubina, 0, w.H);   // stub i zubić u zidu
-        for (const [a, b, c, d] of w.prozori) {                             // prozor: okvir, krila, staklo, daska i dnevno svetlo iza
-            if (c < 15) { const v = telo(MAT.okvir, { zid: w, senka: false }); kutija(v, w.P, a, b, -9, -5, c, d); for (const [p, q, r] of [[a - 7, a, d], [b, b + 7, d]]) kutija(v, w.P, p, q, -0.05, 1.5, c, r + 7); kutija(v, w.P, a, b, -0.05, 1.5, d, d + 7); continue; }   // vrata
+        for (const [a, b, c, d, sta] of w.prozori) {                             // prozor: okvir, krila, staklo, daska i dnevno svetlo iza
+            if (sta === "otvorz") continue;                                 // otvor bez vrata: samo rupa u zidu
+            if (c < 15 && sta !== "prozor") { const v = telo(MAT.okvir, { zid: w, senka: false }); kutija(v, w.P, a, b, -9, -5, c, d); for (const [p, q, r] of [[a - 7, a, d], [b, b + 7, d]]) kutija(v, w.P, p, q, -0.05, 1.5, c, r + 7); kutija(v, w.P, a, b, -0.05, 1.5, d, d + 7);
+                if (sta === "vrata") { const kr = telo(MAT.sobna, { zid: w, senka: false }), W = b - a, dva = W > 125, l = dva ? [[a, (a + b) / 2 - 0.3], [(a + b) / 2 + 0.3, b]] : [[a, b]];   // zatvoreno sobno krilo sa poljima i kvakom
+                    l.forEach(([p, q], i) => { const s = q - p, V = d - c, U = c + 0.6; kutija(kr, w.P, p + 0.3, q - 0.3, -5, -1.2, U, d - 0.3);
+                        for (const [z0, z1] of [[U + V * 0.07, U + V * 0.42], [U + V * 0.5, U + V * 0.93]]) for (const [e, f, g, h] of [[p + s * 0.16, q - s * 0.16, z0, z0 + 1.6], [p + s * 0.16, q - s * 0.16, z1 - 1.6, z1], [p + s * 0.16, p + s * 0.16 + 1.6, z0, z1], [q - s * 0.16 - 1.6, q - s * 0.16, z0, z1]]) kutija(kr, w.P, e, f, -1.2, -0.5, g, h);
+                        if (dva && !i) return; const x = dva ? p + 6 : q - 6, y = Math.min(105, V * 0.52), k = telo(MAT.celik, { zid: w, senka: false }); kutija(k, w.P, x - 2, x + 2, -1.2, -0.7, y - 11, y + 5); cev(k, [w.P(x, -0.8, y), w.P(x, 3.6, y)], 0.8, 12); cev(k, [w.P(x, 3.4, y), w.P(x + (dva ? 11 : -11), 3.4, y)], 0.8, 12); }); }
+                continue; }   // vrata
             const o = telo(MAT.okvir, { zid: w, senka: false }), k = (p, q, r, s) => kutija(o, w.P, p, q, -9, -4, r, s), m = (a + b) / 2;
             k(a, b, c, c + 5); k(a, b, d - 5, d); k(a, a + 5, c, d); k(b - 5, b, c, d); if (b - a > 80) k(m - 4, m + 4, c, d); kutija(o, w.P, a - 3, b + 3, -5, 2.5, c - 2.5, c);
             lice(telo(MAT.dan, { zid: w, senka: false }), [w.P(a, -8, c), w.P(b, -8, c), w.P(b, -8, d), w.P(a, -8, d)]);
@@ -352,9 +369,30 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
         if (prostor && prostor.plocice) for (const [a, b, z] of prostor.plocice.filter(q => q.zid === w.kljuc).map(q => [q.od, q.do, q])) { const T = telo(MAT.plocice, { zid: w, senka: false });
             for (const [p, q, r, s] of oduzmi([a, b, z.z0, z.z1], w.prozori.map(([i, j, l, v]) => [i - 3, j + 3, l - 2.5, v]))) kutija(T, w.P, p, q, 0, Math.max(0.6, z.deb), r, s, [0, 0, 1]); }
     }
+    // priključci i prepreke tačno gde su izmereni (31.12.)
+    for (const w of zidovi) for (const [tip, a, b, c, d, viri] of w.sta) {
+        const T = (m, o = {}) => telo(m, { zid: w, senka: false, ...o }), W = b - a, V = d - c, s = (a + b) / 2, z = (c + d) / 2, r0 = Math.min(W, V) / 2;
+        const pl = w.pl && s > w.pl.x0 && s < w.pl.x1 && z > w.pl.od && z < w.pl.do ? Math.max(0.6, w.pl.debljina) : Math.max(0, ...((prostor && prostor.plocice) || []).filter(q => q.zid === w.kljuc && s > q.od && s < q.do && z > q.z0 && z < q.z1).map(q => Math.max(0.6, q.deb)));
+        if (/^(vrata|prozor|otvorz|kosina)$/.test(tip) || a > w.a1 || b < w.a0 || c > w.H) continue;
+        const rupa = (x, y, r, m = MAT.tamno) => cev(T(m), [w.P(x, pl + 0.9, y), w.P(x, pl + 1.06, y)], r, 24);
+        if (/^(uticnica|duo|trofazna|tv|prekidac)$/.test(tip)) { kutija(T(MAT.okvir), w.P, a, b, pl, pl + 1, c, d); const n = tip === "trofazna" || tip === "tv" ? 1 : Math.max(1, Math.round((W - 1) / 7));
+            for (let i = 0; i < n; i++) { const x = a + W * (i + 0.5) / n, k = Math.min(W / n, V) / 2;
+                if (tip === "prekidac") { kutija(T(MAT.uredjaj), w.P, x - W / n * 0.42, x + W / n * 0.42, pl + 1, pl + 1.5, z - k * 0.72, z + k * 0.72); continue; }
+                rupa(x, z, k * (tip === "tv" ? 0.3 : 0.62), tip === "trofazna" ? MAT.tamno : MAT.siva); if (tip !== "tv") for (const e of [-1, 1]) cev(T(MAT.tamno), [w.P(x + e * k * 0.24, pl + 1.02, z), w.P(x + e * k * 0.24, pl + 1.14, z)], k * 0.08 + 0.1, 10); } }
+        else if (tip === "voda") { for (const e of [-1, 1]) { const x = s + e * Math.min(7.5, W * 0.3), y = z + V * 0.15; cev(T(MAT.hrom), [w.P(x, 0, y), w.P(x, pl + 4.5, y)], 1.3, 14); cev(T(e < 0 ? MAT.crveno : MAT.plavo), [w.P(x, pl + 4.5, y), w.P(x, pl + 5.1, y)], 1.5, 14); } cev(T(MAT.siva), [w.P(s, 0, z - V * 0.25), w.P(s, pl + 3, z - V * 0.25)], 2.5, 20); }
+        else if (tip === "odvod") { cev(T(MAT.siva), [w.P(s, 0, z), w.P(s, pl + 3, z)], 2.5, 20); }
+        else if (tip === "aspirator") { cev(T(MAT.okvir), [w.P(s, 0, z), w.P(s, pl + 1, z)], r0 + 1, 32); cev(T(MAT.tamno), [w.P(s, pl + 1, z), w.P(s, pl + 1.1, z)], r0, 32); }
+        else if (tip === "ventilacija") { kutija(T(MAT.okvir), w.P, a, b, pl, pl + 1, c, d); const m = T(MAT.siva); for (let y = c + 2; y < d - 1.5; y += 2) kutija(m, w.P, a + 1.5, b - 1.5, pl + 1, pl + 1.2, y, y + 0.8); }
+        else if (tip === "led") cev(T(MAT.okvir), [w.P(s, 0, z), w.P(s, pl + 3, z), w.P(s, pl + 5, z - 6)], 0.45, 8);
+        else if (tip === "radijator") { const D = Math.max(6, Math.min(25, viri || 10)), m = T(MAT.okvir), n = Math.max(3, Math.round(W / 8)); for (let i = 0; i < n; i++) kutija(m, w.P, a + W * i / n + 0.4, a + W * (i + 1) / n - 0.4, 2.5, D, c, d); kutija(m, w.P, a, b, 3.5, D - 1.5, c + 2, c + 5); kutija(m, w.P, a, b, 3.5, D - 1.5, d - 5, d - 2); }
+        else if (tip === "bojler" && viri > 15) { const r = Math.min(W, viri) / 2, m = T(MAT.okvir); cev(m, [w.P(s, r + 0.5, c + 2), w.P(s, r + 0.5, d - 2)], r, 40); }
+        else if (tip === "cev" && viri > 0) cev(T(MAT.okvir), V >= W ? [w.P(s, viri - r0, c), w.P(s, viri - r0, d)] : [w.P(a, viri - r0, z), w.P(b, viri - r0, z)], r0, 16);
+        else if (tip === "stub") { if (!(w.izb || []).some(q => Math.min(q.x + q.sirina, b) - Math.max(q.x, a) > 3)) kutija(T(matZida(w)), w.P, a, b, -0.05, viri || 20, c, Math.min(d, w.H)); }
+        else if (viri > 0) kutija(T(MAT.uredjaj), w.P, a, b, pl, Math.max(pl + 1, viri), c, d);
+    }
     const R = Math.max(X1 - X0, Y1 - Y0, 200), C0 = [(X0 + X1) / 2, (Y0 + Y1) / 2]; lice(telo(MAT.pod, { senka: false }), [[X0 - R * 4, Y0 - R * 4, dno], [X1 + R * 4, Y0 - R * 4, dno], [X1 + R * 4, Y1 + R * 4, dno], [X0 - R * 4, Y1 + R * 4, dno]], [1, 0, 0]);
-    const kosPlafon = podaci.ploce.some(x => x.src && x.src.kos) || prostor && prostor.kosina, HP = zidovi.length ? Math.min(...zidovi.map(w => w.P(0, 0, w.H)[2])) : 0;
-    if (zidovi.length && !kosPlafon && zidovi.every(w => Math.abs(w.P(0, 0, w.H)[2] - HP) < 1) && HP > Z1 - 1) {   // plafon sa reflektorima: vidi se samo kad se gleda odozdo, kroz njega se ne gleda
+    const kosPlafon = podaci.ploce.some(x => x.src && x.src.kos) || prostor && prostor.kosina, HP = zidovi.length ? Math.min(...zidovi.filter(w => !w.mer).map(w => w.P(0, 0, w.H)[2])) : 0;
+    if (zidovi.length && !kosPlafon && zidovi.every(w => w.mer || Math.abs(w.P(0, 0, w.H)[2] - HP) < 1) && HP > Z1 - 1) {   // plafon sa reflektorima: vidi se samo kad se gleda odozdo, kroz njega se ne gleda
         const pf = { P: (a, b, v) => [C0[0] + a, C0[1] + b, HP + 0.05 - v], n: [0, 0, -1], a0: 0, a1: 1, H: 1, prozori: [], kz: "plafon", plafon: true };
         lice(telo(MAT.plafon, { senka: false, zid: pf }), [[X0 - R * 4, Y0 - R * 4, HP + 0.05], [X1 + R * 4, Y0 - R * 4, HP + 0.05], [X1 + R * 4, Y1 + R * 4, HP + 0.05], [X0 - R * 4, Y1 + R * 4, HP + 0.05]], [1, 0, 0]);
         for (const w of zidovi) { const u = jed(zb(w.P(1, 0, 0), w.P(0, 0, 0), -1)), o = w.P(0, 0, 0), uz = tacke.map(q => zb(q, o, -1)).map(q => [sk(q, u), sk(q, w.n)]).filter(([a, b]) => b > -3 && b < 75 && a > w.a0 - 2 && a < w.a1 + 2); if (!uz.length) continue;
@@ -383,7 +421,7 @@ function napraviScenu(podaci, { dezenZa = () => null, godPloce = null, prostor =
     }
     for (const w of zidovi) { const o = w.P(0, 0, 0), u = jed(zb(w.P(1, 0, 0), o, -1)), t = telo(MAT.lajsna, { senka: false, zid: w }), z0 = o[2];   // lajsna uz pod, tamo gde nema nameštaja
         const r = podaci.ploce.filter(x => x.p && x.p[0]).map(x => x.p.flat().map(q => zb(q, o, -1))).filter(l => Math.min(...l.map(q => q[2])) < 9 && Math.min(...l.map(q => sk(q, w.n))) < 8 && Math.max(...l.map(q => sk(q, w.n))) > -2).map(l => [Math.min(...l.map(q => sk(q, u))) - 0.2, Math.max(...l.map(q => sk(q, u))) + 0.2, 0, 8]);
-        for (const [a, b, c] of w.prozori) if (c < 15) r.push([a - 7, b + 7, 0, 8]); for (const q of w.izb || []) r.push([q.x, q.x + q.sirina, 0, 8]); for (const [a, b, c, d] of oduzmi([w.a0, w.a1, 0, 7], r)) kutija(t, w.P, a, b, -0.05, 1.4, c, d); }
+        for (const [a, b, c, , q] of w.prozori) if (c < 15) r.push(q === "otvorz" ? [a, b, 0, 8] : [a - 7, b + 7, 0, 8]); for (const q of w.izb || []) r.push([q.x, q.x + q.sirina, 0, 8]); for (const [a, b, c, d] of oduzmi([w.a0, w.a1, 0, 7], r)) kutija(t, w.P, a, b, -0.05, 1.4, c, d); }
     // vrata i fioke ne prolaze kroz zid ni susedni red (traženo 23.12.): ugao, odnosno hod se smanji dok ne bude slobodno
     const prepreke = podaci.ploce.filter(x => x.p && x.p[0]).map(x => { const t = x.p.flat(), g = [0, 1, 2].flatMap(i => [Math.min(...t.map(q => q[i])) + 0.4, Math.max(...t.map(q => q[i])) - 0.4]); return { p: poPloci.get(x), g }; });
     const slobodno = (p, tac) => tac.every(c => prepreke.every(o => o.p === p || c[0] < o.g[0] || c[0] > o.g[1] || c[1] < o.g[2] || c[1] > o.g[3] || c[2] < o.g[4] || c[2] > o.g[5])
@@ -506,7 +544,7 @@ function staviDetalje({ podaci, lista, zidovi, zauzeto, puno, telo, kutija, cev,
 }
 
 // zidovi kako ih prikaz vidi (tlocrt za izbor boje): slovo, krajevi i pravac u sobu; ok = okvir nameštaja
-export function zidoviPrikaza(podaci, opcije = {}) { const s = napraviScenu(podaci, opcije); return { ok: s.ok, zidovi: s.zidovi.map(w => ({ kljuc: w.kz, a: w.P(w.a0, 0, 0), b: w.P(w.a1, 0, 0), n: w.n })) }; }
+export function zidoviPrikaza(podaci, opcije = {}) { const s = napraviScenu(podaci, opcije); return { ok: s.ok, zidovi: s.zidovi.filter(w => !w.mer).map(w => ({ kljuc: w.kz, a: w.P(w.a0, 0, 0), b: w.P(w.a1, 0, 0), n: w.n })) }; }
 
 // ---------- crtanje ----------
 const VS = `#version 300 es
@@ -692,7 +730,7 @@ export function prikazKupca(podaci, opcije = {}) {
         gl.uniform3fv(u("cD"), sc.ledBoja.map(v => v * (S.vece ? 1.25 : 0.78))); gl.uniform3fv(u("amb"), (S.vece ? [0.062, 0.058, 0.056] : [0.125, 0.124, 0.123]).map(v => v + dodaj * (S.vece ? 0.26 : 1))); gl.uniform1f(u("zivo"), S.vece ? 0.34 : 1); };
     function delovi(u, og, OR, oko2, K, W, H) {
         for (const r of red) {
-            if (!r.n || r.zid && (S.bezZidova && !r.zid.obloga || sk(zb(og === 2 ? oko2 : K.oko, r.zid.P(0, 0, 0), -1), r.zid.n) < 0)) continue;                         // zid ispred posmatrača se ne vidi
+            if (!r.n || r.zid && (S.bezZidova && !r.zid.obloga || zidSkriven(r.zid, og === 2 ? oko2 : K.oko))) continue;                         // zid ispred posmatrača se ne vidi
             const m = r.mat, t = tek.get(m); if (og === 1 && m.pod || S.bezSvetla && m === MAT.lampa && r.zid) continue; gl.bindTexture(gl.TEXTURE_2D, t || prazna); gl.uniform1f(u("ima"), t ? 1 : 0); gl.uniform3fv(u("boja"), m.l || (m.l = lin(m.boja || "#e7e0d3"))); gl.uniform4f(u("s"), m.sjaj || 0, m.metal || 0, m.zar ? m.alfa * m.zar.t : m.alfa || 1, m.sija || 0); gl.uniform1f(u("svetli"), (m.svetli || 0) * (m.dan && S.vece ? 0.09 : (m === MAT.lampa || m === MU.lampa || m.led) && S.bezSvetla ? 0.35 : 1));
             gl.uniform2f(u("ogE"), m === MAT.ogledalo && OR && !og ? W : 0, H); gl.uniform3f(u("pod"), C[0], C[1], m.pod ? Rs * 2.6 : m.plafon ? -Rs * 2.6 : 0);
             if (m.alfa < 1) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
@@ -756,7 +794,7 @@ export function prikazKupca(podaci, opcije = {}) {
             const c = og === 2 ? B.q : og ? B.o : B, M = og === 2 ? mnozi(K.M, new Float32Array([0, 1, 2].flatMap(j => [0, 1, 2].map(i => (i === j ? 1 : 0) - 2 * OR.n[i] * OR.n[j]).concat(0)).concat(OR.n.map(v => 2 * OR.d * v), 1))) : og ? mnozi(K.M, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 2 * Z0, 1])) : K.M;
             gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, og ? prazna : B.o.t); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, OR && !og ? B.q.t : prazna); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, prazna);
             gl.bindFramebuffer(gl.FRAMEBUFFER, c.f); gl.viewport(0, 0, c.W, c.H); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.clearColor(...POZ, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-            const vidi = r => r.n && !(r.zid && (S.bezZidova && !r.zid.obloga || sk(zb(og === 2 ? oko2 : K.oko, r.zid.P(0, 0, 0), -1), r.zid.n) < 0));
+            const vidi = r => r.n && !(r.zid && (S.bezZidova && !r.zid.obloga || zidSkriven(r.zid, og === 2 ? oko2 : K.oko)));
             if (!DODIR && og !== 2) { const D = DU(); gl.useProgram(D.p); gl.uniformMatrix4fv(D.u("m"), false, M); gl.colorMask(false, false, false, false); for (const r of red) if (!(r.mat.alfa < 1) && vidi(r) && !(og === 1 && r.mat.pod)) gl.drawArrays(gl.TRIANGLES, r.od, r.n); gl.colorMask(true, true, true, true); gl.depthFunc(gl.LEQUAL); }   // prvo samo dubina: skupo svetlo se računa jednom po tački
             const P = og === 2 ? GBK() : GB, u = P.u; gl.useProgram(P.p); gl.uniformMatrix4fv(u("m"), false, M); if (og === 2) gl.uniform4fv(u("klip"), [...OR.n, OR.d + 0.15]); gl.uniform4fv(u("ogR"), OR ? [...OR.n, OR.d] : [0, 0, 0, 0]); gl.uniform1i(u("ogSl"), 5); gl.uniform1i(u("odraz"), 2);
             gl.uniform3fv(u("oko"), og === 2 ? oko2 : og ? [K.oko[0], K.oko[1], 2 * Z0 - K.oko[2]] : K.oko); gl.uniform4f(u("ekr"), og || !imaOdraz ? 0 : c.W, c.H, 0, 0); gl.uniform3fv(u("poz"), POZ);

@@ -66,7 +66,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "3.1.1";
+const VERZIJA = "3.2.0";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -4110,10 +4110,43 @@ function otvori3d(iz, { pocetni = null, ploca = null, zaKupca = null } = {}) {
 // boja LED-a izabrana u 3D prikazu ili renderu ostaje u projektu (28.12.)
 const sacuvajLed = p => async l => { p.ceneOpcije = p.ceneOpcije || {}; p.ceneOpcije.ledO = { ...(p.ceneOpcije.ledO || {}), boja: l.boja, bojaTekst: l.bojaTekst || "" }; await projekti.sacuvaj(p); };
 // 👤 Za kupca: samo 3D slika preko celog ekrana – dezeni, zidovi, pod, uređaji, ručke; vrata se otvaraju klikom. Ništa ne menja u projektu.
+// izmeren prostor za 3D prikaz i link (korisnik 31.12.): vrata, prozori, priključci i prepreke na zidovima projekta, a iz merenja i ostali zidovi iste prostorije. Mere u cm.
+// k: { zid: [[vrsta, od, do, odPoda, doVisine, viri]] }, r: { zid: [od, do] } = ceo izmeren zid, i kad nameštaj ide samo na deo; z: [[x, y, ux, uy, nx, ny, dužina, visina, [šta je na njemu]]]
+// zidovi koji se vide iz prostora ispred nameštaja (i dalje, sa mesta ispred već viđenih zidova): zid iza drugog zida je druga prostorija
+function vidljiviZidovi(Z, od) {
+    const l = Object.entries(Z).filter(([, a]) => a.sirina_goli_zid > 0).map(([w, a]) => ({ w, niz: a.vrsta === "zidic", o: a.pocetak, u: a.pravac, n: a.normala, d: a.sirina_goli_zid })), T = (z, t, v) => [z.o[0] + z.u[0] * z.d * t + z.n[0] * v, z.o[1] + z.u[1] * z.d * t + z.n[1] * v], vidi = new Set(od);
+    const sece = (A, B, z) => { const rx = B[0] - A[0], ry = B[1] - A[1], D = rx * z.u[1] - ry * z.u[0]; if (Math.abs(D) < 1e-6) return false; const qx = z.o[0] - A[0], qy = z.o[1] - A[1], t = (qx * z.u[1] - qy * z.u[0]) / D, s = (qx * ry - qy * rx) / D; return t > 0 && t < 1 && s > -60 && s < z.d + 60; };
+    const slobodno = (A, B, osim) => l.every(z => z === osim || z.niz || !sece(A, B, z)), mesta = z => [0.1, 0.5, 0.9].flatMap(t => [300, 900].map(v => T(z, t, v)).filter((B, i) => slobodno(T(z, t, 5), B, z))), red = l.filter(z => vidi.has(z.w));
+    for (let i = 0; i < red.length; i++) for (const A of mesta(red[i])) for (const z of l) if (!vidi.has(z.w) && (A[0] - z.o[0]) * z.n[0] + (A[1] - z.o[1]) * z.n[1] > 1 && [0.03, 0.25, 0.5, 0.75, 0.97].some(t => slobodno(A, T(z, t, 5), z))) { vidi.add(z.w); red.push(z); }
+    return vidi;
+}
+async function merenoZaPrikaz(p, zidovi) {
+    p = pravi(p); if (p.vrsta === "spoljni" && !p.mereProstora && (p.garderober || {}).duzina) p = { ...p, vrsta: "garderober" }; const br = v => Math.round((Number(v) || 0) * 10) / 10, k = {}, r = {}, z = [], I = await import("./instkupac.js"), zone = (izMerenjaP(p) || {}).zone || {}, uMat = (e, dx) => [e.tip, br((e.x1 - dx) / 10), br((e.x2 - dx) / 10), br(e.y1 / 10), br(e.y2 / 10), br((Number(e.viri) || 0) / 10)];
+    const MERE = { uticnica: [8, 8], dupla: [15, 8], trofazna: [10, 10], led: [4, 4], voda: [20, 12], odvod: [6, 6] }, upisane = I.trenutneInstalacije({ zidovi, tip: "model" }, mereObloge(p) || {}, zone).filter(q => String(q.id).startsWith("upis:") && q.id !== "upis:aspirator");
+    for (const w of zidovi) { const q = prostorZida(p, w.kljuc), l = [];
+        for (const v of q.vrata) l.push(["vrata", br(v.x), br(v.x + v.sirina), 0, br(v.visina), 0]);
+        for (const v of q.prozori) if (v.visina > 0) l.push(["prozor", br(v.x), br(v.x + v.sirina), br(v.parapet), br(Number(v.parapet) + v.visina), 0]);
+        for (const v of q.radijatori) l.push(["radijator", br(v.x), br(v.x + v.sirina), br(v.odPoda), br(v.odPoda + v.visina), 10]);
+        for (const e of zone[w.kljuc] || []) if (!/^(vrata|prozor|radijator|stub|kosina)$/.test(e.tip)) l.push([e.tip, br(e.i1 ?? e.x1 + 2), br(e.i2 ?? e.x2 - 2), br((e.y1 + e.y2) / 2 - Math.max(2, (e.y2 - e.y1) / 2 - 2)), br((e.y1 + e.y2) / 2 + Math.max(2, (e.y2 - e.y1) / 2 - 2)), br(Math.max(0, (e.d1 || 0) - 2))]);
+        for (const e of upisane) if (e.zid === w.kljuc) { const m = MERE[e.vrsta]; if (m) l.push([e.vrsta, br(e.x - m[0] / 2), br(e.x + m[0] / 2), br(e.z - m[1] / 2), br(e.z + m[1] / 2), 1]); }
+        if (l.length) k[w.kljuc] = l; }
+    try { const q = p.merenje, n = q && q.id && await nosilacMerenja(p), sirovo = n && n.merenjeStana && n.merenjeStana.zapis;
+        if (sirovo && sirovo.id === q.id && (zidovi[0].pocetak || zidovi[0].P0)) { const niz = q.zidovi || [], zd = zapisZa(p, n), ceo = q.spojeno ? Mer.spojZubice(sirovo, niz, p.vrsta === "spoljni", !!q.ravno) : sirovo, M = zd.zidovi[niz[0]], K = zidovi[0], S = v => [v[0], -v[1]];   // merenje: y na gore; prikaz: y zida × −1
+            const pa = K.P0 ? K.u : S(K.pravac), nor = K.P0 ? K.n : S(K.normala), po = K.P0 || S(K.pocetak), ug = Math.atan2(pa[1], pa[0]) - Math.atan2(M.pravac[1], M.pravac[0]), c = Math.cos(ug), s = Math.sin(ug), o = v => [v[0] * c - v[1] * s, v[0] * s + v[1] * c], nM = o(M.normala);
+            const mesto = v => { const t = o([v[0] - M.pocetak[0], v[1] - M.pocetak[1]]); return [po[0] + t[0] / 10, po[1] + t[1] / 10]; }, elem = (w, dx, samo = () => true, iz = ceo) => iz.elementi.filter(e => e.zid === w && [e.x1, e.x2, e.y1, e.y2].every(Number.isFinite) && samo(e)).map(e => uMat(e, dx));
+            if (M && nM[0] * nor[0] + nM[1] * nor[1] > 0.9 && Math.abs(M.sirina_goli_zid / 10 - K.duzina) < 5) {
+                niz.forEach((w, i) => { const K = zidovi[i], a = zd.zidovi[w], b = ceo.zidovi[w]; if (!K || !a || !b) return; const dx = (a.pocetak[0] - b.pocetak[0]) * b.pravac[0] + (a.pocetak[1] - b.pocetak[1]) * b.pravac[1], G = b.sirina_goli_zid;   // nameštaj samo na delu zida: ostatak zida se ipak vidi
+                    r[K.kljuc] = [br(-dx / 10), br((G - dx) / 10)]; const van = elem(w, dx, e => e.x2 <= dx + 1 || e.x1 >= dx + a.sirina_goli_zid - 1); if (van.length) k[K.kljuc] = [...(k[K.kljuc] || []), ...van]; });
+                const spojen = w => niz.includes(w) || ceo.deoZida && ceo.deoZida[w] && niz.includes(ceo.deoZida[w].zid), vidi = vidljiviZidovi(sirovo.zidovi, Object.keys(sirovo.zidovi).filter(spojen));   // ostali zidovi ostaju kako su izmereni, sa stubom i nišom
+                for (const [w, a] of Object.entries(sirovo.zidovi)) if (vidi.has(w) && !spojen(w) && a.prostorija === sirovo.zidovi[niz[0]].prostorija) { const [x, y] = mesto(a.pocetak), u = o(a.pravac), v = o(a.normala), r4 = t => Math.round(t * 1e4) / 1e4; z.push([br(x), br(y), r4(u[0]), r4(u[1]), r4(v[0]), r4(v[1]), br(a.sirina_goli_zid / 10), br(a.visina / 10), elem(w, 0, undefined, sirovo)]); } } }
+    } catch (e) { console.warn(e); }
+    return Object.keys(k).length || z.length ? { k, ...(Object.keys(r).length ? { r } : {}), ...(z.length ? { z } : {}) } : null;
+}
 async function otvoriKupca(iz, opcije = {}) {
     if (opcije.projekat === undefined) { const id = (location.hash.match(/^#\/p\/([^/]+)/) || [])[1]; opcije = { ...opcije, projekat: id ? await projekti.uzmi(decodeURIComponent(id)).catch(() => null) : null }; }
     if (opcije.projekat && !opcije.bojeZidova) opcije = { ...opcije, bojeZidova: opcije.projekat.bojaZidova || null };
     if (opcije.projekat && opcije.ledBoja === undefined) opcije = { ...opcije, led0: (opcije.projekat.ceneOpcije || {}).ledO || {}, ledBoja: svetloLed((opcije.projekat.ceneOpcije || {}).ledO), naLed: sacuvajLed(opcije.projekat) };   // LED svetli u boji izabranoj u projektu
+    if (opcije.projekat && opcije.prostor && !opcije.prostor.mereno) try { const zp = opcije.prostor.zidovi || (opcije.prostor.skica || []).filter(z => z.kljuc), m = zp.length && await merenoZaPrikaz(opcije.projekat, zp); if (m) opcije = { ...opcije, prostor: { ...opcije.prostor, mereno: m } }; } catch (e) { console.warn(e); }
     if (opcije.samoSlika === "link") return { iz, opcije };                  // link za investitora: samo podaci prikaza
     if (opcije.samoSlika) return slikaKupca(iz, opcije);
     try {
@@ -4159,14 +4192,20 @@ async function kupacSkice(p, samoSlika = false) {
         for (const z of zidoviObloge(p)) skica.push({ kljuc: z.kljuc, P0: rot([z.pocetak[0], -z.pocetak[1], 0]), u: rot([z.pravac[0], -z.pravac[1], 0]), n: rot([z.normala[0], -z.normala[1], 0]), duzina: z.duzina, visina: H, plocice: null, boja: null, otvori: ((ob || {}).prepreke || {})[z.kljuc] ? ob.prepreke[z.kljuc].filter(q => /prozor|vrata/.test(q.vrsta)).map(q => ({ x0: q.x0, x1: q.x1, z0: q.z0, z1: Math.min(H, q.z1) })) : [] }); }
     // kuhinja poslata iz aplikacije u SketchUp: zidovi, prozori i frižider iz njenog projekta (dodatak 1.42.0), kad zidovi nisu nacrtani u modelu
     let uredjajiPlan = null; const app = !skica.length && ((p.skice.app || [])[0]);
-    if (app && app.t && app.t.length === 16) try {
-        const pr = app.projekat, plan = planProjekta(pr), o = plan.opcije || {}, T = app.t, H = Number(o.visinaProstora) || Number((pr.mere || {}).visina) || 260;
+    if (app && app.t && app.t.length === 16 && (app.projekat || {}).vrsta !== "spoljni") try {
+        const pr = app.projekat, plan = pr.vrsta === "garderober" ? null : planProjekta(pr), o = (plan || {}).opcije || {}, T = app.t, H = Number(o.visinaProstora) || Number((pr.mere || {}).visina) || Number(pr.visina) || 260;
         const uSu = q => { const x = -q[0] / 2.54, y = q[1] / 2.54, z = (q[2] || 0) / 2.54; return [0, 1, 2].map(i => (T[i] * x + T[4 + i] * y + T[8 + i] * z + T[12 + i]) * 2.54); };   // app (cm) → SketchUp: x obrnut, pa položaj kuhinje u modelu
         const vSu = v => { const r = [0, 1].map(i => -v[0] * T[i] + v[1] * T[4 + i]), d = Math.hypot(...r) || 1; return r.map(q => q / d); };
         for (const z of app.zidovi || []) if (z && z.pocetak && z.duzina > 0) skica.push({ kljuc: z.kljuc, P0: rot(uSu([z.pocetak[0], z.pocetak[1], 0])), u: rot([...vSu(z.pravac), 0]), n: rot([...vSu(z.normala), 0]), duzina: z.duzina, visina: H, plocice: null, boja: null,
             otvori: (o.prozori || []).filter(q => q && q.zid === z.kljuc && q.sirina > 0).map(q => { const a = Number(q.parapet) || 90; return { x0: q.x, x1: q.x + q.sirina, z0: a, z1: Math.min(H - 5, a + (Number(q.visina) || 140)) }; }) });
         uredjajiPlan = plan;
     } catch (e) { console.error(e); }
+    // nameštaj iz aplikacije sa izmerenim zidovima (TV, cipelar, garderober iz SketchUp-a): zidovi iz merenja, ako nameštaj zaista stoji uz njih (31.12.)
+    if (!skica.length && p.merenje && (p.merenje.zidovi || []).length) try {
+        const gar = !p.mereProstora && p.garderober && p.garderober.duzina, l = zidoviObloge(gar ? { ...p, vrsta: "garderober" } : { ...p, tvset: null }).map(z => ({ kljuc: z.kljuc, P0: rot([z.pocetak[0], -z.pocetak[1], 0]), u: rot([z.pravac[0], -z.pravac[1], 0]), n: rot([z.normala[0], -z.normala[1], 0]), duzina: z.duzina, visina: p.visina || (p.mereProstora || {}).visina || 260, plocice: null, boja: null, otvori: [] }));
+        const T = iz.podaci.ploce.flatMap(x => (x.p || []).flat()), od = (z, v, t) => (t[0] - z.P0[0]) * v[0] + (t[1] - z.P0[1]) * v[1], raz = z => Math.min(...T.map(t => od(z, z.n, t)));
+        if (T.length && l.every(z => raz(z) > -4 && z.duzina > 0) && l.some(z => raz(z) < 12) && T.every(t => od(l[0], l[0].u, t) > -5 || l.length > 1)) skica.push(...l);
+    } catch (e) { console.warn(e); }
     const el = await otvoriKupca(iz, { naziv: p.naziv || "Prikaz za kupca", samoSlika, projekat: p, rucke: sistemS(opcijeSpoljnog(p)) === "rucica", push: sistemS(opcijeSpoljnog(p)) === "push" || ((p.ceneOpcije || {}).dodatniOkov || []).some(q => /^push/i.test(q.artikal || "") && q.kol > 0), ruckaMasine: ruckaMasineS(p), ruckeVidljive: imaRucke || !!ruckaMasineS(p) || !!(p.tvset || p.korpusJ || p.slobodni && jeCipelar(p)),   // složeno u aplikaciji: ručice kao kod garderobera i kuhinje; uvezeno iz SketchUp-a: samo ako su nacrtane
          uredjaji: opcijeSpoljnog(p), uredjajiPlan, ...(skica.length ? { prostor: { skica } } : {}) });
     if (el && !samoSlika && !skica.length && !p.tvset && !p.korpusJ) el.append(h("p", { class: "k3-uputstvo k3-drugo" }, p.skice.prostor ? "U modelu nema nacrtanih zidova." : "ℹ Zidovi, prozori i pločice se učitavaju iz modela: „⬇ Uvezi“ (iz SketchUp-a) (dodatak 1.40.0)."));
