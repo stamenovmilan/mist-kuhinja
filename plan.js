@@ -26,15 +26,27 @@ export const BOKS_H_MIN = 15;
 export function predlogBoksa(slob, vrhMax, topovi = []) {
     const r = v => Math.round(v * 10) / 10, pod = Math.min(50, Math.max(30, slob / 3)), top = Math.max(0, ...topovi);
     if (!top) return r(pod);
-    const mesta = vrhMax - top - 2 - 1.8;                                        // najviši boks koji staje iznad prozora
+    const mesta = vrhMax - top - PROZOR_GORE - 1.8;                              // najviši boks koji staje iznad prozora
     if (mesta < BOKS_H_MIN || slob - mesta < 30) return r(pod);                  // nema mesta za boks, ili je prozor prenizak: iznad njega ide korpus pa boks
     return r(pod > mesta || mesta - pod < 17.7 ? mesta : pod);                   // previsok boks se smanji; ako između ne staje korpus, boks se spušta do prozora
 }
 // boks kad je izabrana visina visećih (28.12.): ostatak od pločica do plafona; ako je prozor na putu, boks se zadrži iznad njega
 export function boksUzViseci(slob, vrhMax, topovi, viseci) {
-    const top = Math.max(0, ...topovi), mesta = vrhMax - top - 2 - 1.8; let b = slob - viseci;
+    const top = Math.max(0, ...topovi), mesta = vrhMax - top - PROZOR_GORE - 1.8; let b = slob - viseci;
     if (top && mesta >= BOKS_H_MIN && slob - mesta >= 30 && (b > mesta || mesta - b < 17.7)) b = mesta;
     return Math.round(Math.min(Math.max(BOKS_H_MIN, slob - 30), Math.max(BOKS_H_MIN, b)) * 10) / 10;
+}
+// Najviši boks koji staje iznad svih vrata i prozora (korisnik 1.1.2027.: kad se promeni zazor iznad otvora, svi boksevi zajedno menjaju visinu i ostaju u istoj liniji; prostor ispod njih dobijaju viseći).
+// Uz standardni zazor boks se zbog vrata ne spušta ispod 300 mm (preporučena mera), a uz promenjen zazor sme do najmanje mere.
+export function najvisiBoks(o, vrhMax, dno) {
+    const r = v => Math.round(v * 10) / 10, uz = (l, zid, x) => { for (const [k, v] of Object.entries(l || {})) { const [z, a] = k.replace(/^[VP](?=.*:)/, "").split(":"); if (z === zid && Math.abs(Number(a) - x) <= 4) return v; } return null; }; let max = Infinity;
+    const dodaj = (top, zazor, std) => { const b = r(vrhMax - MASKA_BOKSA - top - zazor); if (b >= (Math.abs(zazor - std) > 0.05 ? BOKS_H_MIN : 30) && r(top + zazor - dno) >= 30) max = Math.min(max, b); };
+    const tipovi = pre => Object.fromEntries(Object.entries(o.iznadOtvora || {}).filter(([k]) => k.startsWith(pre)));
+    for (const s of o.stubovi || []) { if (!s || s.vrsta !== "vrata" || !(s.sirina >= 28) || !boksNaZidu(o, s.zid || "A")) continue; const zid = s.zid || "A", x = s.x - STUB_RAZMAK, tip = uz(tipovi("V"), zid, x);
+        if (tip === "viseci" || !(uz(o.iznadVrataM, zid, x) ?? vrataPodrazumevano(o))) continue; dodaj((Number(s.visina) || 205) + (Number(s.odPoda) || 0), Number(uz(o.razmakVrata, zid, x)) || RAZMAK_VRATA, 2); }
+    if (Math.abs(PROZOR_GORE - 2) > 0.05) for (const p of o.prozori || []) { if (!p || !(p.sirina > 0) || !boksNaZidu(o, p.zid)) continue; const tip = uz(tipovi("P"), p.zid, p.x), ima = uz(o.iznadProzoraM, p.zid, p.x);
+        if (tip ? tip === "boks" : ima ?? boksPrekoProzora(o)) dodaj((Number(p.parapet) || 90) + (Number(p.visina) || 140), PROZOR_GORE, 2); }
+    return max;
 }
 // Niše uređaja (🔌 Uređaji, 21.12.): mere u mm (š × v × d), u = uređaj je u kuhinji. Standard se menja u Uređajima (Sačuvaj kao standard).
 export const NISE_STD = [["rerna", "Rerna", 560, 595, 550, "stub"], ["kompaktna", "Kompaktna / parna rerna", 560, 455, 550, "stub"], ["mikro", "Mikrotalasna", 560, 380, 350, "stub"], ["kafa", "Aparat za kafu", 560, 455, 550, "stub"], ["grejna", "Grejna fioka", 560, 140, 550, "stub"],
@@ -64,7 +76,7 @@ export function postaviMere(o = {}) {
     const boks = !!o.boksevi && o.gornji !== false;
     let gv = (o.gornjiVisina ?? "plafon") === "plafon" ? (boks ? ERGONOMIJA.gornjiVisina : vrhMax > 0 ? vrhMax - dno : 90) : ogranici(o.gornjiVisina, 40, 130, ERGONOMIJA.gornjiVisina);
     if (boks && vrhMax > 0) { const slob = vrhMax - dno - MASKA_BOKSA, bh = Number(o.boksVisina) > 0 ? Math.min(Math.max(BOKS_H_MIN, slob - 30), Math.max(BOKS_H_MIN, Number(o.boksVisina)))
-        : (tp => o.visecaUzBoks > 0 ? boksUzViseci(slob, vrhMax, tp, o.visecaUzBoks) : predlogBoksa(slob, vrhMax, tp))(boksPrekoProzora(o) ? (o.prozori || []).filter(p => p && p.sirina > 0 && boksNaZidu(o, p.zid)).map(p => (Number(p.parapet) || 90) + (Number(p.visina) || 140)) : []); gv = slob - bh; }   // boks 1/3 prostora iznad pločica (350–500 mm), viseći ostatak
+        : (tp => o.visecaUzBoks > 0 ? boksUzViseci(slob, vrhMax, tp, o.visecaUzBoks) : predlogBoksa(slob, vrhMax, tp))(boksPrekoProzora(o) ? (o.prozori || []).filter(p => p && p.sirina > 0 && boksNaZidu(o, p.zid)).map(p => (Number(p.parapet) || 90) + (Number(p.visina) || 140)) : []); gv = slob - Math.min(bh, najvisiBoks(o, vrhMax, dno)); }   // boks 1/3 prostora iznad pločica (350–500 mm), viseći ostatak
     if (vrhMax > 0) gv = Math.min(gv, vrhMax - dno);
     STANDARD.gornjiVisina = Math.round(Math.max(30, gv) * 10) / 10;
     const bv = Math.round(((vrhMax > 0 ? vrhMax : dno + STANDARD.gornjiVisina + MASKA_BOKSA + 35) - dno - STANDARD.gornjiVisina - MASKA_BOKSA) * 10) / 10;
@@ -1507,7 +1519,24 @@ export function otvoriGore(plan) {
     return l;
 }
 // koliko mm fali da korpusi i zazor oko vrata stanu na zid (0 = staje). Upisana širina korpusa se ne menja sama, pa može da ne stane (1.1.2027.)
-export const faliOkoVrata = plan => Math.round(10 * Math.max(0, ...((plan && plan.zidovi) || []).filter(z => z.donjiRed.some(e => e.prepreka === "vrata")).flatMap(z => [Math.max(...z.donjiRed.map(e => (e.x || 0) + e.sirina)) - krajZida(z), ...z.donjiRed.filter(e => e.prepreka === "vrata" && e.stubX != null).map(e => e.x - Math.max(startZida(z), e.stubX - VRATA_BOK))])));
+// gde korpusi ne staju: po delovima zida između vrata i stubova. mm = koliko je deo duži od mesta, korpusi = redni brojevi koji mogu da se suze i dokle
+export function manjkoviZida(plan) {
+    const van = [];
+    ((plan && plan.zidovi) || []).forEach((z, zi) => {
+        if (!z.donjiRed.some(e => e.sirinaMoja) && !z.donjiRed.some(e => e.prepreka === "vrata")) return;
+        let od = 0, pom = 0, pre = null; const st = z.donjiRed.map((e, j) => [e, j]).filter(([e]) => e.stub && e.stubX != null);
+        const deo = (kraj, mesto, stub) => { const e = z.donjiRed[kraj - 1], k = e ? (e.x || 0) + e.sirina : 0, mm = Math.round((k - mesto - pom) * 10); if (kraj > od && mm > 0) van.push({ zi, zid: z.kljuc, naziv: z.naziv, od, kraj, mm, levo: pre, desno: stub }); pom = Math.max(pom, r1(k - mesto)); };
+        for (const [e, j] of st) { const rs = razmakStuba(e); let a = e.stubX - rs; if (a - startZida(z) < 3) a = startZida(z); deo(j, a, e); pom = Math.max(0, r1(e.x - a)); od = j + 1; pre = e; }
+        deo(z.donjiRed.length, krajZida(z), null);
+    });
+    return van;
+}
+// dokle korpus sme da se suzi kad ga korisnik izabere (cm); null = stalna mera (mašina, rerna, ploča, stub, ugaoni, frižider)
+export function najmanjaSirina(e) {
+    if (!e || e.prazno || e.deko || e.stub || e.kolona || e.masina || e.rerna || e.mikrotalasna || e.frizider || e.ugao || e.ugaoL || e.ugaoLKrak || e.vertFioka || e.vrataPoVisini || (e.ploca && !e.hasSink) || !(e.tip === "DONJI" || e.tip === "PLAKAR")) return null;
+    const [min] = GRANICE[klasaSirenja(e)]; return min < e.sirina - 0.05 ? min : null;
+}
+export const faliOkoVrata = plan => Math.max(0, ...manjkoviZida(plan).map(q => q.mm));
 // otvor na dodirnutom mestu: baš taj, ili najbliži do 300 mm
 export const otvorNa = (plan, m) => m && otvoriGore(plan).filter(q => q.zid === m.zid).map(q => ({ q, d: Math.max(0, q.x - m.x, m.x - q.x - q.sirina) })).filter(a => a.d <= 30).sort((a, b) => a.d - b.d).map(a => a.q)[0] || null;
 // izmena opcija: tip = "viseci" | "boks" | null (skini). Ranije uklonjen korpus na tom mestu se vraća

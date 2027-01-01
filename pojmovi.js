@@ -41,6 +41,9 @@ export const crtezPolice = mm => { const u = Math.min(30, 3 + mm * 0.6), { P, pl
         + L(a[0], a[1], b[0], b[1], "pj-kota pj-kr") + L((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 316, 214) + T(320, 212, `uvučena ${mm} mm`, "start", "pj-tm") + T(320, 228, "od prednje ivice", "start") + T(320, 243, "korpusa do police", "start") + od([80, 38, 46], 316, 160) + T(320, 158, "polica", "start", "pj-tm") + T(320, 174, "(vrata nisu crtana)", "start")); };
 // ----- crteži u menijima koraka Projekat i glavne strane (27.12.): svaka mera je na crtežu, sa crticom i nazivom -----
 const D = (x1, x2, y, k = "pj-kota") => L(x1, y, x2, y, k) + L(x1, y - 5, x1, y + 5, k) + L(x2, y - 5, x2, y + 5, k), V = (x, y1, y2, k = "pj-kota") => L(x, y1, x, y2, k) + L(x - 5, y1, x + 5, y1, k) + L(x - 5, y2, x + 5, y2, k);
+// donji red koji ne staje: brojevi su isti kao u listi izbora (1.1.2027.)
+export const crtezReda = (red, mm) => { const x0 = Math.min(...red.map(q => q.x)), w = Math.max(...red.map(q => q.x + q.s)) - x0, k = 396 / w; return okvir(420, 118, `Donji red, fali ${mm} mm`,
+    red.map(q => R(12 + (q.x - x0) * k, q.vrata ? 8 : 34, Math.max(1, q.s * k - 1), q.vrata ? 88 : 62, q.br ? "pj-m" : q.vrata ? "pj-s" : "pj-k") + (q.br ? T(12 + (q.x - x0 + q.s / 2) * k, 71, q.br, "middle", "pj-tamno") : q.vrata ? T(12 + (q.x - x0 + q.s / 2) * k, 56, "vrata") : "")).join("") + R(12, 97, 396, 5, "pj-z")); };
 // zid spreda: prozor i vrata sa slobodnim prostorom oko njih (1.1.2027.)
 export const crtezOtvora = ({ pb, pg, pd, vb, vg }) => { const u = v => Math.min(26, v ? 7 + v * 0.11 : 0), a = [u(pb), u(pg), u(pd)], b = [u(vb), u(vg)], t = (x, y, s, k = "middle") => T(x, y, s, k, "pj-tm");
     return okvir(420, 250, `Zazor oko prozora: bočno ${pb}, iznad ${pg}, ispod ${pd} mm. Zazor oko vrata: bočno ${vb}, iznad ${vg} mm`,

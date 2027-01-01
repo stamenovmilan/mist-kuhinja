@@ -1,7 +1,7 @@
 // Ilustracije pitanja (pravilo korisnika: svako pitanje u aplikaciji je ilustrovano).
 // ilu(kljuc, vrednost, opts) → <svg class="ilu"> za izabranu vrednost pitanja (ili null ako pitanje nema sliku).
 // Veličina se podešava u stil.css (u dugmetu ~2em, uz padajući izbor ~ 7vh, veliki crtež uz meru ~ 28vh) – crtež ne gura tekst.
-import { predlogBoksa, boksUzViseci, BOKS_H_MIN, MONTAZA_GORE } from "./plan.js";
+import { najvisiBoks, predlogBoksa, boksUzViseci, BOKS_H_MIN, MONTAZA_GORE } from "./plan.js";
 const DRVO = "#d2a964", IVICA = "#6b4f2a", RADNA = "#8a8f96", ZID = "#b4b2a9", APARAT = "#5f5e5a", ISTAK = "#d2322d", SVETLO = "#f5c542", BELO = "#f4f1ea", METAL = "#c9ccd1";
 const r = (x, y, w, h, f = DRVO, s = IVICA, ext = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" stroke="${s}" stroke-width=".8" ${ext}/>`;
 const l = (x1, y1, x2, y2, s = IVICA, w = 1, ext = "") => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${s}" stroke-width="${w}" stroke-linecap="round" ${ext}/>`;
@@ -241,7 +241,8 @@ export function visineIzMera(m = {}) {
     if (m.boksevi === "da") { const s = slob - 1.8,
         topovi = m.boksIznadProzora === "ne" ? [] : ["", "2", "3"].filter((sf, i) => Number(m["prozor" + sf + "Sirina"]) > 0 && (i === 0 || (Number(m.prozora) || 1) > i) && m["boksZid" + (m["prozor" + sf + "Zid"] || "A")] !== "ne")
             .map(sf => (Number(m["prozor" + sf + "Parapet"]) || 90) + (Number(m["prozor" + sf + "Visina"]) || 140)),
-        auto = m.visecaUzBoks > 0 ? boksUzViseci(s, vrhMax, topovi, m.visecaUzBoks) : predlogBoksa(s, vrhMax, topovi), boks = m.boksVisina > 0 ? Math.min(Math.max(BOKS_H_MIN, s - 30), Math.max(BOKS_H_MIN, m.boksVisina)) : auto; return { H, radna, dno, boks, boksAuto: auto, gornji: r(s - boks), slob: r(s) }; }
+        naj = najvisiBoks({ stubovi: (m.vrata || []).filter(q => q && q.sirina > 0 && m["boksZid" + (q.zid || "A")] !== "ne").map(q => ({ zid: q.zid, x: q.od || 0, sirina: q.sirina, vrsta: "vrata", visina: q.visina, odPoda: q.odPoda })) }, vrhMax, dno),
+        auto = Math.min(naj, m.visecaUzBoks > 0 ? boksUzViseci(s, vrhMax, topovi, m.visecaUzBoks) : predlogBoksa(s, vrhMax, topovi)), boks = m.boksVisina > 0 ? Math.min(naj, Math.max(BOKS_H_MIN, s - 30), Math.max(BOKS_H_MIN, m.boksVisina)) : auto; return { H, radna, dno, boks, boksAuto: auto, gornji: r(s - boks), slob: r(s) }; }
     return { H, radna, dno, boks: 0, boksAuto: 0, gornji: m.gornjiVisina ?? 72, slob: r(slob) };
 }
 const RAZMERA = new Set(["visina", "radnaDubina", "radnaVisina", "gornjiVisina", "boksVisina", "boksDubina", "boksevi", "plocice", "plociceVisina", "plociceVrh", "plociceDebljina", "frizSirina", "frizVisina", "frizDubina", "frizider"]);
