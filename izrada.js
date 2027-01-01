@@ -32,7 +32,11 @@ export const ZAZORI_IZRADE = [
     ["maskaAspirator", "Deko maska ispod aspiratora: visina", 40, "Deko maske i deko lajsne (kuhinja)"],
     ["zidRazmak", "Od zida do prvog korpusa / deko maske", 7, "Razmaci od zida, plafona i prozora (kuhinja)"],
     ["plafonRazmak", "Od plafona do gornje deko lajsne (montaža)", 10, "Razmaci od zida, plafona i prozora (kuhinja)"],
-    ["prozorRazmak", "Viseći od prozora", 20, "Razmaci od zida, plafona i prozora (kuhinja)"],
+    ["prozorRazmak", "Prozor: bočno", 20, "Zazor oko otvora (kuhinja)", { min: 0, max: 300 }],
+    ["prozorGore", "Prozor: iznad", 20, "Zazor oko otvora (kuhinja)", { min: 0, max: 300 }],
+    ["prozorDole", "Prozor: ispod", 0, "Zazor oko otvora (kuhinja)", { min: 0, max: 300 }],
+    ["vrataBok", "Vrata: bočno", 10, "Zazor oko otvora (kuhinja)", { min: 0, max: 300 }],
+    ["vrataGore", "Vrata: iznad", 20, "Zazor oko otvora (kuhinja)", { min: 0, max: 300 }],
     ["stubRazmak", "Korpus od stuba u zidu", 10, "Razmaci od zida, plafona i prozora (kuhinja)"],
     ["ugaoRazmak", "Deko maska u uglu (razmak do slepog ugla)", 50, "Razmaci od zida, plafona i prozora (kuhinja)"],
     ["boksOdZida", "Boksevi odmaknuti od zida", 50, "Razmaci od zida, plafona i prozora (kuhinja)"],
@@ -58,12 +62,14 @@ export const ZAZORI_IZRADE = [
     ["zazorZid", "Od zida do bočne deko maske", 7, "Garderober"]
 ];
 export const IZRADA_PODRAZUMEVANO = { crevoAsp: "deko", korpus: "naPodnici", spoj: "vijak", fioka: "prednjaCela", dnoFioke: "odozdo", ...Object.fromEntries(ZAZORI_IZRADE.map(([k, , v]) => [k, v])) };
+// ranije je jedna mera važila za prozor bočno i iznad, a vrata su pratila razmak od stuba: dok se nove mere ne upišu, važi ta stara (1.1.2027.)
+export const punaIzrada = iz => { const q = iz || {}; return { ...IZRADA_PODRAZUMEVANO, ...(q.prozorRazmak != null ? { prozorGore: q.prozorRazmak } : {}), ...(q.stubRazmak != null ? { vrataBok: q.stubRazmak } : {}), ...q }; };
 const G0 = { ...G };
 const GARD = ["zazorVrata", "sarka", "preklop", "mehanizam", "kliznoPlice", "policaUvucena", "coklaUvucena", "fiokaZazor", "zazorZid", "bocnaLajsna"];
 
 // mm iz podešavanja → cm u pravila (obračun, model, garderober)
 export function primeniIzradu(izrada = {}) {
-    const p = { ...IZRADA_PODRAZUMEVANO, ...(izrada || {}) }, cm = k => { const v = Number(p[k]); return Number.isFinite(v) && v >= 0 ? v / 10 : IZRADA_PODRAZUMEVANO[k] / 10; };
+    const p = punaIzrada(izrada), cm = k => { const v = Number(p[k]); return Number.isFinite(v) && v >= 0 ? v / 10 : IZRADA_PODRAZUMEVANO[k] / 10; };
     const z = Object.fromEntries(ZAZORI_IZRADE.map(([k]) => [k, cm(k)]));
     postaviPravilaObracuna({ ...z, korpus: p.korpus, fioka: p.fioka, dnoFioke: p.dnoFioke });
     postaviPravilaModela(z);

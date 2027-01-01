@@ -41,6 +41,13 @@ export const crtezPolice = mm => { const u = Math.min(30, 3 + mm * 0.6), { P, pl
         + L(a[0], a[1], b[0], b[1], "pj-kota pj-kr") + L((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 316, 214) + T(320, 212, `uvučena ${mm} mm`, "start", "pj-tm") + T(320, 228, "od prednje ivice", "start") + T(320, 243, "korpusa do police", "start") + od([80, 38, 46], 316, 160) + T(320, 158, "polica", "start", "pj-tm") + T(320, 174, "(vrata nisu crtana)", "start")); };
 // ----- crteži u menijima koraka Projekat i glavne strane (27.12.): svaka mera je na crtežu, sa crticom i nazivom -----
 const D = (x1, x2, y, k = "pj-kota") => L(x1, y, x2, y, k) + L(x1, y - 5, x1, y + 5, k) + L(x2, y - 5, x2, y + 5, k), V = (x, y1, y2, k = "pj-kota") => L(x, y1, x, y2, k) + L(x - 5, y1, x + 5, y1, k) + L(x - 5, y2, x + 5, y2, k);
+// zid spreda: prozor i vrata sa slobodnim prostorom oko njih (1.1.2027.)
+export const crtezOtvora = ({ pb, pg, pd, vb, vg }) => { const u = v => Math.min(26, v ? 7 + v * 0.11 : 0), a = [u(pb), u(pg), u(pd)], b = [u(vb), u(vg)], t = (x, y, s, k = "middle") => T(x, y, s, k, "pj-tm");
+    return okvir(420, 250, `Zazor oko prozora: bočno ${pb}, iznad ${pg}, ispod ${pd} mm. Zazor oko vrata: bočno ${vb}, iznad ${vg} mm`,
+        R(10, 228, 400, 7, "pj-z") + R(95 - a[0], 80 - a[1], 90 + 2 * a[0], 72 + a[1] + a[2], "pj-prazno") + R(95, 80, 90, 72, "pj-s") + L(140, 80, 140, 152) + T(140, 120, "prozor")
+        + R(292 - b[0], 84 - b[1], 66 + 2 * b[0], 144 + b[1], "pj-prazno") + R(292, 84, 66, 144, "pj-s") + T(325, 160, "vrata")
+        + t(140, 46, `iznad ${pg} mm`) + t(140, 200, `ispod ${pd} mm`) + t(62, 112, `bočno`, "end") + t(62, 128, `${pb} mm`, "end") + t(325, 46, `iznad ${vg} mm`) + t(258, 150, "bočno", "end") + t(258, 166, `${vb} mm`, "end")
+        + (a[1] ? V(112, 80 - a[1], 80) : "") + (a[2] ? V(112, 152, 152 + a[2]) : "") + (a[0] ? D(95 - a[0], 95, 120) : "") + (b[1] ? V(308, 84 - b[1], 84) : "") + (b[0] ? D(292 - b[0], 292, 158) : "")); };
 // donji korpus sa strane: maska pokriva bok od zida do svoje prednje ivice
 export const crtezDubineMaske = mm => { const w = Math.min(290, mm * 0.36), kraj = 30 + w; return okvir(420, 236, `Dubina deko maske ${mm} mm, od zida`,
     R(20, 10, 8, 196, "pj-z") + R(30, 40, 216, 9, "pj-r") + R(30, 50, 202, 130, "pj-k") + R(234, 52, 7, 126, "pj-f") + R(46, 180, 160, 24, "pj-k") + R(30, 50, w, 154, "pj-m pj-providno")

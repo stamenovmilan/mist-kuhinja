@@ -1,7 +1,7 @@
 // 🧩 Slaganje odozgo (25.12.): korisnik postavi korpuse u tlocrt, aplikacija dopuni ostatak zida
 import { napraviIzbor } from "./izbor.js";
 import { undoTaster, parVrati } from "./alatke.js";
-import { sirMasineCm, otvoriGore, otvorNa, izmenaOtvora, promeniVrstu, jedanKorpus, rasporedIzPlana, uskladiZid, promeniSirinu, startZida, krajZida, saDekoMaskama, pomicanGornji, STUB_RAZMAK, RAZMAK_UGLA, popuniSirenjem, srediSirine, zoneDonjih, GRANICE, klasaSirenja, DEKO_UZ_VISOKI, STANDARD, V3, mehanizamZice, smeSire, praznoMesto } from "./plan.js";
+import { sirMasineCm, otvoriGore, otvorNa, izmenaOtvora, promeniVrstu, jedanKorpus, rasporedIzPlana, uskladiZid, promeniSirinu, startZida, krajZida, saDekoMaskama, pomicanGornji, razmakStuba, RAZMAK_UGLA, popuniSirenjem, srediSirine, zoneDonjih, GRANICE, klasaSirenja, DEKO_UZ_VISOKI, STANDARD, V3, mehanizamZice, smeSire, praznoMesto } from "./plan.js";
 import { proveriKuhinju } from "./pravila.js";
 import { korpusOdozgo, pokaziMesto, pogledOdozgo } from "./tlocrt.js";
 import { crtajSankOdozgo } from "./sank.js";
@@ -87,7 +87,7 @@ export function slozi(auto, stavke, samo = false) {
     const delovi = [];
     for (const z of auto.zidovi) { let a = startZida(z); const kraj = krajZida(z), l = [];
         // pravo mesto ugla i stuba po meri zida (automatski raspored na kratkom zidu ume da bude duži od zida)
-        for (let e of z.donjiRed.filter(e => e.stub || e.ugao || e.vertFioka && (auto.opcije || {}).vf === "samostalno")) { let x = e.vertFioka ? Math.max(startZida(z), Math.min(e.x, kraj - e.sirina)) : e.x; const ug = e.ugao && stavke.find(s => s.v === "ugao" && s.zid === z.kljuc && s.desno === (e.slepoDesno !== false)); if (ug) { e = { ...(ug.el || kopija(e)), x, slepoCm: e.slepoCm, _moj: ug.id }; if (ug.s && Math.abs(e.sirina - ug.s) > 0.05) promeniSirinu(e, ug.s, true, true); if (ug.vis) e.visinaRucna = e.visina = ug.vis; if (ug.dub) e.dubinaRucna = e.dubina = ug.dub; } if (e.ugao) x = e.slepoDesno === false ? startZida(z) : kraj - e.sirina; else if (e.stubX != null) { x = e.stubX - STUB_RAZMAK; if (x - startZida(z) < 3) x = startZida(z); }
+        for (let e of z.donjiRed.filter(e => e.stub || e.ugao || e.vertFioka && (auto.opcije || {}).vf === "samostalno")) { let x = e.vertFioka ? Math.max(startZida(z), Math.min(e.x, kraj - e.sirina)) : e.x; const ug = e.ugao && stavke.find(s => s.v === "ugao" && s.zid === z.kljuc && s.desno === (e.slepoDesno !== false)); if (ug) { e = { ...(ug.el || kopija(e)), x, slepoCm: e.slepoCm, _moj: ug.id }; if (ug.s && Math.abs(e.sirina - ug.s) > 0.05) promeniSirinu(e, ug.s, true, true); if (ug.vis) e.visinaRucna = e.visina = ug.vis; if (ug.dub) e.dubinaRucna = e.dubina = ug.dub; } if (e.ugao) x = e.slepoDesno === false ? startZida(z) : kraj - e.sirina; else if (e.stubX != null) { x = e.stubX - razmakStuba(e); if (x - startZida(z) < 3) x = startZida(z); }
             x = r1(x); if (x - a > 0.05) l.push({ a, b: x, st: [] }); l.push({ cvrst: kopija(e), x }); a = r1(x + e.sirina); }
         if (kraj - a > 0.05) l.push({ a, b: r1(kraj), st: [] });
         l.forEach(d => { d.zid = z.kljuc; delovi.push(d); }); }

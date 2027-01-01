@@ -2,7 +2,7 @@
 // Projekti, slike, visina prostora, lokacija i izbor dezena. Sve ostaje u telefonu.
 import { parUgla, vrataL } from "./ugaol.js";
 import { projekti, slike, noviId, smanji } from "./baza.js";
-import { policePoVisini, zazorStuba, plitkaPloca, stubAspiratora, POKRIVANJE_CREVA, sirMasineCm, uskladiMasinu, mestaPopup, korpusiZaPopup, popupSmeta, mestoPopup, SIRINA_PLOCE, komadiRadne, slobodnoZaPlocu, najblizeMesto, otvorNa, otvoriGore, izmenaOtvora, slobodniKrajevi, boksIznadVrata, vrataPodrazumevano, imaIznadProzora, DEO_ZIDA_MIN, imaIznadVrata, mozeIznadVrata, kljucVrata, RAZMAK_VRATA, imaFioke, dubinaPush, GRANICE, klasaSirenja, DEKO_UZ_VISOKI, RAZMAK_UGLA, ugloviPlana, radnaDoZida, dubinaVisecih, porukePoMerenju, napraviPlan, MONTAZA_GORE, PROZOR_RAZMAK, NISE_STD, boksRedZida, izmeniBokseve, kljucBoksa, preklapanjaProzora, postaviMasinu, planIzRasporeda, rasporedIzPlana, pomicanGornji, promeniSirinu, uskladiZid, promeniVrstu, vrstaKorpusa, policeGornjih, uzSlepiUgao, STANDARD, korisnoZida, vrhKuhinje, IZNAD_FRIZIDERA, DEKO_MASKA_DUB, menjaSirinuGornjeg, GORNJI_MIN, GORNJI_MAX, BOKS_MIN, BOKS_MAX, jedanKorpus, mereJednog, VRSTE_JEDNOG, granicaSlepog, mozePodelaGornjeg, praznoMesto } from "./plan.js";
+import { faliOkoVrata, policePoVisini, zazorStuba, plitkaPloca, stubAspiratora, POKRIVANJE_CREVA, sirMasineCm, uskladiMasinu, mestaPopup, korpusiZaPopup, popupSmeta, mestoPopup, SIRINA_PLOCE, komadiRadne, slobodnoZaPlocu, najblizeMesto, otvorNa, otvoriGore, izmenaOtvora, slobodniKrajevi, boksIznadVrata, vrataPodrazumevano, imaIznadProzora, DEO_ZIDA_MIN, imaIznadVrata, mozeIznadVrata, kljucVrata, RAZMAK_VRATA, imaFioke, dubinaPush, GRANICE, klasaSirenja, DEKO_UZ_VISOKI, RAZMAK_UGLA, ugloviPlana, radnaDoZida, dubinaVisecih, porukePoMerenju, napraviPlan, MONTAZA_GORE, PROZOR_GORE, NISE_STD, boksRedZida, izmeniBokseve, kljucBoksa, preklapanjaProzora, postaviMasinu, planIzRasporeda, rasporedIzPlana, pomicanGornji, promeniSirinu, uskladiZid, promeniVrstu, vrstaKorpusa, policeGornjih, uzSlepiUgao, STANDARD, korisnoZida, vrhKuhinje, IZNAD_FRIZIDERA, DEKO_MASKA_DUB, menjaSirinuGornjeg, GORNJI_MIN, GORNJI_MAX, BOKS_MIN, BOKS_MAX, jedanKorpus, mereJednog, VRSTE_JEDNOG, granicaSlepog, mozePodelaGornjeg, praznoMesto } from "./plan.js";
 import { proveriKuhinju, planKojiStaje } from "./pravila.js";
 import { NA_ZID, zumSlike, crtez3D, crtezPlana, crtezProstora, motorZapisa, najboljiUgao, slikaZapisa } from "./merac-crtez.js";
 import { crtajSpreda, crtajOtvore, crtajKosi, crtajBocno, crtajPerspektiva, crtajProstor, crtajProstor3D, razmestiKote } from "./crtez.js";
@@ -12,7 +12,7 @@ import { poljeRacun, ukljuciRacun } from "./racun.js";
 import { napraviIzbor, postaviZeljene } from "./izbor.js";
 import { podesavanja, sacuvajPodesavanja, osveziKurs, procitajKurs, nazivKursa, korakaPodesavanja, premotajPodesavanja } from "./podesavanja.js";
 import * as BU from "./busenje.js";
-import { primeniIzradu, NACINI_IZRADE, ZAZORI_IZRADE, IZRADA_PODRAZUMEVANO } from "./izrada.js";
+import { primeniIzradu, NACINI_IZRADE, ZAZORI_IZRADE, IZRADA_PODRAZUMEVANO, punaIzrada } from "./izrada.js";
 import * as Mer from "./merenje.js";
 import { crtajZidMerenja, crtajPlanProstora } from "./merenje-prikaz.js";
 import { birajBroj } from "./trimere.js";
@@ -25,7 +25,7 @@ import { CIPELAR_PODRAZ, ponudaMehanizama, slobodanElement, napraviSlobodne, mes
 import { zauzetoNaZidu, napraviOblogu, crtajOblogu, napomeneObloge, OBLOGA_PODRAZ, brLetvica } from "./obloga.js";
 import { slicica as slicicaKorpusa, neStajeTekst, vrstaSl, vrstaElementa, zadrziSve, nestalo, bezDopune, menjaDonji, NEMA_MESTA, ekranSlaganja, TIP_OTVORA, NEMA_OTVORA, neStajeOtvor, meniUbacivanja, dodajIzMenija, slozi, opcijeSlaganja, bezOznaka, stavkeIzRasporeda, stavkaZa, prilagodiUglu, gornjeIzStavki, gornjeIzPlana, bezGornjih, crtajTlocrt as tlocrtPlana } from "./slaganje.js";
 import { slicicaO, ekranOdozgo, privuci } from "./odozgo.js";
-import { crtezSanka, crtezMaskeLajsne, crtezSlepogUgla, crtezPolice, crtezDubineMaske, crtezSirineLajsne, crtezKomadaLajsne, crtezMaskeAspiratora, crtezCreva, crtezBoksa, crtezSarki, crtezOkova, crtezPreseka, crtezGole, crtezZazoraG, crtezCipelara, crtezMaskiCipelara, crtezStraneMaske, crtezTv } from "./pojmovi.js";
+import { crtezOtvora, crtezSanka, crtezMaskeLajsne, crtezSlepogUgla, crtezPolice, crtezDubineMaske, crtezSirineLajsne, crtezKomadaLajsne, crtezMaskeAspiratora, crtezCreva, crtezBoksa, crtezSarki, crtezOkova, crtezPreseka, crtezGole, crtezZazoraG, crtezCipelara, crtezMaskiCipelara, crtezStraneMaske, crtezTv } from "./pojmovi.js";
 import { prvaStrana } from "./prvastrana.js";
 import { proveriPlan, najboljiRaspored, grupePametno, IZBORI_PAMETNO, opisOcene } from "./pametni.js";
 import { jeNizak, imaPod, NIZAK_PODRAZ, LETVICE_PODRAZ, PLOCA_PODRAZ } from "./nizizid.js";
@@ -66,7 +66,7 @@ const laserUSketchupu = () => !!(window.sketchup && window.sketchup.mist_laser),
 async function ukljuciLaser() { if (laserUSketchupu()) { window.sketchup.mist_laser(""); laserSuJavio = true; return "GLM Bridge"; } return poveziLaser(t => poruka(t)); }
 window.mistLaserMera = mm => { laserSuJavio = true; return primiMeru(Number(mm)); };
 
-const VERZIJA = "3.3.4";
+const VERZIJA = "3.3.5";
 const KRAGUJEVAC = { lat: 44.0128, lon: 20.9114 };
 // 🏭 Firma koja seče (prva stavka u Podešavanjima majstora, 25.12.): odatle se računa put do kupca; dok nije upisana, računa se od Kragujevca
 const firmaKojaSece = () => podesavanja().firma || {};
@@ -1255,12 +1255,14 @@ function podesavanjaMajstora(levo = null, p = null) {
         if (p) { if (p.zakljucano) { poruka("🔒 Projekat je zaključan."); crtaj(); return; } upisiZaProjekat(p, f); if (kuh && !slozena) { const o = opcijeNove(zaProjekat(p)); for (const k of ["gornjiDubina", "gornjiDubinaRucno", "cokla", "policeDonji", "umanjenjeDubine", "lesonitLedja", "ugaoMaska", "iznadVrata", "iznadProzora", "omiljeneSirine"]) if (p.planOpcije) delete p.planOpcije[k]; p.planOpcije = { ...(p.planOpcije || {}), ...o }; } projekti.sacuvaj(p); osveziPravila(); crtaj(); return; }
         const s = podesavanja(); f(s); sacuvajPodesavanja(s); primeniIzradu(s.izrada); postaviOpsta((s.pravilaOkova || {}).opsta); primeniMarku(s.majstor); crtaj(); };
     const crtaj = () => {
-        const s = p ? zaProjekat(p) : podesavanja(), M = s.majstor || {}, iz = { ...IZRADA_PODRAZUMEVANO, ...(s.izrada || {}) }, kant = iz.kant || {};
-        const uIzradu = (k, v) => izmeni(q => { q.izrada = { ...(q.izrada || {}), [k]: v }; }), uM = (k, v) => izmeni(q => { q.majstor = { ...(q.majstor || {}), [k]: v }; });
+        const s = p ? zaProjekat(p) : podesavanja(), M = s.majstor || {}, iz = punaIzrada(s.izrada), kant = iz.kant || {};
+        // zazor sa strane vrata u projektu: ako korpusi sa upisanom širinom ne mogu da se pomere, mera se ne menja (1.1.2027.)
+        const neStaje = v => { if (!p || p.vrsta || !p.rucniRaspored) return 0; const fali = n => { const q = structuredClone(p); if (n != null) upisiZaProjekat(q, s => { s.izrada = { ...(s.izrada || {}), vrataBok: n }; }); return faliOkoVrata(planProjekta(q)); }; try { const pre = fali(null), posle = fali(v); return posle > pre ? posle : 0; } catch { return 0; } finally { pravilaProjekta(p); } };
+        const uIzradu = (k, v) => { const f = k === "vrataBok" ? neStaje(v) : 0; if (f) { poruka(`${v} mm ne staje: uz vrata fali ${f} mm, a korpusima kojima ste upisali širinu mera se ne menja. Suzite neki u Rasporedu, pa ponovo. Ništa nije promenjeno.`); crtaj(); return; } izmeni(q => { q.izrada = { ...(q.izrada || {}), ...(k === "prozorRazmak" ? { prozorGore: iz.prozorGore } : k === "stubRazmak" ? { vrataBok: iz.vrataBok } : {}), [k]: v }; }); }, uM = (k, v) => izmeni(q => { q.majstor = { ...(q.majstor || {}), [k]: v }; });
         const red = (naslov, kljuc, opcije, sada, upisi, slika = kljuc) => izborRed(naslov, opcije, sada, upisi, { atr: { "data-mk": kljuc }, ...(slika ? { slika: saSlikom(slika, { oblik: "ravna" }) } : {}) });
         const mm = (naslov, kljuc, sada, pod, upisi, attrs = {}) => h("label", { class: "polje jedinica" + (IMA_SLIKU.has(kljuc) ? " sa-slikom" : "") }, IMA_SLIKU.has(kljuc) ? ilu(kljuc) : null, h("span", { class: "naziv-mere" }, (IMA_SLIKU.get(kljuc) || naslov) + (Number(sada) !== Number(pod) ? ` (standard ${String(pod).replace(".", ",")})` : "")), h("input", { type: "number", inputmode: "decimal", min: "0", step: "0.5", "data-mk": kljuc, value: sada, ...attrs,
             onchange: e => { const v = Number(e.target.value); if (e.target.value === "" || !(v >= Number(attrs.min || 0)) || (attrs.max && v > Number(attrs.max))) { e.target.value = sada; poruka(attrs.max ? `Dozvoljeno je od ${attrs.min} do ${attrs.max} mm.` : "Upišite broj."); return; } upisi(v); } }), h("span", {}, "mm"));
-        const prikazani = new Set(), zazor = k => { const z = ZAZORI_IZRADE.find(q => q[0] === k); prikazani.add(k); return mm(z[1], k, iz[k], z[2], v => uIzradu(k, v)); }, zazori = (...l) => h("div", { class: "dve ps-polja" }, ...l.map(zazor));
+        const prikazani = new Set(), zazor = k => { const z = ZAZORI_IZRADE.find(q => q[0] === k); prikazani.add(k); return mm(z[1], k, iz[k], z[2], v => uIzradu(k, v), z[4]); }, zazori = (...l) => h("div", { class: "dve ps-polja" }, ...l.map(zazor));
         prikazani.add("boksOdZida"); const zazorStd = k => ZAZORI_IZRADE.find(q => q[0] === k)[2];
         const grupaZ = g => ZAZORI_IZRADE.filter(z => z[3] === g).map(z => z[0]);
         const pit = new Map(pitanjaRasporeda({ oblik: "ravna", duzina: 300, visina: 260, masina: "60", ...M }).map(x => [x.k, x])), pitanje = (k, naslov, pod) => red(naslov, k, pit.get(k).izbor, M[k] ?? pod, v => uM(k, v));
@@ -1340,7 +1342,9 @@ function podesavanjaMajstora(levo = null, p = null) {
         if (glavna) grupa("zazori", "📏 Zazori i slepi ugao", `fuga ${String(iz.fuga).replace(".", ",")} mm · slepi ugao ${maskaU ? maskaU + " mm" : "bez maske"}`, "sve",
             zazori("fuga", "zidRazmak", "plafonRazmak"),
             h("h3", {}, `Šta znači „slepi ugao ${maskaU} mm“`), pojam(crtezSlepogUgla(maskaU)), h("p", {}, h("b", {}, "Slepi ugao"), " je korpus koji ulazi u sam ugao. Jedan deo mu je zaklonjen susednim redom, pa tu nema vrata, nego stoji slepi front. " + rec), h("p", { class: "sitno" }, "Meru birate iznad, u „Maska slepog ugla“."),
-            jos("zazori", zazori(...(svojU ? ["slepiZazor", "ugaoRazmak"] : []), "prozorRazmak", "stubRazmak", "rasponka", "policaUza", "klizacZazor", "fiokaNiza", "lesonitManji", "lesonit")));
+            jos("zazori", zazori(...(svojU ? ["slepiZazor", "ugaoRazmak"] : []), "stubRazmak", "rasponka", "policaUza", "klizacZazor", "fiokaNiza", "lesonitManji", "lesonit")));
+        if (glavna || kuh) grupa("otvori", "🚪 Zazori oko otvora", `prozor ${iz.prozorRazmak} / ${iz.prozorGore} / ${iz.prozorDole} · vrata ${iz.vrataBok} / ${iz.vrataGore} mm`, oba, mreza(par(crtezOtvora({ pb: iz.prozorRazmak, pg: iz.prozorGore, pd: iz.prozorDole, vb: iz.vrataBok, vg: iz.vrataGore }), h("p", { class: "sitno" }, "Slobodan prostor između otvora u zidu i korpusa ili deko maske.")),
+            h("div", { class: "pj-par" }, zazori("prozorRazmak", "prozorGore", "prozorDole"), zazori("vrataBok", "vrataGore"), h("p", { class: "sitno" }, "Ispod prozora se korpusi ne pomeraju: ako je radna ploča previsoko, program je označi crveno na nacrtu. Kad je za pojedina vrata u Rasporedu upisan svoj razmak iznad, važi taj."))));
         const polica = (...uz) => [par(crtezPolice(iz.policaKraca), ...uz, standardIliUnos({ naslov: "Polica uvučena od prednje ivice korpusa", kljuc: "policaKraca", std: 1, sada: iz.policaKraca / 10, min: 0.1, max: 10, upisi: v => uIzradu("policaKraca", Math.round(v * 10)) }))];
         const boksZid = () => par(crtezBoksa(iz.boksOdZida), standardIliUnos({ naslov: "Boksevi od zida", kljuc: "boksOdZida", std: zazorStd("boksOdZida") / 10, sada: iz.boksOdZida / 10, min: 0, max: 30, upisi: v => uIzradu("boksOdZida", Math.round(v * 10)) }));
         // 📏 visine i dubine su prve (28.12.): radna ploča, viseći i boks; boks = prostor od pločica do plafona − viseći, a prozor iznad kog ide boks se zaobilazi
@@ -1424,7 +1428,7 @@ function podesavanjaMajstora(levo = null, p = null) {
             if (k === "crevoAsp") return { svg: crtezCreva(crevoS), posle: skiceCreva() };
             if (k === "ugaoMaska") return { svg: crtezSlepogUgla(maskaS), posle: skiceUgla() };
             const C = { policaKraca: () => crtezPolice(iz.policaKraca), boksOdZida: () => crtezBoksa(iz.boksOdZida), zavrsnaMaska: crtezMaskeLajsne, maskaDubina: () => crtezDubineMaske(iz.maskaDubina), lajsnaSirina: () => crtezSirineLajsne(iz.lajsnaSirina), lajsnaKomad: () => crtezKomadaLajsne(iz.lajsnaKomad), maskaAspirator: () => crtezMaskeAspiratora(iz.maskaAspirator) };
-            if (C[k]) return { svg: C[k]() };
+            if (C[k]) return { svg: C[k]() }; if (/^(prozor(Razmak|Gore|Dole)|vrata(Bok|Gore))$/.test(k)) return { svg: crtezOtvora({ pb: iz.prozorRazmak, pg: iz.prozorGore, pd: iz.prozorDole, vb: iz.vrataBok, vg: iz.vrataGore }) };
             if (/^(profil|gola[ZV]|visecaIspod)/.test(k)) return { svg: crtezGole(k, iz) };
             if (/^sarke\d$/.test(k)) return { svg: crtezSarki(op.sarke2, op.sarke3, op.sarke4) };
             if (/^(marka|markaDruga|usporivac|s164sarka)$/.test(k)) return { svg: crtezOkova((M.usporivac || "da") !== "ne", op.s164sarka) };
@@ -3228,7 +3232,7 @@ function proveraMera(m) {
         if (m.boksIznadProzora !== "ne") for (const [i, sf] of ["", "2", "3"].entries()) {          // donja strana bokseva je u istoj ravni: prozor ne sme da uđe u nju
             if (!(Number(m["prozor" + sf + "Sirina"]) > 0) || (i && (Number(m.prozora) || 1) <= i) || m["boksZid" + (m["prozor" + sf + "Zid"] || "A")] === "ne") continue;
             const top = (Number(m["prozor" + sf + "Parapet"]) || 90) + (Number(m["prozor" + sf + "Visina"]) || 140), dnoM = H - MONTAZA_GORE - 1.8 - vis.boks - 1.8;
-            if (top + PROZOR_RAZMAK > dnoM + 0.05) dod("boksevi", `Boksevi (donja ivica deko maske ${mmTxt(dnoM)}) ulaze u zonu prozora${sf ? " " + sf : ""} (vrh ${mmTxt(top)} + ${mmTxt(PROZOR_RAZMAK)}). ${H - MONTAZA_GORE - 1.8 - top - PROZOR_RAZMAK - 1.8 >= 15 ? "Staje boks do " + mmTxt(H - 2.8 - top - 2 - 1.8) + "." : "Iznad tog prozora nema mesta za boks."}`);
+            if (top + PROZOR_GORE > dnoM + 0.05) dod("boksevi", `Boksevi (donja ivica deko maske ${mmTxt(dnoM)}) ulaze u zonu prozora${sf ? " " + sf : ""} (vrh ${mmTxt(top)} + ${mmTxt(PROZOR_GORE)}). ${H - MONTAZA_GORE - 1.8 - top - PROZOR_GORE - 1.8 >= 15 ? "Staje boks do " + mmTxt(H - 2.8 - top - PROZOR_GORE - 1.8) + "." : "Iznad tog prozora nema mesta za boks."}`);
         }
     } else if (H && vis.dno + (m.gornjiVisina ?? 72) > H - MONTAZA_GORE - 1.8) dod("radnaVisina", `Viseći (${mmTxt(m.gornjiVisina ?? 72)}) ne staju do plafona – ostaje ${mmTxt(H - MONTAZA_GORE - 1.8 - vis.dno)}.`);
     for (const [k, polje, zid, naziv] of [["voda", "voda", "vodaZid", "Voda"], ["struja", "struja", "strujaZid", "Struja"], ["led", "ledOd", "ledZid", "LED dovod"], ["aspirator", "aspirator", "aspiratorZid", "Aspirator"], ["stubOd", "stubOd", "stubZid", "Stub"], ["stub2Od", "stub2Od", "stub2Zid", "Drugi stub"], ["prozorOd", "prozorOd", "prozorZid", "Prozor"]]) {
@@ -4689,7 +4693,7 @@ const RAZLOG_GRESKE = [[/ploča ili šporet nisu stali/i, "Ploča može i iznad 
     [/duži od zida/i, "Zbir širina korpusa je veći od slobodne dužine zida. Suzite ili uklonite jedan korpus."], [/ostaje rupa|ostaje prazno/i, "Korpusi su širi samo do dozvoljene mere, pa ne popunjavaju ceo zid. Dodajte korpus ili proširite susedni."],
     [/od instalacije|seče instalaciju/i, "Utičnica ili cev mora da bude bar 20 mm od stranice, da može da se napravi otvor u leđima. Pomerite korpus ili instalaciju."], [/front je širok|fiokar je širok/i, "Van te mere vrata i fioke se teže otvaraju i krive."], [/ugaonog korpusa/i, "Kroz uzak otvor ne može da se dohvati ono što je u uglu."],
     [/od sudopere/i, "Prskanje vode i vrela ploča ne smeju da budu jedno uz drugo. Treba bar jedan korpus između."], [/stoji uz/i, "Visoki ormar uz ploču se greje i smeta drškama posuđa."], [/nije uz sudoperu/i, "Mašina koristi isti odvod kao sudopera, pa crevo ne stiže daleko."], [/prekida radnu ploču|u uglu i zatvara/i, "Visoki elementi idu na kraj reda, da radna ploča ostane u jednom komadu."],
-    [/uz slepi ugao/i, "Fioke udaraju u ručice susednog reda i ne mogu cele da se otvore."], [/preklapaju/i, "Dva viseća su na istom mestu. Suzite ili pomerite jedan."], [/prozor/i, "Element prelazi preko prozora ili slobodnih 20 mm oko njega."], [/kosin/i, "Plafon je tu niži od korpusa. Smanjite visinu ili pomerite korpus."], [/sudopere je uži/i, "U uži korpus ne staje obično korito."], [/boks/i, "Tako uzak boks je teško otvarati, a nema suseda sa kojim bi se spojio."]];
+    [/uz slepi ugao/i, "Fioke udaraju u ručice susednog reda i ne mogu cele da se otvore."], [/preklapaju/i, "Dva viseća su na istom mestu. Suzite ili pomerite jedan."], [/prozor/i, "Element prelazi preko prozora ili slobodnog prostora oko njega."], [/kosin/i, "Plafon je tu niži od korpusa. Smanjite visinu ili pomerite korpus."], [/sudopere je uži/i, "U uži korpus ne staje obično korito."], [/boks/i, "Tako uzak boks je teško otvarati, a nema suseda sa kojim bi se spojio."]];
 RAZLOG_GRESKE.unshift([/udara(ju)? u ručicu/i, "Ručica u uglu smeta. Stavite širu masku do slepog ugla, zamenite fioke vratima ili izaberite golu, push ili nižu ručicu."], [/udara(ju)? u front/i, "U uglu nema mesta za otvaranje. Stavite širu masku do ugla ili pomerite korpus."]);
 RAZLOG_GRESKE.unshift([/mora plitka ploča/i, "Ploče se prave pliće i dublje. Pre kupovine pogledajte u uputstvu dubinu ugradnje i da li proizvođač dozvoljava ploču iznad mašine za sudove."]);
 const razlogGreske = t => (RAZLOG_GRESKE.find(([r]) => r.test(t)) || [, ""])[1];
@@ -5048,8 +5052,9 @@ const PREGLED = { bezVrata: false };
 
 const dugmeVrata = posle => h("button", { class: "cip" + (PREGLED.bezVrata ? " aktivan" : ""), onclick: () => { PREGLED.bezVrata = !PREGLED.bezVrata; posle(); } }, PREGLED.bezVrata ? "🚪 Vrati frontove" : "🚪 Bez frontova");
 function upozorenjeProzora(plan) {
+    const fv = faliOkoVrata(plan); if (fv) return h("p", { class: "opis upozorenje", style: "margin:4px 0" }, `⚠ Uz vrata fali ${fv} mm: korpusi i zazor oko vrata su duži od zida. Suzite neki korpus ili smanjite zazor sa strane vrata.`);
     const l = preklapanjaProzora(plan); if (!l.length) return null;
-    const po = new Map(); l.forEach(q => { const k = `${q.sta}${q.okvir ? " u slobodnom okviru od 20 mm" : ""}${plan.zidovi.length > 1 ? ` (${q.naziv.toLowerCase()})` : ""}`; po.set(k, Math.max(po.get(k) || 0, q.mm)); });
+    const po = new Map(); l.forEach(q => { const k = `${q.sta}${q.okvir ? " u slobodnom prostoru oko prozora" : ""}${plan.zidovi.length > 1 ? ` (${q.naziv.toLowerCase()})` : ""}`; po.set(k, Math.max(po.get(k) || 0, q.mm)); });
     return h("p", { class: "opis upozorenje", style: "margin:4px 0" }, "⚠ U zoni prozora (crveno na crtežu): " + [...po].map(([k, v]) => `${k} ${v}mm`).join(", ") + ". Dozvoljeno je – proverite da li tako želite.");
 }
 // ✋ Prevlačenje korpusa na nacrtu spreda (traženo 25.12.): uhvati donji korpus i povuci levo ili desno. Mirno držanje i dalje otvara kružni meni, dva prsta su zum, a povlačenje praznog mesta pomera crtež.
